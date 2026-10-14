@@ -120,6 +120,13 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
     big_ = arena_.alloc_t<float>((size_t)(Hv * cmax * Hv * cmax));
     xt_ = arena_.alloc_t<float>((size_t)(Hv * cmax * cmax / 2 + 64));
     ident_ = arena_.alloc_t<float>((size_t)(Dk * Dk));
+    if (o_.gdn_deferred && o_.max_draft >= 1) {
+      const int64_t nd = std::max(1, c.n_dn);
+      packL_ = arena_.alloc_t<float>((size_t)(nd * M * Hv * pack_stride() + 64));
+      dmL_ = arena_.alloc_t<float>((size_t)(nd * Hv * TM * TM));
+      ecL_ = arena_.alloc_t<float>((size_t)(nd * Hv * TM));
+      uL_ = arena_.alloc_t<float>((size_t)(nd * Hv * TM * Dv));
+    }
     for (int64_t i = 0; i < Dk; i++) ident_[i * Dk + i] = 1.f;
   }
   qn_ = arena_.alloc_t<float>((size_t)(M * c.Hq * D));
@@ -354,9 +361,20 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       g.gemm(qk);
     }
     g.label(P + "softmax", layer);
-    {
+    const bool fused_pq = o_.kv8 && T == 1;  // decode: mask-free softmax with the P' quantisation fused
+    if (fused_pq) {
       VecOp v;
-      v.fn = NPU_V_SOFTMAX; v.rows = T; v.cols = 1; v.batch = Hq;
+      v.fn = NPU_V_SOFTMAX_PQ_DEC; v.rows = G; v.cols = 1; v.batch = Hkv;
+      v.s0 = S_; v.rs0 = L * 4; v.bs0 = G * L * 4;
+      v.s1 = vsc; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = L * 2;
+      v.d = p8_; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = G * L;
+      v.s2 = ps_; v.dt2 = NPU_DT_F16; v.rs2 = L / 32 * 2; v.bs2 = G * L / 32 * 2;
+      v.imm0 = 1.f;
+      v.ind = {{3, R[0]}};
+      g.vec(v);
+    } else {
+      VecOp v;
+      v.fn = T == 1 ? NPU_V_SOFTMAX_DEC : NPU_V_SOFTMAX; v.rows = T; v.cols = 1; v.batch = Hq;
       v.s0 = S_; v.rs0 = L * 4; v.bs0 = T * L * 4;
       v.d = S_; v.rsD = L * 4; v.bsD = T * L * 4;
       v.imm0 = 1.f; v.imm2 = -1.f;
@@ -373,7 +391,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       v.d = p8_; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = G * T * L;
       v.s2 = ps_; v.dt2 = NPU_DT_F16; v.rs2 = L / 32 * 2; v.bs2 = G * T * L / 32 * 2;
       v.ind = {{3, R[0]}};
-      g.vec(v);
+      if (!fused_pq) g.vec(v);
       GemmOp pv;
       pv.batch = Hq; pv.bdiv = G; pv.M = T; pv.N = D; pv.K = 1;
       pv.A = p8_; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = T * L;
@@ -458,6 +476,9 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
     g.vec(v);
   }
   const bool vx = o_.gdn_vxu;
+  // deferred chunked verify (T = power of two drafts+1, one sequence): no per-token state slots
+  const bool defer = !vx && !inplace && o_.gdn_deferred && ss.size() == 1 && T > 1 && (T & (T - 1)) == 0;
+  float *pkb = defer ? packL_ + (int64_t)di * Mmax_ * Hv * pk : pack_;
   // pack per (token, v-head).  MXU mapping: [k | q | pad] (+ per-head scalars sc_ = [g, beta, k.q, -]);
   // fused-VXU mapping: [g | k | beta | q] (both l2-normalised)
   g.label("dn.qk_l2norm", layer);
@@ -467,11 +488,11 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
       v.fn = NPU_V_L2NORM; v.rows = Hk; v.cols = Dk; v.batch = M;
       v.s0 = conv_ + (which ? Hk * Dk : 0); v.rs0 = Dk * 4; v.bs0 = C * 4;
       int64_t off = vx ? (which ? 1 : Dk + 2) : (which ? 0 : Dk);
-      v.d = pack_ + r * pk + off; v.rsD = rep * pk * 4; v.bsD = Hv * pk * 4;
+      v.d = pkb + r * pk + off; v.rsD = rep * pk * 4; v.bsD = Hv * pk * 4;
       v.imm0 = 1e-6f;
       g.vec(v);
     }
-  const bool chunked = !vx && inplace && ss.size() == 1 && T > 1;
+  const bool chunked = !vx && ss.size() == 1 && T > 1 && (inplace || defer);
   g.label("dn.gates", layer);
   {
     VecOp v;
@@ -585,7 +606,7 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
         g.gemm(r1);
       }
     } else {
-      emit_dn_chunked(g, di, T, s, st_regs[b]);
+      emit_dn_chunked(g, di, T, s, st_regs[b], pkb, defer);
     }
     g.label("dn.regs", layer);
     g.addr(st_regs[b], dn_layer_);  // next DeltaNet layer
@@ -631,17 +652,21 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
 //   U = M^-1 (v*beta),  W = M^-1 (k*beta*exp(cum));  V' = U - W S;
 //   o = s*((q*exp(cum)) S + ((q k^T) * D) V');
 //   S = exp(cum_last) S + (k*D[last,:])^T V'   (transpose via an identity GEMM).
-void Qwen35::emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg) {
+void Qwen35::emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg, float *pkb, bool defer) {
   const int64_t Hv = c.Hv, Dk = c.Dk, Dv = c.Dv, C = c.C, Hk = c.Hk, pk = pack_stride(), TM = Tmax_;
   const float qscale = 1.f / std::sqrt((float)Dk);
   float *S0 = dn_addr(s.idx, 0, di);  // slot 0
+  // deferred verify: per-layer copies of everything the post-acceptance fix-up needs
+  float *dm = defer ? dmL_ + di * Hv * TM * TM : dm_;
+  float *ecum = defer ? ecL_ + di * Hv * TM : ecum_;
+  float *uu = defer ? uL_ + di * Hv * TM * Dv : u_;
   int t0 = 0;
   bool first = true;
   while (t0 < T) {
     int Cn = 1;
     while (Cn * 2 <= std::min(64, T - t0)) Cn *= 2;
     const int64_t NB = Hv * Cn;
-    const float *kp = pack_ + (int64_t)t0 * Hv * pk, *qp = kp + Dk;
+    const float *kp = pkb + (int64_t)t0 * Hv * pk, *qp = kp + Dk;
     const std::vector<Ind> rd = first ? std::vector<Ind>{{10, st_reg}} : std::vector<Ind>{};
     auto vec_mul = [&](const void *s0, int64_t rs0, int64_t bs0, const void *s1, int64_t rs1, int64_t cs1, int64_t bs1,
                        void *d, int64_t rsD, int64_t bsD, int64_t rows, int64_t cols) {
@@ -668,26 +693,26 @@ void Qwen35::emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg) {
       v.fn = NPU_V_CUMSUM; v.rows = Hv; v.cols = Cn;
       v.s0 = gam_ + t0; v.rs0 = TM * 4; v.d = cum_ + t0; v.rsD = TM * 4;
       g.vec(v);
-      v.fn = NPU_V_EXP; v.s0 = cum_ + t0; v.d = ecum_ + t0;
+      v.fn = NPU_V_EXP; v.s0 = cum_ + t0; v.d = ecum + t0;
       g.vec(v);
       VecOp m;
       m.fn = NPU_V_DECAY_MASK; m.rows = Cn; m.cols = Cn; m.batch = Hv;
       m.s0 = cum_ + t0; m.rs0 = 4; m.cs0 = 0; m.bs0 = TM * 4;
       m.s1 = cum_ + t0; m.rs1 = 0; m.cs1 = 1; m.bs1 = TM * 4;
-      m.d = dm_; m.rsD = TM * 4; m.bsD = TM * TM * 4;
+      m.d = dm; m.rsD = TM * 4; m.bsD = TM * TM * 4;
       g.vec(m);
     }
     // k*beta, v*beta, k*beta*exp(cum)
     vec_mul(kp, Hv * pk * 4, pk * 4, bet_ + t0, 4, 0, TM * 4, kb_, Dk * 4, TM * Dk * 4, Cn, Dk);
     vec_mul(conv_ + (int64_t)t0 * C + 2 * Hk * Dk, C * 4, Dv * 4, bet_ + t0, 4, 0, TM * 4, vb_, Dv * 4, TM * Dv * 4, Cn, Dv);
-    vec_mul(kb_, Dk * 4, TM * Dk * 4, ecum_ + t0, 4, 0, TM * 4, kbe_, Dk * 4, TM * Dk * 4, Cn, Dk);
+    vec_mul(kb_, Dk * 4, TM * Dk * 4, ecum + t0, 4, 0, TM * 4, kbe_, Dk * 4, TM * Dk * 4, Cn, Dk);
     // M = I + strictly_lower((k beta) k^T * D), written block-diagonally into big_
     gemm(Cn, Cn, Dk, kb_, Dk * 4, TM * Dk * 4, kp, Hv * pk * 4, pk * 4, false, qk_, TM * 4, TM * TM * 4, 1.f, false, Hv);
     {
       VecOp v;
       v.fn = NPU_V_TRI_UNIT; v.rows = Cn; v.cols = Cn; v.batch = Hv;
       v.s0 = qk_; v.rs0 = TM * 4; v.bs0 = TM * TM * 4;
-      v.s1 = dm_; v.rs1 = TM * 4; v.bs1 = TM * TM * 4;
+      v.s1 = dm; v.rs1 = TM * 4; v.bs1 = TM * TM * 4;
       v.d = big_; v.rsD = NB * 4; v.bsD = Cn * (NB + 1) * 4;
       g.vec(v);
     }
@@ -701,31 +726,33 @@ void Qwen35::emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg) {
     }
     g.label("dn.chunk", g.layer());
     const int64_t bsM = Cn * (NB + 1) * 4;
-    gemm(Cn, Dv, Cn, big_, NB * 4, bsM, vb_, Dv * 4, TM * Dv * 4, true, u_, Dv * 4, TM * Dv * 4, 1.f, false, Hv);
+    gemm(Cn, Dv, Cn, big_, NB * 4, bsM, vb_, Dv * 4, TM * Dv * 4, true, uu, Dv * 4, TM * Dv * 4, 1.f, false, Hv);
     gemm(Cn, Dk, Cn, big_, NB * 4, bsM, kbe_, Dk * 4, TM * Dk * 4, true, w_, Dk * 4, TM * Dk * 4, 1.f, false, Hv);
     // V' = U - W S
-    gemm(Cn, Dv, Dk, w_, Dk * 4, TM * Dk * 4, S0, Dv * 4, Dk * Dv * 4, true, u_, Dv * 4, TM * Dv * 4, -1.f, true, Hv, rd);
+    gemm(Cn, Dv, Dk, w_, Dk * 4, TM * Dk * 4, S0, Dv * 4, Dk * Dv * 4, true, uu, Dv * 4, TM * Dv * 4, -1.f, true, Hv, rd);
     // o = s * ((q exp(cum)) S + ((q k^T) * D) V')
-    vec_mul(qp, Hv * pk * 4, pk * 4, ecum_ + t0, 4, 0, TM * 4, qe_, Dk * 4, TM * Dk * 4, Cn, Dk);
+    vec_mul(qp, Hv * pk * 4, pk * 4, ecum + t0, 4, 0, TM * 4, qe_, Dk * 4, TM * Dk * 4, Cn, Dk);
     float *och = och_ + (int64_t)t0 * Dv;
     gemm(Cn, Dv, Dk, qe_, Dk * 4, TM * Dk * 4, S0, Dv * 4, Dk * Dv * 4, true, och, Dv * 4, TM * Dv * 4, qscale, false, Hv,
          rd);
     gemm(Cn, Cn, Dk, qp, Hv * pk * 4, pk * 4, kp, Hv * pk * 4, pk * 4, false, qk_, TM * 4, TM * TM * 4, qscale, false, Hv);
-    vec_mul(qk_, TM * 4, TM * TM * 4, dm_, TM * 4, 1, TM * TM * 4, qk_, TM * 4, TM * TM * 4, Cn, Cn);
-    gemm(Cn, Dv, Cn, qk_, TM * 4, TM * TM * 4, u_, Dv * 4, TM * Dv * 4, true, och, Dv * 4, TM * Dv * 4, 1.f, true, Hv);
-    // S = exp(cum_last) S + (k * D[last, :])^T V'
-    {
+    vec_mul(qk_, TM * 4, TM * TM * 4, dm, TM * 4, 1, TM * TM * 4, qk_, TM * 4, TM * TM * 4, Cn, Cn);
+    gemm(Cn, Dv, Cn, qk_, TM * 4, TM * TM * 4, uu, Dv * 4, TM * Dv * 4, true, och, Dv * 4, TM * Dv * 4, 1.f, true, Hv);
+    // S = exp(cum_last) S + (k * D[last, :])^T V'   (deferred verify: applied after acceptance, fixup_graph)
+    if (!defer) {
       VecOp v;
       v.fn = NPU_V_MUL; v.rows = 1; v.cols = Dk * Dv; v.batch = Hv;
       v.s0 = S0; v.rs0 = 0; v.bs0 = Dk * Dv * 4;
-      v.s1 = ecum_ + t0 + Cn - 1; v.rs1 = 0; v.cs1 = 0; v.bs1 = TM * 4;
+      v.s1 = ecum + t0 + Cn - 1; v.rs1 = 0; v.cs1 = 0; v.bs1 = TM * 4;
       v.d = S0; v.rsD = 0; v.bsD = Dk * Dv * 4;
       if (first) v.ind = {{6, st_reg}};
       g.vec(v);
     }
-    vec_mul(kp, Hv * pk * 4, pk * 4, dm_ + (Cn - 1) * TM, 4, 0, TM * TM * 4, kb_, Dk * 4, TM * Dk * 4, Cn, Dk);
-    gemm(Dk, Cn, Dk, ident_, Dk * 4, 0, kb_, Dk * 4, TM * Dk * 4, false, kdT_, TM * 4, Dk * TM * 4, 1.f, false, Hv);
-    gemm(Dk, Dv, Cn, kdT_, TM * 4, Dk * TM * 4, u_, Dv * 4, TM * Dv * 4, true, S0, Dv * 4, Dk * Dv * 4, 1.f, true, Hv);
+    if (!defer) {
+      vec_mul(kp, Hv * pk * 4, pk * 4, dm + (Cn - 1) * TM, 4, 0, TM * TM * 4, kb_, Dk * 4, TM * Dk * 4, Cn, Dk);
+      gemm(Dk, Cn, Dk, ident_, Dk * 4, 0, kb_, Dk * 4, TM * Dk * 4, false, kdT_, TM * 4, Dk * TM * 4, 1.f, false, Hv);
+      gemm(Dk, Dv, Cn, kdT_, TM * 4, Dk * TM * 4, uu, Dv * 4, TM * Dv * 4, true, S0, Dv * 4, Dk * Dv * 4, 1.f, true, Hv);
+    }
     g.label("dn.recur", g.layer());
     t0 += Cn;
     first = false;
@@ -1052,12 +1079,73 @@ std::vector<int32_t> Qwen35::verify(int si, const std::vector<int32_t> &toks, st
   return std::vector<int32_t>(amax_, amax_ + T);
 }
 
+
+// Post-acceptance DeltaNet update of a deferred verify step (n = accepted tokens in
+// P-registers): S <- exp(cum[n-1]) S + (k * D[n-1, :n])^T V'[:n] for every layer.
+constexpr int FX_N = 61, FX_E = 62, FX_D = 63, FX_S = 55;  // FX_S: state slot read by the verify
+Graph &Qwen35::fixup_graph(int T) {
+  char name[48];
+  snprintf(name, sizeof name, "gdn_fixup_T%d", T);
+  auto it = mgraphs_.find(name);
+  if (it != mgraphs_.end()) return *it->second;
+  auto g = std::make_unique<Graph>(name);
+  const int64_t Hv = c.Hv, Dk = c.Dk, Dv = c.Dv, pk = pack_stride(), TM = Tmax_;
+  for (int di = 0; di < c.n_dn; di++) {
+    float *S = dn_addr(0, 0, di);
+    g->label("dn.fixup", -3);
+    VecOp v;
+    v.fn = NPU_V_MUL; v.rows = 1; v.cols = Dk * Dv; v.batch = Hv;
+    v.s0 = S; v.bs0 = Dk * Dv * 4; v.rs0 = 0;
+    v.s1 = nullptr; v.rs1 = 0; v.cs1 = 0; v.bs1 = TM * 4;
+    v.d = S; v.rsD = 0; v.bsD = Dk * Dv * 4;
+    v.ind = {{6, FX_S}, {8, FX_E}};
+    g->vec(v);
+    VecOp k;
+    k.fn = NPU_V_MUL; k.rows = 1; k.cols = Dk; k.batch = Hv;
+    k.s0 = packL_ + (int64_t)di * Mmax_ * Hv * pk; k.rs0 = Hv * pk * 4; k.bs0 = pk * 4;
+    k.s1 = nullptr; k.rs1 = 4; k.cs1 = 0; k.bs1 = TM * TM * 4;
+    k.d = kb_; k.rsD = Dk * 4; k.bsD = TM * Dk * 4;
+    k.ind = {{2, FX_N}, {8, FX_D}};
+    g->vec(k);
+    GemmOp tr;
+    tr.batch = Hv; tr.M = Dk; tr.N = 1; tr.K = Dk;
+    tr.A = ident_; tr.lda = Dk * 4; tr.bsA = 0;
+    tr.B = kb_; tr.ldb = Dk * 4; tr.bsB = TM * Dk * 4;
+    tr.C = kdT_; tr.ldc = TM * 4; tr.bsC = Dk * TM * 4;
+    tr.ind = {{3, FX_N}};
+    g->gemm(tr);
+    GemmOp up;
+    up.batch = Hv; up.M = Dk; up.N = Dv; up.K = 1;
+    up.A = kdT_; up.lda = TM * 4; up.bsA = Dk * TM * 4;
+    up.B = uL_ + (int64_t)di * Hv * TM * Dv; up.ldb = Dv * 4; up.bsB = TM * Dv * 4; up.flags = NPU_GF_B_KN | NPU_GF_ACCUM;
+    up.C = S; up.ldc = Dv * 4; up.bsC = Dk * Dv * 4; up.beta = 1.f;
+    up.ind = {{4, FX_N}};
+    g->gemm(up);
+    g->addr(FX_S, dn_layer_);
+    g->addr(FX_E, Hv * TM * 4);
+    g->addr(FX_D, Hv * TM * TM * 4);
+  }
+  g->finalize();
+  Graph &ref = *g;
+  mgraphs_[name] = std::move(g);
+  return ref;
+}
+
 void Qwen35::commit(int si, int n, int T) {
   Seq &s = seqs_[(size_t)si];
-  (void)T;
+  if (deferred(T) && c.n_dn > 0) {
+    if (si != 0) throw std::runtime_error("deferred verify supports sequence 0 only");
+    npu_setr(FX_N, (uint64_t)n);
+    npu_setr(FX_S, (uint64_t)(uintptr_t)dn_addr(si, s.slot, 0));
+    npu_setr(FX_E, (uint64_t)(uintptr_t)(ecL_ + (n - 1)));
+    npu_setr(FX_D, (uint64_t)(uintptr_t)(dmL_ + (int64_t)(n - 1) * Tmax_));
+    run(fixup_graph(T));
+    s.slot = 0;
+  } else {
+    s.slot = n - 1;
+  }
   s.pos += n;
   s.shift = n;
-  s.slot = n - 1;
 }
 
 }  // namespace nl

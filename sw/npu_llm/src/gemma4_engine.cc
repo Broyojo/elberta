@@ -400,7 +400,25 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
     }
     g.gemm(qk);
     g.label("attn.softmax", l);
-    {
+    const bool fused_pq = o_.kv8 && T == 1;  // decode: every cached key in range, P' quantisation fused
+    if (fused_pq) {
+      VecOp v;
+      v.fn = NPU_V_SOFTMAX_PQ_DEC; v.rows = G; v.cols = 1; v.batch = kvh;
+      v.s0 = S_; v.rs0 = L * 4; v.bs0 = G * L * 4;
+      v.s1 = nullptr; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = L * 2;
+      v.d = p8_; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = G * L;
+      v.s2 = ps_; v.dt2 = NPU_DT_F16; v.rs2 = L / 32 * 2; v.bs2 = G * L / 32 * 2;
+      v.imm0 = 1.f;
+      v.ind = {{3, rlen}, {8, P_VSR}};
+      g.vec(v);
+    } else if (T == 1) {
+      VecOp v;
+      v.fn = NPU_V_SOFTMAX_DEC; v.rows = 1; v.cols = 1; v.batch = Hq;
+      v.s0 = S_; v.rs0 = L * 4; v.bs0 = L * 4; v.d = S_; v.rsD = L * 4; v.bsD = L * 4;
+      v.imm0 = 1.f;
+      v.ind = {{3, rlen}};
+      g.vec(v);
+    } else {
       VecOp v;
       v.rows = T; v.cols = 1; v.batch = Hq;
       v.s0 = S_; v.rs0 = L * 4; v.bs0 = T * L * 4;
@@ -428,7 +446,7 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
       v.d = p8_; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = G * T * L;
       v.s2 = ps_; v.dt2 = NPU_DT_F16; v.rs2 = L / 32 * 2; v.bs2 = G * T * L / 32 * 2;
       v.ind = {{3, rlen}, {8, P_VSR}};
-      g.vec(v);
+      if (!fused_pq) g.vec(v);
       pv.A = p8_; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = T * L;
       pv.SA = ps_; pv.ldsa = L / 32 * 2; pv.bsSA = T * L / 32 * 2; pv.dtS = NPU_DT_F16;
       pv.dtB = NPU_DT_I8; pv.ldb = D; pv.bsB = L * D;

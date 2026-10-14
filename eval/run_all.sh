@@ -16,6 +16,7 @@ for step in "$@"; do
   case $kind in
     calib) run calib.py --model $a --threads $T ;;
     ppl)   run run_ppl.py --model $a --windows $b --threads $T --configs ${c//,/ } ${d:+--base-from $d} ;;
+    chat)  run run_ppl.py --data chat --model $a --windows $b --threads $T --configs ${c//,/ } ${d:+--base-from $d} ;;
     gen)   run spec_accept.py gen --model $a --config $b --threads $T ;;
     spec)  run spec_accept.py eval --model $a --config $b ${c:+--gen-config $c} ${d:+$d} --threads $T ;;
     gsm)   run gsm8k.py --model $a --config $b --n ${c:-200} --threads $T ;;

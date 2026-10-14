@@ -379,6 +379,11 @@ def apply_npu_numerics(model: nn.Module, cfg: NPUConfig, stats: dict | None = No
 # ----------------------------------------------------------------------------------------------
 # Attention numerics (KV8 / P8)
 # ----------------------------------------------------------------------------------------------
+import os as _os
+
+_KV8_PARTS = _os.environ.get("NPU_KV8_PARTS", "qkvp")  # ablation knob: which attention operands are quantised
+
+
 def _repeat_kv(x, n):
     if n == 1:
         return x
@@ -391,11 +396,17 @@ def npu_attention_core(query, key, value, attention_mask, scaling, softcap=None,
     q = query.float()
     k = key.float()
     v = value.float()
+    parts = _KV8_PARTS
     if kv8:
-        q = fake_quant_act(q)                          # Q int8 block-32 along head_dim
-        k = fake_quant_act(k)                          # K cache: scale per 32 of head_dim per token
-        vq, vs = quant_q8(v, blk=v.shape[-1])          # V cache: one scale per token per head
-        vs = vs.float()[..., 0]                        # [B,Hkv,T]
+        if "q" in parts:
+            q = fake_quant_act(q)                      # Q int8 block-32 along head_dim
+        if "k" in parts:
+            k = fake_quant_act(k)                      # K cache: scale per 32 of head_dim per token
+        if "v" in parts:
+            vq, vs = quant_q8(v, blk=v.shape[-1])      # V cache: one scale per token per head
+            vs = vs.float()[..., 0]                    # [B,Hkv,T]
+        else:
+            vq, vs = v, torch.ones(v.shape[:-1])
     k = _repeat_kv(k, n_rep)
     scores = torch.matmul(q, k.transpose(-1, -2)) * scaling
     if softcap is not None:
@@ -409,7 +420,8 @@ def npu_attention_core(query, key, value, attention_mask, scaling, softcap=None,
     if kv8:
         vs_r = _repeat_kv(vs.unsqueeze(-1), n_rep).squeeze(-1)  # [B,Hq,T]
         p2 = p * vs_r.unsqueeze(-2)                              # P' = P * v_scale[token]
-        p2 = fake_quant_act(p2)                                  # int8, blocks of 32 tokens, fp16 scale
+        if "p" in parts:
+            p2 = fake_quant_act(p2)                              # int8, blocks of 32 tokens, fp16 scale
         out = torch.matmul(p2, _repeat_kv(vq, n_rep))            # V int8 values
     else:
         out = torch.matmul(p, _repeat_kv(v, n_rep))

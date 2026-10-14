@@ -24,7 +24,7 @@ static void usage() {
           "usage: npu-llm <model.npullm> [options]\n"
           "  input:   --prompt TEXT | --prompt-file F [--chat] | --prompt-ids 1,2,3 | --ids-file FILE | --prompts-file FILE (one per line)\n"
           "  decode:  -n N  --spec none|mtp|ngram  --k K  --draft-vocab N  --batch B  --ngram N\n"
-          "  memory:  --ctx N  --chunk N  --kv int8|bf16|f32  --gdn mxu|vxu (DeltaNet recurrence mapping)\n"
+          "  memory:  --ctx N  --chunk N  --kv int8|bf16|f32  --gdn mxu|mxu-slots|vxu (DeltaNet recurrence mapping)\n"
           "  host:    --threads N\n"
           "  output:  --json FILE (stats)  --trace-dir DIR (descriptor traces of selected steps)\n"
           "           --trace-skip-prefill  --trace-tokens N (default 6)  --trace-max N (traced graph runs)\n"
@@ -146,6 +146,7 @@ int main(int argc, char **argv) {
     eo.kv8 = kv == "int8";
     eo.kv_f32 = kv == "f32";
     eo.gdn_vxu = gdn == "vxu";
+    eo.gdn_deferred = gdn != "mxu-slots";
     eo.draft_vocab = draft_vocab;
     eo.max_seqs = std::max(1, batch);
     eo.mtp = spec == "mtp";

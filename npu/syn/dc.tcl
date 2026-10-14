@@ -18,15 +18,20 @@ elaborate $top
 current_design $top
 link
 # black-boxed memories (from --repl-seq-mem) are left unresolved: area accounted separately
-create_clock -name clk -period $clk [get_ports clock]
+set clkport [expr {[info exists env(SYN_CLKPORT)] ? $env(SYN_CLKPORT) : "clock"}]
+create_clock -name clk -period $clk [get_ports $clkport]
 set_clock_uncertainty 0.05 [get_clocks clk]
-set_input_delay [expr 0.2*$clk] -clock clk [remove_from_collection [all_inputs] [get_ports clock]]
+set_input_delay [expr 0.2*$clk] -clock clk [remove_from_collection [all_inputs] [get_ports $clkport]]
 set_output_delay [expr 0.2*$clk] -clock clk [all_outputs]
 set_load 0.005 [all_outputs]
 set_max_fanout 32 $top
 set_wire_load_mode top
-compile_ultra -retime -no_autoungroup
-optimize_registers
+if {[info exists env(SYN_FAST)]} {
+  compile_ultra -no_autoungroup
+} else {
+  compile_ultra -retime -no_autoungroup
+  optimize_registers
+}
 write -format verilog -hierarchy -output $out/$top.netlist.v
 write -format ddc -hierarchy -output $out/$top.ddc
 report_qor > $out/qor.rpt

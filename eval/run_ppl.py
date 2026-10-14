@@ -40,6 +40,8 @@ def quantize_embedding_if_tied(model, bits):
 
 def build(model_name, cfg_str, calib=None):
     cfg = parse_cfg(cfg_str)
+    if cfg is not None and os.environ.get("NPU_SKIP"):
+        cfg.skip = tuple(os.environ["NPU_SKIP"].split(","))
     if cfg_str == "bf16":
         model = load_model(model_name, dtype=torch.bfloat16, attn="sdpa")
         return model, None
@@ -116,20 +118,23 @@ if __name__ == "__main__":
     ap.add_argument("--threads", type=int, default=40)
     ap.add_argument("--out", default=None)
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--data", default="wikitext", choices=["wikitext", "chat"])
     ap.add_argument("--base-from", default=None, help="compute KLD against another model's fp32 run (e.g. QAT vs original)")
     a = ap.parse_args()
     setup_threads(a.threads)
-    out = a.out or os.path.join(RUNS, f"ppl_{a.model}.json")
+    dsuf = "" if a.data == "wikitext" else "_" + a.data
+    out = a.out or os.path.join(RUNS, f"ppl{dsuf}_{a.model}.json")
     import json
     res = json.load(open(out)) if os.path.exists(out) else {}
     tok = load_tokenizer(a.model)
-    ids = wikitext_ids(tok, "test")
+    from common import chat_ids
+    ids = wikitext_ids(tok, "test") if a.data == "wikitext" else chat_ids(tok)
     nwin = min(a.windows, len(ids) // 2048)
-    log(f"{a.model}: wikitext-2 test {len(ids)} tokens, using {nwin} windows")
+    log(f"{a.model}: {a.data} {len(ids)} tokens, using {nwin} windows")
     calib = None
     for c in a.configs:
         base_model = a.base_from or a.model
-        has_base = os.path.exists(os.path.join(CACHE, f"base_top32_{base_model}_{nwin}.pt"))
+        has_base = os.path.exists(os.path.join(CACHE, f"base_top32{dsuf}_{base_model}_{nwin}.pt"))
         if c in res and not a.force and res[c].get("windows") == nwin and (("kld" in res[c]) or (c == "fp32" and has_base)):
             log(f"skip {c} (done: ppl={res[c]['ppl']:.4f})")
             continue
@@ -142,7 +147,7 @@ if __name__ == "__main__":
         t = time.time()
         model, cfg = build(a.model, c, calib)
         tq = time.time() - t
-        base_path = os.path.join(CACHE, f"base_top32_{base_model}_{nwin}.pt")
+        base_path = os.path.join(CACHE, f"base_top32{dsuf}_{base_model}_{nwin}.pt")
         is_base = c == "fp32" and not a.base_from
         base = torch.load(base_path) if (not is_base and os.path.exists(base_path)) else None
         ppl, nlls, counts, kls, agree = eval_ppl(model, tok, ids, nwin, base=base,

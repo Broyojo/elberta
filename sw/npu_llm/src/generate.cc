@@ -193,6 +193,7 @@ std::vector<std::vector<int32_t>> gen_batch(Engine &e, const std::vector<std::ve
   }
   double t1 = now_s();
   st.prefill_s += t1 - t0;
+  e.trace_tag = "decode";
   std::vector<bool> done((size_t)B, false);
   for (int it = 0; it < n; it++) {
     bool all = true;

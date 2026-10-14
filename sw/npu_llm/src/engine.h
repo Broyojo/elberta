@@ -45,6 +45,7 @@ struct EngineOpts {
   bool kv_f32 = false;    // f32 KV cache (validation)
   bool mtp = false;       // allocate / run the MTP head
   bool gdn_vxu = false;
+  bool gdn_deferred = true;  // verify steps: chunked WY form, DeltaNet state update deferred until after acceptance
   int64_t draft_vocab = 0; // MTP draft head over token ids [0, draft_vocab) only (0 = full vocabulary)   // Gated-DeltaNet recurrence as one fused VXU program (else FP32 GEMMs on the MXU)
 };
 
@@ -223,7 +224,11 @@ class Qwen35 : public Engine {
         *vb_ = nullptr, *u_ = nullptr, *och_ = nullptr, *kdT_ = nullptr, *big_ = nullptr, *xt_ = nullptr,
         *ident_ = nullptr;
   int64_t pack_stride() const { return o_.gdn_vxu ? 2 * (c.Dk + 1) : 2 * c.Dk + 8; }
-  void emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg);
+  void emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg, float *pkb, bool defer);
+  // deferred-verify buffers (per DeltaNet layer) and the post-acceptance fix-up graph
+  float *packL_ = nullptr, *dmL_ = nullptr, *ecL_ = nullptr, *uL_ = nullptr;
+  Graph &fixup_graph(int T);
+  bool deferred(int T) const { return !o_.gdn_vxu && o_.gdn_deferred && T > 1 && (T & (T - 1)) == 0; }
 
   // per-sequence memory geometry
   int64_t k_layer_ = 0, ks_layer_ = 0, v_layer_ = 0, vs_layer_ = 0;  // bytes per attention layer

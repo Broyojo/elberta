@@ -425,29 +425,29 @@ def build_library():
         P.op("RMAX", "s0", x)
         P.rel(x)
         P.endpass()
+        # loop invariants (computed once per row, outside the chunk loops):
         # all -inf row: use 0 as the shift so exp() gives 0 not NaN
-        P.pass_(0)
-        x = logits()
         mx = P.new("MOV", "s0")
         c = P.new("CMPEQ", mx, float("-inf"))
         P.op("SEL", mx, c, 0.0, mx)
+        P.pass_(0)
+        x = logits()
         P.op("SUB", x, x, mx)
         e = P.exp(x)
         P.op("RSUM", "s1", e)
-        P.rel(x, mx, c, e)
+        P.rel(x, e)
         P.endpass()
+        if log:
+            inv = P.log(P.new("MOV", "s1"))
+        else:
+            inv = P.rcp(P.new("MOV", "s1"))
         P.pass_(0)
         x = logits()
-        mx = P.new("MOV", "s0")
-        c = P.new("CMPEQ", mx, float("-inf"))
-        P.op("SEL", mx, c, 0.0, mx)
         P.op("SUB", x, x, mx)
         if log:
-            ls = P.log(P.new("MOV", "s1"))
-            y = P.new("SUB", x, ls)
+            y = P.new("SUB", x, inv)
         else:
             e = P.exp(x)
-            inv = P.rcp(P.new("MOV", "s1"))
             y = P.new("MUL", e, inv)
             P.op("SEL", y, c, masked_row, y)
         P.st(0, y)
@@ -469,15 +469,16 @@ def build_library():
         P.op("RSUM", "s0", x)
         P.rel(x)
         P.endpass()
-        P.pass_(0)
-        x = P.tmp()
-        P.ld(x, 0)
+        # loop invariant: r = rsqrt(sumsq*imm3 + imm0) once per row
         ms = P.new("MOV", "s0")
         if l2:
             P.op("ADD", ms, ms, "imm0")
         else:
             P.op("FMA", ms, ms, "imm3", "imm0")
         r = P.rsqrt(ms)
+        P.pass_(0)
+        x = P.tmp()
+        P.ld(x, 0)
         y = P.new("MUL", x, r)
         if not l2:
             w = P.tmp()
@@ -496,19 +497,18 @@ def build_library():
     P.pass_(0)
     x = P.tmp(); P.ld(x, 0); P.op("RSUM", "s0", x); P.rel(x)
     P.endpass()
+    mu = P.new("MUL", "s0", "imm3")  # loop invariant
     P.pass_(0)  # variance around the mean (two-pass, stable)
     x = P.tmp(); P.ld(x, 0)
-    mu = P.new("MUL", "s0", "imm3")
     P.op("SUB", x, x, mu); P.op("MUL", x, x, x)
     io = P.new("IOTA"); P.op("CMPGT", io, "cols", io)  # valid lanes only (invalid are 0-mu)
     P.op("MUL", x, x, io)
-    P.op("RSUM", "s1", x); P.rel(x, mu, io)
+    P.op("RSUM", "s1", x); P.rel(x, io)
     P.endpass()
-    P.pass_(0)
-    x = P.tmp(); P.ld(x, 0)
-    mu = P.new("MUL", "s0", "imm3")
     v = P.new("FMA", "s1", "imm3", "imm0")
     r = P.rsqrt(v)
+    P.pass_(0)
+    x = P.tmp(); P.ld(x, 0)
     P.op("SUB", x, x, mu); P.op("MUL", x, x, r)
     w = P.tmp(); P.ld(w, 1); b = P.tmp(); P.ld(b, 2)
     P.op("FMA", x, x, w, b)
@@ -525,15 +525,14 @@ def build_library():
     P.pass_(0)
     x = P.tmp(); P.ld(x, 0); P.op("RSUM", "s0", x); P.rel(x)
     P.endpass()
+    mu = P.new("MUL", "s0", "imm3")  # loop invariant
     P.pass_(0)
     x = P.tmp(); P.ld(x, 0)
-    mu = P.new("MUL", "s0", "imm3")
     P.op("SUB", x, x, mu); P.op("MUL", x, x, x)
     io = P.new("IOTA"); P.op("CMPGT", io, "cols", io)
     P.op("MUL", x, x, io)
-    P.op("RSUM", "s1", x); P.rel(x, mu, io)
+    P.op("RSUM", "s1", x); P.rel(x, io)
     P.endpass()
-    mu = P.new("MUL", "s0", "imm3")
     v = P.new("FMA", "s1", "imm3", "imm0")
     r = P.rsqrt(v)
     P.emit(I.NPU_U_PASS, k=3)
@@ -629,6 +628,8 @@ LLM_IDS = {
     "NPU_V_DECAY_MASK": 0x311,     # d[r,c] = c <= r ? exp(s0[r] - s1[c]) : 0   (chunked delta rule)
     "NPU_V_TRI_UNIT": 0x312,       # d[r,c] = c < r ? s0*s1 : (c == r ? 1 : 0)   (I + strictly-lower part)
     "NPU_V_GDN_GATE_LOG": 0x313,   # as GDN_GATE but out0 = log-decay -A*softplus(a+dt_bias)
+    "NPU_V_SOFTMAX_DEC": 0x314,    # decode attention: softmax(imm0*s0), no mask stream / causal logic
+    "NPU_V_SOFTMAX_PQ_DEC": 0x315, # softmax_dec, * s1 (V scale per column), block-32 int8 quant -> out0, scales -> out1
 }
 
 
@@ -658,11 +659,11 @@ def _llm_programs(L):
         P.pass_(0)
         x = P.tmp(); P.ld(x, 0); P.op("MUL", x, x, x); P.op("RSUM", "s0", x); P.rel(x)
         P.endpass()
-        P.pass_(0)
-        x = P.tmp(); P.ld(x, 0)
-        ms = P.new("MOV", "s0")
+        ms = P.new("MOV", "s0")        # loop invariant
         P.op("FMA", ms, ms, "imm3", "imm0")
         r = P.rsqrt(ms)
+        P.pass_(0)
+        x = P.tmp(); P.ld(x, 0)
         y = P.new("MUL", x, r)
         w = P.tmp(); P.ld(w, 1); P.op("ADD", w, w, "imm1"); P.op("MUL", y, y, w)
         if quant:
@@ -671,7 +672,7 @@ def _llm_programs(L):
             if add_res:
                 rr = P.tmp(); P.ld(rr, 2); P.op("ADD", y, rr, y); P.rel(rr)
             P.st(0, y)
-        P.rel(x, ms, r, y, w)
+        P.rel(x, y, w)
         P.endpass(); P.end()
         return P
 
@@ -799,11 +800,11 @@ def _llm_programs(L):
     P.pass_(0)
     x = P.tmp(); P.ld(x, 0); P.op("MUL", x, x, x); P.op("RSUM", "s0", x); P.rel(x)
     P.endpass()
-    P.pass_(0)
-    x = P.tmp(); P.ld(x, 0)
-    ms = P.new("MOV", "s0")
+    ms = P.new("MOV", "s0")            # loop invariant
     P.op("FMA", ms, ms, "imm3", "imm0")
     r = P.rsqrt(ms)
+    P.pass_(0)
+    x = P.tmp(); P.ld(x, 0)
     y = P.new("MUL", x, r)
     w = P.tmp(); P.ld(w, 2); P.op("MUL", y, w, y)
     z = P.tmp(); P.ld(z, 1)
@@ -879,24 +880,21 @@ def _llm_programs(L):
     P.pass_(0)
     x = win_logits(); P.op("RMAX", "s0", x); P.rel(x)
     P.endpass()
-    P.pass_(0)
-    x = win_logits()
-    mx = P.new("MOV", "s0")
+    mx = P.new("MOV", "s0")            # loop invariants
     c = P.new("CMPEQ", mx, float("-inf"))
     P.op("SEL", mx, c, 0.0, mx)
+    P.pass_(0)
+    x = win_logits()
     P.op("SUB", x, x, mx)
     e = P.exp(x)
     P.op("RSUM", "s1", e)
-    P.rel(x, mx, c, e)
+    P.rel(x, e)
     P.endpass()
+    inv = P.rcp(P.new("MOV", "s1"))
     P.pass_(0)
     x = win_logits()
-    mx = P.new("MOV", "s0")
-    c = P.new("CMPEQ", mx, float("-inf"))
-    P.op("SEL", mx, c, 0.0, mx)
     P.op("SUB", x, x, mx)
     e = P.exp(x)
-    inv = P.rcp(P.new("MOV", "s1"))
     y = P.new("MUL", e, inv)
     P.op("SEL", y, c, 0.0, y)
     P.st(0, y)
@@ -974,6 +972,44 @@ def _llm_programs(L):
     P.st(1, beta)
     P.endpass(); P.end()
     L[ID["NPU_V_GDN_GATE_LOG"]] = P
+
+    # Decode-attention softmax (one query row attends to every cached key: no
+    # mask stream, no causal / window logic).  Max shift and 1/sum are row
+    # invariants computed once; z = fma(x, imm0, -max) is fused.
+    def softmax_dec(name, pq):
+        P = Prog(name)
+        P.op("SET", "s0", float("-inf"))
+        P.pass_(0)
+        x = P.tmp(); P.ld(x, 0)
+        P.op("MUL", x, x, "imm0")
+        P.op("RMAX", "s0", x)
+        P.rel(x)
+        P.endpass()
+        nm = P.new("NEG", "s0")
+        P.pass_(0)
+        x = P.tmp(); P.ld(x, 0)
+        P.op("FMA", x, x, "imm0", nm)
+        e = P.exp(x)
+        P.op("RSUM", "s1", e)
+        P.rel(x, e)
+        P.endpass()
+        inv = P.rcp(P.new("MOV", "s1"))
+        P.pass_(0)
+        x = P.tmp(); P.ld(x, 0)
+        P.op("FMA", x, x, "imm0", nm)
+        e = P.exp(x)
+        y = P.new("MUL", e, inv)
+        if pq:   # P' = P * v_scale[column], quantised in blocks of 32 columns (as QUANT_Q8_PRESCALE)
+            vs = P.tmp(); P.ld(vs, 1)
+            P.op("MUL", y, y, vs)
+            _quant_tail(P, y)
+        else:
+            P.st(0, y)
+        P.endpass(); P.end()
+        return P
+
+    L[ID["NPU_V_SOFTMAX_DEC"]] = softmax_dec("softmax_dec", False)
+    L[ID["NPU_V_SOFTMAX_PQ_DEC"]] = softmax_dec("softmax_pq_dec", True)
 
 def emit_header(L, path):
     lines = ["/* Generated by sw/ucode/npu_ucode.py -- do not edit. */",

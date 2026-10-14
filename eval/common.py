@@ -163,6 +163,27 @@ def render_messages(tok, msgs, add_generation_prompt=False):
                                        enable_thinking=False)
 
 
+def chat_ids(tok, n_glaive=300, n_swe=40, seed=11):
+    """In-distribution text for instruction-tuned models: rendered tool-use conversations (glaive
+    function calling + SWE-agent trajectories, seed disjoint from calibration), concatenated."""
+    key = re.sub(r"[^A-Za-z0-9]", "_", tok.name_or_path) + f"_chat_{n_glaive}_{n_swe}_{seed}.pt"
+    p = os.path.join(CACHE, key)
+    if os.path.exists(p):
+        return torch.load(p)
+    convs = agentic_convs("glaive", n_glaive, seed=seed) + agentic_convs("swe", n_swe, seed=seed)
+    import random
+    random.Random(seed).shuffle(convs)
+    out = []
+    for c in convs:
+        ids = tok(render_messages(tok, c), add_special_tokens=False).input_ids[:6144]
+        if ids and ids[0] == tok.bos_token_id:
+            ids = ids[1:]
+        out.extend(ids)
+    ids = torch.tensor(out, dtype=torch.long)
+    torch.save(ids, p)
+    return ids
+
+
 def save_json(obj, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
