@@ -1,0 +1,6 @@
+#!/bin/bash
+# Run a command on the EIC lab server through the mac-mini Tailscale jump host.
+# Usage: scripts/eic 'cmd'   or   scripts/eic < script.sh
+exec ssh -o BatchMode=yes -o LogLevel=ERROR -o ControlMaster=auto \
+  -o ControlPath=/tmp/eic-cm-%r@%h -o ControlPersist=30m \
+  -o ServerAliveInterval=30 -J mac-mini eic "${@:-bash -s}" 2> >(grep -v -e 'post-quantum' -e 'store now' -e 'pq.html' >&2)

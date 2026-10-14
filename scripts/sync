@@ -1,0 +1,7 @@
+#!/bin/bash
+# Push the local repo (the single source of truth) to the EIC server at ~/edge-llm-soc.
+# Build outputs on eic live outside the synced tree (in ~/edge-llm-soc/build, excluded).
+cd "$(dirname "$0")/.."
+rsync -az --delete --exclude .git --exclude materials --exclude build --exclude '__pycache__' \
+  -e "ssh -o BatchMode=yes -o LogLevel=ERROR -o ControlMaster=auto -o ControlPath=/tmp/eic-cm-%r@%h -o ControlPersist=30m -J mac-mini" \
+  ./ eic:edge-llm-soc/ 2> >(grep -v -e 'post-quantum' -e 'store now' -e 'pq.html' >&2)
