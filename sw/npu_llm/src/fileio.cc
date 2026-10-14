@@ -302,7 +302,7 @@ static float q4_err(const float *x, float df, int8_t *q) {
   return e;
 }
 
-static void q4_block_search(const float *x, uint16_t *sd, int8_t *q) {
+static void q4_block_search(const float *x, uint16_t *sd, int8_t *q, int ngrid) {
   int imax = 0;
   float amax = -1.f;
   for (int i = 0; i < 32; i++)
@@ -311,9 +311,8 @@ static void q4_block_search(const float *x, uint16_t *sd, int8_t *q) {
   int8_t qt[32];
   float best = INFINITY;
   uint16_t bestd = f32_to_f16(mx / -8.0f);
-  const int ngrid = 40;
   for (int i = 0; i <= ngrid; i++) {
-    float f = 0.75f + 0.35f * i / ngrid;
+    float f = ngrid ? 0.75f + 0.35f * i / ngrid : 1.0f;
     for (float den : {-8.0f, 7.0f}) {
       uint16_t d = f32_to_f16(mx / den * f);
       float err = q4_err(x, f16_to_f32(d), qt);
@@ -332,7 +331,7 @@ static void q4_block_search(const float *x, uint16_t *sd, int8_t *q) {
   *sd = bestd;
 }
 
-void quant_q4(const float *w, int64_t N, int64_t K, uint8_t *q, uint16_t *s, bool search) {
+void quant_q4(const float *w, int64_t N, int64_t K, uint8_t *q, uint16_t *s, int mode) {
   if (K % 32) throw std::runtime_error("quant_q4: K not a multiple of 32");
   const int64_t nb = K / 32;
 #pragma omp parallel for schedule(dynamic, 16)
@@ -340,7 +339,8 @@ void quant_q4(const float *w, int64_t N, int64_t K, uint8_t *q, uint16_t *s, boo
     int8_t qb[32];
     for (int64_t b = 0; b < nb; b++) {
       const float *x = w + n * K + b * 32;
-      if (search) q4_block_search(x, &s[n * nb + b], qb);
+      if (mode == 1) q4_block_search(x, &s[n * nb + b], qb, 40);
+      else if (mode == 2) q4_block_search(x, &s[n * nb + b], qb, 0);
       else q4_block_rtn(x, &s[n * nb + b], qb);
       uint8_t *dst = q + n * (K / 2) + b * 16;
       for (int i = 0; i < 16; i++) dst[i] = (uint8_t)((qb[2 * i] & 15) | ((qb[2 * i + 1] & 15) << 4));

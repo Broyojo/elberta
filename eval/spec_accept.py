@@ -210,6 +210,12 @@ def assistant_mask(tok, msgs):
 
 def cmd_eval(a):
     import mtp as M
+    is_qwen = "qwen" in a.model
+    out = os.path.join(RUNS, f"spec_{a.model}_{a.config}" + (f"_gen-{a.gen_config}" if a.gen_config else "")
+                       + ("_hpre" if (not is_qwen and a.gemma_hidden == "pre") else "") + ".json")
+    if os.path.exists(out) and not a.force:
+        log("exists, skipping:", out)
+        return
     tok = load_tokenizer(a.model)
     model, cfg = build_model(a.model, a.config)
     is_qwen = "qwen" in a.model
@@ -231,8 +237,8 @@ def cmd_eval(a):
         def run(ids, k):
             dr, g = mt.draft_chain(ids, k=k)
             return g, dr
-    res["draft_model"] = None if mt is None else ("qwen_mtp" if is_qwen else "gemma_assistant:" + a.gemma_hidden)
-    res = {"model": a.model, "config": a.config, "gen_config": a.gen_config or a.config}
+    res = {"model": a.model, "config": a.config, "gen_config": a.gen_config or a.config,
+           "draft_model": None if mt is None else ("qwen_mtp" if is_qwen else "gemma_assistant:" + a.gemma_hidden)}
     K = 4
 
     # ---- self-generated sequences: MTP chains + n-gram ----
@@ -332,8 +338,6 @@ def cmd_eval(a):
                 n += int(m.sum())
             nat[src] = {"alpha1": hits / max(1, n), "positions": n}
         res["natural_teacher_forced"] = nat
-    out = os.path.join(RUNS, f"spec_{a.model}_{a.config}" + (f"_gen-{a.gen_config}" if a.gen_config else "")
-                       + ("_hpost" if (not is_qwen and a.gemma_hidden == "post") else "") + ".json")
     save_json(res, out)
     log(json.dumps({k: v for k, v in res.items() if k != "selfgen"}, indent=None))
     for dom, o in res["selfgen"].items():
@@ -354,7 +358,8 @@ if __name__ == "__main__":
     ap.add_argument("--nat-swe", type=int, default=8)
     ap.add_argument("--skip-natural", action="store_true")
     ap.add_argument("--no-draft-model", action="store_true")
-    ap.add_argument("--gemma-hidden", default="pre", choices=["pre", "post"])
+    ap.add_argument("--gemma-hidden", default="post", choices=["pre", "post"])
+    ap.add_argument("--force", action="store_true")
     ap.add_argument("--max-seqs", type=int, default=0)
     a = ap.parse_args()
     setup_threads(a.threads)

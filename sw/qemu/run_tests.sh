@@ -22,8 +22,9 @@ WORK="$(cd "$WORK" && pwd)"
 S="$WORK/src"
 export XNPU_WORK="$WORK" XNPU_STATS="$WORK/xnpu_stats.jsonl"
 export PYTHONPATH="$S/sw/torch_npu${PYTHONPATH:+:$PYTHONPATH}"   # riscv64 torch_npu build (also for child pythons)
-export OMP_NUM_THREADS="${OMP_NUM_THREADS:-16}"   # guest PyTorch CPU threads (emulated)
-export XNPU_THREADS="${XNPU_THREADS:-32}"         # host threads of the NPU model
+export OMP_NUM_THREADS="${OMP_NUM_THREADS:-8}"    # guest PyTorch CPU threads (emulated)
+export XNPU_THREADS="${XNPU_THREADS:-12}"         # host threads of the NPU model
+export OMP_WAIT_POLICY="${OMP_WAIT_POLICY:-PASSIVE}"  # no spinning OpenMP workers (guest and host share the env)
 RV="$HERE/rv"
 rc=0
 step() { echo; echo "=== $*"; }

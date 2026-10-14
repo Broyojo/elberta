@@ -21,7 +21,7 @@ ASSISTANT = {
 
 
 class GemmaDrafter:
-    def __init__(self, main_model, model_name, attn="npu_ref", hidden_source="pre"):
+    def __init__(self, main_model, model_name, attn="npu_ref", hidden_source="post"):
         from transformers import AutoModelForCausalLM
         N.register_npu_attention()
         repo = ASSISTANT[model_name]

@@ -72,7 +72,7 @@ int main(int argc, char **argv) {
   bool chat = false, quiet = false;
   std::string gdn = "mxu";
   long long draft_vocab = 0;
-  bool trace_skip_prefill = false;
+  bool trace_skip_prefill = false, serve = false;
   int trace_tokens = 6, trace_max = 1000;
   int n = 32, k = 3, batch = 1, ctx = 4096, chunk = 64, threads = 0, split = -1, ngram = 3;
   for (int i = 2; i < argc; i++) {
@@ -106,6 +106,7 @@ int main(int argc, char **argv) {
     else if (a == "--split") split = atoi(next().c_str());
     else if (a == "-q") quiet = true;
     else if (a == "--gdn") gdn = next();
+    else if (a == "--serve") serve = true;
     else if (a == "--draft-vocab") draft_vocab = atoll(next().c_str());
     else { fprintf(stderr, "unknown option %s\n", a.c_str()); usage(); return 1; }
   }
@@ -136,7 +137,8 @@ int main(int argc, char **argv) {
     } else if (!prompt.empty()) {
       if (!tok) throw std::runtime_error("model has no tokenizer");
       prompts.push_back(tok->encode(chat ? tok->chat(prompt) : prompt));
-    } else throw std::runtime_error("no input (--prompt / --prompt-ids / --ids-file / --prompts-file)");
+    } else if (!serve) throw std::runtime_error("no input (--prompt / --prompt-ids / --ids-file / --prompts-file)");
+    if (prompts.empty()) prompts.push_back({});
     while ((int)prompts.size() < batch) prompts.push_back(prompts[prompts.size() % prompts.size()]);
     if (batch > 1) prompts.resize((size_t)batch);
 
@@ -170,6 +172,56 @@ int main(int argc, char **argv) {
     res.set("model", model_path);
     res.set("weights", wfmt_name(e.wfmt));
     res.set("kv", kv);
+
+    // ---- serve: multi-turn session on sequence 0.  stdin: one JSON per line
+    //   {"append": [ids], "n": N}  -> stdout {"gen": [...], "text": "...", stats...}
+    // KV caches / DeltaNet state persist; the last generated token is consumed
+    // at the start of the next request.
+    if (serve) {
+      std::vector<int32_t> pending;
+      std::string line;
+      char buf[1 << 16];
+      while (fgets(buf, sizeof buf, stdin)) {
+        line = buf;
+        while (!line.empty() && line.back() != '\n' && fgets(buf, sizeof buf, stdin)) line += buf;
+        if (line.find_first_not_of(" \t\r\n") == std::string::npos) continue;
+        Json req = Json::parse(line);
+        std::vector<int32_t> ids = pending;
+        for (auto &x : req["append"].a) ids.push_back((int32_t)x.i64());
+        if (req.has("text") && tok) {
+          auto t = tok->encode(req["text"].str());
+          ids.insert(ids.end(), t.begin(), t.end());
+        }
+        const int nmax = (int)req.geti("n", n);
+        GenStats st;
+        const uint64_t d0 = e.desc_count, x0 = e.exec_count;
+        std::vector<int32_t> out;
+        if (spec == "mtp") out = gen_spec_mtp(*dynamic_cast<Qwen35 *>(&e), 0, ids, nmax, k, st);
+        else if (spec == "ngram") out = gen_spec_ngram(e, 0, ids, nmax, k, st, nullptr, ngram);
+        else out = gen_greedy(e, 0, ids, nmax, st);
+        pending.assign(out.end() - 1, out.end());
+        Json r = Json::object();
+        Json g = Json::array();
+        for (int32_t t : out) g.push(Json(t));
+        r.set("gen", g);
+        if (tok) r.set("text", tok->decode(out));
+        r.set("prompt_tokens", Json((int)ids.size()));
+        r.set("gen_tokens", Json((int)out.size()));
+        r.set("steps", Json(st.steps));
+        r.set("draft_tokens", Json(st.draft_tokens));
+        r.set("accepted", Json(st.accepted));
+        r.set("decode_descs", Json(st.descs));
+        r.set("decode_execs", Json(st.execs));
+        r.set("total_descs", Json(e.desc_count - d0));
+        r.set("total_execs", Json(e.exec_count - x0));
+        r.set("prefill_s", Json(st.prefill_s));
+        r.set("decode_s", Json(st.decode_s));
+        r.set("context_len", Json(e.seq(0).pos));
+        printf("%s\n", r.dump().c_str());
+        fflush(stdout);
+      }
+      return 0;
+    }
 
     // ---- validation: teacher-forced logits
     if (!eval_logits.empty()) {

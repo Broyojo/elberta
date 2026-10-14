@@ -21,7 +21,7 @@ std::vector<uint8_t> f32b(const std::vector<float> &v) {
 }  // namespace
 
 void convert_gemma4(const std::string &dir, const Json &hf, NlWriter &w, const std::string &wtype,
-                    const std::string &lm_head, const std::string &embed, bool q4_search) {
+                    const std::string &lm_head, const std::string &embed, int q4_mode) {
   const Json &tc = hf.has("text_config") ? hf["text_config"] : hf;
   SafeTensors st(dir);
   std::string pre = st.has("model.language_model.embed_tokens.weight") ? "model.language_model." : "model.";
@@ -47,7 +47,7 @@ void convert_gemma4(const std::string &dir, const Json &hf, NlWriter &w, const s
       w.add(name, "bf16", {N, K}, std::move(b));
     } else if (fmt == "q4") {
       std::vector<uint8_t> q((size_t)(N * K / 2)), s((size_t)(N * K / 32 * 2));
-      quant_q4(W.data(), N, K, q.data(), (uint16_t *)s.data(), q4_search);
+      quant_q4(W.data(), N, K, q.data(), (uint16_t *)s.data(), q4_mode);
       w.add(name, "q4", {N, K}, std::move(q), std::move(s));
     } else if (fmt == "q8") {
       std::vector<uint8_t> q((size_t)(N * K)), s((size_t)(N * K / 32 * 2));

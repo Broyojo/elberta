@@ -14,6 +14,7 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 WORK="${1:-$ROOT/build/qemu}"
 WORK="$(cd "$WORK" && pwd)"
 RFS="$WORK/rootfs"
+export XNPU_WORK="$WORK"   # for rv
 ENGINE="${ENGINE:-$(command -v podman || command -v docker)}"
 IMAGE="${IMAGE:-docker.io/library/debian:sid}"
 PKGS="${PKGS:-python3 python3-torch libtorch-dev pybind11-dev python3-transformers python3-pytest python3-dev python3-setuptools \

@@ -1,0 +1,107 @@
+
+=== qemu
+qemu-riscv64 version 11.1.2
+
+=== 1. xnpu_smoke
+[xnpu] access fault at guest VA 0x7f8e7252f000 (npu.exec of 1 descriptors at 0x5555555580c0)
+xnpu_smoke: OK (descs=7 fmacs=12 bytes_rd=176 fault status=0x8000)
+--- exit 0, 0.049 s
+sw/qemu/run_tests.sh: line 42: 3461910 Illegal instruction     (core dumped) ( ulimit -c 0; QEMU_XNPU=0 exec "$RV" "$WORK/tests/xnpu_smoke" > /dev/null 2>&1 )
+with QEMU_XNPU=0: exit 132 (132 = SIGILL expected)
+
+=== 2. test_libnpu
+libnpu: all tests passed
+--- exit 0, 0.092 s
+sw/qemu/run_tests.sh: line 46: 3461939 Illegal instruction     (core dumped) ( ulimit -c 0; QEMU_XNPU=0 exec "$RV" "$S/sw/libnpu/build-riscv/test_libnpu" > /dev/null 2>&1 )
+with QEMU_XNPU=0: exit 132 (132 = SIGILL expected)
+
+=== 3a. pytest test_kernels.py + tiny LLM 
+................................F....................................... [ 54%]
+............................................................             [100%]
+=================================== FAILURES ===================================
+___________________________ test_div_and_alpha[dt2] ____________________________
+
+dt = torch.float16
+
+    @pytest.mark.parametrize("dt", [torch.float32, torch.bfloat16, torch.float16])
+    def test_div_and_alpha(dt):
+        a, b = torch.randn(33, 17, dtype=dt), torch.rand(17, dtype=dt) + 0.5
+        check(torch.div, a, b, native=["aten::div"])
+        check(lambda x, y: torch.add(x, y, alpha=0.25), a, b, native=["aten::add"])
+>       check(lambda x, y: torch.sub(x, y, alpha=3), a, b, native=["aten::sub"])
+
+tests/test_kernels.py:74: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function test_div_and_alpha.<locals>.<lambda> at 0x7ff395ec14e0>
+native = ['aten::sub'], tol = None
+args = (tensor([[-0.8857,  0.3289, -0.1931,  2.3809, -0.6655,  0.9717, -1.2744, -0.7036,
+          0.3074, -0.9927, -0.7686, ..., 0.7505, 1.3594,
+        1.2734, 1.4121, 1.2471, 0.9912, 0.5073, 1.3496, 1.3906, 0.8711],
+       dtype=torch.float16))
+kw = {}
+
+    def check(fn, *args, native=(), tol=None, **kw):
+        ref, out, st, fb, cargs, nargs = run_both(fn, *args, **kw)
+        for op in native:
+            assert op in st and st[op]["calls"] > 0, f"{op} not run natively; native={list(st)} fallback={fb}"
+            assert op not in fb, f"{op} fell back: {fb}"
+        dt = next((a.dtype for a in args if isinstance(a, torch.Tensor) and a.is_floating_point()), torch.float32)
+        t = tol or TOL.get(dt, F32_TOL)
+        if isinstance(ref, torch.Tensor):
+            ref, out = (ref,), (out,)
+        for r, o in zip(ref, out):
+            assert r.dtype == o.dtype, (r.dtype, o.dtype)
+            assert r.shape == o.shape, (r.shape, o.shape)
+            if r.is_floating_point():
+>               torch.testing.assert_close(o, r, **t, equal_nan=True)
+E               AssertionError: Tensor-likes are not close!
+E               
+E               Mismatched elements: 2 / 561 (0.4%)
+E               Greatest absolute difference: 0.00390625 at index (1, 14) (up to 0.001 allowed)
+E               Greatest relative difference: 0.0015172958374023438 at index (1, 14) (up to 0.001 allowed)
+
+tests/test_kernels.py:48: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_kernels.py::test_div_and_alpha[dt2] - AssertionError: Tenso...
+1 failed, 131 passed, 1 deselected in 81.01s (0:01:21)
+--- exit 1, 94.667 s
+
+=== 3b. pytest test_coverage_e2e.py::test_opinfo_subset (proot)
+.                                                                        [100%]
+1 passed in 168.95s (0:02:48)
+--- exit 0, 182.681 s
+
+=== 3c. bitexact (riscv64 Xnpu vs host-emulation digests)
+mm_float32                   759e6eaa10e04cad  descs=  3  fallback=[]
+linear_float32               083b544ee0fe99fe  descs=  4  fallback=[]
+softmax_float32              101e519f1d81b52b  descs=  2  fallback=[]
+log_softmax_float32          9a21c5402ae9a99c  descs=  2  fallback=[]
+layer_norm_float32           f48fd9268f113b39  descs=  5  fallback=[]
+rms_norm_float32             48a25dea0820c867  descs=  3  fallback=[]
+silu_exp_tanh_float32        1fd0adb8d0fdc90d  descs=  8  fallback=[]
+gelu_sigmoid_rsqrt_float32   afdc52cc61a0eef3  descs= 10  fallback=[]
+div_pow_float32              7a98db04afc8612d  descs=  8  fallback=[]
+sum_mean_amax_float32        1c64bf66d454e657  descs=  9  fallback=[]
+sdpa_gqa_causal_float32      a9fe5be4f3547d12  descs=  9  fallback=[]
+embedding_float32            b2e671b2513ba2a9  descs=  3  fallback=[]
+cumsum_float32               324ff8a43faaa39e  descs=  2  fallback=[]
+mm_bfloat16                  485b04c633e358d1  descs=  3  fallback=[]
+linear_bfloat16              cbf8765f049a8d39  descs=  5  fallback=[]
+softmax_bfloat16             00996f0f13b176f7  descs=  2  fallback=[]
+log_softmax_bfloat16         215076ebced97fcb  descs=  2  fallback=[]
+layer_norm_bfloat16          bd0fbe6187781584  descs=  5  fallback=[]
+rms_norm_bfloat16            fbc5266056a66e91  descs=  3  fallback=[]
+silu_exp_tanh_bfloat16       688139af0ea364d8  descs=  8  fallback=[]
+gelu_sigmoid_rsqrt_bfloat16  724a034065bdc88a  descs= 10  fallback=[]
+div_pow_bfloat16             9d5aa2263da729e5  descs=  8  fallback=[]
+sum_mean_amax_bfloat16       ae552a6314e54118  descs=  9  fallback=[]
+sdpa_gqa_causal_bfloat16     783aad773689aa01  descs=  9  fallback=[]
+embedding_bfloat16           782782b572362a1d  descs=  3  fallback=[]
+cumsum_bfloat16              b892a6f8566ca53e  descs=  3  fallback=[]
+w4a8_linear_bf16             161b16f71c37aefa  descs=  6  fallback=[]
+{'machine': 'riscv64', 'torch': '2.12.1+debian'}
+--- exit 0, 37.060 s
+bitexact: 27/27 identical to host emulation
+
+overall: FAILED

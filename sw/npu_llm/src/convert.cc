@@ -20,7 +20,8 @@ namespace {
 
 struct Opts {
   std::string wtype = "q4", lm_head, embed, gemma_ple = "bf16";
-  bool q4_search = false, mtp = true;
+  int q4_mode = 0;  // 0 rtn, 1 search, 2 qat
+  bool mtp = true;
 };
 
 std::vector<uint8_t> f32_bytes(const std::vector<float> &v) {
@@ -54,7 +55,7 @@ struct Conv {
       w.add(name, "bf16", {N, K}, std::move(b));
     } else if (fmt == "q4") {
       std::vector<uint8_t> q((size_t)(N * K / 2)), s((size_t)(N * K / 32 * 2));
-      quant_q4(W.data(), N, K, q.data(), (uint16_t *)s.data(), o.q4_search);
+      quant_q4(W.data(), N, K, q.data(), (uint16_t *)s.data(), o.q4_mode);
       w.add(name, "q4", {N, K}, std::move(q), std::move(s));
     } else if (fmt == "q8") {
       std::vector<uint8_t> q((size_t)(N * K)), s((size_t)(N * K / 32 * 2));
@@ -202,13 +203,13 @@ void convert_qwen35(const std::string &dir, const Json &hf, NlWriter &w, Opts &o
 }  // namespace
 
 void convert_gemma4(const std::string &dir, const Json &hf, NlWriter &w, const std::string &wtype,
-                    const std::string &lm_head, const std::string &embed, bool q4_search);
+                    const std::string &lm_head, const std::string &embed, int q4_mode);
 
 int main(int argc, char **argv) {
   if (argc < 3) {
     fprintf(stderr,
             "usage: %s <hf_dir> <out.npullm> [--wtype q4|q8|bf16|f32] [--lm-head q4|q8|bf16|f32] [--embed bf16|f32] "
-            "[--q4-search] [--no-mtp]\n",
+            "[--q4-search|--q4-qat] [--no-mtp]\n",
             argv[0]);
     return 1;
   }
@@ -223,7 +224,8 @@ int main(int argc, char **argv) {
     if (a == "--wtype") o.wtype = next();
     else if (a == "--lm-head") o.lm_head = next();
     else if (a == "--embed") o.embed = next();
-    else if (a == "--q4-search") o.q4_search = true;
+    else if (a == "--q4-search") o.q4_mode = 1;
+    else if (a == "--q4-qat") o.q4_mode = 2;
     else if (a == "--no-mtp") o.mtp = false;
     else { fprintf(stderr, "unknown option %s\n", a.c_str()); return 1; }
   }
@@ -236,9 +238,9 @@ int main(int argc, char **argv) {
     std::string tmt = hf["text_config"].gets("model_type", "");
     if (mt.rfind("qwen3_5", 0) == 0 || tmt.rfind("qwen3_5", 0) == 0) convert_qwen35(dir, hf, w, o);
     else if (mt.rfind("gemma4", 0) == 0 || tmt.rfind("gemma4", 0) == 0)
-      convert_gemma4(dir, hf, w, o.wtype, o.lm_head, o.embed, o.q4_search);
+      convert_gemma4(dir, hf, w, o.wtype, o.lm_head, o.embed, o.q4_mode);
     else throw std::runtime_error("unsupported model_type " + mt);
-    w.config().set("q4_search", Json(o.q4_search));
+    w.config().set("q4_mode", Json(o.q4_mode == 0 ? "rtn" : o.q4_mode == 1 ? "search" : "qat"));
     // tokenizer (raw HF tokenizer.json) for the built-in BPE tokenizer
     try {
       std::string tj = read_file(dir + "/tokenizer.json");

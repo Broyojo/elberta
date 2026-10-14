@@ -36,10 +36,12 @@ Results (unit tests, torch_npu kernel tests, Qwen3.5-0.8B generation on device
 | `build_qemu.sh` | download QEMU, apply patch, build `libxnpu.a`, configure `riscv64-linux-user`, build |
 | `build_static.sh`, `Containerfile` | run `build_qemu.sh` with `STATIC=1` in a Debian trixie container (rootless podman): a static `qemu-riscv64` that runs on any x86-64 Linux (needed on RHEL 8, whose glibc is too old for QEMU 11) |
 | `mkrootfs.sh` | Debian sid riscv64 rootfs: export the `debian:sid` riscv64 image, `apt-get install` PyTorch & co. under proot + the patched QEMU (no root, no binfmt_misc) |
+| `relink_rootfs.py` | rewrite absolute symlinks in the rootfs as relative ones (needed for `-L`) |
 | `rv` | run a riscv64 program: `rv CMD` = `qemu-riscv64 -L rootfs`; `rv --proot CMD` = chroot-like (child processes, compilers, apt) |
 | `build_torch_npu.sh` | native (emulated) build of `sw/libnpu` (+`test_libnpu`) and `sw/torch_npu` in the rootfs, in a copy of the sources under `WORK/src` |
-| `run_tests.sh` | smoke test, `test_libnpu`, `test_kernels.py`, optional e2e (`E2E=1`) |
+| `run_tests.sh` | smoke test, `test_libnpu`, `test_kernels.py` + tiny LLM, OpInfo subset, bit-exactness vs host, optional e2e (`E2E=1`) |
 | `tests/xnpu_smoke.c` | every Xnpu instruction via `npu_rocc.h`; descriptor execution, perf counters, access fault |
+| `tests/bitexact.py` | SHA-256 of 27 native kernel outputs on deterministic inputs; host emulation and riscv64 must agree (`reports/bitexact_*.json`) |
 | `tests/e2e_riscv.py` | Qwen3.5 greedy generation on `npu` (bf16, W4A8, fp32) compared with the host-emulation tokens of `sw/torch_npu/reports/e2e_<model>.json` |
 
 ## Reproduce
@@ -48,20 +50,24 @@ On the EIC server (RHEL 8, rootless podman); `WORK` defaults to `<repo>/build/qe
 
 ```bash
 sw/qemu/build_static.sh                    # ~3 min: build/qemu/bin/qemu-riscv64 (static)
-sw/qemu/mkrootfs.sh                        # Debian sid riscv64 + python3-torch (emulated apt; long)
-sw/qemu/build_torch_npu.sh                 # libnpu, test_libnpu, torch_npu _C (emulated native g++)
-sw/qemu/run_tests.sh                       # smoke + test_libnpu + test_kernels.py
-E2E=1 E2E_ARGS="--runs bf16,w4a8,fp32" sw/qemu/run_tests.sh   # + Qwen3.5-0.8B on npu
+sw/qemu/mkrootfs.sh                        # ~25 min: Debian sid riscv64 + python3-torch (emulated apt)
+sw/qemu/build_torch_npu.sh                 # ~25 min: libnpu, test_libnpu, torch_npu _C (emulated native g++)
+taskset -c 0-23 sw/qemu/run_tests.sh       # smoke, test_libnpu, pytest, bitexact (~6 min)
+# Qwen3.5-0.8B on npu; the host reference run used transformers 5.19.0, Debian has 5.12.1:
+sw/qemu/rv --proot python3 -m pip install --no-deps --no-compile --target $PWD/build/qemu/py-tf519 \
+    transformers==5.19.0 huggingface_hub==2.2.0 httpx2==2.13.1 httpcore2==2.13.1 truststore click==8.5.0 regex==2026.9.29
+PYTHONPATH=$PWD/build/qemu/py-tf519 E2E=1 E2E_ARGS="--runs bf16,fp32,w4a8 --out build/qemu/e2e.json" \
+    taskset -c 0-23 sw/qemu/run_tests.sh   # ~25-60 min per run on the shared server
 ```
 
 Individual commands:
 
 ```bash
-sw/qemu/rv python3 -c 'import torch, torch_npu; print(torch.ones(3, device="npu") * 2)'   # needs TORCH_NPU path on sys.path
+PYTHONPATH=build/qemu/src/sw/torch_npu sw/qemu/rv python3 -c 'import torch, torch_npu; print(torch.ones(3, device="npu") * 2)'
 XNPU_STATS=1 sw/qemu/rv build/qemu/src/sw/libnpu/build-riscv/test_libnpu   # prints Xnpu instruction/descriptor counts at exit
 QEMU_XNPU=0 sw/qemu/rv build/qemu/tests/xnpu_smoke                        # instructions disabled -> SIGILL (exit 132)
 # cross-compiled alternative (bootlin/Debian cross gcc, static):
-make -C sw/libnpu CROSS=riscv64-linux- LDFLAGS=-static RUN=build/qemu/bin/qemu-riscv64 test
+make -C sw/libnpu CROSS=riscv64-linux- LDFLAGS=-static RUN=$PWD/build/qemu/bin/qemu-riscv64 test
 ```
 
 A dynamically linked QEMU can be built without the container where the host
@@ -73,7 +79,8 @@ C++17/OpenMP compiler).
 | variable | effect |
 |---|---|
 | `QEMU_XNPU=0` | do not decode custom-0 (Xnpu instructions raise SIGILL) |
-| `XNPU_THREADS=n` | OpenMP threads of the functional model (default: all host cores) |
+| `XNPU_THREADS=n` | OpenMP threads of the functional model (default: all host cores; `run_tests.sh` uses 12) |
+| `OMP_NUM_THREADS`, `OMP_WAIT_POLICY` | shared by the guest's and QEMU's libgomp (same process environment); `PASSIVE` avoids spinning workers, which matters a lot under emulation |
 | `XNPU_STATS=1` / `stderr` / `<file>` | at process exit: Xnpu instructions per funct7, descriptors per opcode, bytes, MACs, time in the NPU model (stderr, or one JSON line appended to the file) |
 | `XNPU_TRACE=1` | one stderr line per `npu.exec` |
 

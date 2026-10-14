@@ -16,7 +16,7 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 WORK="${1:-$ROOT/build/qemu}"
 WORK="$(cd "$WORK" && pwd)"
 S="$WORK/src"
-JOBS="${JOBS:-32}"
+JOBS="${JOBS:-16}"
 mkdir -p "$S/sw" "$S/npu"
 rsync -a --delete --exclude build --exclude build-riscv --exclude '*.so' --exclude __pycache__ \
   --exclude reports "$ROOT/sw/torch_npu" "$ROOT/sw/libnpu" "$S/sw/"

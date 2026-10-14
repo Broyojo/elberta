@@ -114,8 +114,9 @@ class NlModel {
 // rows of w [N, K] (f32), blocks of 32 along K.  Q4: GGML Q4_0 RTN (d = signed
 // max / -8, q = clamp(rne(x/d), -8, 7), element 2i in the low nibble); "search"
 // additionally tries a grid of scales (+7 mapping) with a least-squares refit
-// (same format).  Q8: d = amax/127.
-void quant_q4(const float *w, int64_t N, int64_t K, uint8_t *q, uint16_t *s, bool search);
+// (same format); "qat" tries only d = max/-8 and max/7 (+ refit), which recovers
+// the grid of QAT q4_0 checkpoints.  mode: 0 rtn, 1 search, 2 qat.  Q8: d = amax/127.
+void quant_q4(const float *w, int64_t N, int64_t K, uint8_t *q, uint16_t *s, int mode);
 void quant_q8(const float *w, int64_t N, int64_t K, int8_t *q, uint16_t *s);
 
 }  // namespace nl
