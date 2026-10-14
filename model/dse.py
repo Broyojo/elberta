@@ -46,6 +46,36 @@ def spec_expected(alpha, k):
     return (1 - alpha ** (k + 1)) / (1 - alpha) if alpha < 1 else k + 1
 
 
+# Measured acceptance (eval/reports/acceptance.json): effective i.i.d. alpha per draft length k, which falls
+# with k as later drafts condition on earlier ones.  Beyond the measured k the trend is extrapolated linearly.
+# Drafting with the truncated 32k-vocab head keeps 89 % of the speculative gain (sw/npu_llm, Qwen3.5-9B
+# MTP k=3: 3.08 tokens/step with the full head, 2.85 with 32k rows).
+TRUNC_HEAD_GAIN = 0.89
+_ACC_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "eval", "reports", "acceptance.json")
+ACCEPT = {}
+if os.path.exists(_ACC_PATH):
+    for key, v in json.load(open(_ACC_PATH)).items():
+        if isinstance(v, dict) and key in MODELS and v.get("alpha_eff_by_k"):
+            ACCEPT[MODELS[key].name] = {int(k): a for k, a in v["alpha_eff_by_k"].items()}
+
+
+def alpha_at(m, k, alpha):
+    tab = ACCEPT.get(m.name)
+    if not tab or k == 0:
+        return alpha
+    if k in tab:
+        return tab[k]
+    ks = sorted(tab)
+    k1, k2 = ks[-2], ks[-1]
+    slope = (tab[k2] - tab[k1]) / (k2 - k1)
+    return max(0.3, tab[k2] + slope * (k - k2))
+
+
+def tokens_per_step(m, k, alpha, truncated_head=True):
+    e = spec_expected(alpha_at(m, k, alpha), k)
+    return 1 + (e - 1) * TRUNC_HEAD_GAIN if (truncated_head and k > 0 and m.mtp_layers) else e
+
+
 def decode_point(hw, m, ctx, B, k, alpha, draft_vocab=32768):
     """One speculative step: k MTP drafts (truncated-vocab head) + verify k+1."""
     t = e = 0.0
@@ -64,7 +94,7 @@ def decode_point(hw, m, ctx, B, k, alpha, draft_vocab=32768):
     vt, ve = run_ops(hw, decode_step_ops(m, ctx, T=k + 1, B=B, kvfmt=NUMERICS["kvfmt"]))
     t += vt + CPU_STEP_S
     e += ve
-    toks = B * spec_expected(alpha, k)
+    toks = B * tokens_per_step(m, k, alpha)
     p_static = hw.static_w() + hw.cpu_cores * UNIT28["cpu_active_mw"] * 1e-3 * 0.5
     e += p_static * t
     return t, e, toks

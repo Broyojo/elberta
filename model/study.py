@@ -88,9 +88,12 @@ def sensitivity(model_key, base_rows, alpha):
         best = min(pts, key=lambda p: p["usd_mtok"] if p["tps_stream"] >= 30 else 1e9)
         res.append(dict(case=name, capex=hw0.capex, usd_mtok=best["usd_mtok"], tps=best["tps_stream"], B=best["B"], k=best["k"]))
     for a in (0.6, 0.85):
+        saved = dse.ACCEPT.pop(m.name, None)  # constant i.i.d. acceptance instead of the measured per-k table
         pts = dse.evaluate(hw0, m, alpha=a)
+        if saved:
+            dse.ACCEPT[m.name] = saved
         best = min(pts, key=lambda p: p["usd_mtok"] if p["tps_stream"] >= 30 else 1e9)
-        res.append(dict(case=f"MTP acceptance {a}", capex=hw0.capex, usd_mtok=best["usd_mtok"], tps=best["tps_stream"],
+        res.append(dict(case=f"draft acceptance {a} at every position", capex=hw0.capex, usd_mtok=best["usd_mtok"], tps=best["tps_stream"],
                         B=best["B"], k=best["k"]))
     return res
 
