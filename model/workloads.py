@@ -58,6 +58,7 @@ class ModelArch:
     shared_inter: int = 0
     # speculative decoding support
     mtp_layers: int = 0
+    draft_params: float = 0          # separate drafter (e.g. Gemma 4 "-assistant"): weights read per draft token
     ple_dim: int = 0                 # Gemma per-layer embeddings (lookup only)
     note: str = ""
 
@@ -124,11 +125,13 @@ MODELS = {
     "gemma-4-12b": ModelArch(
         name="Gemma-4-12B", hidden=3840, layers=48, vocab=262144, tied_embed=True, inter=15360,
         n_heads=16, n_kv=8, head_dim=256, layer_types=(["sliding"] * 5 + ["full"]) * 8, sliding_window=1024,
-        g_heads=16, g_kv=1, g_head_dim=512, k_eq_v=True, note="5:1 sliding/global, QAT q4_0"),
+        g_heads=16, g_kv=1, g_head_dim=512, k_eq_v=True, draft_params=0.15e9,
+        note="5:1 sliding/global, QAT q4_0; 4-layer assistant drafter (shared KV, clustered head)"),
     "gemma-4-e4b": ModelArch(
         name="Gemma-4-E4B", hidden=2560, layers=42, vocab=262144, tied_embed=True, inter=10240,
         n_heads=8, n_kv=2, head_dim=256, layer_types=(["sliding"] * 5 + ["full"]) * 7, sliding_window=512,
-        g_heads=8, g_kv=2, g_head_dim=512, kv_shared_layers=18, ple_dim=256, note="per-layer embeddings"),
+        g_heads=8, g_kv=2, g_head_dim=512, kv_shared_layers=18, ple_dim=256, draft_params=0.1e9,
+        note="per-layer embeddings; assistant drafter"),
     "qwen3-8b": ModelArch(
         name="Qwen3-8B", hidden=4096, layers=36, vocab=151936, tied_embed=False, inter=12288,
         n_heads=32, n_kv=8, head_dim=128, layer_types=["full"] * 36, note="dense GQA baseline"),
@@ -226,6 +229,13 @@ def mtp_draft_ops(m: ModelArch, ctx: int, B: int = 1, wfmt="q4", draft_vocab: Op
     ops.append(Op("gemm", "mtp.fc", B, m.hidden, 2 * m.hidden, w_bytes=2 * m.hidden * m.hidden * WEIGHT_BPW[wfmt] / 8,
                   macs=B * 2 * m.hidden * m.hidden, dram_bytes=2 * m.hidden * m.hidden * WEIGHT_BPW[wfmt] / 8))
     return ops
+
+
+def drafter_ops(m: ModelArch, B: int = 1, wfmt="q4") -> List[Op]:
+    """One draft token from a small separate drafter that reuses the main KV cache."""
+    wb = m.draft_params * WEIGHT_BPW[wfmt] / 8
+    return [Op("gemm", "drafter", B, int(m.draft_params / 1024), 1024, w_bytes=wb, dram_bytes=wb, macs=B * m.draft_params),
+            Op("vec", "drafter.elem", vec_elems=B * 1024 * 4 * 150)]
 
 
 def prefill_chunk_ops(m: ModelArch, ctx: int, chunk: int, wfmt="q4", kvfmt="q8") -> List[Op]:

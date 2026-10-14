@@ -16,7 +16,7 @@ import os
 from dataclasses import asdict, replace
 
 from hw import ELEC_USD_PER_KWH, HWConfig, NODES, UNIT28, run_ops
-from workloads import KV_BYTES, MODELS, WEIGHT_BPW, decode_step_ops, mtp_draft_ops, prefill_chunk_ops
+from workloads import KV_BYTES, MODELS, WEIGHT_BPW, decode_step_ops, drafter_ops, mtp_draft_ops, prefill_chunk_ops
 
 LIFETIME_S = 3 * 365 * 24 * 3600
 OS_GB = 2.5              # Linux + agent runtime + tools working set
@@ -50,6 +50,11 @@ def decode_point(hw, m, ctx, B, k, alpha, draft_vocab=32768):
     if k > 0 and m.mtp_layers:
         for _ in range(k):
             dt, de = run_ops(hw, mtp_draft_ops(m, ctx, B=B, draft_vocab=draft_vocab))
+            t += dt + CPU_STEP_S * 0.3
+            e += de
+    elif k > 0 and m.draft_params:
+        for _ in range(k):
+            dt, de = run_ops(hw, drafter_ops(m, B=B))
             t += dt + CPU_STEP_S * 0.3
             e += de
     elif k > 0:
@@ -104,7 +109,7 @@ def task_cost(hw, m, alpha=0.75, util=0.5, k=3):
     for _ in range(TASK["turns"]):
         pt, pe = prefill_time(hw, m, ctx, TASK["in_tok"])
         ctx += TASK["in_tok"]
-        r = decode_point(hw, m, ctx + TASK["out_tok"] // 2, 1, k if m.mtp_layers else 0, alpha)
+        r = decode_point(hw, m, ctx + TASK["out_tok"] // 2, 1, k if (m.mtp_layers or m.draft_params) else 0, alpha)
         st, se, toks = r
         steps = TASK["out_tok"] / toks
         T += pt + steps * st
