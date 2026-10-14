@@ -64,7 +64,7 @@ cycle.
 | `eff_dram` | 0.88 | RTL: a GEMV weight stream reaches 88–91 % of the available bandwidth when not latency-bound (unit TB `+bw=0.5`) and 91 % of the system bus in the full SoC |
 | `eff_mxu` | 0.78 | RTL: 71–81 % MXU utilisation on prefill-shaped W4A8 GEMMs (16×512×2048, 32×256×2048, 64×256×1024) |
 | VXU overhead | 1.3 | RTL: VXU cycle counts against ideal lane throughput (silu, softmax, rmsnorm at vlanes 8–64) |
-| descriptor overhead | 250 ns | SoC: descriptor fetch + dispatch latency |
+| descriptor overhead | 900 ns | SoC RTL: whole-MLP-block command buffer measured 49.0k cycles vs 42.0k predicted without fixed costs → ≈1.2–1.4k cycles per descriptor (descriptor + microprogram fetch, prefetch fill, GEMM drain/epilogue; the v1 frontend does not overlap them) |
 
 ### 3.2 Design rules learned from the RTL
 
@@ -118,7 +118,15 @@ cycle.
 | MACs, FMAs, VXU lane-ops | from synthesis (`report_power` with SAIF activity of RTL simulation), node-scaled |
 | static | leakage from synthesis + DRAM self-refresh 12 mW/GB + 0.3 W always-on/PMIC losses; CPU cluster 0.5 × 120 mW per core while orchestrating |
 
-## 4. Validity and limits
+## 4. Model validation against RTL
+
+| case | config | measured (RTL) | model | error |
+|---|---|---|---|---|
+| MLP block (6 descriptors, T=4, H=256, I=512) | NpuRocketConfig | 49,030 cycles; 165,888 VXU lane-ops | 41,999 cycles before the descriptor-overhead calibration; 169,984 lane-ops | −14 % cycles (absorbed into the overhead constant); +2.5 % lane-ops |
+| GEMV 1×256×1024 W4A8 | NpuPerfConfig | 29.1 B/cycle | 0.88 × 32 = 28.2 B/cycle | −3 % |
+| GEMM 16×512×2048 W4A8 | unit TB (4,8,4), bw 4 | 827 MACs/cycle | 0.78 × 1024 = 799 | −3 % |
+
+## 5. Validity and limits
 
 * The model is calibrated against our own RTL in the small simulation configurations (32 B/cycle
   system bus). Extrapolating to the product configuration (≈270 GB/s) relies on the
