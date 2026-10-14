@@ -128,15 +128,15 @@ def pareto(points, xkey, ykey, xmax=True, ymin=True):
     return out
 
 
-def sweep(model_key, quick=False):
+def sweep(model_key, quick=False, alpha=0.75):
     m = MODELS[model_key]
     designs = []
     nodes = ["N28", "N12", "N6", "N4"]
-    mxus = [(8, 16, 32), (16, 16, 32), (16, 32, 32), (16, 32, 64), (32, 32, 64), (32, 64, 64)]
-    buses = [64, 128, 256]
+    mxus = [(8, 16, 32), (16, 16, 32), (16, 32, 32), (16, 32, 64), (32, 32, 64), (32, 64, 64), (64, 64, 64)]
+    buses = [64, 128, 256, 384, 512]
     speeds = [8533, 9600]
     for node, (mt, nt, kt), bus, mtps, vx, spm in itertools.product(
-            nodes, mxus, buses, speeds, [64, 128, 256, 512], [1.0, 2.0, 4.0]):
+            nodes, mxus, buses, speeds, [64, 128, 256, 512, 1024], [1.0, 2.0, 4.0]):
         if quick and (vx != 256 or spm != 2.0):
             continue
         f = NODES[node]["fmax"]
@@ -150,7 +150,7 @@ def sweep(model_key, quick=False):
             break  # smallest feasible capacity for this bus
     rows = []
     for hw in designs:
-        pts = evaluate(hw, m)
+        pts = evaluate(hw, m, alpha=alpha)
         for p in pts:
             rows.append(dict(**p, peak_w=hw.peak_power_w(), node=hw.node, f=hw.f_ghz, mxu=f"{hw.mt}x{hw.nt}x{hw.kt}", tops=hw.tops,
                              vxu=hw.vxu_lanes, spm=hw.spm_mb, bus=hw.bus_bits, mtps=hw.dram_mtps, gb=hw.dram_gb,
@@ -163,8 +163,9 @@ if __name__ == "__main__":
     ap.add_argument("--model", default="qwen3.5-9b")
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--alpha", type=float, default=0.75, help="draft-token acceptance rate")
     a = ap.parse_args()
-    rows = sweep(a.model, a.quick)
+    rows = sweep(a.model, a.quick, a.alpha)
     front = pareto(rows, "tps_stream", "usd_mtok")
     print(f"{len(rows)} points; Pareto ($/Mtok vs tok/s/stream):")
     for p in front:

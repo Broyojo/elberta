@@ -103,8 +103,8 @@ cycle.
 | item | value |
 |---|---|
 | die cost | wafer price / (gross dies × negative-binomial yield (α=3) × 0.97); wafers: N28 $3.0k, N12 $5.5k, N6 $9.5k, N4 $19.4k; D0 0.06–0.10 /cm² |
-| package + test | $8.5 |
-| board (PCB, PMIC, flash, Wi-Fi, connectors) | $40 |
+| package + test | $4.5 + $4 × (bus bits / 256): $8.5 at 256 bit, $12.5 at 512 bit |
+| board (PCB, PMIC, flash, Wi-Fi, connectors) | $30 + $10 × (bus bits / 256): $40 at 256 bit, $50 at 512 bit |
 | DRAM | **$15/GB** (LPDDR5X Q4-2026 contract estimate; sensitivity $10–22) |
 | NRE | $15M (N28), $25M (N12), $50M (N6), $90M (N4), amortised over 1M units |
 | retail price for competitor comparisons | BOM × 1.5 |
@@ -117,6 +117,24 @@ cycle.
 | on-chip SRAM | 0.18 pJ/bit (28 nm macro data), node-scaled |
 | MACs, FMAs, VXU lane-ops | from synthesis (`report_power` with SAIF activity of RTL simulation), node-scaled |
 | static | leakage from synthesis + DRAM self-refresh 12 mW/GB + 0.3 W always-on/PMIC losses; CPU cluster 0.5 × 120 mW per core while orchestrating |
+
+### 3.6 Design space (`dse.py`, `study.py`)
+
+| parameter | values |
+|---|---|
+| node | N28, N12, N6, N4 at 1.0, 1.4, 1.8, 2.0 GHz |
+| MXU (token rows × columns × K per cycle) | 8×16×32, 16×16×32, 16×32×32, 16×32×64, 32×32×64, 32×64×64, 64×64×64 |
+| VXU lanes | 64, 128, 256, 512, 1024 |
+| scratchpad | 1, 2, 4 MB |
+| memory | 64-, 128-, 256-, 384-, 512-bit LPDDR5X-8533 or -9600; the smallest of 1.5/2/3/4 GB per 32 bits that holds weights, 8k-context KV per stream, recurrent state and 2.5 GB for the OS |
+| operating point | 1, 2, 4, 8, 16 concurrent streams; 0–7 draft tokens |
+
+Designs whose sustained power (MXU at its INT8 rate, DRAM at full bandwidth, leakage, CPU)
+exceeds 25 W are excluded: a quiet, fanless desktop box. `study.py` then picks:
+
+* **one agent, fastest:** batch 1, within 3 % of the highest single-stream speed, cheapest of those;
+* **one agent, ≥60 tok/s:** cheapest batch-1 point at 60 tok/s or more;
+* **many agents:** cheapest point that still gives every agent 60 (or 30) tok/s.
 
 ## 4. Model validation against RTL
 

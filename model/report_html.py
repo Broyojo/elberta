@@ -150,15 +150,27 @@ def build():
     st = studies.get("qwen3.5-9b") or {}
     pk = st.get("picks", {})
     one, many = pk.get("single_stream_fast"), pk.get("multi_agent_30")
+    # headline SoC = the cheapest-per-token multi-agent design; its batch-1 speed comes from the same hardware
+    solo = None
+    if many:
+        d = many["design"]
+        same = [r for r in load(os.path.join(HERE, MODELS[0][2]), []) if r["B"] == 1 and all(
+            r[k] == d[k] for k in ("node", "mxu", "vxu", "spm", "bus", "mtps", "gb"))]
+        solo = max(same, key=lambda r: r["tps_stream"]) if same else None
     spec = {
-        "SPEC_TPS1": f'{one["design"]["tps_stream"]:.0f} tok/s' if one else "pending",
-        "SPEC_TPS1_S": f'{fmt_usd(one["design"]["usd_mtok"])} per million tokens, {one["design"]["j_tok"]:.2f} J/token' if one else "",
+        "SPEC_MEM": f'{many["design"]["gb"]:g} GB · {many["design"]["bus"] * many["design"]["mtps"] / 8e3:.0f} GB/s' if many else "pending",
+        "SPEC_MEM_S": f'{many["design"]["bus"]}-bit LPDDR5X-{many["design"]["mtps"]}, shared by CPU and NPU' if many else "",
+        "SPEC_TPS1": f'{solo["tps_stream"]:.0f} tok/s' if solo else "pending",
+        "SPEC_TPS1_S": f'{fmt_usd(solo["usd_mtok"])} per million tokens, {solo["j_tok"]:.2f} J/token, {solo["k"]} draft tokens' if solo else "",
         "SPEC_TPSN": f'{many["design"]["tps_total"]:.0f} tok/s' if many else "pending",
         "SPEC_TPSN_S": (f'{many["design"]["B"]} agents × {many["design"]["tps_stream"]:.0f} tok/s, '
                         f'{fmt_usd(many["design"]["usd_mtok"])}/Mtok, {many["design"]["j_tok"]:.3f} J/token') if many else "",
         "SPEC_BOM": f'${many["capex"]:.0f}' if many else "pending",
-        "SPEC_BOM_S": (f'{many["die_mm2"]:.0f} mm² {many["design"]["node"]} die; DRAM ${many["bom"]["dram"]:.0f} at $15/GB') if many else "",
-        "SPEC_NOTE": "Throughput figures come from the calibrated performance model (validated against RTL within 3–14 %); see Method.",
+        "SPEC_BOM_S": (f'{many["die_mm2"]:.0f} mm² {many["design"]["node"]} die, {many["design"]["mxu"]} MXU, {many["design"]["vxu"]} VXU lanes; '
+                       f'DRAM ${many["bom"]["dram"]:.0f} at $15/GB') if many else "",
+        "SPEC_NOTE": ("Speeds and costs come from the performance model, which is calibrated on our RTL and synthesis (within 3–14 %); see Method. "
+                      + (f'A faster single-agent variant with {one["design"]["bus"]}-bit memory reaches {one["design"]["tps_stream"]:.0f} tok/s '
+                         f'(${one["capex"]:.0f} BOM).' if one and one["design"]["bus"] != (many or {}).get("design", {}).get("bus") else "")),
     }
     for k, v in spec.items():
         body = body.replace("{{" + k + "}}", esc(v))

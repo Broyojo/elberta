@@ -30,13 +30,22 @@ def best_design(rows, min_tps, max_B=None):
     return min(ok, key=lambda r: r["usd_mtok"]) if ok else None
 
 
+def fastest_single(rows):
+    """Batch-1 point within 3 % of the highest single-stream speed under the TDP, cheapest among those."""
+    ok = [r for r in rows if r["B"] == 1 and r.get("peak_w", 0) <= TDP_W]
+    if not ok:
+        return None
+    top = max(r["tps_stream"] for r in ok)
+    return min((r for r in ok if r["tps_stream"] >= 0.97 * top), key=lambda r: r["usd_mtok"])
+
+
 def summarize(model_key, rows, alpha):
     m = MODELS[model_key]
     out = {"model": m.name, "alpha": alpha, "points": len(rows)}
     picks = {}
-    for label, tps, mb in [("single_stream_fast", 100, 1), ("single_stream_60", 60, 1),
+    for label, tps, mb in [("single_stream_fast", None, 1), ("single_stream_60", 60, 1),
                            ("multi_agent_60", 60, None), ("multi_agent_30", 30, None)]:
-        r = best_design(rows, tps, mb)
+        r = fastest_single(rows) if tps is None else best_design(rows, tps, mb)
         if r is None:
             continue
         hw = hw_from_row(r)
@@ -83,7 +92,7 @@ if __name__ == "__main__":
     ap.add_argument("--rows", default=None, help="reuse a dse.py --out JSON")
     a = ap.parse_args()
     os.makedirs(RESULTS, exist_ok=True)
-    rows = json.load(open(a.rows)) if a.rows else dse.sweep(a.model)
+    rows = json.load(open(a.rows)) if a.rows else dse.sweep(a.model, alpha=a.alpha)
     s = summarize(a.model, rows, a.alpha)
     s["sensitivity"] = sensitivity(a.model, rows, a.alpha)
     json.dump(s, open(os.path.join(RESULTS, f"study_{a.model}.json"), "w"), indent=1, default=float)

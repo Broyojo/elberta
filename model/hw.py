@@ -174,8 +174,10 @@ class HWConfig:
         return n["wafer"] / (dpw * y)
 
     def bom(self) -> Dict[str, float]:
-        return dict(soc_die=self.die_cost(), package_test=8.5, dram=self.dram_gb * self.usd_per_gb,
-                    board=40.0, nre=self.node_p["nre"] * 1e6 / self.volume)
+        # package/test and board grow with the memory interface (balls, substrate and PCB layers, DRAM placement):
+        # $8.50 and $40 at 256 bit (docs/research/cost_energy_inputs.md)
+        return dict(soc_die=self.die_cost(), package_test=4.5 + 4.0 * self.bus_bits / 256, dram=self.dram_gb * self.usd_per_gb,
+                    board=30.0 + 10.0 * self.bus_bits / 256, nre=self.node_p["nre"] * 1e6 / self.volume)
 
     @property
     def capex(self):

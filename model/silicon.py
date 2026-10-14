@@ -81,6 +81,8 @@ def analyse():
     v_big = pick("vxu_l32_1g")
     # ---- table of synthesized blocks
     rows = [("hls_mxu8", "MXU slice (Catapult HLS reference)", "8 lanes", None),
+            ("gemm_m2n4_gc", "GEMM engine, clock-gated", "MXU 2×4 = 8 lanes", None),
+            ("vxu_l8_gc", "Vector unit, clock-gated", "8 lanes", None),
             (g_small, "GEMM engine (Chisel)", "MXU 2×4 = 8 lanes", "gemm"),
             (g_big, "GEMM engine (Chisel)", "MXU 8×8 = 64 lanes", "gemm"),
             (v_small, "Vector unit (Chisel)", "8 lanes", "vxu"),
@@ -93,7 +95,7 @@ def analyse():
                                 mem_kbit=mem_bits(tag) / 1024, total=total_um2(tag), slack=s.get("timing", {}).get("slack_ns"),
                                 period=s.get("timing", {}).get("period_ns", 1.0), cells=s["area"].get("cells"),
                                 leak=(s["power"].get("default") or {}).get("leakage_total"),
-                                retimed="fast" not in tag and "pwr" not in tag and tag != "hls_mxu8"))
+                                retimed=tag.endswith("_1g")))
     u = {}
     if g_small and g_big:
         f = fit(g_small, 8, g_big, 64)
@@ -103,19 +105,22 @@ def analyse():
         f = fit(v_small, 8, v_big, 32)
         r["vxu_fit"] = f
         u["vxu_lane_um2"] = f["per"]
-    # ---- energy from SAIF-annotated power
+    # ---- energy from SAIF-annotated power; clock-gated netlists when available (production designs gate clocks)
     e = {}
-    if g_small:
+    g_e = pick("gemm_m2n4_gc", g_small or "")
+    v_e = pick("vxu_l8_gc", v_small or "")
+    r["gated"] = dict(gemm=g_e == "gemm_m2n4_gc", vxu=v_e == "vxu_l8_gc")
+    if g_e:
         for case in ("gemv", "prefill"):
-            p = power_mw(g_small, case)
+            p = power_mw(g_e, case)
             if p:
                 a = ACT[case]
                 e[case] = dict(p, pj=p["total"] * a["cycles"],  # mW x ns = pJ at 1 GHz
                                per_slot=p["total"] * a["cycles"] / a["mac_slots"],
                                per_useful=p["total"] * a["cycles"] / a["useful_macs"],
                                util=a["mac_slots"] / (a["cycles"] * 8 * 32))
-    if v_small:
-        p = power_mw(v_small, "softmax")
+    if v_e:
+        p = power_mw(v_e, "softmax")
         if p:
             a = ACT["softmax"]
             e["softmax"] = dict(p, pj=p["total"] * a["cycles"], per_op=p["total"] * a["cycles"] / a["lane_ops"],
@@ -270,10 +275,14 @@ def render(r):
     if er:
         p.append("<h3>Energy under real traffic (8-lane engines, 28 nm, 1 GHz)</h3>")
         p.append(table(er, ["Workload", "Unit utilisation", "Power mW", "Energy"], {1, 2, 3}))
+        g = r.get("gated", {})
+        gate = ("Both netlists use integrated clock gates inserted by DC." if g.get("gemm") and g.get("vxu") else
+                "Clock gates were inserted in the " + " and ".join(k.upper() if k == "vxu" else "GEMM" for k, v in g.items() if v) +
+                " netlist; the other is ungated, so its idle power is an upper bound." if any(g.values()) else
+                "No clock gating was inserted, so idle-unit power is an upper bound.")
         p.append(f'<p class="note">Clock power is the flop clock-pin power × {CLK_TREE_FACTOR} for the tree: DC\'s wire-load model '
-                 'charges an unbuffered pre-CTS clock net with tens of thousands of sinks, which a real tree does not have. No clock '
-                 'gating was inserted, so idle-unit power is an upper bound. Model energy is scaled from 28 nm to N12/N6/N4 by published '
-                 'node ratios.</p>')
+                 'charges an unbuffered pre-CTS clock net with tens of thousands of sinks, which a real tree does not have. '
+                 f'{gate} Model energy is scaled from 28 nm to N12/N6/N4 by published node ratios.</p>')
     # die
     try:
         ds = designs_from_studies()

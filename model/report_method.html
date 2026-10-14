@@ -2,7 +2,7 @@
 <div class="cols">
 <div class="prose">
 <h3>Cost of a token</h3>
-<p><code>$/token = (BOM / (3 years × 50 % utilisation)) × step time / tokens + energy × $0.182/kWh</code>. The BOM is the SoC die (wafer price, negative-binomial yield), packaging and test ($8.50), LPDDR5X at $15/GB (Q4-2026 contract), the board ($40), and NRE amortised over a million units. Commercial devices use their retail price, so their numbers include margin that ours do not.</p>
+<p><code>$/token = (BOM / (3 years × 50 % utilisation)) × step time / tokens + energy × $0.182/kWh</code>. The BOM is the SoC die (wafer price, negative-binomial yield), packaging and test ($8.50 at 256 bits, growing with the memory interface), LPDDR5X at $15/GB (Q4-2026 contract), the board ($40 at 256 bits), and NRE amortised over a million units. Commercial devices use their retail price, so their numbers include margin that ours do not.</p>
 <h3>Speed of a token</h3>
 <p>The model is built from the Hugging Face configs: every linear layer, attention layer, Gated-DeltaNet recurrence and vector operation of a decode or prefill step, with the exact MXU tiling of our RTL. VXU work is counted in the micro-ops of the real microprograms. Constants are calibrated against our RTL:</p>
 <ul class="tight">
@@ -19,7 +19,7 @@
 <h3>Limits</h3>
 <ul class="tight">
 <li>Our physical design stops at synthesis: Fusion Compiler and PrimeTime are not accessible to this account. Area includes a 12 % floorplan allowance.</li>
-<li>The product clock (1.6 GHz at N6) is extrapolated from 1 GHz timing closure at 28 nm.</li>
+<li>Product clocks (1.4 GHz at N12, 1.8 GHz at N6, 2.0 GHz at N4) are extrapolated from 1 GHz timing closure at 28 nm.</li>
 <li>Speculative-decoding acceptance comes from teacher-forced measurement on text, not live agent traces.</li>
 <li>DRAM prices in late 2026 are volatile. The sensitivity table shows the conclusion holds from $10 to $22 per GB.</li>
 </ul>

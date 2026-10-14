@@ -27,12 +27,20 @@ set_output_delay [expr 0.2*$clk] -clock clk [all_outputs]
 set_load 0.005 [all_outputs]
 set_max_fanout 32 $top
 set_wire_load_mode top
+# SYN_GATE_CLOCK=1: insert integrated clock gates (ICG cells of the tcbn28hpcplusbwp30p140cg library)
+set gc {}
+if {[info exists env(SYN_GATE_CLOCK)]} {
+  set_clock_gating_style -sequential_cell latch -positive_edge_logic integrated -control_point before \
+    -minimum_bitwidth 4 -max_fanout 64
+  set gc -gate_clock
+}
 if {[info exists env(SYN_FAST)]} {
-  compile_ultra -no_autoungroup
+  compile_ultra -no_autoungroup {*}$gc
 } else {
-  compile_ultra -retime -no_autoungroup
+  compile_ultra -retime -no_autoungroup {*}$gc
   optimize_registers
 }
+if {$gc ne {}} { report_clock_gating -nosplit > $out/clock_gating.rpt }
 write -format verilog -hierarchy -output $out/$top.netlist.v
 write -format ddc -hierarchy -output $out/$top.ddc
 report_qor > $out/qor.rpt
