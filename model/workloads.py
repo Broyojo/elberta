@@ -18,7 +18,7 @@ WEIGHT_BPW = {
     "q8": 8.0 + 16 / 32,   # INT8 + fp16 scale per 32
     "bf16": 16.0,
 }
-KV_BYTES = {"q8": 1.0 + 2 / 32, "bf16": 2.0}  # per element, K blocks along head_dim
+KV_BYTES = {"q4": 0.5 + 2 / 32, "q8": 1.0 + 2 / 32, "bf16": 2.0}  # per element, K blocks along head_dim
 
 
 @dataclass

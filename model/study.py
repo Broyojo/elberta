@@ -77,6 +77,16 @@ def sensitivity(model_key, base_rows, alpha):
         best = min(pts, key=lambda p: p["usd_mtok"] if p["tps_stream"] >= 30 else 1e9)
         res.append(dict(case=f"utilisation {int(util * 100)}%", capex=hw0.capex, usd_mtok=best["usd_mtok"],
                         tps=best["tps_stream"], B=best["B"], k=best["k"]))
+    # numerics that cut DRAM traffic: INT4 KV cache (native INT8xINT4 MXU path), bf16 Gated-DeltaNet state
+    for name, kv, sb in (("KV cache INT4", "q4", None), ("DeltaNet state bf16", None, 2), ("both", "q4", 2)):
+        if sb and not m.la_v_heads:
+            continue
+        dse.NUMERICS["kvfmt"] = kv or "q8"
+        mm = replace(m, la_state_bytes=sb) if sb else m
+        pts = dse.evaluate(hw0, mm, alpha=alpha)
+        dse.NUMERICS["kvfmt"] = "q8"
+        best = min(pts, key=lambda p: p["usd_mtok"] if p["tps_stream"] >= 30 else 1e9)
+        res.append(dict(case=name, capex=hw0.capex, usd_mtok=best["usd_mtok"], tps=best["tps_stream"], B=best["B"], k=best["k"]))
     for a in (0.6, 0.85):
         pts = dse.evaluate(hw0, m, alpha=a)
         best = min(pts, key=lambda p: p["usd_mtok"] if p["tps_stream"] >= 30 else 1e9)

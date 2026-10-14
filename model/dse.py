@@ -24,6 +24,8 @@ CPU_STEP_S = 0.25e-3     # sampling / scheduling per step on the CPU cluster
 
 # Agentic episode: cached system+tool prompt, then turns of (tool output in, reasoning+call out)
 TASK = dict(sys_ctx=6000, turns=15, in_tok=800, out_tok=250)
+# KV-cache storage format: "q8" (INT8, per-32 fp16 scales) by default; "q4" feeds the MXU's INT8xINT4 path directly
+NUMERICS = dict(kvfmt="q8")
 
 
 def mem_needed_gb(m, ctx, B, wfmt="q4"):
@@ -32,11 +34,11 @@ def mem_needed_gb(m, ctx, B, wfmt="q4"):
     for t in m.layer_types:
         if t == "full":
             nkv, hd = (m.g_kv, m.g_head_dim) if m.g_heads else (m.n_kv, m.head_dim)
-            kv += ctx * nkv * hd * (1 if m.k_eq_v else 2) * KV_BYTES["q8"]
+            kv += ctx * nkv * hd * (1 if m.k_eq_v else 2) * KV_BYTES[NUMERICS["kvfmt"]]
         elif t == "sliding":
-            kv += min(ctx, m.sliding_window) * m.n_kv * m.head_dim * 2 * KV_BYTES["q8"]
+            kv += min(ctx, m.sliding_window) * m.n_kv * m.head_dim * 2 * KV_BYTES[NUMERICS["kvfmt"]]
         elif t == "linear":
-            kv += m.la_v_heads * m.la_dk * m.la_dv * 4
+            kv += m.la_v_heads * m.la_dk * m.la_dv * m.la_state_bytes
     return w + B * kv / 1e9 + OS_GB
 
 
@@ -59,7 +61,7 @@ def decode_point(hw, m, ctx, B, k, alpha, draft_vocab=32768):
             e += de
     elif k > 0:
         return None
-    vt, ve = run_ops(hw, decode_step_ops(m, ctx, T=k + 1, B=B))
+    vt, ve = run_ops(hw, decode_step_ops(m, ctx, T=k + 1, B=B, kvfmt=NUMERICS["kvfmt"]))
     t += vt + CPU_STEP_S
     e += ve
     toks = B * spec_expected(alpha, k)
