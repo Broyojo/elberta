@@ -26,6 +26,9 @@ set_input_delay [expr 0.2*$clk] -clock clk [remove_from_collection [all_inputs] 
 set_output_delay [expr 0.2*$clk] -clock clk [all_outputs]
 set_load 0.005 [all_outputs]
 set_max_fanout 32 $top
+# Buffer every net. Left as "high fanout" (default threshold 1000), a register that addresses the
+# GEMM's byte-lane memory banks was timed unbuffered (1.1 us); a real implementation builds a tree.
+set_app_var high_fanout_net_threshold 0
 set_wire_load_mode top
 # SYN_GATE_CLOCK=1: insert integrated clock gates (ICG cells of the tcbn28hpcplusbwp30p140cg library)
 set gc {}
@@ -34,7 +37,10 @@ if {[info exists env(SYN_GATE_CLOCK)]} {
     -minimum_bitwidth 4 -max_fanout 64
   set gc -gate_clock
 }
-if {[info exists env(SYN_FAST)]} {
+if {[info exists env(SYN_QUICK)]} {
+  # low-effort map: only to locate long paths quickly
+  compile -map_effort low -area_effort none
+} elseif {[info exists env(SYN_FAST)]} {
   compile_ultra -no_autoungroup {*}$gc
 } else {
   compile_ultra -retime -no_autoungroup {*}$gc

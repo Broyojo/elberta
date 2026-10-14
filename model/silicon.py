@@ -75,10 +75,11 @@ def pick(*tags):
 
 def analyse():
     r = {"blocks": [], "notes": []}
-    g_small = pick("gemm_m2n4_pwr", "gemm_m2n4_1g")
-    g_big = pick("gemm_m8n8_1g")
-    v_small = pick("vxu_l8_pwr", "vxu_l8_fast")
-    v_big = pick("vxu_l32_1g")
+    # per-lane fits compare runs made the same way (single-pass compile_ultra, no clock gating)
+    g_small = pick("gemm_m2n4_fast")
+    g_big = pick("gemm_m8n8_fast")
+    v_small = pick("vxu_l8_pwr")
+    v_big = pick("vxu_l32_fast", "vxu_l32_1g")
     # ---- table of synthesized blocks
     rows = [("hls_mxu8", "MXU slice (Catapult HLS reference)", "8 lanes", None),
             ("gemm_m2n4_gc", "GEMM engine, clock-gated", "MXU 2×4 = 8 lanes", None),
@@ -107,7 +108,7 @@ def analyse():
         u["vxu_lane_um2"] = f["per"]
     # ---- energy from SAIF-annotated power; clock-gated netlists when available (production designs gate clocks)
     e = {}
-    g_e = pick("gemm_m2n4_gc", g_small or "")
+    g_e = pick("gemm_m2n4_gc")
     v_e = pick("vxu_l8_gc", v_small or "")
     r["gated"] = dict(gemm=g_e == "gemm_m2n4_gc", vxu=v_e == "vxu_l8_gc")
     if g_e:
