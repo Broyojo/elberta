@@ -156,7 +156,7 @@ index 9684dbe..55eb5b8 100644
  const size_t decoder_table_size = ARRAY_SIZE(decoder_table);
 diff --git a/target/riscv/tcg/xnpu_helper.c b/target/riscv/tcg/xnpu_helper.c
 new file mode 100644
-index 0000000..93318f9
+index 0000000..ad8551d
 --- /dev/null
 +++ b/target/riscv/tcg/xnpu_helper.c
 @@ -0,0 +1,62 @@

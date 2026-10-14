@@ -50,6 +50,6 @@ fi
 rm -f "$SRC/build/qemu-riscv64"   # relink against the fresh libxnpu.a
 ninja -C "$SRC/build" -j"$JOBS" qemu-riscv64
 mkdir -p "$WORK/bin"
-cp "$SRC/build/qemu-riscv64" "$WORK/bin/qemu-riscv64"
+cp "$SRC/build/qemu-riscv64" "$WORK/bin/.qemu-riscv64.new" && mv -f "$WORK/bin/.qemu-riscv64.new" "$WORK/bin/qemu-riscv64"
 "$WORK/bin/qemu-riscv64" --version | head -1
 echo "built $WORK/bin/qemu-riscv64"

@@ -52,11 +52,15 @@ struct QMem : npu::Mem {
   std::atomic<uint64_t> fault_va{0};
   std::mutex bounce_mu;
   std::vector<void *> bounce;
+  uint64_t zero_len_sink = 0;
 
   uint8_t *ptr(uint64_t va, size_t n, bool write) override {
+    // zero-length operands (e.g. K = 0 GEMM rows, empty tensors with a null
+    // data pointer) are never dereferenced: no translation, no fault
+    if (n == 0) return reinterpret_cast<uint8_t *>(&zero_len_sink);
     XlCache &c = tl_cache;
     const uint64_t gen = g_gen.load(std::memory_order_relaxed);
-    const uint64_t end = va + (n ? n : 1);
+    const uint64_t end = va + n;
     if (c.gen == gen && va >= c.lo && end <= c.hi && end > va && (c.w || !write))
       return c.host + (va - c.lo);
     // slow path: check the page-rounded range against QEMU's page flags
@@ -66,7 +70,7 @@ struct QMem : npu::Mem {
       bool expected = false;
       if (fault.compare_exchange_strong(expected, true)) fault_va = va;
       // reads see zeros, writes go to a scratch buffer (freed after the exec)
-      void *b = calloc(n ? n : 1, 1);
+      void *b = calloc(n, 1);
       if (!b) {
         fprintf(stderr, "[xnpu] fatal: faulting access of %zu bytes at 0x%llx\n", n, (unsigned long long)va);
         abort();

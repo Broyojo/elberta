@@ -249,7 +249,7 @@ void Tokenizer::bpe(const std::string &word, std::vector<int32_t> &out) const {
 
 std::vector<int32_t> Tokenizer::encode(const std::string &text) const {
   std::vector<int32_t> out;
-  if (arch_.rfind("gemma", 0) == 0) out.push_back(2);  // <bos>
+  if (arch_.rfind("gemma", 0) == 0 && text.compare(0, 5, "<bos>") != 0) out.push_back(2);  // <bos>
   size_t i = 0, seg = 0;
   auto flush = [&](size_t end) {
     if (end <= seg) return;
@@ -257,19 +257,13 @@ std::vector<int32_t> Tokenizer::encode(const std::string &text) const {
     if (bytelevel_) {
       for (auto &w : pretokenize(part)) bpe(w, out);
     } else {
-      // metaspace: spaces -> U+2581, split before each "▁"
+      // SentencePiece-style BPE: spaces -> U+2581, BPE over the whole segment
       std::string ms;
       for (char ch : part) {
         if (ch == ' ') ms += "\xe2\x96\x81";
         else ms += ch;
       }
-      size_t p = 0;
-      while (p < ms.size()) {
-        size_t q = ms.find("\xe2\x96\x81", p + 1);
-        if (q == std::string::npos) q = ms.size();
-        bpe(ms.substr(p, q - p), out);
-        p = q;
-      }
+      bpe(ms, out);
     }
   };
   while (i < text.size()) {
@@ -319,7 +313,7 @@ std::string Tokenizer::decode(const std::vector<int32_t> &ids) const {
 }
 
 std::string Tokenizer::chat(const std::string &user) const {
-  if (arch_.rfind("gemma", 0) == 0) return "<start_of_turn>user\n" + user + "<end_of_turn>\n<start_of_turn>model\n";
+  if (arch_.rfind("gemma", 0) == 0) return "<bos><|turn>user\n" + user + "<turn|>\n<|turn>model\n";
   return "<|im_start|>user\n" + user + "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n";
 }
 

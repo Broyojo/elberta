@@ -44,10 +44,12 @@ struct EngineOpts {
   bool kv8 = true;        // int8 KV cache (else bf16, or f32 if kv_f32)
   bool kv_f32 = false;    // f32 KV cache (validation)
   bool mtp = false;       // allocate / run the MTP head
+  bool gdn_vxu = false;   // Gated-DeltaNet recurrence as one fused VXU program (else FP32 GEMMs on the MXU)
 };
 
 // Per-sequence recurrent state bookkeeping
 struct Seq {
+  int idx = 0;    // index in the engine's sequence table
   int pos = 0;    // tokens in the cache (next position)
   int shift = 0;  // conv-window rows owed by the last step
   int slot = 0;   // DeltaNet state slot holding the current state
@@ -120,6 +122,7 @@ class Engine {
   std::string trace_tag;
   std::vector<RunTrace> traces;
   void run(Graph &g);
+  size_t last_graph_size = 0;
 
  protected:
   const NlModel &m_;
@@ -211,11 +214,22 @@ class Qwen35 : public Engine {
   // MTP buffers
   float *mh_ = nullptr, *mhid_ = nullptr, *msel_h_ = nullptr;
   int32_t *vtok_ = nullptr, *mtok_ = nullptr, *mpos_ = nullptr, *msel_ = nullptr;
+  // Gated-DeltaNet MXU mapping scratch
+  float *sc_ = nullptr, *up_ = nullptr, *do_ = nullptr, *gam_ = nullptr, *bet_ = nullptr, *cum_ = nullptr,
+        *ecum_ = nullptr, *dm_ = nullptr, *qk_ = nullptr, *kb_ = nullptr, *kbe_ = nullptr, *qe_ = nullptr, *w_ = nullptr,
+        *vb_ = nullptr, *u_ = nullptr, *och_ = nullptr, *kdT_ = nullptr, *big_ = nullptr, *xt_ = nullptr,
+        *ident_ = nullptr;
+  int64_t pack_stride() const { return o_.gdn_vxu ? 2 * (c.Dk + 1) : 2 * c.Dk + 8; }
+  void emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg);
 
   // per-sequence memory geometry
   int64_t k_layer_ = 0, ks_layer_ = 0, v_layer_ = 0, vs_layer_ = 0;  // bytes per attention layer
-  int64_t dn_layer_ = 0, dn_slot_ = 0, win_layer_ = 0;
+  int64_t dn_layer_ = 0, dn_slot_ = 0, dn_state_ = 0, win_layer_ = 0;
   int n_slots_ = 1;
+  char *dn_all_ = nullptr, *win_all_ = nullptr;
+  float *dn_addr(int seq, int slot, int layer) const {
+    return reinterpret_cast<float *>(dn_all_ + layer * dn_layer_ + slot * dn_slot_ + seq * dn_state_);
+  }
 
   void alloc_seq(Seq &s);
 
@@ -225,7 +239,7 @@ class Qwen35 : public Engine {
   void emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t M, int T, const std::vector<Seq *> &ss,
                  const std::vector<std::array<int, 6>> &regs, bool causal);
   void emit_dn(Graph &g, const LayerW &w, int didx, int64_t M, int T, const std::vector<Seq *> &ss,
-               const std::vector<int> &st_regs, bool inplace);
+               const std::vector<int> &st_regs, bool inplace, bool bat = false);
   void emit_mlp(Graph &g, const LayerW &w, float *res, int64_t M);
   void emit_mtp(Graph &g, int64_t R, const float *hid_in, const int32_t *tok_in, const int32_t *pos_in,
                 const std::array<int, 6> &regs, bool causal, const int32_t *sel, int32_t *draft_out);

@@ -57,16 +57,20 @@ make ARCH=riscv CROSS_COMPILE=$CROSS O=$OUT/kbuild olddefconfig >/dev/null
 make ARCH=riscv CROSS_COMPILE=$CROSS O=$OUT/kbuild -j$J Image > $OUT/kbuild.log 2>&1 || (tail -30 $OUT/kbuild.log; false)
 ls -la $OUT/kbuild/arch/riscv/boot/Image
 
-# ---- device tree from the Chipyard build
+# ---- device tree from the Chipyard build (CONFIG=spike: the ISS passes its own DTB)
+FDTARG=""
+if [ "$CONFIG" != "spike" ]; then
 DTS=$(ls $HOME/work/chipyard/sims/verilator/generated-src/chipyard.harness.TestHarness.$CONFIG/gen-collateral/*.dts 2>/dev/null | head -1)
 [ -z "$DTS" ] && DTS=$(ls $HOME/work/chipyard/sims/verilator/generated-src/chipyard.harness.TestHarness.$CONFIG/*.dts | head -1)
 DTC=$(command -v dtc || echo $HOME/work/chipyard/.conda-env/bin/dtc)
 $DTC -I dts -O dtb -o $OUT/soc.dtb $DTS
 echo "DTS: $DTS"
+FDTARG="FW_FDT_PATH=$OUT/soc.dtb"
+fi
 
 # ---- OpenSBI fw_payload
 cd $W/opensbi
 make CROSS_COMPILE=$CROSS PLATFORM=generic FW_PIC=n FW_TEXT_START=0x80000000 O=$OUT/opensbi FW_PAYLOAD_PATH=$OUT/kbuild/arch/riscv/boot/Image \
-     FW_FDT_PATH=$OUT/soc.dtb FW_PAYLOAD_OFFSET=0x200000 -j$J > $OUT/opensbi.log 2>&1 || (tail -20 $OUT/opensbi.log; false)
+     $FDTARG FW_PAYLOAD_OFFSET=0x200000 -j$J > $OUT/opensbi.log 2>&1 || (tail -20 $OUT/opensbi.log; false)
 cp $OUT/opensbi/platform/generic/firmware/fw_payload.elf $OUT/fw_payload.elf
 ls -la $OUT/fw_payload.elf

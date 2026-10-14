@@ -288,7 +288,8 @@ class NPUConfig:
         a = "A8" if self.a8 else "A16"
         kv = "KV8" if self.kv8 else "KV16"
         lm = "lmF" if self.lm_head_bits is None else f"lm{self.lm_head_bits}"
-        return f"{w}{'-' + self.method if self.w_bits == 4 else ''}_{a}_{kv}_{lm}"
+        mix = "-mix" if self.extra.get("mix") else ""
+        return f"{w}{'-' + self.method if self.w_bits == 4 else ''}{mix}_{a}_{kv}_{lm}"
 
 
 class NPULinear(nn.Module):
@@ -355,6 +356,8 @@ def apply_npu_numerics(model: nn.Module, cfg: NPUConfig, stats: dict | None = No
             continue
         is_head = any(name.endswith(h) for h in lm_head_names)
         bits = cfg.lm_head_bits if is_head else cfg.w_bits
+        if cfg.extra.get("mix") and not is_head and ".mlp." not in name and bits == 4:
+            bits = 8  # mixed precision: MLP Q4, attention / DeltaNet projections Q8
         a8 = (cfg.lm_head_a8 if is_head else True) and cfg.a8
         st = (stats or {}).get(name, {})
         method = "rtn" if is_head and cfg.method in ("gptq",) else cfg.method

@@ -103,7 +103,25 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   ef_ = arena_.alloc_t<float>((size_t)(M * H));
   proj_ = arena_.alloc_t<float>((size_t)(M * Pmax_));
   conv_ = arena_.alloc_t<float>((size_t)(M * c.C));
-  pack_ = arena_.alloc_t<float>((size_t)(M * c.Hv * 2 * (c.Dk + 1)));
+  pack_ = arena_.alloc_t<float>((size_t)(M * c.Hv * pack_stride() + 64));
+  if (!o_.gdn_vxu) {
+    const int64_t Hv = c.Hv, Dk = c.Dk, Dv = c.Dv, TM = Tmax_;
+    sc_ = arena_.alloc_t<float>((size_t)(M * Hv * 4 + 64));
+    up_ = arena_.alloc_t<float>((size_t)(M * Hv * 2 * Dv));
+    do_ = arena_.alloc_t<float>((size_t)(M * Hv * 2 * Dv));
+    gam_ = arena_.alloc_t<float>((size_t)(Hv * TM)); bet_ = arena_.alloc_t<float>((size_t)(Hv * TM));
+    cum_ = arena_.alloc_t<float>((size_t)(Hv * TM)); ecum_ = arena_.alloc_t<float>((size_t)(Hv * TM));
+    dm_ = arena_.alloc_t<float>((size_t)(Hv * TM * TM)); qk_ = arena_.alloc_t<float>((size_t)(Hv * TM * TM));
+    kb_ = arena_.alloc_t<float>((size_t)(Hv * TM * Dk)); kbe_ = arena_.alloc_t<float>((size_t)(Hv * TM * Dk));
+    qe_ = arena_.alloc_t<float>((size_t)(Hv * TM * Dk)); w_ = arena_.alloc_t<float>((size_t)(Hv * TM * Dk));
+    vb_ = arena_.alloc_t<float>((size_t)(Hv * TM * Dv)); u_ = arena_.alloc_t<float>((size_t)(Hv * TM * Dv));
+    och_ = arena_.alloc_t<float>((size_t)(Hv * TM * Dv)); kdT_ = arena_.alloc_t<float>((size_t)(Hv * Dk * TM));
+    const int64_t cmax = std::min<int64_t>(64, TM);
+    big_ = arena_.alloc_t<float>((size_t)(Hv * cmax * Hv * cmax));
+    xt_ = arena_.alloc_t<float>((size_t)(Hv * cmax * cmax / 2 + 64));
+    ident_ = arena_.alloc_t<float>((size_t)(Dk * Dk));
+    for (int64_t i = 0; i < Dk; i++) ident_[i * Dk + i] = 1.f;
+  }
   qn_ = arena_.alloc_t<float>((size_t)(M * c.Hq * D));
   kn_ = arena_.alloc_t<float>((size_t)(M * c.Hkv * D));
   q8_ = arena_.alloc_t<int8_t>((size_t)(M * c.Hq * D));
@@ -142,11 +160,19 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   v_layer_ = k_layer_;
   ks_layer_ = o_.kv8 ? c.Hkv * Lmax_ * D / 32 * 2 : 0;
   vs_layer_ = o_.kv8 ? c.Hkv * Lmax_ * 2 : 0;
-  dn_layer_ = c.Hv * c.Dv * (c.Dk + 1) * 4;
-  dn_slot_ = dn_layer_ * c.n_dn;
+  // DeltaNet states [layer][slot][seq][head]... and conv windows [seq][layer][3+Tmax][C]
+  // (uniform strides so batched T=1 steps can address all sequences in one descriptor)
+  dn_state_ = o_.gdn_vxu ? c.Hv * c.Dv * (c.Dk + 1) * 4 : c.Hv * c.Dk * c.Dv * 4;
+  dn_slot_ = dn_state_ * o_.max_seqs;
+  dn_layer_ = dn_slot_ * n_slots_;
   win_layer_ = (3 + Tmax_) * c.C * 4;
+  dn_all_ = static_cast<char *>(arena_.alloc((size_t)(dn_layer_ * std::max(1, c.n_dn))));
+  win_all_ = static_cast<char *>(arena_.alloc((size_t)(win_layer_ * std::max(1, c.n_dn) * o_.max_seqs)));
   seqs_.resize((size_t)o_.max_seqs);
-  for (auto &s : seqs_) alloc_seq(s);
+  for (size_t i = 0; i < seqs_.size(); i++) {
+    seqs_[i].idx = (int)i;
+    alloc_seq(seqs_[i]);
+  }
 }
 
 Qwen35::~Qwen35() = default;
@@ -158,8 +184,7 @@ void Qwen35::alloc_seq(Seq &s) {
     s.ks = arena_.alloc((size_t)(ks_layer_ * c.n_attn));
     s.vs = arena_.alloc((size_t)(vs_layer_ * c.n_attn));
   }
-  s.dn = static_cast<float *>(arena_.alloc((size_t)(dn_slot_ * n_slots_)));
-  s.win = static_cast<float *>(arena_.alloc((size_t)(win_layer_ * c.n_dn)));
+  s.win = reinterpret_cast<float *>(win_all_ + (int64_t)s.idx * win_layer_ * c.n_dn);
   if (o_.mtp) {
     s.mk = arena_.alloc((size_t)k_layer_);
     s.mv = arena_.alloc((size_t)v_layer_);
@@ -174,7 +199,8 @@ void Qwen35::reset(int si) {
   Seq &s = seqs_[(size_t)si];
   s.pos = s.shift = s.slot = s.mtp_pos = 0;
   s.hist.clear();
-  memset(s.dn, 0, (size_t)(dn_slot_ * n_slots_));
+  for (int l = 0; l < c.n_dn; l++)
+    for (int j = 0; j < n_slots_; j++) memset(dn_addr(si, j, l), 0, (size_t)dn_state_);
   memset(s.win, 0, (size_t)(win_layer_ * c.n_dn));
 }
 
@@ -401,9 +427,9 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
 
 // ------------------------------------------------------- gated DeltaNet ----
 void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const std::vector<Seq *> &ss,
-                     const std::vector<int> &st_regs, bool inplace) {
+                     const std::vector<int> &st_regs, bool inplace, bool bat) {
   const int64_t H = c.H, C = c.C, Hk = c.Hk, Hv = c.Hv, Dk = c.Dk, Dv = c.Dv, vd = Hv * Dv;
-  const int64_t Wdn = w.d.in.N, pk = 2 * (Dk + 1), rep = Hv / Hk;
+  const int64_t Wdn = w.d.in.N, pk = pack_stride(), rep = Hv / Hk;
   const bool qi = w.d.in.is_int();
   const int layer = g.layer();
   g.label("dn.norm", layer);
@@ -412,13 +438,17 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
   linear(g, w.d.in, M, a, proj_, Wdn * 4, false);
   // causal depthwise conv (kernel 4) over [3 state rows | T new rows] + SiLU
   g.label("dn.conv", layer);
-  for (size_t b = 0; b < ss.size(); b++) {
+  // batched T=1 step over consecutive sequences: one descriptor per op (window stride = per-sequence block)
+  const size_t nconv = bat ? 1 : ss.size();
+  const int64_t wseq = win_layer_ * c.n_dn;
+  for (size_t b = 0; b < nconv; b++) {
     float *win = ss[b]->win + di * win_layer_ / 4;
     float *out = conv_ + (int64_t)b * T * C;
-    g.copy2d(T, C * 4, proj_ + (int64_t)b * T * Wdn, win + 3 * C, Wdn * 4, C * 4);
+    const int64_t R = bat ? (int64_t)ss.size() : T, rsw = bat ? wseq : C * 4;
+    g.copy2d(R, C * 4, proj_ + (int64_t)b * T * Wdn, win + 3 * C, Wdn * 4, rsw);
     VecOp v;
-    v.fn = NPU_V_CONV2; v.rows = T; v.cols = 2 * C;
-    v.s0 = win; v.rs0 = C * 4;
+    v.fn = NPU_V_CONV2; v.rows = R; v.cols = 2 * C;
+    v.s0 = win; v.rs0 = rsw;
     v.s1 = w.d.convw; v.rs1 = 0;
     v.d = out; v.rsD = C * 4;
     g.vec(v);
@@ -427,54 +457,147 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
     v.s2 = out; v.rs2 = C * 4;
     g.vec(v);
   }
-  // pack per (token, v-head): [g | k (l2-normed) | beta | q (l2-normed)]
+  const bool vx = o_.gdn_vxu;
+  // pack per (token, v-head).  MXU mapping: [k | q | pad] (+ per-head scalars sc_ = [g, beta, k.q, -]);
+  // fused-VXU mapping: [g | k | beta | q] (both l2-normalised)
   g.label("dn.qk_l2norm", layer);
   for (int which = 0; which < 2; which++)
     for (int64_t r = 0; r < rep; r++) {
       VecOp v;
       v.fn = NPU_V_L2NORM; v.rows = Hk; v.cols = Dk; v.batch = M;
       v.s0 = conv_ + (which ? Hk * Dk : 0); v.rs0 = Dk * 4; v.bs0 = C * 4;
-      v.d = pack_ + r * pk + (which ? 1 : Dk + 2); v.rsD = rep * pk * 4; v.bsD = Hv * pk * 4;
+      int64_t off = vx ? (which ? 1 : Dk + 2) : (which ? 0 : Dk);
+      v.d = pack_ + r * pk + off; v.rsD = rep * pk * 4; v.bsD = Hv * pk * 4;
       v.imm0 = 1e-6f;
       g.vec(v);
     }
+  const bool chunked = !vx && inplace && ss.size() == 1 && T > 1;
   g.label("dn.gates", layer);
   {
     VecOp v;
     v.fn = NPU_V_GDN_GATE; v.rows = Hv; v.cols = 2 * Hv; v.batch = M;
     v.s0 = proj_ + C + vd; v.rs0 = 4; v.bs0 = Wdn * 4;
     v.s1 = w.d.gate; v.rs1 = 4; v.bs1 = 0;
-    v.d = pack_; v.rsD = pk * 4; v.bsD = Hv * pk * 4;
-    v.s2 = pack_ + Dk + 1; v.rs2 = pk * 4; v.bs2 = Hv * pk * 4;
+    if (vx) {
+      v.d = pack_; v.rsD = pk * 4; v.bsD = Hv * pk * 4;
+      v.s2 = pack_ + Dk + 1; v.rs2 = pk * 4; v.bs2 = Hv * pk * 4;
+    } else if (chunked) {  // log-decay and beta, head-major [Hv][T]
+      v.fn = NPU_V_GDN_GATE_LOG;
+      v.d = gam_; v.rsD = Tmax_ * 4; v.bsD = 4;
+      v.s2 = bet_; v.rs2 = Tmax_ * 4; v.bs2 = 4;
+    } else {
+      v.d = sc_; v.rsD = 16; v.bsD = Hv * 16;
+      v.s2 = sc_ + 1; v.rs2 = 16; v.bs2 = Hv * 16;
+    }
     g.vec(v);
+    if (!vx && !chunked) {  // k.q per (token, head)
+      VecOp u;
+      u.fn = NPU_V_RDOT; u.rows = M * Hv; u.cols = Dk;
+      u.s0 = pack_; u.rs0 = pk * 4; u.s1 = pack_ + Dk; u.rs1 = pk * 4;
+      u.d = sc_ + 2; u.rsD = 16;
+      g.vec(u);
+    }
   }
-  // recurrence: one fused descriptor per (sequence, token); o overwrites v in conv_
+  const float qscale = 1.f / std::sqrt((float)Dk);
   g.label("dn.recur", layer);
-  for (size_t b = 0; b < ss.size(); b++) {
+  if (bat && !vx) {
+    // all sequences at slot 0, T = 1: batch = (sequence, head) everywhere
+    const int64_t B = (int64_t)ss.size();
+    float *S = dn_addr(ss[0]->idx, 0, di);
+    VecOp v;
+    v.fn = NPU_V_MUL; v.rows = B; v.cols = Dk * Dv; v.batch = Hv;
+    v.s0 = S; v.rs0 = dn_state_; v.bs0 = Dk * Dv * 4;
+    v.s1 = sc_; v.rs1 = Hv * 16; v.cs1 = 0; v.bs1 = 16;
+    v.d = S; v.rsD = dn_state_; v.bsD = Dk * Dv * 4;
+    g.vec(v);
+    GemmOp up;
+    up.batch = B * Hv; up.M = 2; up.K = Dk; up.N = Dv;
+    up.A = pack_; up.lda = Dk * 4; up.bsA = pk * 4;
+    up.B = S; up.ldb = Dv * 4; up.bsB = Dk * Dv * 4; up.flags = NPU_GF_B_KN;
+    up.C = up_; up.ldc = Dv * 4; up.bsC = 2 * Dv * 4;
+    g.gemm(up);
+    VecOp d;
+    d.fn = NPU_V_GDN_DELTA_OUT; d.rows = Hv; d.cols = 2 * Dv; d.batch = B;
+    d.s0 = up_; d.rs0 = 2 * Dv * 4; d.bs0 = Hv * 2 * Dv * 4;
+    d.s1 = conv_ + 2 * Hk * Dk; d.rs1 = Dv * 4; d.bs1 = C * 4;
+    d.s2 = sc_ + 1; d.rs2 = 16; d.cs2 = 1; d.bs2 = Hv * 16;
+    d.d = do_; d.rsD = 2 * Dv * 4; d.bsD = Hv * 2 * Dv * 4;
+    d.imm0 = qscale;
+    g.vec(d);
+    GemmOp r1;
+    r1.batch = B * Hv; r1.M = Dk; r1.K = 1; r1.N = Dv;
+    r1.A = pack_; r1.lda = 4; r1.bsA = pk * 4;
+    r1.B = do_; r1.ldb = Dv * 4; r1.bsB = 2 * Dv * 4; r1.flags = NPU_GF_B_KN | NPU_GF_ACCUM;
+    r1.C = S; r1.ldc = Dv * 4; r1.bsC = Dk * Dv * 4; r1.beta = 1.f;
+    g.gemm(r1);
+  }
+  for (size_t b = 0; b < (bat && !vx ? 0 : ss.size()); b++) {
     Seq &s = *ss[b];
-    auto slot_addr = [&](int j) { return (float *)mp(s.dn, j * dn_slot_ + di * dn_layer_); };
-    for (int t = 0; t < T; t++) {
-      const int64_t m = (int64_t)b * T + t;
-      VecOp v;
-      v.fn = NPU_V_GDN_STEP; v.rows = Dv; v.cols = pk; v.batch = Hv;
-      v.s0 = t == 0 ? slot_addr(0) : slot_addr(inplace ? 0 : t - 1);
-      v.rs0 = (Dk + 1) * 4; v.bs0 = Dv * (Dk + 1) * 4;
-      v.d = slot_addr(inplace ? 0 : t); v.rsD = v.rs0; v.bsD = v.bs0;
-      v.s1 = pack_ + m * Hv * pk; v.rs1 = 0; v.bs1 = pk * 4;
-      v.s2 = conv_ + m * C + 2 * Hk * Dk; v.rs2 = 4; v.cs2 = 0; v.bs2 = Dv * 4;
-      v.imm0 = 1.f / std::sqrt((float)Dk);
-      if (t == 0) v.ind = {{6, st_regs[b]}};
-      g.vec(v);
+    auto slot_addr = [&](int j) { return dn_addr(s.idx, j, di); };
+    if (vx) {  // one fused VXU descriptor per (sequence, token); o overwrites v in conv_
+      for (int t = 0; t < T; t++) {
+        const int64_t m = (int64_t)b * T + t;
+        VecOp v;
+        v.fn = NPU_V_GDN_STEP; v.rows = Dv; v.cols = pk; v.batch = Hv;
+        v.s0 = t == 0 ? slot_addr(0) : slot_addr(inplace ? 0 : t - 1);
+        v.rs0 = (Dk + 1) * 4; v.bs0 = Dv * (Dk + 1) * 4;
+        v.d = slot_addr(inplace ? 0 : t); v.rsD = v.rs0; v.bsD = v.bs0;
+        v.s1 = pack_ + m * Hv * pk; v.rs1 = 0; v.bs1 = pk * 4;
+        v.s2 = conv_ + m * C + 2 * Hk * Dk; v.rs2 = 4; v.cs2 = 0; v.bs2 = Dv * 4;
+        v.imm0 = qscale;
+        if (t == 0) v.ind = {{6, st_regs[b]}};
+        g.vec(v);
+      }
+    } else if (!chunked) {
+      // per token, all heads batched; state S [Hv][Dk][Dv]:
+      //   S = g*S (VXU) ; [u;p] = [k;q] S (FP32 GEMM) ; delta = beta(v-u), o = s(p + (k.q) delta) (VXU) ;
+      //   S += k delta^T (FP32 GEMM, K = 1, accumulate)
+      for (int t = 0; t < T; t++) {
+        const int64_t m = (int64_t)b * T + t;
+        float *src = t == 0 ? slot_addr(0) : slot_addr(inplace ? 0 : t - 1);
+        float *dst = slot_addr(inplace ? 0 : t);
+        VecOp v;  // one row of Dk*Dv elements per head (full 256-lane chunks)
+        v.fn = NPU_V_MUL; v.rows = 1; v.cols = Dk * Dv; v.batch = Hv;
+        v.s0 = src; v.rs0 = 0; v.bs0 = Dk * Dv * 4;
+        v.s1 = sc_ + m * Hv * 4; v.rs1 = 0; v.cs1 = 0; v.bs1 = 16;
+        v.d = dst; v.rsD = 0; v.bsD = Dk * Dv * 4;
+        if (t == 0) v.ind = {{6, st_regs[b]}};
+        g.vec(v);
+        GemmOp up;
+        up.batch = Hv; up.M = 2; up.K = Dk; up.N = Dv;
+        up.A = pack_ + m * Hv * pk; up.lda = Dk * 4; up.bsA = pk * 4;
+        up.B = dst; up.ldb = Dv * 4; up.bsB = Dk * Dv * 4; up.flags = NPU_GF_B_KN;
+        up.C = up_; up.ldc = Dv * 4; up.bsC = 2 * Dv * 4;
+        g.gemm(up);
+        VecOp d;
+        d.fn = NPU_V_GDN_DELTA_OUT; d.rows = Hv; d.cols = 2 * Dv;
+        d.s0 = up_; d.rs0 = 2 * Dv * 4;
+        d.s1 = conv_ + m * C + 2 * Hk * Dk; d.rs1 = Dv * 4;
+        d.s2 = sc_ + m * Hv * 4 + 1; d.rs2 = 16; d.cs2 = 1;
+        d.d = do_ + m * Hv * 2 * Dv; d.rsD = 2 * Dv * 4;
+        d.imm0 = qscale;
+        g.vec(d);
+        GemmOp r1;
+        r1.batch = Hv; r1.M = Dk; r1.K = 1; r1.N = Dv;
+        r1.A = pack_ + m * Hv * pk; r1.lda = 4; r1.bsA = pk * 4;
+        r1.B = do_ + m * Hv * 2 * Dv; r1.ldb = Dv * 4; r1.bsB = 2 * Dv * 4; r1.flags = NPU_GF_B_KN | NPU_GF_ACCUM;
+        r1.C = dst; r1.ldc = Dv * 4; r1.bsC = Dk * Dv * 4; r1.beta = 1.f;
+        g.gemm(r1);
+      }
+    } else {
+      emit_dn_chunked(g, di, T, s, st_regs[b]);
     }
     g.label("dn.regs", layer);
-    g.addr(st_regs[b], dn_layer_);
+    g.addr(st_regs[b], dn_layer_);  // next DeltaNet layer
     g.label("dn.recur", layer);
   }
   g.label("dn.out_norm", layer);
   {
     VecOp v;
     v.fn = NPU_V_RMSNORM_GATED; v.rows = Hv; v.cols = Dv; v.batch = M;
-    v.s0 = conv_ + 2 * Hk * Dk; v.rs0 = Dv * 4; v.bs0 = C * 4;
+    if (vx) { v.s0 = conv_ + 2 * Hk * Dk; v.rs0 = Dv * 4; v.bs0 = C * 4; }
+    else if (chunked) { v.s0 = och_; v.rs0 = Tmax_ * Dv * 4; v.bs0 = Dv * 4; }
+    else { v.s0 = do_ + Dv; v.rs0 = 2 * Dv * 4; v.bs0 = Hv * 2 * Dv * 4; }
     v.s1 = proj_ + C; v.rs1 = Dv * 4; v.bs1 = Wdn * 4;
     v.s2 = w.d.gnorm; v.rs2 = 0; v.bs2 = 0;
     v.d = go_; v.rsD = Dv * 4; v.bsD = vd * 4;
@@ -495,6 +618,118 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
   }
   g.label("dn.out_proj", layer);
   linear(g, w.d.out, M, oa, h_, H * 4, true);
+}
+
+
+// Chunked (WY / UT-transform) gated delta rule for a prefill of T tokens of one
+// sequence, all heads batched in every descriptor.  T is processed as chunks
+// of power-of-two sizes <= 64.  Per chunk (cum = cumsum of log-decay, D[i,j] =
+// exp(cum_i - cum_j) for j <= i):
+//   M = I + strictly_lower((k*beta) k^T * D);  M^-1 by blocked doubling
+//   (log2(C) levels of two batched GEMMs over all 2x2 diagonal block pairs of
+//   the block-diagonal [Hv*C]^2 matrix, so all heads share one stride);
+//   U = M^-1 (v*beta),  W = M^-1 (k*beta*exp(cum));  V' = U - W S;
+//   o = s*((q*exp(cum)) S + ((q k^T) * D) V');
+//   S = exp(cum_last) S + (k*D[last,:])^T V'   (transpose via an identity GEMM).
+void Qwen35::emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg) {
+  const int64_t Hv = c.Hv, Dk = c.Dk, Dv = c.Dv, C = c.C, Hk = c.Hk, pk = pack_stride(), TM = Tmax_;
+  const float qscale = 1.f / std::sqrt((float)Dk);
+  float *S0 = dn_addr(s.idx, 0, di);  // slot 0
+  int t0 = 0;
+  bool first = true;
+  while (t0 < T) {
+    int Cn = 1;
+    while (Cn * 2 <= std::min(64, T - t0)) Cn *= 2;
+    const int64_t NB = Hv * Cn;
+    const float *kp = pack_ + (int64_t)t0 * Hv * pk, *qp = kp + Dk;
+    const std::vector<Ind> rd = first ? std::vector<Ind>{{10, st_reg}} : std::vector<Ind>{};
+    auto vec_mul = [&](const void *s0, int64_t rs0, int64_t bs0, const void *s1, int64_t rs1, int64_t cs1, int64_t bs1,
+                       void *d, int64_t rsD, int64_t bsD, int64_t rows, int64_t cols) {
+      VecOp v;
+      v.fn = NPU_V_MUL; v.rows = rows; v.cols = cols; v.batch = Hv;
+      v.s0 = s0; v.rs0 = rs0; v.bs0 = bs0; v.s1 = s1; v.rs1 = rs1; v.cs1 = cs1; v.bs1 = bs1;
+      v.d = d; v.rsD = rsD; v.bsD = bsD;
+      g.vec(v);
+    };
+    auto gemm = [&](int64_t M, int64_t N, int64_t K, const void *A, int64_t lda, int64_t bsA, const void *B, int64_t ldb,
+                    int64_t bsB, bool kn, void *Cp, int64_t ldc, int64_t bsC, float alpha, bool acc, int64_t batch,
+                    std::vector<Ind> ind = {}) {
+      GemmOp o;
+      o.batch = batch; o.M = M; o.N = N; o.K = K;
+      o.A = A; o.lda = lda; o.bsA = bsA; o.B = B; o.ldb = ldb; o.bsB = bsB; o.flags = kn ? NPU_GF_B_KN : 0;
+      o.C = Cp; o.ldc = ldc; o.bsC = bsC; o.alpha = alpha;
+      if (acc) { o.flags |= NPU_GF_ACCUM; o.beta = 1.f; }
+      o.ind = std::move(ind);
+      g.gemm(o);
+    };
+    // cumulative log-decay, exp(cum), decay mask
+    {
+      VecOp v;
+      v.fn = NPU_V_CUMSUM; v.rows = Hv; v.cols = Cn;
+      v.s0 = gam_ + t0; v.rs0 = TM * 4; v.d = cum_ + t0; v.rsD = TM * 4;
+      g.vec(v);
+      v.fn = NPU_V_EXP; v.s0 = cum_ + t0; v.d = ecum_ + t0;
+      g.vec(v);
+      VecOp m;
+      m.fn = NPU_V_DECAY_MASK; m.rows = Cn; m.cols = Cn; m.batch = Hv;
+      m.s0 = cum_ + t0; m.rs0 = 4; m.cs0 = 0; m.bs0 = TM * 4;
+      m.s1 = cum_ + t0; m.rs1 = 0; m.cs1 = 1; m.bs1 = TM * 4;
+      m.d = dm_; m.rsD = TM * 4; m.bsD = TM * TM * 4;
+      g.vec(m);
+    }
+    // k*beta, v*beta, k*beta*exp(cum)
+    vec_mul(kp, Hv * pk * 4, pk * 4, bet_ + t0, 4, 0, TM * 4, kb_, Dk * 4, TM * Dk * 4, Cn, Dk);
+    vec_mul(conv_ + (int64_t)t0 * C + 2 * Hk * Dk, C * 4, Dv * 4, bet_ + t0, 4, 0, TM * 4, vb_, Dv * 4, TM * Dv * 4, Cn, Dv);
+    vec_mul(kb_, Dk * 4, TM * Dk * 4, ecum_ + t0, 4, 0, TM * 4, kbe_, Dk * 4, TM * Dk * 4, Cn, Dk);
+    // M = I + strictly_lower((k beta) k^T * D), written block-diagonally into big_
+    gemm(Cn, Cn, Dk, kb_, Dk * 4, TM * Dk * 4, kp, Hv * pk * 4, pk * 4, false, qk_, TM * 4, TM * TM * 4, 1.f, false, Hv);
+    {
+      VecOp v;
+      v.fn = NPU_V_TRI_UNIT; v.rows = Cn; v.cols = Cn; v.batch = Hv;
+      v.s0 = qk_; v.rs0 = TM * 4; v.bs0 = TM * TM * 4;
+      v.s1 = dm_; v.rs1 = TM * 4; v.bs1 = TM * TM * 4;
+      v.d = big_; v.rsD = NB * 4; v.bsD = Cn * (NB + 1) * 4;
+      g.vec(v);
+    }
+    g.label("dn.chunk_inv", g.layer());
+    for (int64_t sb = 1; sb < Cn; sb *= 2) {
+      const int64_t P = NB / (2 * sb), bs = 2 * sb * (NB + 1) * 4;
+      // X = C_blk A^-1 ;  lower-left = -D^-1 X
+      gemm(sb, sb, sb, big_ + sb * NB, NB * 4, bs, big_, NB * 4, bs, true, xt_, sb * 4, sb * sb * 4, 1.f, false, P);
+      gemm(sb, sb, sb, big_ + sb * NB + sb, NB * 4, bs, xt_, sb * 4, sb * sb * 4, true, big_ + sb * NB, NB * 4, bs, -1.f,
+           false, P);
+    }
+    g.label("dn.chunk", g.layer());
+    const int64_t bsM = Cn * (NB + 1) * 4;
+    gemm(Cn, Dv, Cn, big_, NB * 4, bsM, vb_, Dv * 4, TM * Dv * 4, true, u_, Dv * 4, TM * Dv * 4, 1.f, false, Hv);
+    gemm(Cn, Dk, Cn, big_, NB * 4, bsM, kbe_, Dk * 4, TM * Dk * 4, true, w_, Dk * 4, TM * Dk * 4, 1.f, false, Hv);
+    // V' = U - W S
+    gemm(Cn, Dv, Dk, w_, Dk * 4, TM * Dk * 4, S0, Dv * 4, Dk * Dv * 4, true, u_, Dv * 4, TM * Dv * 4, -1.f, true, Hv, rd);
+    // o = s * ((q exp(cum)) S + ((q k^T) * D) V')
+    vec_mul(qp, Hv * pk * 4, pk * 4, ecum_ + t0, 4, 0, TM * 4, qe_, Dk * 4, TM * Dk * 4, Cn, Dk);
+    float *och = och_ + (int64_t)t0 * Dv;
+    gemm(Cn, Dv, Dk, qe_, Dk * 4, TM * Dk * 4, S0, Dv * 4, Dk * Dv * 4, true, och, Dv * 4, TM * Dv * 4, qscale, false, Hv,
+         rd);
+    gemm(Cn, Cn, Dk, qp, Hv * pk * 4, pk * 4, kp, Hv * pk * 4, pk * 4, false, qk_, TM * 4, TM * TM * 4, qscale, false, Hv);
+    vec_mul(qk_, TM * 4, TM * TM * 4, dm_, TM * 4, 1, TM * TM * 4, qk_, TM * 4, TM * TM * 4, Cn, Cn);
+    gemm(Cn, Dv, Cn, qk_, TM * 4, TM * TM * 4, u_, Dv * 4, TM * Dv * 4, true, och, Dv * 4, TM * Dv * 4, 1.f, true, Hv);
+    // S = exp(cum_last) S + (k * D[last, :])^T V'
+    {
+      VecOp v;
+      v.fn = NPU_V_MUL; v.rows = 1; v.cols = Dk * Dv; v.batch = Hv;
+      v.s0 = S0; v.rs0 = 0; v.bs0 = Dk * Dv * 4;
+      v.s1 = ecum_ + t0 + Cn - 1; v.rs1 = 0; v.cs1 = 0; v.bs1 = TM * 4;
+      v.d = S0; v.rsD = 0; v.bsD = Dk * Dv * 4;
+      if (first) v.ind = {{6, st_reg}};
+      g.vec(v);
+    }
+    vec_mul(kp, Hv * pk * 4, pk * 4, dm_ + (Cn - 1) * TM, 4, 0, TM * TM * 4, kb_, Dk * 4, TM * Dk * 4, Cn, Dk);
+    gemm(Dk, Cn, Dk, ident_, Dk * 4, 0, kb_, Dk * 4, TM * Dk * 4, false, kdT_, TM * 4, Dk * TM * 4, 1.f, false, Hv);
+    gemm(Dk, Dv, Cn, kdT_, TM * 4, Dk * TM * 4, u_, Dv * 4, TM * Dv * 4, true, S0, Dv * 4, Dk * Dv * 4, 1.f, true, Hv);
+    g.label("dn.recur", g.layer());
+    t0 += Cn;
+    first = false;
+  }
 }
 
 // ------------------------------------------------------------------ MLP ----
@@ -555,15 +790,22 @@ Graph &Qwen35::step_graph(const std::vector<int> &seq_ids, int T, int mode) {
   emit_embed(*g, M, tok_, h_);
   g->label("rope");
   g->gather(M, c.rot * 4, rope_, posb_, cs_, c.rot * 4, c.rot * 4);
+  const bool bat = mode & 16;
+  if (bat && (T != 1 || !inplace || o_.gdn_vxu)) throw std::runtime_error("batched-static graphs need T=1 decode");
+  for (int b = 1; bat && b < B; b++)
+    if (seq_ids[(size_t)b] != seq_ids[0] + b) throw std::runtime_error("batched-static graphs need consecutive sequences");
   g->label("dn.conv_shift");
-  for (int b = 0; b < B; b++)  // conv state = last 3 rows of the previous window (src offset in a P-register)
-    g->copy2d(c.n_dn, 3 * c.C * 4, nullptr, ss[(size_t)b]->win, win_layer_, win_layer_,
-              {{6, preg::seq(b, preg::CV)}});
+  if (bat)  // every sequence shifts by one row: static addresses, one descriptor
+    g->copy2d((int64_t)B * c.n_dn, 3 * c.C * 4, ss[0]->win + c.C, ss[0]->win, win_layer_, win_layer_);
+  else
+    for (int b = 0; b < B; b++)  // conv state = last 3 rows of the previous window (src offset in a P-register)
+      g->copy2d(c.n_dn, 3 * c.C * 4, nullptr, ss[(size_t)b]->win, win_layer_, win_layer_,
+                {{6, preg::seq(b, preg::CV)}});
   for (int64_t l = 0; l < c.L; l++) {
     const LayerW &w = lw_[(size_t)l];
     g->label("layer", (int)l);
     if (c.is_full[(size_t)l]) emit_attn(*g, w, c.sub[(size_t)l], h_, M, T, ss, regs, true);
-    else emit_dn(*g, w, c.sub[(size_t)l], M, T, ss, st, inplace);
+    else emit_dn(*g, w, c.sub[(size_t)l], M, T, ss, st, inplace, bat);
     emit_mlp(*g, w, h_, M);
   }
   const bool want_logits = mode & 6;
@@ -696,7 +938,7 @@ void Qwen35::set_seq_regs(int b, Seq &s, int T) {
     npu_setr(preg::seq(b, preg::KSW), (uint64_t)(uintptr_t)mp(s.ks, pos * D / 32 * 2));
     npu_setr(preg::seq(b, preg::VSW), (uint64_t)(uintptr_t)mp(s.vs, pos * 2));
   }
-  npu_setr(preg::seq(b, preg::ST), (uint64_t)(uintptr_t)mp(s.dn, s.slot * dn_slot_));
+  npu_setr(preg::seq(b, preg::ST), (uint64_t)(uintptr_t)dn_addr(s.idx, s.slot, 0));
   npu_setr(preg::seq(b, preg::CV), (uint64_t)(uintptr_t)(s.win + s.shift * c.C));
 }
 
@@ -766,7 +1008,12 @@ int Qwen35::prefill(int si, const std::vector<int32_t> &toks, std::vector<float>
 std::vector<int32_t> Qwen35::decode(const std::vector<int> &sids, const std::vector<int32_t> &toks,
                                     std::vector<float> *logits) {
   const int B = (int)sids.size();
-  Graph &g = step_graph(sids, 1, 1 | 2);
+  bool bat = B > 1 && !o_.gdn_vxu;
+  for (int b = 0; b < B; b++) {
+    const Seq &s = seqs_[(size_t)sids[(size_t)b]];
+    if (s.slot != 0 || (s.shift != 1 && s.pos > 0) || sids[(size_t)b] != sids[0] + b) bat = false;
+  }
+  Graph &g = step_graph(sids, 1, 1 | 2 | (bat ? 16 : 0));
   for (int b = 0; b < B; b++) {
     Seq &s = seqs_[(size_t)sids[(size_t)b]];
     if (s.pos + 1 > Lmax_) throw std::runtime_error("context overflow");

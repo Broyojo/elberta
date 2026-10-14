@@ -43,13 +43,17 @@ def main():
     ap.add_argument("--k", type=int, default=3)
     ap.add_argument("--threads", type=int, default=60)
     ap.add_argument("--skip-ref", action="store_true")
+    ap.add_argument("--prompt-file", default=None, help="long prompt (exercises sliding windows / long KV)")
+    ap.add_argument("--tag", default="", help="suffix for result / reference names")
+    ap.add_argument("--quick", action="store_true", help="only exact-kvf32 prefill+decode and quant decode")
     a = ap.parse_args()
     os.chdir(ROOT)
     env = dict(os.environ, OMP_NUM_THREADS=str(a.threads), HF_HUB_OFFLINE="1")
-    refd = f"runs/ref/{a.name}_fp32"
-    qrefd = f"runs/ref/{a.name}_{a.quant_cfg}"
+    refd = f"runs/ref/{a.name}{a.tag}_fp32"
+    qrefd = f"runs/ref/{a.name}{a.tag}_{a.quant_cfg}"
     if not a.skip_ref or not os.path.exists(refd + "/meta.json"):
-        sh([PY, "tools/ref_hf.py", "--model", a.repo, "--prompt", a.prompt, "--n-gen", str(a.n_gen), "--out", refd,
+        pa = ["--prompt-file", a.prompt_file] if a.prompt_file else ["--prompt", a.prompt]
+        sh([PY, "tools/ref_hf.py", "--model", a.repo] + pa + ["--n-gen", str(a.n_gen), "--out", refd,
             "--threads", str(min(a.threads, 48))], env)
         if a.quant:
             sh([PY, "tools/ref_hf.py", "--model", a.repo, "--ids", refd + "/ids.txt", "--n-gen", "0",
@@ -62,9 +66,9 @@ def main():
            "prompt_len": P, "len": meta["len"], "runs": []}
 
     def run(model, kv, vmode, refs, label):
-        out = f"runs/validation/{a.name}_{label}.f32"
+        out = f"runs/validation/{a.name}{a.tag}_{label}.f32"
         sh(["./build/npu-llm", model, "--ids-file", ids, "--eval-logits", out, "--vmode", vmode, "--split", str(P),
-            "--k", str(a.k), "--kv", kv, "--chunk", "64", "-q"], env)
+            "--k", str(a.k), "--kv", kv, "--chunk", "64", "--ctx", str(max(4096, meta["len"] + 64)), "-q"], env)
         for rname, rdir in refs:
             if not os.path.exists(rdir + "/meta.json"):
                 continue
@@ -75,15 +79,16 @@ def main():
                   f"  min cos {r['min_cosine']:.6f}  KL {r['mean_kl']:.3g}", flush=True)
         os.remove(out)
 
-    for vmode in ("prefill", "decode", "verify"):
+    for vmode in (("prefill", "decode") if a.quick else ("prefill", "decode", "verify")):
         run(a.exact, "f32", vmode, [("hf_fp32", refd)], f"exact_kvf32_{vmode}")
-    run(a.exact, "bf16", "decode", [("hf_fp32", refd)], "exact_kvbf16_decode")
-    run(a.exact, "int8", "decode", [("hf_fp32", refd)], "exact_kv8_decode")
+    if not a.quick:
+        run(a.exact, "bf16", "decode", [("hf_fp32", refd)], "exact_kvbf16_decode")
+        run(a.exact, "int8", "decode", [("hf_fp32", refd)], "exact_kv8_decode")
     if a.quant:
-        for vmode in ("prefill", "decode", "verify"):
+        for vmode in (("decode",) if a.quick else ("prefill", "decode", "verify")):
             run(a.quant, "int8", vmode, [("hf_fp32", refd), ("hf_fakequant", qrefd)], f"w4a8_kv8_{vmode}")
-    json.dump(res, open(f"runs/validation/{a.name}.json", "w"), indent=1)
-    print("wrote", f"runs/validation/{a.name}.json")
+    json.dump(res, open(f"runs/validation/{a.name}{a.tag}.json", "w"), indent=1)
+    print("wrote", f"runs/validation/{a.name}{a.tag}.json")
 
 
 if __name__ == "__main__":

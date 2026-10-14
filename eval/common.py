@@ -41,16 +41,17 @@ def parse_cfg(s: str) -> N.NPUConfig | None:
     """'fp32' | 'bf16' | e.g. 'w4-gptq_a8_kv8_lm8', 'w8_a8_kv8', 'w16_a8_kv8', 'w4-rtn_a16_kv16'."""
     if s in ("fp32", "bf16"):
         return None
-    m = re.fullmatch(r"w(4|8|16)(?:-(rtn|search|gptq|qat))?_a(8|16)_kv(8|16)(?:_lm(4|8|16))?", s)
+    m = re.fullmatch(r"w(4|8|16)(?:-(rtn|search|gptq|qat))?(-mix)?_a(8|16)_kv(8|16)(?:_lm(4|8|16))?", s)
     if not m:
         raise ValueError(f"bad config {s}")
-    wb, meth, ab, kvb, lmb = m.groups()
+    wb, meth, mix, ab, kvb, lmb = m.groups()
     wb = None if wb == "16" else int(wb)
     lm = 8 if lmb is None else (None if lmb == "16" else int(lmb))
     if wb is None and lmb is None:
         lm = None
     return N.NPUConfig(w_bits=wb, a8=(ab == "8"), kv8=(kvb == "8"), method=meth or "rtn",
-                       lm_head_bits=lm, lm_head_a8=(ab == "8" and lm is not None))
+                       lm_head_bits=lm, lm_head_a8=(ab == "8" and lm is not None),
+                       extra={"mix": True} if mix else {})
 
 
 def load_model(name_or_path: str, dtype=torch.float32, attn="npu_ref"):

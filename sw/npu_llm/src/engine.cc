@@ -156,6 +156,7 @@ std::unique_ptr<Engine> make_engine(const NlModel &m, const EngineOpts &o) {
 }
 
 void Engine::run(Graph &g) {
+  last_graph_size = g.size();
   if (tracing && trace_supported()) {
     traces.emplace_back();
     run_traced(g, traces.back());

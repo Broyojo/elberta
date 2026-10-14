@@ -14,7 +14,7 @@ IMG=localhost/xnpu-qemu-build:trixie
 "$ENGINE" image exists "$IMG" 2>/dev/null || "$ENGINE" build -t "$IMG" -f "$HERE/Containerfile" "$HERE"
 "$ENGINE" run --rm -v "$ROOT:/repo:ro" -v "$WORK:/work" -e JOBS="${JOBS:-}" -e STATIC=1 \
   -e QEMU_VERSION="${QEMU_VERSION:-11.1.2}" "$IMG" /repo/sw/qemu/build_qemu.sh /work/static
-cp "$WORK/static/bin/qemu-riscv64" "$WORK/bin/qemu-riscv64" 2>/dev/null || {
-  mkdir -p "$WORK/bin"; cp "$WORK/static/bin/qemu-riscv64" "$WORK/bin/qemu-riscv64"; }
+mkdir -p "$WORK/bin"   # replace atomically: running emulations keep the old binary
+cp "$WORK/static/bin/qemu-riscv64" "$WORK/bin/.qemu-riscv64.new" && mv -f "$WORK/bin/.qemu-riscv64.new" "$WORK/bin/qemu-riscv64"
 file "$WORK/bin/qemu-riscv64"
 "$WORK/bin/qemu-riscv64" --version | head -1

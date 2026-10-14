@@ -30,7 +30,7 @@ std::vector<int32_t> gen_greedy(Engine &e, int si, const std::vector<int32_t> &p
     auto r = e.decode({si}, {y});
     st.steps++;
     st.execs++;
-    st.descs += e.step_graph({si}, 1, 3).size();
+    st.descs += e.last_graph_size;
     y = r[0];
   }
   st.decode_s += now_s() - t1;
@@ -207,7 +207,7 @@ std::vector<std::vector<int32_t>> gen_batch(Engine &e, const std::vector<std::ve
     y = e.decode(sids, y);
     st.steps++;
     st.execs++;
-    st.descs += e.step_graph(sids, 1, 3).size();
+    st.descs += e.last_graph_size;
   }
   st.decode_s += now_s() - t1;
   for (auto &o : out) st.gen_tokens += (int)o.size();

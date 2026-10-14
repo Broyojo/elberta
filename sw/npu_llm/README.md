@@ -1,0 +1,186 @@
+# npu-llm — native LLM inference on the edge-LLM SoC NPU
+
+`npu-llm` is a self-contained C++17 inference engine (llama.cpp-style, no
+PyTorch) that runs **Qwen3.5** (0.8B / 2B / 4B / 9B: hybrid Gated-DeltaNet +
+gated attention, MTP head) and **Gemma 4** (E4B with per-layer embeddings and KV
+sharing; 12B dense) on the NPU through the Xnpu instruction set
+(`npu/include/npu_isa.h`).  **Every tensor operation is an NPU descriptor**
+(block-scaled INT8×INT4/INT8 GEMMs, FP32/BF16 GEMMs, VXU microprograms,
+GATHER, COPY2D, P-register ops); the CPU only fills a few token / position
+words, sets P-registers and issues **one `npu.exec` per decode step** (or per
+speculative round) of a descriptor graph that was captured once.
+
+The same source builds for host emulation (x86-64 / AArch64: the Xnpu
+instructions are executed by the functional model `npu/func`) and for riscv64
+Linux (real `custom-0` instructions; runs under the Xnpu QEMU of `sw/qemu`).
+
+Validation results, speculative-decoding statistics, descriptors and DRAM
+bytes per token: [`reports/validation.md`](reports/validation.md); descriptor
+traces for the performance model: [`reports/traces/`](reports/traces/).
+
+## Usage
+
+```bash
+# build (host emulation)            -> build/npu-llm, build/npu-llm-convert, build/test_ops
+cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
+# build (riscv64 Linux, static, real Xnpu instructions)
+cmake -B build/riscv -DNPU_TARGET=riscv -DCMAKE_TOOLCHAIN_FILE=cmake/riscv64-linux.cmake \
+      -DRISCV_PREFIX=$HOME/opt/riscv64-lp64d--glibc--stable-2024.05-1/bin/riscv64-linux-
+cmake --build build/riscv -j
+build/riscv/npu-llm ...                   # on the SoC, or: build/qemu/bin/qemu-riscv64 build/riscv/npu-llm ...
+
+# convert a Hugging Face checkpoint (directory with config.json + *.safetensors + tokenizer.json)
+build/npu-llm-convert <hf_dir> qwen3.5-4b-q4.npullm --wtype q4            # W4 (lm_head Q8 by default)
+build/npu-llm-convert <hf_dir> qwen3.5-4b-bf16.npullm --wtype bf16        # exact (HF checkpoints are bf16)
+#   --wtype q4|q8|bf16|f32  --lm-head q4|q8|bf16|f32  --embed bf16|f32  --q4-search  --no-mtp
+
+# generate
+build/npu-llm qwen3.5-4b-q4.npullm --prompt "Explain transistors." --chat -n 128
+build/npu-llm m.npullm --prompt "..." --chat --spec mtp --k 3             # MTP speculative decoding
+build/npu-llm m.npullm --prompt "..." --chat --spec ngram --k 4           # prompt-lookup drafting
+build/npu-llm m.npullm --prompts-file p.txt --chat --batch 4 -n 64        # 4 independent sequences
+build/npu-llm m.npullm --prompt-ids 760,3712,314 -n 32 --kv bf16          # token ids in, int8/bf16/f32 KV
+build/npu-llm m.npullm ... --trace-dir traces/ --json stats.json          # descriptor traces + stats
+#   --ctx N (KV capacity)  --chunk N (prefill chunk)  --threads N (host emulation)  --gdn mxu|vxu
+
+# validation against Hugging Face (server; Python env with torch/transformers)
+python tools/validate.py --name qwen3.5-4b --repo Qwen/Qwen3.5-4B \
+       --exact qwen3.5-4b-bf16.npullm --quant qwen3.5-4b-q4.npullm
+build/test_ops                                                              # microprogram unit tests
+```
+
+## Architecture
+
+```
+ main.cc         CLI: tokenizer, generation modes, validation (--eval-logits), traces, stats
+ generate.cc     greedy / MTP speculative / n-gram speculative / batched drivers
+ engine.{h,cc}   Engine base: weights, activation buffers, linear layers (FP or block-scaled int GEMM),
+                 LM head (+softcap) + argmax, execution / tracing; factory by architecture
+ qwen35.cc       Qwen3.5 graphs: Gated DeltaNet (conv, gates, recurrence on the MXU, chunked prefill),
+                 gated attention with KV8, SwiGLU MLP, MTP head graphs
+ gemma4_engine.cc Gemma 4 graphs: sliding/global attention, PLE, KV sharing, GeGLU, softcap
+ graph.{h,cc}    descriptor graphs (capture, labels, finalize, run), Arena, tracing functional model
+ convert.cc, gemma4.cc   safetensors -> .npullm converters (fusion, quantisation, layout)
+ fileio.{h,cc}   mmap, safetensors reader, .npullm format, Q4/Q8 quantisers, bf16/f16
+ tokenizer.{h,cc} byte-level BPE (Qwen) and SentencePiece-BPE (Gemma) from tokenizer.json
+ json.{h,cc}     minimal JSON
+ tools/          ref_hf.py (HF reference logits), compare.py, validate.py, mtp_ref.py
+```
+
+The engine links `sw/libnpu` (`npu_runtime.cc`: resident microprogram table,
+`alloc64`; `npu_host.cc` + `npu/func` under host emulation).  New VXU
+microprograms are appended to `sw/ucode/npu_ucode.py` (ids `0x300..0x313`,
+`NPU_V_*` defines in `npu/include/npu_ucode_lib.h`): fused `rmsnorm_q8`,
+`swiglu_q8`, `geglu_q8`, `sigmul(_q8)`, `quant_q8_row` (V cache), `gdn_gate(_log)`,
+`gdn_step` (fused VXU recurrence, optional), `gdn_delta_out`, `decay_mask`,
+`tri_unit`, `rmsnorm_gated`, `conv2(_silu)` (depthwise causal conv), `softmax_win`
+(sliding window), `rmsnorm_add` (post-norm residual), `scale_add`.  Fused `*_q8`
+programs end in exactly the `quant_q8` uop sequence, so they are bit-identical to
+op + `QUANT_Q8` (checked by `tests/test_ops.cc`).
+
+### Model file (`.npullm`)
+
+`"NPULLM01" | u64 header length | JSON {config, tensors} | data`, every tensor
+4 KiB aligned so the mmap'd file is used in place (unified, virtually addressed
+memory: file pages are NPU operands).  Linear weights are `q4` (int4 two's
+complement, element 2i in the low nibble, `[N, K/2]` + fp16 block-32 scales
+`[N, K/32]`, GGML Q4_0 RTN or `--q4-search`), `q8`, `bf16` or `f32`.  The
+converter fuses projections that share an input (Qwen attention `q|gate,k,v`,
+DeltaNet `qkv|z|a|b`, MLP `gate|up`), transposes the depthwise conv kernel to
+`[4][C]`, folds `-exp(A_log)` next to `dt_bias`, keeps norms in f32 and stores
+the raw `tokenizer.json`.
+
+### Activations and numerics
+
+The residual stream and all VXU arithmetic are fp32.  With integer weights
+every linear layer's input is quantised on the VXU to int8 with one fp16 scale
+per 32 elements (fused into the producing norm / activation program) and the
+GEMM is block-scaled INT8×INT4 (or INT8×INT8) with fp32 accumulation (W4A8 /
+W8A8, exactly the numerics of `eval/npu_numerics.py`).  BF16/F32 weights use
+the FP GEMM with fp32 activations.  Residual adds are fused into the
+output-projection GEMMs (`ACCUM`, beta = 1).
+
+**KV cache** (`--kv int8|bf16|f32`): int8 K with fp16 scales per 32 elements of
+head_dim (quantised by `QUANT_Q8` straight into the cache), int8 V with one fp16
+scale per token and head (`quant_q8_row`).  Attention per sequence: Q quantised
+→ `S = Q8·K8ᵀ` block-scaled GEMM (GQA through the GEMM batch divisor) →
+softmax (causal offset in a P-register) → `P' = P·v_scale[token]` quantised in
+blocks of 32 tokens (`QUANT_Q8_PRESCALE`, the per-token V scale folded into P) →
+`P'8·V8` INT8 GEMM (V in KN layout).
+
+### Gated DeltaNet on the MXU
+
+State `S[head] ∈ R^{Dk×Dv}` (fp32).  Per decode/verify token, all heads batched:
+
+| step | descriptor |
+|---|---|
+| `S ← g·S` (per-head decay) | VXU `MUL` (one row of Dk·Dv per head) |
+| `[u; p] = [k; q] · S` | FP32 GEMM, M = 2, K = Dk, N = Dv, batch = H_v |
+| `δ = β(v − u)`, `o = s·(p + (k·q) δ)` | VXU `gdn_delta_out` (k·q from one `RDOT` for all tokens/heads) |
+| `S ← S + k δᵀ` | FP32 GEMM, K = 1, `ACCUM` (beta = 1) |
+
+Prefill uses the **chunked (WY / UT-transform) gated delta rule** in chunks of
+power-of-two sizes ≤ 64: cumulative log-decay (`CUMSUM`), decay mask, `M = I +
+strictly_lower((kβ)kᵀ ∘ D)` written block-diagonally for all heads, `M⁻¹` by
+blocked doubling (log₂C levels × 2 batched GEMMs over all diagonal block
+pairs), `U = M⁻¹(vβ)`, `W = M⁻¹(kβ e^{cum})`, `V' = U − W S`,
+`o = s((q e^{cum}) S + ((q kᵀ) ∘ D) V')`, `S ← e^{cum_last} S + (k ∘ D_last)ᵀ V'`
+(the transposition is an identity GEMM) — ~36 descriptors per 64-token chunk
+per layer, all heads batched, state read/written once per chunk.  The causal
+depthwise conv keeps a `[3 + T]`-row window per layer (`conv2` + `conv2_silu`
+read 2 taps each through the `LD hi` half-row offset).  `--gdn vxu` selects the
+older single fused VXU program per token (`gdn_step`) for comparison.
+
+### Command-buffer capture / replay
+
+A step graph (`B` sequences × `T` tokens, mode: prefill / decode / verify /
+keep-hidden) is captured once into resident memory and replayed.  Per step the
+CPU writes `B·T` token ids and positions (embedding and RoPE rows are fetched by
+`GATHER`) and sets P-registers per sequence:
+
+| P-reg | use |
+|---|---|
+| `LEN` | KV length = GEMM N of `QKᵀ`, softmax / P-quant cols, GEMM K of `PV` (indirect slots 3 / 4) |
+| `COFS` | causal offset (f32 bits) for the softmax of T > 1 rows (slot 24) |
+| `KW, KSW, VW, VSW` | cache write addresses at the current position; in-stream `ADDR` descriptors advance them by the per-layer stride after every attention layer |
+| `ST` | DeltaNet state slot read by the first token (speculative rollback); `ADDR` per layer |
+| `CV` | conv-window shift source (rows consumed by the previous step) |
+
+Gemma uses a small per-sequence address table (write position, sliding-window
+read start, KV-sharing source) that `LOADR` descriptors load right before use.
+Per decode step the CPU therefore executes ~8 `npu.setr` + 1 `npu.exec` +
+1 `npu.fence` and reads the argmax token(s).
+
+### Speculative decoding
+
+* **Verify** (`T = k+1` tokens): the DeltaNet recurrence writes the state after
+  token t into slot t; after acceptance of n tokens the next step starts from
+  slot n−1 (P-register `ST`), the conv window is shifted by n (`CV`) and the KV
+  length set to `pos + n` (rejected KV rows are overwritten later) — rollback
+  costs nothing.
+* **MTP** (Qwen3.5): after a verify, one graph runs the MTP layer over all k+1
+  verified rows (hidden = main model's final-norm output, tokens = verify argmax;
+  its KV entries for every accepted anchor), selects the row of the last
+  accepted token (`GATHER` with a CPU-written index), produces draft 1, then
+  k−1 chained MTP steps (`ADDR`-advanced KV pointers, drafts feed the next
+  embedding `GATHER` directly) — 2 `npu.exec` per round.  Drafts were checked
+  token-for-token against `eval/mtp.py`.
+* **n-gram** (prompt lookup): longest suffix match (n ≤ 3) in the history.
+
+### Batched decoding
+
+`--batch B` runs B independent sequences (own KV caches / DeltaNet states).
+GEMMs see `M = B·T`; attention is per sequence (own lengths); for T = 1 steps
+with all sequences at state slot 0 the DeltaNet recurrence / conv descriptors
+address all sequences at once (state layout `[layer][slot][seq][head]`).
+
+### Instrumentation
+
+`--trace-dir D` records the prefill and the first decode steps.  Under host
+emulation the traced step is executed by a private functional-model instance
+whose memory map records the 64-byte lines every descriptor touches.  Each JSON
+holds per descriptor: op, label (e.g. `dn.recur`, `attn.qk`, `mlp.gate_up`),
+layer, GEMM M/N/K/batch/dtypes, INT/FP MACs, VXU lane-ops (uops × 256 lanes),
+the model's stream byte counters and the unique DRAM footprint (`rd`/`wr`);
+plus totals and a per-label aggregation.  The CLI reports tokens generated,
+descriptors / step, `npu.exec` / step and (from traces) DRAM bytes / step.

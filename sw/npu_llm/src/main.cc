@@ -24,7 +24,7 @@ static void usage() {
           "usage: npu-llm <model.npullm> [options]\n"
           "  input:   --prompt TEXT [--chat] | --prompt-ids 1,2,3 | --ids-file FILE | --prompts-file FILE (one per line)\n"
           "  decode:  -n N  --spec none|mtp|ngram  --k K  --batch B  --ngram N\n"
-          "  memory:  --ctx N  --chunk N  --kv int8|bf16|f32\n"
+          "  memory:  --ctx N  --chunk N  --kv int8|bf16|f32  --gdn mxu|vxu (DeltaNet recurrence mapping)\n"
           "  host:    --threads N\n"
           "  output:  --json FILE (stats)  --trace-dir DIR (descriptor traces of selected steps)\n"
           "  validation: --eval-logits FILE (teacher-forced logits of --ids-file, raw f32 [n,V])\n"
@@ -69,6 +69,7 @@ int main(int argc, char **argv) {
   std::string prompt, prompt_ids, ids_file, prompts_file, spec = "none", json_out, trace_dir, eval_logits;
   std::string vmode = "prefill", kv = "int8";
   bool chat = false, quiet = false;
+  std::string gdn = "mxu";
   int n = 32, k = 3, batch = 1, ctx = 4096, chunk = 64, threads = 0, split = -1, ngram = 3;
   for (int i = 2; i < argc; i++) {
     std::string a = argv[i];
@@ -96,6 +97,7 @@ int main(int argc, char **argv) {
     else if (a == "--vmode") vmode = next();
     else if (a == "--split") split = atoi(next().c_str());
     else if (a == "-q") quiet = true;
+    else if (a == "--gdn") gdn = next();
     else { fprintf(stderr, "unknown option %s\n", a.c_str()); usage(); return 1; }
   }
   try {
@@ -134,6 +136,7 @@ int main(int argc, char **argv) {
     eo.prefill_chunk = chunk;
     eo.kv8 = kv == "int8";
     eo.kv_f32 = kv == "f32";
+    eo.gdn_vxu = gdn == "vxu";
     eo.max_seqs = std::max(1, batch);
     eo.mtp = spec == "mtp";
     eo.max_draft = (spec == "none" && vmode != "verify") ? 0 : k;
@@ -236,11 +239,12 @@ int main(int argc, char **argv) {
     e.tracing = false;
     printf("\n---\n");
     int decode_tokens = st.gen_tokens - (int)outs.size();  // first token comes from prefill
-    printf("prompt %d tok, generated %d tok; prefill %.2fs; decode %.2fs (%.2f tok/s host-emulated); "
-           "steps %d, tokens/step %.3f, descriptors/step %.0f\n",
+    printf("prompt %d tok, generated %d tok; prefill %.2fs; decode %.2fs (%.2f tok/s %s); "
+           "steps %d, tokens/step %.3f, descriptors/step %.0f, npu.exec/step %.2f\n",
            st.prompt_tokens, st.gen_tokens, st.prefill_s, st.decode_s,
-           decode_tokens / std::max(1e-9, st.decode_s), st.steps,
-           (double)decode_tokens / std::max(1, st.steps), (double)st.descs / std::max(1, st.steps));
+           decode_tokens / std::max(1e-9, st.decode_s), npu_host_is_emulated() ? "host emulation" : "wall clock", st.steps,
+           (double)decode_tokens / std::max(1, st.steps), (double)st.descs / std::max(1, st.steps),
+           (double)st.execs / std::max(1, st.steps));
     if (spec != "none" && batch == 1) {
       printf("speculation (%s, k=%d): drafted %d accepted %d (%.1f%%), accept histogram:", spec.c_str(), k,
              st.draft_tokens, st.accepted, 100.0 * st.accepted / std::max(1, st.draft_tokens));

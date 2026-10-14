@@ -27,6 +27,7 @@ def main():
     ap.add_argument("--model", required=True)
     ap.add_argument("--prompt", default="The history of the transistor begins")
     ap.add_argument("--chat", action="store_true")
+    ap.add_argument("--prompt-file", default=None)
     ap.add_argument("--ids", default=None, help="use these token ids (space separated file) instead of a prompt")
     ap.add_argument("--n-gen", type=int, default=32)
     ap.add_argument("--dtype", default="float32")
@@ -56,7 +57,7 @@ def main():
         ids = [int(x) for x in open(a.ids).read().split()]
         plen = len(ids)
     else:
-        text = a.prompt
+        text = open(a.prompt_file).read() if a.prompt_file else a.prompt
         if a.chat:
             text = tok.apply_chat_template([{"role": "user", "content": a.prompt}], tokenize=False,
                                            add_generation_prompt=True, enable_thinking=False)
