@@ -36,9 +36,16 @@ if [ ! -d "$RFS/usr" ]; then
   echo 'APT::Sandbox::User "root";' > "$RFS/etc/apt/apt.conf.d/99nosandbox"
   printf 'path-exclude=/usr/share/doc/*\npath-exclude=/usr/share/man/*\npath-exclude=/usr/share/locale/*\n' \
     > "$RFS/etc/dpkg/dpkg.cfg.d/99nodoc"
+  echo force-unsafe-io > "$RFS/etc/dpkg/dpkg.cfg.d/99unsafeio"   # no fsync per file (slow under proot)
 fi
 
+# Byte-compiling every installed .py file in emulated Python dominates the
+# install time: divert py3compile to a no-op while installing (Python writes
+# __pycache__ on first import instead), then restore it.
+"$HERE/rv" --proot sh -c 'dpkg-divert --local --rename --divert /usr/bin/py3compile.real --add /usr/bin/py3compile &&
+  printf "#!/bin/sh\nexit 0\n" > /usr/bin/py3compile && chmod +x /usr/bin/py3compile'
 "$HERE/rv" --proot sh -c "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $PKGS"
+"$HERE/rv" --proot sh -c 'rm -f /usr/bin/py3compile && dpkg-divert --local --rename --remove /usr/bin/py3compile'
 "$HERE/rv" --proot dpkg-query -W -f '${Package} ${Version}\n' > "$WORK/rootfs-packages.txt"
 grep -E '^(python3|python3.[0-9]+|python3-torch|libtorch[0-9.]+|python3-transformers|python3-tokenizers|python3-safetensors|python3-numpy|g\+\+|gcc-[0-9]+|libc6) ' \
   "$WORK/rootfs-packages.txt" || true

@@ -7,11 +7,15 @@
 #
 # Outputs build[-riscv]/libnpu.a (and libnpu.so on the host).
 #
+#   make (on a riscv64 Linux machine, e.g. under qemu-riscv64)  same as the CROSS build,
+#                             with the native compiler
 #   make CROSS=riscv64-linux-gnu- LDFLAGS=-static RUN=qemu-riscv64 test
 #                             cross-build test_libnpu and run it under the Xnpu-patched
 #                             qemu-riscv64 (sw/qemu), i.e. with the real instructions
 CROSS ?=
 CXX := $(CROSS)$(if $(CROSS),g++,c++)
+# riscv64 target: cross compiler given, or building natively on riscv64
+RISCV := $(if $(CROSS),1,$(filter riscv64,$(shell uname -m)))
 ROOT := ../..
 FUNC := $(ROOT)/npu/func
 INC := -I. -I$(ROOT)/npu/include -I$(FUNC)
@@ -19,7 +23,7 @@ INC := -I. -I$(ROOT)/npu/include -I$(FUNC)
 CXXFLAGS ?= -O2 -std=c++17 -fPIC -ffp-contract=off -Wall -Wextra -Wno-unused-parameter
 RT_SRC := npu_runtime.cc npu_kernels.cc
 
-ifeq ($(CROSS),)
+ifeq ($(RISCV),)
 BUILD ?= build
 SRC := $(RT_SRC) npu_host.cc $(FUNC)/npusim.cpp $(FUNC)/npusim_vec.cpp
 else
@@ -29,7 +33,7 @@ CXXFLAGS += -march=rv64gc
 endif
 OBJ := $(patsubst %,$(BUILD)/%.o,$(notdir $(SRC)))
 
-all: $(BUILD)/libnpu.a $(if $(CROSS),,$(BUILD)/libnpu.so)
+all: $(BUILD)/libnpu.a $(if $(RISCV),,$(BUILD)/libnpu.so)
 
 $(BUILD)/%.cc.o: %.cc npu_runtime.h npu_kernels.h npu_host.h npu_rocc.h npu_desc.h $(ROOT)/npu/include/npu_isa.h $(ROOT)/npu/include/npu_ucode_lib.h
 	@mkdir -p $(BUILD)

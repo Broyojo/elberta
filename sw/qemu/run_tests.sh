@@ -1,0 +1,49 @@
+#!/bin/bash
+# Run the NPU software stack inside riscv64 Linux userspace (qemu-riscv64 + Xnpu):
+#   1. xnpu_smoke   every Xnpu instruction via inline asm (built with the rootfs gcc)
+#   2. test_libnpu  sw/libnpu unit test (built natively by build_torch_npu.sh)
+#   3. pytest       sw/torch_npu/tests/test_kernels.py [PYTEST_ARGS]
+#   4. e2e          sw/qemu/tests/e2e_riscv.py [E2E_ARGS]   (skipped unless E2E=1)
+# Each step also runs once with QEMU_XNPU=0 where cheap, to show that the
+# binaries really execute custom-0 instructions (SIGILL without the patch).
+# Xnpu instruction/descriptor counts per process go to WORK/xnpu_stats.jsonl.
+#
+#   sw/qemu/run_tests.sh [WORK]
+set -uo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+WORK="${1:-$ROOT/build/qemu}"
+WORK="$(cd "$WORK" && pwd)"
+S="$WORK/src"
+export XNPU_WORK="$WORK" XNPU_STATS="$WORK/xnpu_stats.jsonl"
+export OMP_NUM_THREADS="${OMP_NUM_THREADS:-16}"   # guest PyTorch CPU threads (emulated)
+export XNPU_THREADS="${XNPU_THREADS:-32}"         # host threads of the NPU model
+RV="$HERE/rv"
+rc=0
+step() { echo; echo "=== $*"; }
+timed() {
+  local t0 r ms; t0=$(date +%s%N); "$@"; r=$?; ms=$(( ($(date +%s%N) - t0) / 1000000 ))
+  echo "--- exit $r, $((ms / 1000)).$(printf %03d $((ms % 1000))) s"; return $r
+}
+
+step "qemu"; "$WORK/bin/qemu-riscv64" --version | head -1
+
+step "1. xnpu_smoke"
+mkdir -p "$WORK/tests"
+"$RV" --proot gcc -O2 -I"$ROOT/sw/libnpu" -I"$ROOT/npu/include" "$HERE/tests/xnpu_smoke.c" -o "$WORK/tests/xnpu_smoke" || rc=1
+timed "$RV" "$WORK/tests/xnpu_smoke" || rc=1
+QEMU_XNPU=0 "$RV" "$WORK/tests/xnpu_smoke" >/dev/null 2>&1; echo "with QEMU_XNPU=0: exit $? (132 = SIGILL expected)"
+
+step "2. test_libnpu"
+timed "$RV" "$S/sw/libnpu/build-riscv/test_libnpu" || rc=1
+QEMU_XNPU=0 "$RV" "$S/sw/libnpu/build-riscv/test_libnpu" >/dev/null 2>&1; echo "with QEMU_XNPU=0: exit $? (132 = SIGILL expected)"
+
+step "3. pytest test_kernels.py ${PYTEST_ARGS:-}"
+(cd "$S/sw/torch_npu" && timed "$RV" python3 -m pytest -q -p no:cacheprovider tests/test_kernels.py ${PYTEST_ARGS:-}) || rc=1
+
+if [ "${E2E:-0}" = 1 ]; then
+  step "4. e2e ${E2E_ARGS:-}"
+  TORCH_NPU_DIR="$S/sw/torch_npu" timed "$RV" python3 "$HERE/tests/e2e_riscv.py" ${E2E_ARGS:-} || rc=1
+fi
+echo; echo "overall: $([ $rc = 0 ] && echo OK || echo FAILED)"
+exit $rc

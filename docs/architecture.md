@@ -1,0 +1,188 @@
+# Edge-LLM SoC — Architecture Specification
+
+Status: living document. Everything described here exists in this repository as RTL,
+a functional model, or software. Each section points to the code.
+
+## 1. Goals and design principles
+
+The SoC is for consumer edge devices (an "agent box", laptop or SBC class) that run
+open 1–12 B-parameter LLMs locally. The figure of merit is cost per generated token
+(and per agentic task) along the latency–throughput Pareto frontier:
+
+```
+$/token = (capex / (lifetime · utilisation)) · t_token  +  E_token · $/J
+```
+
+Four observations from the analytic model (`model/`, see the DSE report) drive the design:
+
+1. **Decode is memory-bandwidth bound.** For example, an 8–9 B model reads about 4.5 GB of weights per
+   token at 4.5 bits/weight. Every weight byte costs about 40 pJ of LPDDR5X access energy, versus
+   about 1 pJ of MAC energy. Bandwidth per dollar and bytes per token dominate both $/token and J/token.
+2. **DRAM capacity dominates the BOM.** In late 2026 LPDDR5X costs about $15/GB, so 12–16 GB costs
+   $180–240, against $5–40 for the SoC die. The optimum is the *minimum capacity that holds the
+   model* on the *widest affordable bus*.
+3. **Spare compute turns into effective bandwidth.** It powers speculative decoding (Qwen3.5 ships an
+   MTP head; Gemma 4 ships drafters) and batching of concurrent agent threads: each weight fetch
+   produces several tokens. The matrix unit therefore needs enough MACs to verify roughly 8–16
+   tokens per weight fetch at full DRAM bandwidth, plus compute for prefill.
+4. **Unified, coherent, virtually addressed memory removes copies.** The CPU, PyTorch and the NPU
+   share tensors in place. Unsupported ops fall back to the CPU without copying, which gives full
+   PyTorch coverage for free.
+
+## 2. SoC overview
+
+```
+ ┌──────────────────────────── SoC (Chipyard / TileLink) ─────────────────────────────┐
+ │  Rocket/BOOM RV64GC tiles (Linux, Sv39)                                             │
+ │   ├─ L1 I/D, PTW ──────────────┐                                                     │
+ │   └─ RoCC custom-0 ─► NPU ─────┤ (shares the hart's page-table walker)               │
+ │                     ├ frontend: cmd queue, P-regs, descriptor fetch/dispatch         │
+ │                     ├ DMA: TLB, byte-stream read/write clients, line re-alignment    │
+ │                     ├ GEMM engine + MXU (mt×nt lanes, 32-wide INT dot + FP32 FMA)    │
+ │                     ├ VXU: microprogrammed fp32 SIMD (vlanes)                         │
+ │                     └ COPY/GATHER engine                                              │
+ │  NPU DMA ──(dedicated tlNode master)──► system bus ─► inclusive L2 (banked) ─► mem   │
+ │  CLINT, PLIC, UART, boot ROM, debug                    channels ─► LPDDR5X PHYs     │
+ └─────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+* **CPU.** Rocket (in-order, RV64GC, Sv39) in the RTL prototype. The product configuration uses
+  BOOM or another out-of-order RV64GCV cluster; the CPU only orchestrates (tokenisation, sampling,
+  tool calls).
+* **Unified memory.** The NPU masters the system bus through the tile's `tlNode`, so all of its
+  traffic passes through the coherent inclusive L2. The NPU is fully coherent with CPU caches and
+  needs no flushes. It uses the issuing process's virtual addresses: the NPU TLB (Rocket `TLB`
+  class) walks the hart's page tables through the RoCC PTW port.
+* **Linux.** Kernel 6.12 with a small patch, `sw/linux/apply_xnpu.py`:
+  * user tasks run with `sstatus.XS ≠ 0`, so the custom instructions are legal in U-mode;
+  * `switch_mm` drains the NPU (`npu.fence`) and flushes its TLB, so queued work never runs under
+    another address space.
+
+  The boot flow is OpenSBI `fw_payload` with the SoC's own device tree (`sw/linux/build.sh`).
+
+## 3. Instruction set: Xnpu (`npu/include/npu_isa.h`)
+
+Instructions are RISC-V custom-0, RoCC R-type:
+
+| funct7 | instr | operands | semantics |
+|---|---|---|---|
+| 0 | `npu.exec` | rs1 = VA of descriptors, rs2 = count | enqueue N 128-byte descriptors (async) |
+| 1 | `npu.setr` | rs1 = value, rs2 = P-reg | ordered P-register write |
+| 2 | `npu.getr` | rd ← P[rs1] | after earlier work completes |
+| 3 | `npu.fence` | rd ← error status | wait for completion |
+| 4 | `npu.status` | rd | non-blocking busy/outstanding |
+| 5 | `npu.cfg` | rs1 = value, rs2 = key | perf reset, NPU TLB flush |
+| 6 | `npu.perf` | rd ← counter[rs1] | busy cycles, bytes, MACs, lane-ops, descriptors, TLB misses |
+
+Rocket also stalls a `fence` instruction while the NPU is busy (`io.busy`), so ordinary RISC-V
+fences order CPU and NPU memory accesses.
+
+**Descriptors** are 32 × 32-bit slots in ordinary memory. Any slot can be marked *indirect*, in
+which case its value comes from a P-register at execution time; address slots take all 64 bits.
+A whole decode step can therefore be recorded once as a command buffer and replayed with only a
+few `npu.setr` for position-dependent values (KV length, cache addresses).
+
+| opcode | function |
+|---|---|
+| GEMM | `C = α·A·op(B) + β·C + bias`, batched, with GQA batch mapping (b → b/bdiv). INT mode: A INT8, B INT4 or INT8, block-scaled in blocks of 32 along K: `acc = fma(float(Σ₃₂ a·b), sa·sb, acc)` (exact integer block dot, fused FP32 accumulate). FP mode: F32/BF16/F16 inputs, `acc = fma(a_k, b_k, acc)`. B is N×K (weights) or K×N (e.g. V-cache). Per-block or per-row scales. |
+| VEC | Runs a microprogram (≤128 uops, 1 KB, in memory) over a strided [rows × cols] view per batch, with 3 input and 2 output streams in any of F32/BF16/F16/I8/U8/I32/I64. 256-element chunks; 16 vregs, 8 scalar regs. |
+| GATHER | Row gather by I32/I64 index list (embeddings). |
+| COPY2D | Strided 2-D copy (KV-cache append, concat, layout changes). |
+| SETR / LOADR / ADDR / STORER / BARRIER | P-register control and completion flags inside command buffers. |
+
+**Numerics** follow the RISC-V rules: canonical NaN, IEEE RNE, fused FMA. Integer GEMM is
+bit-exact by construction. The transcendental microcode (exp, log, rcp, rsqrt, sqrt, tanh,
+sigmoid, silu, sin, cos, erf, gelu) is built from 9-bit seed tables plus Newton/polynomial FMA
+sequences. It is accurate to 0.5–6 ulp against float64 references
+(`sw/pynpu/tests/test_accuracy.py`).
+
+## 4. NPU micro-architecture
+
+### 4.1 Frontend (`npu/rtl/src/main/scala/npu/soc/NpuRoCC.scala`)
+
+* An 8-deep command queue. `exec` launches the sequencer, which fetches each 128-byte descriptor
+  over a dedicated DMA read client, resolves indirect slots with an opcode-specific table of
+  address slots, executes control opcodes itself and hands compute descriptors to an engine.
+* Engines run one at a time and share five read and two write DMA clients through a mux. A
+  descriptor retires only after all its writes are acknowledged, so later descriptors and the CPU
+  always see its results.
+
+### 4.2 DMA (`soc/Dma.scala`)
+
+* Clients see **virtual byte streams packed into 64-byte beats**, regardless of address
+  alignment.
+* The engine splits streams into cache-line TileLink Gets/Puts and translates each line, using an
+  L0 per-client page cache in front of a shared Rocket TLB.
+* Reads stay in order per client through a reorder buffer of `dmaReadSlots` outstanding lines.
+* Re-alignment is done with 1024-bit shifters on both read and write paths.
+* Writes use PutFull or PutPartial with byte masks.
+* Page faults set a sticky error and return zeros.
+* **Measured:** one GEMV weight stream sustains **29.1 B/cycle of the 32 B/cycle system bus (91 %)**
+  in the full SoC (`NpuPerfConfig`, 64 slots, 4 L2 banks, 4 memory channels).
+
+### 4.3 GEMM engine and MXU (`core/Gemm.scala`)
+
+* **Loop nest:** batch → resident M-block (`mres·mt` rows of A and SA loaded once) → n-group
+  (`nt·fmaLat` output columns) → K chunks (512 B of every B row, double-buffered, filled by a B/SB
+  prefetcher that runs ahead independently).
+* **Per cycle**, one (m-tile, n-subtile, k-block) triple issues to `mt × nt` lanes. Each lane:
+  1. an exact 32-element INT8×INT4/INT8 dot product (adder tree);
+  2. the scale product `sa·sb` (HardFloat FP32 multiply);
+  3. a fused FP32 multiply-add into its accumulator, pipelined `fmaLat` deep.
+
+  Interleaving m-tiles and n-subtiles guarantees each accumulator is updated at most once per
+  `fmaLat` cycles. This reproduces the ISA's *sequential* fused accumulation order exactly, so the
+  RTL matches the C model bit for bit.
+* **FP mode** reuses the same lanes at one K element per cycle (1/32 of INT throughput) for
+  generic float GEMMs.
+* **Epilogue:** `nt` lanes per cycle compute α, β·C, bias and bit-exact FP32→BF16/F16 RNE
+  conversion, and pack the results into DMA write beats.
+* **KN layout:** a transposed scatter into byte-lane banks (`ByteBank`).
+
+### 4.4 VXU (`core/Vxu*.scala`)
+
+* **Program fetch:** one 1 KB read into a 128-entry uop store.
+* **Prefetch walker:** a shadow interpreter of the data-independent PASS/ENDPASS/LD control flow
+  runs ahead of execution. It issues merged stream reads (up to 4 KB) into per-stream converters,
+  which turn them into FP32 lane words in 2-chunk FIFOs.
+* **Execution:**
+  * 16 vreg banks, each `256/vlanes` words of `vlanes × 32` bits;
+  * a 7-stage pipeline with a 4-stage HardFloat FMA and bypass;
+  * "uniform" (scalar-valued) vregs computed in a single beat;
+  * a 32-entry memo for loop-invariant scalar chains;
+  * exact pairwise-tree reductions;
+  * sequential SCAN, SEG32MAX and RMUL units;
+  * a store converter that applies the bit-exact RNE and saturation rules.
+
+### 4.5 Verification
+
+| level | method | status |
+|---|---|---|
+| ISA / functional model | numpy/torch references, ulp sweeps | 43 tests pass |
+| Engine RTL | standalone Verilator TB with DMA model (latency, bandwidth, random stalls), vectors from the functional model, bit-exact | GEMM 12 + 8 debug cases; VXU 185 cases at vlanes 8/16/32/64; COPY 2 cases; all pass, including stress |
+| SoC RTL | Chipyard Verilator (Rocket + L2 + DRAMSim/AXI memory), bare-metal C tests using the real instructions | copy/gather/command buffers, W4A8 GEMV/GEMM bit-exact; MLP-block command buffer (in progress) |
+| Linux | OpenSBI + Linux 6.12 + BusyBox on the RTL | in progress |
+| Software | PyTorch backend, OpInfo sweep, end-to-end LLM | 99.6 % OpInfo pass; Qwen3.5-0.8B on "npu" |
+
+## 5. Software stack
+
+* `sw/libnpu`: the runtime. It provides RoCC wrappers, a host-emulation backend through the
+  functional model, command buffers, the resident microcode library, and a kernel library that
+  maps strided tensor views to descriptors.
+* `sw/torch_npu`: the PyTorch `npu` device (PrivateUse1).
+  * About 70 native ATen kernels, plus W4A8 `npu::linear_w4a8`.
+  * A zero-copy CPU fallback that aliases storages, which is legal because memory is unified.
+  * Per-op statistics and descriptor traces.
+* `sw/npu_llm`: a native inference engine for Qwen3.5 / Gemma 4. It uses command-buffer replay,
+  an INT8 KV cache and MTP speculative decoding.
+* `sw/qemu`: QEMU linux-user with the Xnpu instructions, to run riscv64 PyTorch.
+* `sw/baremetal`: SoC RTL tests. `sw/linux`: kernel patch, config and image build.
+
+## 6. Physical design flow (`npu/syn`)
+
+* Chisel elaborates to SystemVerilog through firtool. In synthesis mode, memories become black
+  boxes (`--repl-seq-mem`) and their area is costed from TSMC 28HPC+ SRAM compiler data.
+* Logic is synthesised with Synopsys Design Compiler T-2022.03 on TSMC 28HPC+
+  (`tcbn28hpcplusbwp30p140`, TT 0.9 V 25 °C) at a 1 GHz target with retiming.
+* Switching activity flows Verilator VCD → `vcd2saif` → DC `report_power`.
+* Results scale to N6/N4 using published density and energy ratios (`model/hw.py`).
