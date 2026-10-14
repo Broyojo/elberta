@@ -7,7 +7,7 @@ OUT=$REPO/npu/syn/out/$TAG
 mkdir -p $OUT
 source $HOME/opt/miniforge3/etc/profile.d/conda.sh; cd $HOME/work/chipyard; source env.sh >/dev/null
 cd $REPO/npu/rtl/unit
-NPU_EMIT_SYN=1 sbt -batch "runMain npu.Emit $ENG $OUT/rtl $PARAMS" > $OUT/sbt.log 2>&1
+NPU_EMIT_SYN=1 flock $HOME/.npu_sbt.lock sbt -batch "runMain npu.Emit $ENG $OUT/rtl $PARAMS" > $OUT/sbt.log 2>&1
 TOP=$(case $ENG in vxu) echo VxuEngine;; gemm) echo GemmEngine;; copy) echo CopyEngine;; esac)
 export SNPSLMD_LICENSE_FILE="${SNPSLMD_LICENSE_FILE:?set SNPSLMD_LICENSE_FILE to your Synopsys license server}"
 export LM_LICENSE_FILE=$SNPSLMD_LICENSE_FILE
