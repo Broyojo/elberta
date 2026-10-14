@@ -1,0 +1,91 @@
+# Verification report
+
+All results below are reproducible from this repository. The commands are given per level.
+"Bit-exact" means the RTL output bytes are identical to the functional model's output for the
+same descriptors and inputs.
+
+## 1. Golden reference: functional model (`npu/func`)
+
+The C++ model of every Xnpu instruction and descriptor is the single golden reference. The RTL
+testbenches, the Spike and QEMU ISS extensions, and the host-emulation backend of the PyTorch
+device all execute the same code.
+
+| suite | what | result |
+|---|---|---|
+| `sw/pynpu/tests/test_func.py` | GEMM (INT8×INT4 / INT8 block-scaled; bit-exact against an independent numpy fp32-FMA reference), KN/batched/GQA/bias/β, BF16 GEMM, Q8 quantiser, ~20 VEC functions against torch, reductions, ROPE, RMS/LayerNorm, GATHER/COPY2D, P-register indirection | 31 pass |
+| `sw/pynpu/tests/test_accuracy.py` | 2¹⁶-point sweeps of the microcoded transcendentals against float64; special values | 12 pass; see the table below |
+
+| function | max rel. error | max ulp |
+|---|---|---|
+| exp | 7.2e-8 | 0.8 |
+| log | 9.1e-8 | 1.1 |
+| rsqrt / sqrt | 1.2e-7 / 1.6e-7 | 1.5 / 2.3 |
+| recip | 5.9e-8 | 0.5 |
+| tanh | 1.3e-7 | 1.3 |
+| sigmoid / silu | 1.4e-7 / 1.6e-7 | 2.2 / 2.1 |
+| sin / cos | 1.3e-7 | 1.7–1.8 |
+| erf | 4.5e-7 | 6.3 |
+| gelu / gelu_tanh | ≤ 3e-5 (tail conditioning of the fp32 argument) | – |
+
+## 2. Engine RTL unit tests (`npu/rtl/unit`)
+
+* **How it runs.** Each engine is elaborated on its own from Chisel. A Verilator testbench
+  (`tb/engine_tb.cpp`) models the five read and two write DMA ports as byte streams over a sparse
+  memory, with configurable latency (`+lat`), bandwidth in 64-byte beats per cycle (`+bw`),
+  requests in flight (`+depth`) and random back-pressure (`+stall`).
+* **Test vectors.** `gen_tests.py` runs every case on the functional model and records the input
+  and expected-output memory images.
+
+| engine | configurations | cases | default | stress `+lat=200 +bw=0.3 +stall=30` |
+|---|---|---|---|---|
+| GEMM / MXU | (mt, nt, fmaLat) = (2,4,4), (4,8,4), (2,32,4), (1,4,2); 4 prefetch slots | 12 regression + 9 directed debug + 6 performance | all bit-exact | all bit-exact |
+| VXU | vlanes 8, 16, 32, 64 | 185 | all bit-exact | all bit-exact (also `+lat=7 +bw=2 +stall=60`) |
+| COPY / GATHER | – | 2 | pass | pass |
+
+Bugs found and fixed at this level:
+* **GEMM:** prefetch-slot reuse while a fill was still in flight; Chisel width wrap-arounds in
+  shift and mask arithmetic; firtool silently dropping write masks on multi-port Vec memories,
+  fixed by `ByteBank`; a Scala initialisation-order NPE.
+* **VXU:** the program image was missing from the test vectors (a test-harness bug).
+
+## 3. SoC RTL (Chipyard: Rocket RV64GC + NPU + coherent L2 + memory)
+
+Bare-metal C programs (`sw/baremetal`) use the real custom instructions. Expected results come
+from the functional model.
+
+| test | config | result |
+|---|---|---|
+| `test_hello`, `test_copy` (COPY2D unaligned and strided, GATHER, command buffer with SETR / indirect / ADDR / STORER, FENCE, PERF) | NpuRocketConfig | PASS |
+| `test_gemm`: W4A8 GEMV 1×256×1024 and GEMM 8×64×512 | NpuRocketConfig, NpuPerfConfig, NpuLinuxConfig | PASS (bit-exact) |
+| `test_vec`: VEC ADD with broadcast | NpuRocketConfig | PASS |
+| `test_mlp`: one `npu.exec` of 6 descriptors (RMSNorm → Q8 → W4A8 GEMM → SwiGLU → Q8 → W4A8 GEMM + residual) | NpuRocketConfig | PASS (bit-exact, 49k cycles) |
+
+Bugs found at this level:
+* An illegal-instruction trap for funct3 = `{xd, xs2}`: Rocket only decodes forms where xs2
+  implies xs1, so the ISA was changed and GETR/PERF now take their index in rs1.
+* A **TileLink A-channel source-ID reuse**, caught by the TileLink protocol monitor, when a write
+  issued in the same cycle as another write's acknowledgement (a last-connect hazard). Fixed in
+  `soc/Dma.scala`.
+
+## 4. Operating system
+
+| platform | result |
+|---|---|
+| Spike ISS + `xnpu` extension (`sw/spike`; functional model behind the hart MMU) | OpenSBI v1.6 → Linux 6.12.48 boots. **User-space programs run W4A8 GEMV/GEMM, the MLP block and VEC on the NPU through virtual addresses**: all PASS. |
+| RTL simulation (NpuLinuxConfig, multithreaded Verilator) | Running. Boot to a shell takes about 10⁹ simulated cycles. |
+
+Kernel findings:
+* tinyconfig drops `RISCV_ISA_FALLBACK`, which the legacy `riscv,isa` device-tree property needs,
+  causing a panic.
+* The NPU cannot demand-fault pages, so NPU-visible memory must be resident (`mlockall` /
+  `MAP_POPULATE`). Unpinned `.data` produced NPU translation faults (status bit 2).
+
+## 5. Software stack
+
+* **PyTorch `npu` device** (`sw/torch_npu`, host emulation): 99.6 % of 703 OpInfo ops pass in
+  fp32 and bf16 (235 fully native, 118 mixed, the rest through the zero-copy CPU fallback; the only
+  failures are sparse layouts).
+* **End to end, Qwen3.5-0.8B:**
+  * fp32 tokens identical to CPU (32/32);
+  * W4A8 identical to the CPU reference of the same quantised model (32/32);
+  * bf16 diverges only at a one-ulp top-2 tie.
