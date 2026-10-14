@@ -1,7 +1,7 @@
 #!/bin/bash
 # Descriptor traces for the performance model (host emulation; tracing functional model).
 #   tools/collect_traces.sh <name> <model.npullm> [qwen]
-# -> runs/traces/<name>/{prefill64,decode_ctx32,decode_ctx2k,mtp_k3,mtp_k3_dv32k,ngram_k4,batch4}/*.json
+# -> runs/traces/<name>/{prefill64,decode_ctx32,decode_ctx1k,mtp_k3,mtp_k3_dv32k,ngram_k4,batch4}/*.json
 set -eu
 cd "$(dirname "$0")/.."
 name=$1; model=$2; kind=${3:-}
@@ -13,10 +13,10 @@ P="Explain the difference between a process and a thread in an operating system.
 L=tools/data/long_prompt.txt
 run() { echo "+ $*"; ./build/npu-llm "$model" "$@" -q | grep -E "^trace|^prompt|^spec" || true; }
 # first 64-token prefill chunk
-run --prompt-file $L -n 1 --trace-dir $out/prefill64 --trace-max 1
+run --prompt-file tools/data/prompt_100w.txt -n 1 --trace-dir $out/prefill64 --trace-max 1
 # decode steps at a short and a ~1.3k-token context
 run --prompt "$P" --chat -n 3 --trace-dir $out/decode_ctx32 --trace-skip-prefill --trace-tokens 2
-run --prompt-file $L -n 3 --ctx 4096 --trace-dir $out/decode_ctx2k --trace-skip-prefill --trace-tokens 2
+run --prompt-file tools/data/prompt_1k.txt -n 3 --ctx 2048 --trace-dir $out/decode_ctx1k --trace-skip-prefill --trace-tokens 2
 # speculative rounds
 if [ "$kind" = qwen ]; then
   run --prompt "$P" --chat -n 10 --spec mtp --k 3 --trace-dir $out/mtp_k3 --trace-skip-prefill --trace-tokens 8

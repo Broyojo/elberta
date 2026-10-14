@@ -126,6 +126,7 @@ class Engine {
   std::vector<RunTrace> traces;
   void run(Graph &g);
   size_t last_graph_size = 0;
+  uint64_t exec_count = 0, desc_count = 0;  // npu.exec calls / descriptors issued so far
   size_t trace_limit = 1000;  // at most this many traced graph runs
 
  protected:

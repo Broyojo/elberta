@@ -1,0 +1,9 @@
+{
+ "_source": "Synopsys DC T-2022.03, TSMC 28HPC+ tcbn28hpcplusbwp30p140 TT 0.9V 25C, 1 GHz. MXU lane = 32 INT8xINT4 MACs + fp32 scale mult + fp32 FMA. hls_mxu8: Catapult 2024.1 RTL of an 8-lane slice, DC area 61068 um2 (7633 um2/lane), 46.6 mW @ default activity (0.18 pJ/MAC incl. block FMA), leakage 0.25 mW. Updated as more blocks finish synthesis.",
+ "unit28": {
+  "mac_area_um2": 105.0,
+  "fma_area_um2": 4270.0,
+  "mac_pj": 0.15,
+  "fma_pj": 1.0
+ }
+}

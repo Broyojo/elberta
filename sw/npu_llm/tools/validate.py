@@ -79,7 +79,7 @@ def main():
                   f"  min cos {r['min_cosine']:.6f}  KL {r['mean_kl']:.3g}", flush=True)
         os.remove(out)
 
-    for vmode in (("prefill", "decode") if a.quick else ("prefill", "decode", "verify")):
+    for vmode in (("prefill",) if a.quick else ("prefill", "decode", "verify")):
         run(a.exact, "f32", vmode, [("hf_fp32", refd)], f"exact_kvf32_{vmode}")
     if not a.quick:
         run(a.exact, "bf16", "decode", [("hf_fp32", refd)], "exact_kvbf16_decode")

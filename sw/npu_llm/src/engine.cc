@@ -157,6 +157,8 @@ std::unique_ptr<Engine> make_engine(const NlModel &m, const EngineOpts &o) {
 
 void Engine::run(Graph &g) {
   last_graph_size = g.size();
+  exec_count++;
+  desc_count += g.size();
   if (tracing && trace_supported() && traces.size() < trace_limit) {
     traces.emplace_back();
     Json meta = trace_meta;

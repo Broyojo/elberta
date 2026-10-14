@@ -23,17 +23,18 @@ std::vector<int32_t> gen_greedy(Engine &e, int si, const std::vector<int32_t> &p
   st.prompt_tokens += (int)prompt.size();
   double t1 = now_s();
   st.prefill_s += t1 - t0;
+  const uint64_t e0 = e.exec_count, d0 = e.desc_count;
   while ((int)out.size() < n) {
     out.push_back(y);
     if (cb) cb(y);
     if (is_eos(e, y) || (int)out.size() >= n) break;
     auto r = e.decode({si}, {y});
     st.steps++;
-    st.execs++;
-    st.descs += e.last_graph_size;
     y = r[0];
   }
   st.decode_s += now_s() - t1;
+  st.execs += e.exec_count - e0;
+  st.descs += e.desc_count - d0;
   st.gen_tokens += (int)out.size();
   return out;
 }
@@ -62,6 +63,7 @@ std::vector<int32_t> gen_spec_mtp(Qwen35 &e, int si, const std::vector<int32_t> 
   }
   double t1 = now_s();
   st.prefill_s += t1 - t0;
+  const uint64_t e0 = e.exec_count, d0 = e.desc_count;
   out.push_back(y);
   if (cb) cb(y);
   while ((int)out.size() < n && !is_eos(e, y)) {
@@ -70,8 +72,6 @@ std::vector<int32_t> gen_spec_mtp(Qwen35 &e, int si, const std::vector<int32_t> 
     std::vector<int32_t> toks(vt, vt + k + 1);
     auto g = e.verify(si, toks);
     st.steps++;
-    st.execs++;
-    st.descs += e.step_graph({si}, k + 1, e.verify_mode()).size();
     int na = 0;
     while (na < k && toks[(size_t)na + 1] == g[(size_t)na]) na++;
     if (getenv("NPULLM_DEBUG_SPEC")) {
@@ -104,11 +104,11 @@ std::vector<int32_t> gen_spec_mtp(Qwen35 &e, int si, const std::vector<int32_t> 
     e.set_mtp_chain_regs(s, s.pos);
     Graph &mg = e.mtp_graph(k + 1, true, k);
     e.run(mg);
-    st.execs++;
-    st.descs += mg.size();
     s.mtp_pos = s.pos;
   }
   st.decode_s += now_s() - t1;
+  st.execs += e.exec_count - e0;
+  st.descs += e.desc_count - d0;
   if ((int)out.size() > n) out.resize((size_t)n);
   st.gen_tokens += (int)out.size();
   return out;
@@ -142,6 +142,7 @@ std::vector<int32_t> gen_spec_ngram(Engine &e, int si, const std::vector<int32_t
   st.prompt_tokens += (int)prompt.size();
   double t1 = now_s();
   st.prefill_s += t1 - t0;
+  const uint64_t e0 = e.exec_count, d0 = e.desc_count;
   out.push_back(y);
   if (cb) cb(y);
   while ((int)out.size() < n && !is_eos(e, y)) {
@@ -153,8 +154,6 @@ std::vector<int32_t> gen_spec_ngram(Engine &e, int si, const std::vector<int32_t
     const int T = (int)toks.size();
     auto g = e.verify(si, toks);
     st.steps++;
-    st.execs++;
-    st.descs += e.step_graph({si}, T, e.verify_mode()).size();
     int na = 0;
     while (na < T - 1 && toks[(size_t)na + 1] == g[(size_t)na]) na++;
     st.draft_tokens += T - 1;
@@ -173,6 +172,8 @@ std::vector<int32_t> gen_spec_ngram(Engine &e, int si, const std::vector<int32_t
     if (stop) break;
   }
   st.decode_s += now_s() - t1;
+  st.execs += e.exec_count - e0;
+  st.descs += e.desc_count - d0;
   if ((int)out.size() > n) out.resize((size_t)n);
   st.gen_tokens += (int)out.size();
   return out;
@@ -193,6 +194,7 @@ std::vector<std::vector<int32_t>> gen_batch(Engine &e, const std::vector<std::ve
   }
   double t1 = now_s();
   st.prefill_s += t1 - t0;
+  const uint64_t e0 = e.exec_count, d0 = e.desc_count;
   e.trace_tag = "decode";
   std::vector<bool> done((size_t)B, false);
   for (int it = 0; it < n; it++) {
@@ -207,10 +209,10 @@ std::vector<std::vector<int32_t>> gen_batch(Engine &e, const std::vector<std::ve
     // finished sequences keep running (their outputs are ignored) so the graph stays static
     y = e.decode(sids, y);
     st.steps++;
-    st.execs++;
-    st.descs += e.last_graph_size;
   }
   st.decode_s += now_s() - t1;
+  st.execs += e.exec_count - e0;
+  st.descs += e.desc_count - d0;
   for (auto &o : out) st.gen_tokens += (int)o.size();
   return out;
 }

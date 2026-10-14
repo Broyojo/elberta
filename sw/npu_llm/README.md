@@ -69,12 +69,12 @@ build/test_ops                                                              # mi
 
 The engine links `sw/libnpu` (`npu_runtime.cc`: resident microprogram table,
 `alloc64`; `npu_host.cc` + `npu/func` under host emulation).  New VXU
-microprograms are appended to `sw/ucode/npu_ucode.py` (ids `0x300..0x313`,
+microprograms are appended to `sw/ucode/npu_ucode.py` (ids `0x300..0x315`,
 `NPU_V_*` defines in `npu/include/npu_ucode_lib.h`): fused `rmsnorm_q8`,
 `swiglu_q8`, `geglu_q8`, `sigmul(_q8)`, `quant_q8_row` (V cache), `gdn_gate(_log)`,
 `gdn_step` (fused VXU recurrence, optional), `gdn_delta_out`, `decay_mask`,
 `tri_unit`, `rmsnorm_gated`, `conv2(_silu)` (depthwise causal conv), `softmax_win`
-(sliding window), `rmsnorm_add` (post-norm residual), `scale_add`.  Fused `*_q8`
+(sliding window), `softmax_dec` / `softmax_pq_dec` (decode attention), `rmsnorm_add` (post-norm residual), `scale_add`. Loop-invariant scalar math (rsqrt / 1/sum / max shift) of the library norm and softmax programs is computed once per row outside the chunk loops (bit-identical results).  Fused `*_q8`
 programs end in exactly the `quant_q8` uop sequence, so they are bit-identical to
 op + `QUANT_Q8` (checked by `tests/test_ops.cc`).
 
@@ -106,7 +106,10 @@ scale per token and head (`quant_q8_row`).  Attention per sequence: Q quantised
 → `S = Q8·K8ᵀ` block-scaled GEMM (GQA through the GEMM batch divisor) →
 softmax (causal offset in a P-register) → `P' = P·v_scale[token]` quantised in
 blocks of 32 tokens (`QUANT_Q8_PRESCALE`, the per-token V scale folded into P) →
-`P'8·V8` INT8 GEMM (V in KN layout).
+`P'8·V8` INT8 GEMM (V in KN layout).  Decode steps (T = 1) use
+`softmax_pq_dec`: mask-free softmax with the V-scale prescale and P'
+quantisation fused into one descriptor (≈65 VXU lane-ops per score at long
+contexts instead of ≈111).
 
 ### Gated DeltaNet on the MXU
 
@@ -153,17 +156,25 @@ Per decode step the CPU therefore executes ~8 `npu.setr` + 1 `npu.exec` +
 
 ### Speculative decoding
 
-* **Verify** (`T = k+1` tokens): the DeltaNet recurrence writes the state after
-  token t into slot t; after acceptance of n tokens the next step starts from
-  slot n−1 (P-register `ST`), the conv window is shifted by n (`CV`) and the KV
-  length set to `pos + n` (rejected KV rows are overwritten later) — rollback
-  costs nothing.
+* **Verify** (`T = k+1` tokens).  Default (`T` a power of two): the DeltaNet
+  layers run the chunked WY form over the T tokens *without* updating the state
+  (the corrected values `V'` are causal, so they hold for any accepted prefix);
+  after the CPU has counted the n accepted tokens, a small fix-up graph applies
+  `S ← e^{cum[n-1]} S + (k ∘ D[n-1,:n])ᵀ V'[:n]` to every layer with n taken from
+  P-registers (indirect VEC rows / GEMM N, K and row addresses).  The conv
+  window is shifted by n (`CV`) and the KV length set to `pos + n` (rejected KV
+  rows are overwritten later).  Alternative (`--gdn mxu-slots`, and any T that
+  is not a power of two): token t writes its state into slot t and the next
+  step starts from slot n−1 (P-register `ST`).
 * **MTP** (Qwen3.5): after a verify, one graph runs the MTP layer over all k+1
   verified rows (hidden = main model's final-norm output, tokens = verify argmax;
   its KV entries for every accepted anchor), selects the row of the last
   accepted token (`GATHER` with a CPU-written index), produces draft 1, then
   k−1 chained MTP steps (`ADDR`-advanced KV pointers, drafts feed the next
-  embedding `GATHER` directly) — 2 `npu.exec` per round.  Drafts were checked
+  embedding `GATHER` directly) — 3 `npu.exec` per round (verify, fix-up, MTP).
+  `--draft-vocab N` restricts the draft LM head to the first N token ids (BPE
+  ids are in merge order, i.e. roughly by frequency), so a draft does not read
+  the whole 248k-row LM head.  Drafts were checked
   token-for-token against `eval/mtp.py`.
 * **n-gram** (prompt lookup): longest suffix match (n ≤ 3) in the history.
 

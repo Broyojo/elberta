@@ -8,8 +8,8 @@ cd "$(dirname "$0")"
 export LD_LIBRARY_PATH=$HOME/opt/chipenv/lib
 PY=$HOME/opt/chipenv/bin/python
 lane=$1; shift
-cpus=$(seq -s, $lane 4 79)          # physical cores of socket <lane> (siblings are +80)
-T=20
+T=${T:-16}                          # threads per lane (server is shared: keep the total <= 32)
+cpus=$(seq -s, $lane 4 $((lane + 4 * (T - 1))))   # T physical cores of socket <lane> (siblings are +80)
 run() { echo "[$(date +%T)] lane$lane: $*"; taskset -c $cpus $PY "$@"; }
 for step in "$@"; do
   IFS=: read -r kind a b c d <<< "$step"
