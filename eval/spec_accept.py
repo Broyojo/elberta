@@ -176,7 +176,8 @@ def build_model(model_name, cfg_str):
     from run_ppl import build
     calib = None
     cfg = parse_cfg(cfg_str)
-    if cfg is not None and cfg.w_bits == 4 and cfg.method in ("search", "gptq"):
+    gq = os.path.join(CACHE, f"gptq_{model_name}.pt")
+    if cfg is not None and cfg.w_bits == 4 and cfg.method in ("search", "gptq") and not (cfg.method == "gptq" and os.path.exists(gq)):
         calib = torch.load(os.path.join(CACHE, f"{model_name}_calib.pt"))
     model, cfg = build(model_name, cfg_str, calib)
     del calib

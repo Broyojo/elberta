@@ -1,0 +1,11 @@
+# Cross toolchain for riscv64 Linux (glibc), e.g. bootlin riscv64-lp64d--glibc--stable-2024.05-1
+set(CMAKE_SYSTEM_NAME Linux)
+set(CMAKE_SYSTEM_PROCESSOR riscv64)
+if(NOT RISCV_PREFIX)
+  set(RISCV_PREFIX "$ENV{HOME}/opt/riscv64-lp64d--glibc--stable-2024.05-1/bin/riscv64-linux-")
+endif()
+set(CMAKE_C_COMPILER ${RISCV_PREFIX}gcc)
+set(CMAKE_CXX_COMPILER ${RISCV_PREFIX}g++)
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)

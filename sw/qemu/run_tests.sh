@@ -2,7 +2,10 @@
 # Run the NPU software stack inside riscv64 Linux userspace (qemu-riscv64 + Xnpu):
 #   1. xnpu_smoke   every Xnpu instruction via inline asm (built with the rootfs gcc)
 #   2. test_libnpu  sw/libnpu unit test (built natively by build_torch_npu.sh)
-#   3. pytest       sw/torch_npu/tests/test_kernels.py [PYTEST_ARGS]
+#   3. pytest       sw/torch_npu/tests/test_kernels.py + test_coverage_e2e.py [PYTEST_ARGS]
+#                   (test_descriptor_trace deselected: the per-descriptor trace is a
+#                   host-emulation-only hook; test_opinfo_subset runs under --proot
+#                   because it spawns a child python)
 #   4. e2e          sw/qemu/tests/e2e_riscv.py [E2E_ARGS]   (skipped unless E2E=1)
 # Each step also runs once with QEMU_XNPU=0 where cheap, to show that the
 # binaries really execute custom-0 instructions (SIGILL without the patch).
@@ -38,8 +41,13 @@ step "2. test_libnpu"
 timed "$RV" "$S/sw/libnpu/build-riscv/test_libnpu" || rc=1
 QEMU_XNPU=0 "$RV" "$S/sw/libnpu/build-riscv/test_libnpu" >/dev/null 2>&1; echo "with QEMU_XNPU=0: exit $? (132 = SIGILL expected)"
 
-step "3. pytest test_kernels.py ${PYTEST_ARGS:-}"
-(cd "$S/sw/torch_npu" && timed "$RV" python3 -m pytest -q -p no:cacheprovider tests/test_kernels.py ${PYTEST_ARGS:-}) || rc=1
+step "3a. pytest test_kernels.py + tiny LLM ${PYTEST_ARGS:-}"
+(cd "$S/sw/torch_npu" && timed "$RV" python3 -m pytest -q -p no:cacheprovider tests/test_kernels.py \
+   tests/test_coverage_e2e.py::test_tiny_llm_generate_npu_matches_cpu --deselect tests/test_kernels.py::test_descriptor_trace \
+   ${PYTEST_ARGS:-}) || rc=1
+step "3b. pytest test_coverage_e2e.py::test_opinfo_subset (proot)"
+(cd "$S/sw/torch_npu" && timed "$RV" --proot python3 -m pytest -q -p no:cacheprovider \
+   tests/test_coverage_e2e.py::test_opinfo_subset) || rc=1
 
 if [ "${E2E:-0}" = 1 ]; then
   step "4. e2e ${E2E_ARGS:-}"

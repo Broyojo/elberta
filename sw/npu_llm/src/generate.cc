@@ -1,0 +1,217 @@
+#include "generate.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <stdexcept>
+
+namespace nl {
+
+static double now_s() {
+  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+bool is_eos(const Engine &e, int32_t t) { return e.is_eos(t); }
+
+std::vector<int32_t> gen_greedy(Engine &e, int si, const std::vector<int32_t> &prompt, int n, GenStats &st,
+                                const TokenCb &cb) {
+  std::vector<int32_t> out;
+  double t0 = now_s();
+  int32_t y = e.prefill(si, prompt);
+  st.prompt_tokens += (int)prompt.size();
+  double t1 = now_s();
+  st.prefill_s += t1 - t0;
+  while ((int)out.size() < n) {
+    out.push_back(y);
+    if (cb) cb(y);
+    if (is_eos(e, y) || (int)out.size() >= n) break;
+    auto r = e.decode({si}, {y});
+    st.steps++;
+    st.execs++;
+    st.descs += e.step_graph({si}, 1, 3).size();
+    y = r[0];
+  }
+  st.decode_s += now_s() - t1;
+  st.gen_tokens += (int)out.size();
+  return out;
+}
+
+// Speculative decoding with the Qwen3.5 MTP head (k drafts per round).
+//   round: verify [x_p, d_1..d_k] (T = k+1) -> accept n drafts + bonus token;
+//          DeltaNet state = slot n, conv window shifted by n+1, KV length p+n+1;
+//          MTP batch over the k+1 verified rows (row n selected) + k-1 chained
+//          drafts -> next d_1..d_k (one graph execution).
+std::vector<int32_t> gen_spec_mtp(Qwen35 &e, int si, const std::vector<int32_t> &prompt, int n, int k, GenStats &st,
+                                  const TokenCb &cb) {
+  if (k < 1 || k > e.opts().max_draft) throw std::runtime_error("bad draft length");
+  Seq &s = e.seq(si);
+  std::vector<int32_t> out;
+  st.accept_hist.assign((size_t)k + 1, 0);
+  double t0 = now_s();
+  int32_t y = e.prefill(si, prompt, nullptr, true);
+  st.prompt_tokens += (int)prompt.size();
+  int32_t *vt = e.vtok_buf(), *mpos = e.mpos_buf(), *msel = e.msel_buf();
+  msel[1] = 0;
+  // first chain: d_1 already in vtok[1] (prefill MTP pass, last row); chained d_2..d_k
+  if (k > 1) {
+    for (int j = 1; j < k; j++) mpos[j - 1] = s.pos - 1 + j;
+    e.set_mtp_chain_regs(s, s.pos);
+    e.run(e.mtp_graph(0, true, k));
+  }
+  double t1 = now_s();
+  st.prefill_s += t1 - t0;
+  out.push_back(y);
+  if (cb) cb(y);
+  while ((int)out.size() < n && !is_eos(e, y)) {
+    const int p = s.pos;
+    vt[0] = y;
+    std::vector<int32_t> toks(vt, vt + k + 1);
+    auto g = e.verify(si, toks);
+    st.steps++;
+    st.execs++;
+    st.descs += e.step_graph({si}, k + 1, e.verify_mode()).size();
+    int na = 0;
+    while (na < k && toks[(size_t)na + 1] == g[(size_t)na]) na++;
+    if (getenv("NPULLM_DEBUG_SPEC")) {
+      fprintf(stderr, "[spec] p=%d drafts", p);
+      for (int j = 1; j <= k; j++) fprintf(stderr, " %d", toks[(size_t)j]);
+      fprintf(stderr, " | target");
+      for (int j = 0; j <= k; j++) fprintf(stderr, " %d", g[(size_t)j]);
+      fprintf(stderr, " | n=%d\n", na);
+    }
+    st.draft_tokens += k;
+    st.accepted += na;
+    st.accept_hist[(size_t)na]++;
+    e.commit(si, na + 1, k + 1);
+    s.hist.insert(s.hist.end(), toks.begin(), toks.begin() + na + 1);
+    // emitted: d_1..d_na then bonus g[na]
+    bool stop = false;
+    for (int j = 0; j <= na && !stop; j++) {
+      int32_t t = j < na ? toks[(size_t)j + 1] : g[(size_t)na];
+      out.push_back(t);
+      if (cb) cb(t);
+      if (is_eos(e, t) || (int)out.size() >= n) stop = true;
+    }
+    y = g[(size_t)na];
+    if (stop) break;
+    // next drafts: MTP batch over the k+1 verified rows (hf, amax), then the chain
+    for (int i = 0; i <= k; i++) mpos[i] = p + i;
+    for (int j = 1; j < k; j++) mpos[k + 1 + j - 1] = s.pos - 1 + j;
+    msel[0] = na;
+    e.set_mtp_batch_regs(s, p, k + 1);
+    e.set_mtp_chain_regs(s, s.pos);
+    Graph &mg = e.mtp_graph(k + 1, true, k);
+    e.run(mg);
+    st.execs++;
+    st.descs += mg.size();
+    s.mtp_pos = s.pos;
+  }
+  st.decode_s += now_s() - t1;
+  if ((int)out.size() > n) out.resize((size_t)n);
+  st.gen_tokens += (int)out.size();
+  return out;
+}
+
+// prompt-lookup drafting: continuation of the most recent earlier occurrence of
+// the longest matching suffix n-gram (n = max_ngram .. 1)
+static std::vector<int32_t> ngram_draft(const std::vector<int32_t> &h, int k, int max_ngram) {
+  const int L = (int)h.size();
+  for (int ng = std::min(max_ngram, L - 1); ng >= 1; ng--) {
+    for (int start = L - ng - 1; start >= 0; start--) {
+      bool eq = true;
+      for (int i = 0; i < ng && eq; i++) eq = h[(size_t)(start + i)] == h[(size_t)(L - ng + i)];
+      if (!eq) continue;
+      std::vector<int32_t> d;
+      for (int i = start + ng; i < L && (int)d.size() < k; i++) d.push_back(h[(size_t)i]);
+      if (!d.empty()) return d;
+    }
+  }
+  return {};
+}
+
+std::vector<int32_t> gen_spec_ngram(Engine &e, int si, const std::vector<int32_t> &prompt, int n, int k, GenStats &st,
+                                    const TokenCb &cb, int max_ngram) {
+  if (k < 1 || k > e.opts().max_draft) throw std::runtime_error("bad draft length");
+  Seq &s = e.seq(si);
+  std::vector<int32_t> out;
+  st.accept_hist.assign((size_t)k + 1, 0);
+  double t0 = now_s();
+  int32_t y = e.prefill(si, prompt);
+  st.prompt_tokens += (int)prompt.size();
+  double t1 = now_s();
+  st.prefill_s += t1 - t0;
+  out.push_back(y);
+  if (cb) cb(y);
+  while ((int)out.size() < n && !is_eos(e, y)) {
+    std::vector<int32_t> h = s.hist;
+    h.push_back(y);
+    std::vector<int32_t> d = ngram_draft(h, k, max_ngram);
+    std::vector<int32_t> toks{y};
+    toks.insert(toks.end(), d.begin(), d.end());
+    const int T = (int)toks.size();
+    auto g = e.verify(si, toks);
+    st.steps++;
+    st.execs++;
+    st.descs += e.step_graph({si}, T, e.verify_mode()).size();
+    int na = 0;
+    while (na < T - 1 && toks[(size_t)na + 1] == g[(size_t)na]) na++;
+    st.draft_tokens += T - 1;
+    st.accepted += na;
+    st.accept_hist[(size_t)na]++;
+    e.commit(si, na + 1, T);
+    s.hist.insert(s.hist.end(), toks.begin(), toks.begin() + na + 1);
+    bool stop = false;
+    for (int j = 0; j <= na && !stop; j++) {
+      int32_t t = j < na ? toks[(size_t)j + 1] : g[(size_t)na];
+      out.push_back(t);
+      if (cb) cb(t);
+      if (is_eos(e, t) || (int)out.size() >= n) stop = true;
+    }
+    y = g[(size_t)na];
+    if (stop) break;
+  }
+  st.decode_s += now_s() - t1;
+  if ((int)out.size() > n) out.resize((size_t)n);
+  st.gen_tokens += (int)out.size();
+  return out;
+}
+
+std::vector<std::vector<int32_t>> gen_batch(Engine &e, const std::vector<std::vector<int32_t>> &prompts, int n,
+                                            GenStats &st) {
+  const int B = (int)prompts.size();
+  if (B > e.max_seqs()) throw std::runtime_error("batch larger than --seqs");
+  std::vector<std::vector<int32_t>> out((size_t)B);
+  std::vector<int32_t> y((size_t)B);
+  std::vector<int> sids;
+  double t0 = now_s();
+  for (int b = 0; b < B; b++) {
+    sids.push_back(b);
+    y[(size_t)b] = e.prefill(b, prompts[(size_t)b]);
+    st.prompt_tokens += (int)prompts[(size_t)b].size();
+  }
+  double t1 = now_s();
+  st.prefill_s += t1 - t0;
+  std::vector<bool> done((size_t)B, false);
+  for (int it = 0; it < n; it++) {
+    bool all = true;
+    for (int b = 0; b < B; b++) {
+      if (done[(size_t)b]) continue;
+      out[(size_t)b].push_back(y[(size_t)b]);
+      if (is_eos(e, y[(size_t)b]) || (int)out[(size_t)b].size() >= n) done[(size_t)b] = true;
+      else all = false;
+    }
+    if (all) break;
+    // finished sequences keep running (their outputs are ignored) so the graph stays static
+    y = e.decode(sids, y);
+    st.steps++;
+    st.execs++;
+    st.descs += e.step_graph(sids, 1, 3).size();
+  }
+  st.decode_s += now_s() - t1;
+  for (auto &o : out) st.gen_tokens += (int)o.size();
+  return out;
+}
+
+}  // namespace nl

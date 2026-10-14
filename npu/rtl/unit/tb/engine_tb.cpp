@@ -101,7 +101,7 @@ struct WrReq { uint64_t addr, bytes, beat; };
 struct WrState { std::deque<WrReq> q; std::deque<Beat> fifo; };
 static RdState rds[NRD];
 static WrState wrs[NWR];
-static int LAT = 40, STALL = 0;
+static int LAT = 40, STALL = 0, DEPTH = 16;  // DEPTH: requests in flight per port
 static double BW = 1.0;
 static double bw_credit = 0;
 static std::mt19937_64 rng(1);
@@ -142,7 +142,7 @@ static void drive() {
   for (int p = 0; p < NRD; p++) {
     RdPort &P = rdp[p];
     size_t outstanding = rds[p].q.size();
-    *P.req_ready = outstanding < 2;
+    *P.req_ready = (int)outstanding < DEPTH;
     bool can = !rds[p].fifo.empty() && !stall_now[p];
     *P.resp_valid = can;
     if (can) {
@@ -154,7 +154,7 @@ static void drive() {
   }
   for (int p = 0; p < NWR; p++) {
     WrPort &P = wrp[p];
-    *P.req_ready = wrs[p].q.size() < 2;
+    *P.req_ready = (int)wrs[p].q.size() < DEPTH;
     *P.data_ready = !wrs[p].q.empty() && wrs[p].fifo.size() < 4 && !stall_now[NRD + p];
   }
 }
@@ -245,6 +245,7 @@ int main(int argc, char **argv) {
     if (a.rfind("+lat=", 0) == 0) LAT = atoi(a.c_str() + 5);
     else if (a.rfind("+bw=", 0) == 0) BW = atof(a.c_str() + 4);
     else if (a.rfind("+stall=", 0) == 0) STALL = atoi(a.c_str() + 7);
+    else if (a.rfind("+depth=", 0) == 0) DEPTH = atoi(a.c_str() + 7);
     else if (a.rfind("+seed=", 0) == 0) rng.seed(atoll(a.c_str() + 6));
     else if (a.rfind("+max=", 0) == 0) max_cycles = atoll(a.c_str() + 5);
     else if (a == "+trace") trace = true;

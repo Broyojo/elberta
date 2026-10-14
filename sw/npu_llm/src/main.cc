@@ -1,0 +1,281 @@
+// npu-llm: native LLM inference on the edge-LLM SoC NPU (Xnpu descriptors).
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <sys/stat.h>
+#include <vector>
+
+#include "engine.h"
+#include "fileio.h"
+#include "generate.h"
+#include "json.h"
+#include "npu_host.h"
+#include "tokenizer.h"
+
+using namespace nl;
+
+static void usage() {
+  fprintf(stderr,
+          "usage: npu-llm <model.npullm> [options]\n"
+          "  input:   --prompt TEXT [--chat] | --prompt-ids 1,2,3 | --ids-file FILE | --prompts-file FILE (one per line)\n"
+          "  decode:  -n N  --spec none|mtp|ngram  --k K  --batch B  --ngram N\n"
+          "  memory:  --ctx N  --chunk N  --kv int8|bf16|f32\n"
+          "  host:    --threads N\n"
+          "  output:  --json FILE (stats)  --trace-dir DIR (descriptor traces of selected steps)\n"
+          "  validation: --eval-logits FILE (teacher-forced logits of --ids-file, raw f32 [n,V])\n"
+          "              --vmode prefill|decode|verify  --split P (tokens prefilled before decode/verify)\n");
+}
+
+static std::vector<int32_t> parse_ids(const std::string &s) {
+  std::vector<int32_t> v;
+  const char *p = s.c_str();
+  while (*p) {
+    while (*p && !(*p == '-' || (*p >= '0' && *p <= '9'))) p++;
+    if (!*p) break;
+    char *e;
+    long x = strtol(p, &e, 10);
+    v.push_back((int32_t)x);
+    p = e;
+  }
+  return v;
+}
+
+static double now_s() {
+  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+static void write_traces(Engine &e, const std::string &dir, const std::string &prefix) {
+  if (dir.empty() || e.traces.empty()) return;
+  mkdir(dir.c_str(), 0755);
+  for (size_t i = 0; i < e.traces.size(); i++) {
+    const RunTrace &t = e.traces[i];
+    std::string fn = dir + "/" + prefix + "_" + std::to_string(i) + "_" + t.graph + ".json";
+    write_file(fn, t.to_json(true).dump(1));
+    Json tt = t.totals();
+    printf("trace %-40s %-28s descs=%5lld dram=%8.2f MB  int_macs=%8.1f M fp_macs=%8.1f M lane_ops=%8.1f M -> %s\n",
+           t.graph.c_str(), t.tag.c_str(), (long long)tt["descriptors"].i64(), tt["dram_bytes"].num() / 1e6,
+           tt["int_macs"].num() / 1e6, tt["fp_macs"].num() / 1e6, tt["vxu_lane_ops"].num() / 1e6, fn.c_str());
+  }
+}
+
+int main(int argc, char **argv) {
+  if (argc < 2) { usage(); return 1; }
+  std::string model_path = argv[1];
+  std::string prompt, prompt_ids, ids_file, prompts_file, spec = "none", json_out, trace_dir, eval_logits;
+  std::string vmode = "prefill", kv = "int8";
+  bool chat = false, quiet = false;
+  int n = 32, k = 3, batch = 1, ctx = 4096, chunk = 64, threads = 0, split = -1, ngram = 3;
+  for (int i = 2; i < argc; i++) {
+    std::string a = argv[i];
+    auto next = [&]() -> std::string {
+      if (i + 1 >= argc) throw std::runtime_error("missing value for " + a);
+      return argv[++i];
+    };
+    if (a == "--prompt") prompt = next();
+    else if (a == "--chat") chat = true;
+    else if (a == "--prompt-ids") prompt_ids = next();
+    else if (a == "--ids-file") ids_file = next();
+    else if (a == "--prompts-file") prompts_file = next();
+    else if (a == "-n") n = atoi(next().c_str());
+    else if (a == "--spec") spec = next();
+    else if (a == "--k") k = atoi(next().c_str());
+    else if (a == "--ngram") ngram = atoi(next().c_str());
+    else if (a == "--batch") batch = atoi(next().c_str());
+    else if (a == "--ctx") ctx = atoi(next().c_str());
+    else if (a == "--chunk") chunk = atoi(next().c_str());
+    else if (a == "--kv") kv = next();
+    else if (a == "--threads") threads = atoi(next().c_str());
+    else if (a == "--json") json_out = next();
+    else if (a == "--trace-dir") trace_dir = next();
+    else if (a == "--eval-logits") eval_logits = next();
+    else if (a == "--vmode") vmode = next();
+    else if (a == "--split") split = atoi(next().c_str());
+    else if (a == "-q") quiet = true;
+    else { fprintf(stderr, "unknown option %s\n", a.c_str()); usage(); return 1; }
+  }
+  try {
+    if (threads > 0) npu_host_set_threads(threads);
+    double t0 = now_s();
+    NlModel model(model_path);
+    std::unique_ptr<Tokenizer> tok;
+    if (model.has("tokenizer.json")) {
+      const NlTensor &t = model.get("tokenizer.json");
+      tok = std::make_unique<Tokenizer>(std::string((const char *)t.data, t.nbytes), model.config());
+    }
+    // ---- inputs
+    std::vector<std::vector<int32_t>> prompts;
+    if (!prompt_ids.empty()) prompts.push_back(parse_ids(prompt_ids));
+    else if (!ids_file.empty()) prompts.push_back(parse_ids(read_file(ids_file)));
+    else if (!prompts_file.empty()) {
+      if (!tok) throw std::runtime_error("model has no tokenizer");
+      std::string all = read_file(prompts_file);
+      size_t p = 0;
+      while (p < all.size()) {
+        size_t e = all.find('\n', p);
+        if (e == std::string::npos) e = all.size();
+        std::string line = all.substr(p, e - p);
+        if (!line.empty()) prompts.push_back(tok->encode(chat ? tok->chat(line) : line));
+        p = e + 1;
+      }
+    } else if (!prompt.empty()) {
+      if (!tok) throw std::runtime_error("model has no tokenizer");
+      prompts.push_back(tok->encode(chat ? tok->chat(prompt) : prompt));
+    } else throw std::runtime_error("no input (--prompt / --prompt-ids / --ids-file / --prompts-file)");
+    while ((int)prompts.size() < batch) prompts.push_back(prompts[prompts.size() % prompts.size()]);
+    if (batch > 1) prompts.resize((size_t)batch);
+
+    EngineOpts eo;
+    eo.max_ctx = ctx;
+    eo.prefill_chunk = chunk;
+    eo.kv8 = kv == "int8";
+    eo.kv_f32 = kv == "f32";
+    eo.max_seqs = std::max(1, batch);
+    eo.mtp = spec == "mtp";
+    eo.max_draft = (spec == "none" && vmode != "verify") ? 0 : k;
+    std::unique_ptr<Engine> ep = make_engine(model, eo);
+    Engine &e = *ep;
+    double t1 = now_s();
+    if (!quiet)
+      printf("npu-llm: %s\n  %s\n  weights=%s lm_head=%s kv=%s  weight bytes/token=%.1f MB  arena=%.1f MB  load %.2fs  (%s)\n",
+             model_path.c_str(), e.describe().c_str(), wfmt_name(e.wfmt), model.config().gets("lm_head_type", "?").c_str(),
+             kv.c_str(), e.weight_bytes() / 1e6, e.arena_bytes() / 1e6, t1 - t0,
+             npu_host_is_emulated() ? "host emulation" : "NPU");
+    Json res = Json::object();
+    res.set("model", model_path);
+    res.set("weights", wfmt_name(e.wfmt));
+    res.set("kv", kv);
+
+    // ---- validation: teacher-forced logits
+    if (!eval_logits.empty()) {
+      const auto &ids = prompts[0];
+      const int N = (int)ids.size();
+      std::vector<float> all((size_t)N * e.vocab);
+      int P = split < 0 ? N : std::min(split, N);
+      if (vmode == "prefill") P = N;
+      std::vector<float> lg;
+      if (P > 0) {
+        std::vector<int32_t> pre(ids.begin(), ids.begin() + P);
+        e.prefill(0, pre, &lg);
+        memcpy(all.data(), lg.data(), (size_t)P * e.vocab * 4);
+      }
+      if (e.tracing = !trace_dir.empty(); e.tracing) e.trace_tag = vmode;
+      int pos = P;
+      while (pos < N) {
+        if (vmode == "decode") {
+          e.decode({0}, {ids[(size_t)pos]}, &lg);
+          memcpy(all.data() + (size_t)pos * e.vocab, lg.data(), (size_t)e.vocab * 4);
+          pos++;
+        } else {
+          int T = std::min(k + 1, N - pos);
+          std::vector<int32_t> tt(ids.begin() + pos, ids.begin() + pos + T);
+          e.verify(0, tt, &lg);
+          e.commit(0, T, T);
+          memcpy(all.data() + (size_t)pos * e.vocab, lg.data(), (size_t)T * e.vocab * 4);
+          pos += T;
+        }
+        e.tracing = false;
+      }
+      FILE *f = fopen(eval_logits.c_str(), "wb");
+      if (!f) throw std::runtime_error("cannot write " + eval_logits);
+      fwrite(all.data(), 4, all.size(), f);
+      fclose(f);
+      printf("wrote logits [%d x %lld] (%s) to %s in %.1fs\n", N, (long long)e.vocab, vmode.c_str(), eval_logits.c_str(),
+             now_s() - t1);
+      write_traces(e, trace_dir, "eval_" + vmode);
+      return 0;
+    }
+
+    // ---- generation
+    GenStats st;
+    std::vector<std::vector<int32_t>> outs;
+    auto printer = [&](int32_t t) {
+      if (quiet) return;
+      if (tok) printf("%s", tok->decode({t}).c_str());
+      else printf("%d ", t);
+      fflush(stdout);
+    };
+    if (!trace_dir.empty()) {
+      // trace the prefill and the first decode steps
+      e.tracing = true;
+      e.trace_tag = "prefill";
+    }
+    // tracing is switched off after a few steps by the callback
+    int ntok = 0;
+    auto cb = [&](int32_t t) {
+      printer(t);
+      ntok++;
+      if (e.tracing) {
+        e.trace_tag = "decode";
+        if (ntok > 6) e.tracing = false;
+      }
+    };
+    if (!quiet && batch == 1) {
+      printf("prompt (%zu tokens): ", prompts[0].size());
+      if (tok) printf("%s", tok->decode(prompts[0]).c_str());
+      printf("\n---\n");
+    }
+    if (batch > 1) {
+      outs = gen_batch(e, prompts, n, st);
+      if (!quiet)
+        for (size_t b = 0; b < outs.size(); b++)
+          printf("[%zu] %s\n", b, tok ? tok->decode(outs[b]).c_str() : "");
+    } else if (spec == "mtp") {
+      auto *q = dynamic_cast<Qwen35 *>(&e);
+      if (!q) throw std::runtime_error("--spec mtp needs a Qwen3.5 model with an MTP head");
+      outs.push_back(gen_spec_mtp(*q, 0, prompts[0], n, k, st, cb));
+    } else if (spec == "ngram") {
+      outs.push_back(gen_spec_ngram(e, 0, prompts[0], n, k, st, cb, ngram));
+    } else {
+      outs.push_back(gen_greedy(e, 0, prompts[0], n, st, cb));
+    }
+    e.tracing = false;
+    printf("\n---\n");
+    int decode_tokens = st.gen_tokens - (int)outs.size();  // first token comes from prefill
+    printf("prompt %d tok, generated %d tok; prefill %.2fs; decode %.2fs (%.2f tok/s host-emulated); "
+           "steps %d, tokens/step %.3f, descriptors/step %.0f\n",
+           st.prompt_tokens, st.gen_tokens, st.prefill_s, st.decode_s,
+           decode_tokens / std::max(1e-9, st.decode_s), st.steps,
+           (double)decode_tokens / std::max(1, st.steps), (double)st.descs / std::max(1, st.steps));
+    if (spec != "none" && batch == 1) {
+      printf("speculation (%s, k=%d): drafted %d accepted %d (%.1f%%), accept histogram:", spec.c_str(), k,
+             st.draft_tokens, st.accepted, 100.0 * st.accepted / std::max(1, st.draft_tokens));
+      for (int x : st.accept_hist) printf(" %d", x);
+      printf("\n");
+    }
+    res.set("prompt_tokens", Json(st.prompt_tokens));
+    res.set("gen_tokens", Json(st.gen_tokens));
+    res.set("steps", Json(st.steps));
+    res.set("descs", Json(st.descs));
+    res.set("execs", Json(st.execs));
+    res.set("draft_tokens", Json(st.draft_tokens));
+    res.set("accepted", Json(st.accepted));
+    Json ah = Json::array();
+    for (int x : st.accept_hist) ah.push(Json(x));
+    res.set("accept_hist", ah);
+    res.set("prefill_s", Json(st.prefill_s));
+    res.set("decode_s", Json(st.decode_s));
+    Json oj = Json::array();
+    for (auto &o : outs) {
+      Json a = Json::array();
+      for (int32_t t : o) a.push(Json(t));
+      oj.push(a);
+    }
+    res.set("outputs", oj);
+    if (tok) {
+      Json ot = Json::array();
+      for (auto &o : outs) ot.push(Json(tok->decode(o)));
+      res.set("texts", ot);
+    }
+    write_traces(e, trace_dir, spec);
+    if (!json_out.empty()) write_file(json_out, res.dump(1));
+  } catch (std::exception &ex) {
+    fprintf(stderr, "error: %s\n", ex.what());
+    return 1;
+  }
+  return 0;
+}

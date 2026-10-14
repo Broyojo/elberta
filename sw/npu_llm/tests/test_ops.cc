@@ -1,0 +1,280 @@
+// Unit tests of the npu-llm microprograms (sw/ucode/npu_ucode.py, ids 0x300+)
+// against scalar references, executed through the Xnpu host emulation.
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <random>
+#include <vector>
+
+#include "fileio.h"
+#include "graph.h"
+#include "npu_ucode_lib.h"
+
+using namespace nl;
+
+static int fails = 0;
+static void check(const char *name, double err, double tol) {
+  printf("%-28s max err %.3g  %s\n", name, err, err <= tol ? "ok" : "FAIL");
+  if (!(err <= tol)) fails++;
+}
+static std::mt19937 rng(1);
+static float rnd(float a = 1.f) { return std::uniform_real_distribution<float>(-a, a)(rng); }
+static double sigm(double x) { return 1.0 / (1.0 + std::exp(-x)); }
+
+// reference block-32 quantiser (quant_q8 semantics up to the rcp rounding)
+static void ref_quant(const float *x, int n, int8_t *q, uint16_t *s) {
+  for (int b = 0; b < (n + 31) / 32; b++) {
+    float m = 0;
+    for (int i = b * 32; i < std::min(n, b * 32 + 32); i++) m = std::max(m, std::fabs(x[i]));
+    uint16_t h = f32_to_f16(m * (1.0f / 127.0f));
+    s[b] = h;
+    float sc = f16_to_f32(h);
+    for (int i = b * 32; i < std::min(n, b * 32 + 32); i++)
+      q[i] = sc == 0 ? 0 : (int8_t)std::max(-127.f, std::min(127.f, std::nearbyint(x[i] / sc)));
+  }
+}
+
+int main() {
+  Arena A;
+  // ------------------------------------------------ rmsnorm_q8 vs rmsnorm + quant_q8
+  {
+    const int R = 5, C = 1024;
+    float *x = A.alloc_t<float>(R * C), *w = A.alloc_t<float>(C), *y = A.alloc_t<float>(R * C);
+    for (int i = 0; i < R * C; i++) x[i] = rnd(3);
+    for (int i = 0; i < C; i++) w[i] = rnd(0.5);
+    int8_t *q1 = A.alloc_t<int8_t>(R * C), *q2 = A.alloc_t<int8_t>(R * C);
+    uint16_t *s1 = A.alloc_t<uint16_t>(R * C / 32), *s2 = A.alloc_t<uint16_t>(R * C / 32);
+    Graph g("t");
+    VecOp v;
+    v.fn = NPU_V_RMSNORM; v.rows = R; v.cols = C; v.s0 = x; v.rs0 = C * 4; v.s1 = w; v.rs1 = 0;
+    v.d = y; v.rsD = C * 4; v.imm0 = 1e-6f; v.imm1 = 1.f; v.imm3 = 1.f / C;
+    g.vec(v);
+    VecOp u;
+    u.fn = NPU_V_QUANT_Q8; u.rows = R; u.cols = C; u.s0 = y; u.rs0 = C * 4;
+    u.d = q1; u.dtD = NPU_DT_I8; u.rsD = C; u.s2 = s1; u.dt2 = NPU_DT_F16; u.rs2 = C / 32 * 2;
+    g.vec(u);
+    v.fn = NPU_V_RMSNORM_Q8; v.d = q2; v.dtD = NPU_DT_I8; v.rsD = C; v.s2 = s2; v.dt2 = NPU_DT_F16; v.rs2 = C / 32 * 2;
+    g.vec(v);
+    g.run();
+    int bad = 0;
+    for (int i = 0; i < R * C; i++) bad += q1[i] != q2[i];
+    for (int i = 0; i < R * C / 32; i++) bad += s1[i] != s2[i];
+    check("rmsnorm_q8 == rmsnorm+quant", bad, 0);
+  }
+  // ------------------------------------------------ swiglu_q8 / swiglu2
+  {
+    const int R = 3, I = 640;
+    float *x = A.alloc_t<float>(R * 2 * I), *y = A.alloc_t<float>(R * I), *y2 = A.alloc_t<float>(R * I);
+    for (int i = 0; i < R * 2 * I; i++) x[i] = rnd(4);
+    int8_t *q1 = A.alloc_t<int8_t>(R * I), *q2 = A.alloc_t<int8_t>(R * I);
+    uint16_t *s1 = A.alloc_t<uint16_t>(R * I / 32), *s2 = A.alloc_t<uint16_t>(R * I / 32);
+    Graph g("t");
+    VecOp v;  // library swiglu with two streams
+    v.fn = NPU_V_SWIGLU; v.rows = R; v.cols = I; v.s0 = x; v.rs0 = 2 * I * 4; v.s1 = x + I; v.rs1 = 2 * I * 4;
+    v.d = y; v.rsD = I * 4;
+    g.vec(v);
+    VecOp w2;
+    w2.fn = NPU_V_SWIGLU2; w2.rows = R; w2.cols = 2 * I; w2.s0 = x; w2.rs0 = 2 * I * 4; w2.d = y2; w2.rsD = I * 4;
+    g.vec(w2);
+    VecOp u;
+    u.fn = NPU_V_QUANT_Q8; u.rows = R; u.cols = I; u.s0 = y; u.rs0 = I * 4;
+    u.d = q1; u.dtD = NPU_DT_I8; u.rsD = I; u.s2 = s1; u.dt2 = NPU_DT_F16; u.rs2 = I / 32 * 2;
+    g.vec(u);
+    VecOp w;
+    w.fn = NPU_V_SWIGLU_Q8; w.rows = R; w.cols = 2 * I; w.s0 = x; w.rs0 = 2 * I * 4;
+    w.d = q2; w.dtD = NPU_DT_I8; w.rsD = I; w.s2 = s2; w.dt2 = NPU_DT_F16; w.rs2 = I / 32 * 2;
+    g.vec(w);
+    g.run();
+    int bad = 0;
+    double e2 = 0;
+    for (int i = 0; i < R * I; i++) { bad += q1[i] != q2[i]; e2 = std::max(e2, (double)std::fabs(y[i] - y2[i])); }
+    for (int i = 0; i < R * I / 32; i++) bad += s1[i] != s2[i];
+    check("swiglu_q8 == swiglu+quant", bad, 0);
+    check("swiglu2 == swiglu", e2, 0);
+  }
+  // ------------------------------------------------ sigmul / sigmul_q8
+  {
+    const int R = 4, C = 256;
+    float *x = A.alloc_t<float>(R * C), *gt = A.alloc_t<float>(R * C), *y = A.alloc_t<float>(R * C);
+    for (int i = 0; i < R * C; i++) { x[i] = rnd(2); gt[i] = rnd(6); }
+    int8_t *q = A.alloc_t<int8_t>(R * C);
+    uint16_t *s = A.alloc_t<uint16_t>(R * C / 32);
+    Graph g("t");
+    VecOp v;
+    v.fn = NPU_V_SIGMUL; v.rows = R; v.cols = C; v.s0 = x; v.rs0 = C * 4; v.s1 = gt; v.rs1 = C * 4; v.d = y; v.rsD = C * 4;
+    g.vec(v);
+    v.fn = NPU_V_SIGMUL_Q8; v.d = q; v.dtD = NPU_DT_I8; v.rsD = C; v.s2 = s; v.dt2 = NPU_DT_F16; v.rs2 = C / 32 * 2;
+    g.vec(v);
+    g.run();
+    double e = 0;
+    for (int i = 0; i < R * C; i++) e = std::max(e, std::fabs(y[i] - x[i] * sigm(gt[i])));
+    check("sigmul", e, 1e-6);
+    std::vector<int8_t> rq(R * C);
+    std::vector<uint16_t> rs(R * C / 32);
+    for (int r = 0; r < R; r++) ref_quant(y + r * C, C, rq.data() + r * C, rs.data() + r * C / 32);
+    int bad = 0;
+    for (int i = 0; i < R * C; i++) bad += std::abs(rq[i] - q[i]) > 1;
+    check("sigmul_q8 vs ref quant", bad, 0);
+  }
+  // ------------------------------------------------ quant_q8_row
+  {
+    const int R = 6, C = 256;
+    float *x = A.alloc_t<float>(R * C);
+    for (int i = 0; i < R * C; i++) x[i] = rnd(5) * (i % 7 == 0 ? 3 : 1);
+    int8_t *q = A.alloc_t<int8_t>(R * C);
+    uint16_t *s = A.alloc_t<uint16_t>(R);
+    Graph g("t");
+    VecOp v;
+    v.fn = NPU_V_QUANT_Q8_ROW; v.rows = R; v.cols = C; v.s0 = x; v.rs0 = C * 4;
+    v.d = q; v.dtD = NPU_DT_I8; v.rsD = C; v.s2 = s; v.dt2 = NPU_DT_F16; v.rs2 = 2; v.cs2 = 1;
+    g.vec(v);
+    g.run();
+    double e = 0;
+    for (int r = 0; r < R; r++) {
+      float m = 0;
+      for (int c = 0; c < C; c++) m = std::max(m, std::fabs(x[r * C + c]));
+      e = std::max(e, (double)std::fabs(f16_to_f32(s[r]) - f16_to_f32(f32_to_f16(m / 127.f))));
+      for (int c = 0; c < C; c++) e = std::max(e, (double)std::fabs(q[r * C + c] * f16_to_f32(s[r]) - x[r * C + c]) / (m / 127.f) - 0.5);
+    }
+    check("quant_q8_row", e, 1e-3);
+  }
+  // ------------------------------------------------ conv2 + conv2_silu
+  {
+    const int T = 3, C = 384;
+    float *win = A.alloc_t<float>((3 + T) * C), *w = A.alloc_t<float>(4 * C), *y = A.alloc_t<float>(T * C);
+    for (int i = 0; i < (3 + T) * C; i++) win[i] = rnd(2);
+    for (int i = 0; i < 4 * C; i++) w[i] = rnd(1);
+    Graph g("t");
+    VecOp v;
+    v.fn = NPU_V_CONV2; v.rows = T; v.cols = 2 * C; v.s0 = win; v.rs0 = C * 4; v.s1 = w; v.rs1 = 0; v.d = y; v.rsD = C * 4;
+    g.vec(v);
+    v.fn = NPU_V_CONV2_SILU; v.s0 = win + 2 * C; v.s1 = w + 2 * C; v.s2 = y; v.rs2 = C * 4;
+    g.vec(v);
+    g.run();
+    double e = 0;
+    for (int t = 0; t < T; t++)
+      for (int c = 0; c < C; c++) {
+        double a = 0;
+        for (int j = 0; j < 4; j++) a += (double)w[j * C + c] * win[(t + j) * C + c];
+        e = std::max(e, std::fabs(y[t * C + c] - a * sigm(a)));
+      }
+    check("conv2 + conv2_silu", e, 2e-6);
+  }
+  // ------------------------------------------------ gdn_gate
+  {
+    const int Hv = 16, M = 3, W = 40;
+    float *proj = A.alloc_t<float>(M * W), *gc = A.alloc_t<float>(2 * Hv), *out = A.alloc_t<float>(M * Hv * 2);
+    for (int i = 0; i < M * W; i++) proj[i] = rnd(3);
+    for (int h = 0; h < Hv; h++) { gc[h] = rnd(1); gc[Hv + h] = -std::exp(rnd(2)); }
+    Graph g("t");
+    VecOp v;
+    v.fn = NPU_V_GDN_GATE; v.rows = Hv; v.cols = 2 * Hv; v.batch = M;
+    v.s0 = proj + 4; v.rs0 = 4; v.bs0 = W * 4;
+    v.s1 = gc; v.rs1 = 4;
+    v.d = out; v.rsD = 8; v.bsD = Hv * 8;
+    v.s2 = out + 1; v.rs2 = 8; v.bs2 = Hv * 8;
+    g.vec(v);
+    g.run();
+    double e = 0;
+    for (int m = 0; m < M; m++)
+      for (int h = 0; h < Hv; h++) {
+        double a = proj[m * W + 4 + h], b = proj[m * W + 4 + Hv + h];
+        double x = a + gc[h], sp = x > 20 ? x : std::log1p(std::exp(x));
+        double gg = std::exp(gc[Hv + h] * sp), beta = sigm(b);
+        e = std::max(e, std::fabs(out[(m * Hv + h) * 2] - gg) / std::max(1e-30, gg));
+        e = std::max(e, std::fabs(out[(m * Hv + h) * 2 + 1] - beta));
+      }
+    check("gdn_gate", e, 5e-6);
+  }
+  // ------------------------------------------------ gdn_step (two tokens)
+  {
+    const int Hv = 4, Dk = 128, Dv = 64, pk = 2 * (Dk + 1);
+    float *S = A.alloc_t<float>(Hv * Dv * (Dk + 1)), *S2 = A.alloc_t<float>(Hv * Dv * (Dk + 1));
+    float *pack = A.alloc_t<float>(2 * Hv * pk), *vv = A.alloc_t<float>(2 * Hv * Dv);
+    std::vector<double> ref((size_t)Hv * Dv * Dk);
+    for (int h = 0; h < Hv; h++)
+      for (int r = 0; r < Dv; r++) {
+        S[(h * Dv + r) * (Dk + 1)] = 0;
+        for (int c = 0; c < Dk; c++) {
+          float val = rnd(0.5);
+          S[(h * Dv + r) * (Dk + 1) + 1 + c] = val;
+          ref[((size_t)h * Dv + r) * Dk + c] = val;
+        }
+      }
+    for (int t = 0; t < 2; t++)
+      for (int h = 0; h < Hv; h++) {
+        float *p = pack + (t * Hv + h) * pk;
+        double nk = 0, nq = 0;
+        std::vector<float> k(Dk), q(Dk);
+        for (int c = 0; c < Dk; c++) { k[c] = rnd(); q[c] = rnd(); nk += k[c] * k[c]; nq += q[c] * q[c]; }
+        p[0] = (float)std::exp(-std::fabs(rnd(1)));
+        p[Dk + 1] = (float)sigm(rnd(2));
+        for (int c = 0; c < Dk; c++) { p[1 + c] = (float)(k[c] / std::sqrt(nk)); p[Dk + 2 + c] = (float)(q[c] / std::sqrt(nq)); }
+        for (int r = 0; r < Dv; r++) vv[(t * Hv + h) * Dv + r] = rnd(1);
+      }
+    std::vector<float> v0(vv, vv + 2 * Hv * Dv);
+    const float sc = 1.f / std::sqrt((float)Dk);
+    Graph g("t");
+    for (int t = 0; t < 2; t++) {
+      VecOp v;
+      v.fn = NPU_V_GDN_STEP; v.rows = Dv; v.cols = pk; v.batch = Hv;
+      v.s0 = t == 0 ? S : S2; v.rs0 = (Dk + 1) * 4; v.bs0 = Dv * (Dk + 1) * 4;
+      v.d = S2; v.rsD = v.rs0; v.bsD = v.bs0;
+      v.s1 = pack + t * Hv * pk; v.rs1 = 0; v.bs1 = pk * 4;
+      v.s2 = vv + t * Hv * Dv; v.rs2 = 4; v.cs2 = 0; v.bs2 = Dv * 4;
+      v.imm0 = sc;
+      g.vec(v);
+    }
+    g.run();
+    double e = 0, eo = 0;
+    for (int t = 0; t < 2; t++)
+      for (int h = 0; h < Hv; h++) {
+        const float *p = pack + (t * Hv + h) * pk;
+        double gg = p[0], beta = p[Dk + 1];
+        for (int r = 0; r < Dv; r++) {
+          double *Sr = &ref[((size_t)h * Dv + r) * Dk];
+          double m = 0;
+          for (int c = 0; c < Dk; c++) m += Sr[c] * p[1 + c];
+          double delta = beta * (v0[(t * Hv + h) * Dv + r] - gg * m);
+          double o = 0;
+          for (int c = 0; c < Dk; c++) { Sr[c] = gg * Sr[c] + delta * p[1 + c]; o += Sr[c] * p[Dk + 2 + c]; }
+          eo = std::max(eo, std::fabs(o * sc - vv[(t * Hv + h) * Dv + r]));
+        }
+      }
+    for (int h = 0; h < Hv; h++)
+      for (int r = 0; r < Dv; r++) {
+        e = std::max(e, (double)std::fabs(S2[(h * Dv + r) * (Dk + 1)]));  // pad stays 0
+        for (int c = 0; c < Dk; c++) e = std::max(e, std::fabs(S2[(h * Dv + r) * (Dk + 1) + 1 + c] - ref[((size_t)h * Dv + r) * Dk + c]));
+      }
+    check("gdn_step state", e, 1e-5);
+    check("gdn_step output", eo, 1e-5);
+  }
+  // ------------------------------------------------ rmsnorm_gated
+  {
+    const int Hv = 4, Dv = 128, M = 2;
+    float *o = A.alloc_t<float>(M * Hv * Dv), *z = A.alloc_t<float>(M * Hv * Dv), *w = A.alloc_t<float>(Dv), *y = A.alloc_t<float>(M * Hv * Dv);
+    for (int i = 0; i < M * Hv * Dv; i++) { o[i] = rnd(2); z[i] = rnd(4); }
+    for (int i = 0; i < Dv; i++) w[i] = 1 + rnd(0.3);
+    Graph g("t");
+    VecOp v;
+    v.fn = NPU_V_RMSNORM_GATED; v.rows = M * Hv; v.cols = Dv;
+    v.s0 = o; v.rs0 = Dv * 4; v.s1 = z; v.rs1 = Dv * 4; v.s2 = w; v.rs2 = 0; v.d = y; v.rsD = Dv * 4;
+    v.imm0 = 1e-6f; v.imm3 = 1.f / Dv;
+    g.vec(v);
+    g.run();
+    double e = 0;
+    for (int r = 0; r < M * Hv; r++) {
+      double ss = 0;
+      for (int c = 0; c < Dv; c++) ss += (double)o[r * Dv + c] * o[r * Dv + c];
+      double inv = 1 / std::sqrt(ss / Dv + 1e-6);
+      for (int c = 0; c < Dv; c++) {
+        double zz = z[r * Dv + c];
+        double ref = o[r * Dv + c] * inv * w[c] * zz * sigm(zz);
+        e = std::max(e, std::fabs(ref - y[r * Dv + c]));
+      }
+    }
+    check("rmsnorm_gated", e, 1e-5);
+  }
+  printf("%s\n", fails ? "SOME TESTS FAILED" : "all tests passed");
+  return fails ? 1 : 0;
+}

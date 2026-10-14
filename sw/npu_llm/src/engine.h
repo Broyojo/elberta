@@ -2,6 +2,7 @@
 #pragma once
 #include <cstdint>
 #include <map>
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
@@ -13,6 +14,8 @@ namespace nl {
 
 enum WFmt { WF_F32 = 0, WF_BF16, WF_Q8, WF_Q4 };
 const char *wfmt_name(WFmt f);
+WFmt parse_fmt(const std::string &s);
+int npu_dt(WFmt f);
 
 // a linear layer weight [N, K] as stored in the model file
 struct Lin {
@@ -38,7 +41,8 @@ struct EngineOpts {
   int max_seqs = 1;       // sequences with independent state (batched decoding)
   int prefill_chunk = 64; // tokens per prefill graph
   int max_draft = 0;      // speculative drafts per step (verify T = max_draft + 1)
-  bool kv8 = true;        // int8 KV cache (else bf16)
+  bool kv8 = true;        // int8 KV cache (else bf16, or f32 if kv_f32)
+  bool kv_f32 = false;    // f32 KV cache (validation)
   bool mtp = false;       // allocate / run the MTP head
 };
 
@@ -72,79 +76,116 @@ struct StepKey {
   }
 };
 
-class Qwen35 {
+// Common engine infrastructure (weights access, activation buffers, LM head,
+// execution / tracing) and the interface used by the generation drivers.
+class Engine {
+ public:
+  Engine(const NlModel &m, const EngineOpts &o);
+  virtual ~Engine();
+  Engine(const Engine &) = delete;
+  Engine &operator=(const Engine &) = delete;
+
+  std::string arch;
+  int64_t vocab = 0, hidden = 0;
+  std::vector<int> eos;
+  WFmt wfmt = WF_F32;
+
+  // Run toks for sequence s (chunked prefill); returns the greedy next token;
+  // logits of every position -> *logits ([n, V]) if given.
+  virtual int prefill(int s, const std::vector<int32_t> &toks, std::vector<float> *logits = nullptr,
+                      bool mtp = false) = 0;
+  // one decode step (T = 1) for sequences seqs[b] with input tokens toks[b]
+  virtual std::vector<int32_t> decode(const std::vector<int> &seqs, const std::vector<int32_t> &toks,
+                                      std::vector<float> *logits = nullptr) = 0;
+  // verify step: T = toks.size() tokens (recurrent states kept per token);
+  // returns argmax of every position; call commit(s, n_accepted, T) afterwards
+  virtual std::vector<int32_t> verify(int s, const std::vector<int32_t> &toks, std::vector<float> *logits = nullptr) = 0;
+  virtual void commit(int s, int n_accepted, int T) = 0;
+  virtual void reset(int s) = 0;
+  virtual Graph &step_graph(const std::vector<int> &seqs, int T, int mode) = 0;
+  virtual uint64_t weight_bytes() const = 0;
+  virtual std::string describe() const = 0;
+  virtual int verify_mode() const { return 4; }
+
+  bool is_eos(int32_t t) const;
+  Seq &seq(int i) { return seqs_[(size_t)i]; }
+  int max_seqs() const { return (int)seqs_.size(); }
+  const EngineOpts &opts() const { return o_; }
+  size_t arena_bytes() const { return arena_.used(); }
+  float *logits_buf() { return logits_; }
+  int32_t *amax_buf() { return amax_; }
+
+  // tracing
+  bool tracing = false;
+  std::string trace_tag;
+  std::vector<RunTrace> traces;
+  void run(Graph &g);
+
+ protected:
+  const NlModel &m_;
+  EngineOpts o_;
+  Arena arena_;
+  std::vector<Seq> seqs_;
+  std::map<StepKey, std::unique_ptr<Graph>> graphs_;
+
+  Lin lin(const std::string &name) const;
+  const float *f32(const std::string &name) const;
+  int64_t kv_bytes() const { return o_.kv8 ? 1 : o_.kv_f32 ? 4 : 2; }
+  int kv_dt() const { return o_.kv_f32 ? NPU_DT_F32 : NPU_DT_BF16; }
+
+  // activation buffers (rows = Mmax_, cols <= Kmax_) and step I/O
+  int64_t Mmax_ = 0, Kmax_ = 0, logit_rows_ = 0;
+  int8_t *xq_ = nullptr;
+  uint16_t *xs_ = nullptr;
+  float *xf_ = nullptr, *logits_ = nullptr;
+  int32_t *tok_ = nullptr, *posb_ = nullptr, *amax_ = nullptr;
+  void alloc_common(int64_t M, int64_t Kmax, int64_t logit_rows);
+
+  void linear(Graph &g, const Lin &W, int64_t M, const Act &a, float *out, int64_t ldc, bool accum,
+              float alpha = 1.f);
+  // f32 rows -> int8 + block scales in xq_/xs_ (QUANT_Q8)
+  Act quant_act(Graph &g, const float *src, int64_t ld_src, int64_t M, int64_t K);
+  // LM head (+ optional final-logit softcap) + greedy argmax over nrows normalised rows
+  void emit_head(Graph &g, const Lin &head, const float *hsrc, int64_t nrows, int64_t ld_rows, int32_t *amax_out,
+                 float *logits_out, float softcap = 0.f);
+};
+
+class Qwen35 : public Engine {
  public:
   Qwen35(const NlModel &m, const EngineOpts &o);
-  ~Qwen35();
+  ~Qwen35() override;
 
   // ---- model description
   struct Cfg {
     int64_t H, L, V, I, Hq, Hkv, D, rot, Hk, Hv, Dk, Dv, C;  // C = conv channels
     double theta, eps;
     bool tie, has_mtp;
-    std::vector<int> eos;
     std::vector<bool> is_full;
     int n_attn = 0, n_dn = 0;
     std::vector<int> sub;  // index among its kind
   } c;
-  WFmt wfmt = WF_F32;
 
-  // ---- high-level ops (each = one or more graph executions)
-  // Run the main model on `toks` for sequence s (prefill: chunks; all positions
-  // appended).  Returns the greedy next token.  If logits != null, logits of
-  // every position are stored there ([n, V], f32).
-  int prefill(int s, const std::vector<int32_t> &toks, std::vector<float> *logits = nullptr, bool mtp = false);
-  // One decode step for sequences seqs[b] with input tokens toks[b]; returns argmax per sequence.
+  int prefill(int s, const std::vector<int32_t> &toks, std::vector<float> *logits = nullptr, bool mtp = false) override;
   std::vector<int32_t> decode(const std::vector<int> &seqs, const std::vector<int32_t> &toks,
-                              std::vector<float> *logits = nullptr);
-  // Verify step: run T = toks.size() tokens of sequence s (DeltaNet states kept per token);
-  // returns the argmax of every position.  Call commit(s, n) afterwards.
-  std::vector<int32_t> verify(int s, const std::vector<int32_t> &toks, std::vector<float> *logits = nullptr);
-  void commit(int s, int n_accepted, int T);
-  // MTP: draft k tokens after a verify/prefill (see generate.cc)
-  void reset(int s);
+                              std::vector<float> *logits = nullptr) override;
+  std::vector<int32_t> verify(int s, const std::vector<int32_t> &toks, std::vector<float> *logits = nullptr) override;
+  void commit(int s, int n_accepted, int T) override;
+  void reset(int s) override;
+  Graph &step_graph(const std::vector<int> &seqs, int T, int mode) override;
+  uint64_t weight_bytes() const override;
+  std::string describe() const override;
+  int verify_mode() const override { return 4 | (o_.mtp ? 8 : 0); }
 
-  // ---- speculative decoding with the MTP head (B = 1); returns generated tokens
-  struct SpecStats {
-    int steps = 0, drafted = 0, accepted = 0, tokens = 0;
-    std::vector<int> accept_hist;  // count of steps with n accepted drafts
-  };
-
-  // ---- tracing
-  bool tracing = false;
-  std::string trace_tag;
-  std::vector<RunTrace> traces;
-  void run(Graph &g);
-
-  // public for generate.cc
-  Graph &step_graph(const std::vector<int> &seqs, int T, int mode);
+  // MTP speculative decoding (generate.cc)
   Graph &mtp_graph(int R, bool chain_verify, int k);
-  Graph &mtp_prefill_graph(int R);
   void set_seq_regs(int b, Seq &s, int T);
   void set_mtp_batch_regs(Seq &s, int pos, int R);
   void set_mtp_chain_regs(Seq &s, int pos);
-
-  Seq &seq(int i) { return seqs_[i]; }
-  int max_seqs() const { return (int)seqs_.size(); }
-  const EngineOpts &opts() const { return o_; }
-  int32_t *tok_buf() { return tok_; }
-  int32_t *pos_buf() { return posb_; }
-  int32_t *amax_buf() { return amax_; }
-  float *logits_buf() { return logits_; }
   int32_t *vtok_buf() { return vtok_; }
-  int32_t *mtok_buf() { return mtok_; }
   int32_t *mpos_buf() { return mpos_; }
   int32_t *msel_buf() { return msel_; }
-  int32_t *mamax_buf() { return mamax_; }
-  size_t arena_bytes() const { return arena_.used(); }
-  uint64_t weight_bytes() const;
 
  private:
-  const NlModel &m_;
-  EngineOpts o_;
-  Arena arena_;
-  std::vector<Seq> seqs_;
-  std::map<StepKey, std::unique_ptr<Graph>> graphs_;
   std::map<std::string, std::unique_ptr<Graph>> mgraphs_;
 
   // weights
@@ -161,39 +202,36 @@ class Qwen35 {
   const float *final_norm_ = nullptr;
 
   // scratch (rows = Mmax)
-  int64_t Mmax_ = 0, Kmax_ = 0, Pmax_ = 0, Tmax_ = 0, Lmax_ = 0;
+  int64_t Pmax_ = 0, Tmax_ = 0, Lmax_ = 0;
   float *h_ = nullptr, *ef_ = nullptr, *proj_ = nullptr, *conv_ = nullptr, *pack_ = nullptr;
-  float *qn_ = nullptr, *kn_ = nullptr, *ao_ = nullptr, *go_ = nullptr, *hf_ = nullptr, *xf_ = nullptr;
-  float *S_ = nullptr, *cs_ = nullptr, *rope_ = nullptr, *logits_ = nullptr;
-  uint16_t *emb_ = nullptr, *xs_ = nullptr, *qs_ = nullptr, *ps_ = nullptr;
-  int8_t *xq_ = nullptr, *q8_ = nullptr, *p8_ = nullptr;
-  int32_t *tok_ = nullptr, *posb_ = nullptr, *amax_ = nullptr;
+  float *qn_ = nullptr, *kn_ = nullptr, *ao_ = nullptr, *go_ = nullptr, *hf_ = nullptr;
+  float *S_ = nullptr, *cs_ = nullptr, *rope_ = nullptr;
+  uint16_t *emb_ = nullptr, *qs_ = nullptr, *ps_ = nullptr;
+  int8_t *q8_ = nullptr, *p8_ = nullptr;
   // MTP buffers
   float *mh_ = nullptr, *mhid_ = nullptr, *msel_h_ = nullptr;
-  int32_t *vtok_ = nullptr, *mtok_ = nullptr, *mpos_ = nullptr, *msel_ = nullptr, *mamax_ = nullptr;
-  int64_t logit_rows_ = 0;
+  int32_t *vtok_ = nullptr, *mtok_ = nullptr, *mpos_ = nullptr, *msel_ = nullptr;
 
   // per-sequence memory geometry
   int64_t k_layer_ = 0, ks_layer_ = 0, v_layer_ = 0, vs_layer_ = 0;  // bytes per attention layer
   int64_t dn_layer_ = 0, dn_slot_ = 0, win_layer_ = 0;
   int n_slots_ = 1;
 
-  Lin lin(const std::string &name) const;
-  const float *f32(const std::string &name) const;
   void alloc_seq(Seq &s);
 
   // graph builders
   void emit_embed(Graph &g, int64_t M, const int32_t *tok, float *dst);
   Act norm_act(Graph &g, const float *src, int64_t ld_src, int64_t M, const float *w, bool want_int);
-  void linear(Graph &g, const Lin &W, int64_t M, const Act &a, float *out, int64_t ldc, bool accum);
   void emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t M, int T, const std::vector<Seq *> &ss,
                  const std::vector<std::array<int, 6>> &regs, bool causal);
   void emit_dn(Graph &g, const LayerW &w, int didx, int64_t M, int T, const std::vector<Seq *> &ss,
                const std::vector<int> &st_regs, bool inplace);
   void emit_mlp(Graph &g, const LayerW &w, float *res, int64_t M);
-  void emit_head(Graph &g, const float *hsrc, int64_t nrows, int64_t ld_rows, int32_t *amax_out, float *logits_out);
   void emit_mtp(Graph &g, int64_t R, const float *hid_in, const int32_t *tok_in, const int32_t *pos_in,
                 const std::array<int, 6> &regs, bool causal, const int32_t *sel, int32_t *draft_out);
 };
+
+// engine for the architecture in the model file (qwen3_5, gemma4)
+std::unique_ptr<Engine> make_engine(const NlModel &m, const EngineOpts &o);
 
 }  // namespace nl

@@ -227,7 +227,6 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
         when(needBeat) { s.prev := wdQ(c).bits.data; s.consumed := s.consumed + 1.U }
         s.line := s.line + 1.U
         when(s.line === s.lines - 1.U) { s.active := false.B }
-        when(tl.a.fire) { wInUse(c) := wInUse(c) | UIntToOH(wrSlot, W) }
         bytesWr := bytesWr + PopCount(wrMask)
       }
     }
@@ -244,11 +243,12 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
         bytesRd := bytesRd + 64.U
       }
     }
+    // single update per cycle: set the slot issued now, clear the slot acked now
     for (c <- 0 until nWrite) {
       val ws = dSrc - readSources.U
-      when(tl.d.fire && !dIsRd && (ws / W.U) === c.U) {
-        wInUse(c) := wInUse(c) & ~UIntToOH((ws % W.U)(log2Ceil(W) - 1, 0), W)
-      }
+      val setM = Mux(tl.a.fire && !isRd && wrc === c.U, UIntToOH(wrSlot, W), 0.U(W.W))
+      val clrM = Mux(tl.d.fire && !dIsRd && (ws / W.U) === c.U, UIntToOH((ws % W.U)(log2Ceil(W) - 1, 0), W), 0.U(W.W))
+      wInUse(c) := (wInUse(c) | setM) & ~clrM
     }
     // note: wInUse set and clear in the same cycle for different slots is fine;
     // the same slot cannot be both issued and acked in one cycle.

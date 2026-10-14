@@ -51,7 +51,14 @@ def build(model_name, cfg_str, calib=None):
             stats = calib
         # untie lm_head from the embedding so that replacing it does not touch the embedding
         quantize_embedding_if_tied(model, cfg.lm_head_bits)
-        N.apply_npu_numerics(model, cfg, stats, log=log)
+        qc, qpath = None, None
+        if cfg.w_bits == 4 and cfg.method == "gptq":
+            qpath = os.path.join(CACHE, f"gptq_{model_name}.pt")
+            qc = torch.load(qpath) if os.path.exists(qpath) else {}
+        N.apply_npu_numerics(model, cfg, stats, log=log, qcache=qc)
+        if qc is not None and qc.pop("__dirty__", False):
+            torch.save(qc, qpath)
+            log("saved GPTQ weights", qpath)
     return model, cfg
 
 
@@ -127,7 +134,8 @@ if __name__ == "__main__":
             log(f"skip {c} (done: ppl={res[c]['ppl']:.4f})")
             continue
         cfg = parse_cfg(c)
-        if cfg is not None and cfg.w_bits == 4 and cfg.method in ("search", "gptq") and calib is None:
+        if cfg is not None and cfg.w_bits == 4 and cfg.method in ("search", "gptq") and calib is None and not (
+                cfg.method == "gptq" and os.path.exists(os.path.join(CACHE, f"gptq_{a.model}.pt"))):
             p = os.path.join(CACHE, f"{a.model}_calib.pt")
             log("loading calibration stats", p)
             calib = torch.load(p)

@@ -2,6 +2,7 @@
 //
 // Every tensor operation is an NPU descriptor; the CPU only fills token /
 // position buffers, sets P-registers and issues one npu.exec per step.
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -14,62 +15,6 @@
 
 namespace nl {
 
-const char *wfmt_name(WFmt f) {
-  switch (f) {
-  case WF_F32: return "f32";
-  case WF_BF16: return "bf16";
-  case WF_Q8: return "q8";
-  case WF_Q4: return "q4";
-  }
-  return "?";
-}
-
-uint64_t Lin::bytes() const {
-  uint64_t n = (uint64_t)(N * K);
-  switch (fmt) {
-  case WF_F32: return n * 4;
-  case WF_BF16: return n * 2;
-  case WF_Q8: return n + n / 32 * 2;
-  case WF_Q4: return n / 2 + n / 32 * 2;
-  }
-  return 0;
-}
-
-static WFmt parse_fmt(const std::string &s) {
-  if (s == "f32") return WF_F32;
-  if (s == "bf16") return WF_BF16;
-  if (s == "q8") return WF_Q8;
-  if (s == "q4") return WF_Q4;
-  throw std::runtime_error("bad weight dtype " + s);
-}
-
-static int npu_dt(WFmt f) {
-  switch (f) {
-  case WF_F32: return NPU_DT_F32;
-  case WF_BF16: return NPU_DT_BF16;
-  case WF_Q8: return NPU_DT_I8;
-  case WF_Q4: return NPU_DT_I4;
-  }
-  return NPU_DT_F32;
-}
-
-Lin Qwen35::lin(const std::string &name) const {
-  const NlTensor &t = m_.get(name);
-  Lin l;
-  l.w = t.data;
-  l.s = t.scales;
-  l.N = t.rows();
-  l.K = t.cols();
-  l.fmt = parse_fmt(t.dtype);
-  return l;
-}
-
-const float *Qwen35::f32(const std::string &name) const {
-  const NlTensor &t = m_.get(name);
-  if (t.dtype != "f32") throw std::runtime_error(name + ": expected f32");
-  return reinterpret_cast<const float *>(t.data);
-}
-
 uint64_t Qwen35::weight_bytes() const {
   uint64_t b = 0;
   for (auto &w : lw_) {
@@ -79,8 +24,16 @@ uint64_t Qwen35::weight_bytes() const {
   return b + lm_head_.bytes();
 }
 
+std::string Qwen35::describe() const {
+  char b[256];
+  snprintf(b, sizeof b, "Qwen3.5 H=%lld L=%lld (attn %d, deltanet %d) V=%lld heads %lld/%lld x %lld, lin %lld/%lld x %lld%s",
+           (long long)c.H, (long long)c.L, c.n_attn, c.n_dn, (long long)c.V, (long long)c.Hq, (long long)c.Hkv,
+           (long long)c.D, (long long)c.Hk, (long long)c.Hv, (long long)c.Dk, c.has_mtp ? ", MTP" : "");
+  return b;
+}
+
 // =================================================================== setup ==
-Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : m_(m), o_(o) {
+Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   const Json &j = m.config();
   if (j.gets("arch", "") != "qwen3_5") throw std::runtime_error("not a qwen3_5 model");
   c.H = j["hidden"].i64(); c.L = j["layers"].i64(); c.V = j["vocab"].i64(); c.I = j["inter"].i64();
@@ -89,7 +42,10 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : m_(m), o_(o) {
   c.C = 2 * c.Hk * c.Dk + c.Hv * c.Dv;
   c.theta = j["rope_theta"].num(); c.eps = j["rms_eps"].num();
   c.tie = j["tie"].boolean(); c.has_mtp = j["mtp"].boolean();
-  for (auto &e : j["eos"].a) c.eos.push_back((int)e.i64());
+  for (auto &e : j["eos"].a) eos.push_back((int)e.i64());
+  arch = "qwen3_5";
+  vocab = c.V;
+  hidden = c.H;
   for (auto &t : j["layer_types"].a) {
     bool f = t.str() == "full";
     c.sub.push_back(f ? c.n_attn++ : c.n_dn++);
@@ -138,15 +94,13 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : m_(m), o_(o) {
   Mmax_ = std::max<int64_t>(Tmax_, (int64_t)o_.max_seqs * (o_.max_draft + 1));
   Lmax_ = (o_.max_ctx + 31) / 32 * 32;
   const int64_t Wq = c.Hq * 2 * D + 2 * c.Hkv * D, Wdn = c.C + c.Hv * c.Dv + 2 * c.Hv;
-  Pmax_ = std::max({Wq, Wdn, 2 * c.I});
-  Kmax_ = std::max({H, c.Hv * c.Dv, c.Hq * D, c.I, 2 * H});
+  Pmax_ = std::max<int64_t>({Wq, Wdn, 2 * c.I});
+  Kmax_ = std::max<int64_t>({H, c.Hv * c.Dv, c.Hq * D, c.I, 2 * H});
   const int64_t M = Mmax_;
+  alloc_common(M, Kmax_, M);
   h_ = arena_.alloc_t<float>((size_t)(M * H));
   emb_ = arena_.alloc_t<uint16_t>((size_t)(M * H));
   ef_ = arena_.alloc_t<float>((size_t)(M * H));
-  xq_ = arena_.alloc_t<int8_t>((size_t)(M * Kmax_));
-  xs_ = arena_.alloc_t<uint16_t>((size_t)(M * Kmax_ / 32 + 64));
-  xf_ = arena_.alloc_t<float>((size_t)(M * Kmax_));
   proj_ = arena_.alloc_t<float>((size_t)(M * Pmax_));
   conv_ = arena_.alloc_t<float>((size_t)(M * c.C));
   pack_ = arena_.alloc_t<float>((size_t)(M * c.Hv * 2 * (c.Dk + 1)));
@@ -161,11 +115,6 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : m_(m), o_(o) {
   p8_ = arena_.alloc_t<int8_t>((size_t)(c.Hq * Tmax_ * Lmax_));
   ps_ = arena_.alloc_t<uint16_t>((size_t)(c.Hq * Tmax_ * Lmax_ / 32));
   cs_ = arena_.alloc_t<float>((size_t)(M * c.rot));
-  logit_rows_ = M;
-  logits_ = arena_.alloc_t<float>((size_t)(logit_rows_ * c.V));
-  tok_ = arena_.alloc_t<int32_t>((size_t)M);
-  posb_ = arena_.alloc_t<int32_t>((size_t)M);
-  amax_ = arena_.alloc_t<int32_t>((size_t)M);
   if (o_.mtp) {
     mh_ = arena_.alloc_t<float>((size_t)(M * H));
     mhid_ = arena_.alloc_t<float>((size_t)(M * H));
@@ -173,8 +122,7 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : m_(m), o_(o) {
     vtok_ = arena_.alloc_t<int32_t>((size_t)M);
     mtok_ = arena_.alloc_t<int32_t>((size_t)M);
     mpos_ = arena_.alloc_t<int32_t>((size_t)M);
-    msel_ = arena_.alloc_t<int32_t>(16);
-    mamax_ = arena_.alloc_t<int32_t>(64);
+    msel_ = arena_.alloc_t<int32_t>(16);  // [0] = selected batch row, [1] = 0 (chain)
   }
   // RoPE table [Lmax][rot]: cos | sin of fp32(pos * inv_freq_f32) (as HF computes it)
   rope_ = arena_.alloc_t<float>((size_t)(Lmax_ * c.rot));
@@ -189,7 +137,7 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : m_(m), o_(o) {
 
   // ---- per-sequence state
   n_slots_ = std::max(1, o_.max_draft + 1);
-  const int64_t kvb = o_.kv8 ? 1 : 2;
+  const int64_t kvb = kv_bytes();
   k_layer_ = c.Hkv * Lmax_ * D * kvb;
   v_layer_ = k_layer_;
   ks_layer_ = o_.kv8 ? c.Hkv * Lmax_ * D / 32 * 2 : 0;
@@ -231,7 +179,6 @@ void Qwen35::reset(int si) {
 }
 
 // ============================================================ primitives ===
-static inline const char *cp(const void *p, int64_t off) { return static_cast<const char *>(p) + off; }
 static inline char *mp(void *p, int64_t off) { return static_cast<char *>(p) + off; }
 
 void Qwen35::emit_embed(Graph &g, int64_t M, const int32_t *tok, float *dst) {
@@ -271,26 +218,6 @@ Act Qwen35::norm_act(Graph &g, const float *src, int64_t ld_src, int64_t M, cons
   }
   g.vec(v);
   return a;
-}
-
-void Qwen35::linear(Graph &g, const Lin &W, int64_t M, const Act &a, float *out, int64_t ldc, bool accum) {
-  GemmOp op;
-  op.M = M; op.N = W.N; op.K = W.K;
-  op.B = W.w; op.dtB = npu_dt(W.fmt);
-  op.C = out; op.dtC = NPU_DT_F32; op.ldc = M > 1 ? ldc : 0;
-  if (accum) { op.flags |= NPU_GF_ACCUM; op.beta = 1.f; }
-  if (W.is_int()) {
-    if (!a.q) throw std::runtime_error("linear: int weights need int8 activations");
-    op.A = a.q; op.dtA = NPU_DT_I8; op.lda = M > 1 ? a.ldq : 0;
-    op.SA = a.s; op.ldsa = M > 1 ? a.lds : 0;
-    op.ldb = W.fmt == WF_Q4 ? W.K / 2 : W.K;
-    op.SB = W.s; op.ldsb = W.K / 32 * 2; op.dtS = NPU_DT_F16;
-  } else {
-    if (!a.f) throw std::runtime_error("linear: fp weights need f32 activations");
-    op.A = a.f; op.dtA = NPU_DT_F32; op.lda = M > 1 ? a.ldf : 0;
-    op.ldb = W.K * (W.fmt == WF_BF16 ? 2 : 4);
-  }
-  g.gemm(op);
 }
 
 // ---------------------------------------------------------- attention -----
@@ -384,7 +311,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       VecOp v;
       v.fn = NPU_V_COPY; v.rows = T; v.cols = D; v.batch = Hkv;
       v.s0 = kn_ + r0 * Hkv * D; v.rs0 = Hkv * D * 4; v.bs0 = D * 4;
-      v.d = kc; v.dtD = NPU_DT_BF16; v.rsD = D * 2; v.bsD = L * D * 2;
+      v.d = kc; v.dtD = kv_dt(); v.rsD = D * kv_bytes(); v.bsD = L * D * kv_bytes();
       v.ind = {{10, R[2]}};
       g.vec(v);
       v.s0 = proj_ + r0 * Wq + Hq * 2 * D + Hkv * D; v.rs0 = Wq * 4;
@@ -394,7 +321,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       GemmOp qk;
       qk.batch = Hq; qk.bdiv = G; qk.M = T; qk.N = 1; qk.K = D;
       qk.A = qn_ + r0 * Hq * D; qk.dtA = NPU_DT_F32; qk.lda = Hq * D * 4; qk.bsA = D * 4;
-      qk.B = kc; qk.dtB = NPU_DT_BF16; qk.ldb = D * 2; qk.bsB = L * D * 2;
+      qk.B = kc; qk.dtB = kv_dt(); qk.ldb = D * kv_bytes(); qk.bsB = L * D * kv_bytes();
       qk.C = S_; qk.dtC = NPU_DT_F32; qk.ldc = L * 4; qk.bsC = T * L * 4;
       qk.alpha = scale;
       qk.ind = {{3, R[0]}};
@@ -433,7 +360,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       GemmOp pv;
       pv.batch = Hq; pv.bdiv = G; pv.M = T; pv.N = D; pv.K = 1;
       pv.A = S_; pv.dtA = NPU_DT_F32; pv.lda = L * 4; pv.bsA = T * L * 4;
-      pv.B = vc; pv.dtB = NPU_DT_BF16; pv.ldb = D * 2; pv.bsB = L * D * 2; pv.flags = NPU_GF_B_KN;
+      pv.B = vc; pv.dtB = kv_dt(); pv.ldb = D * kv_bytes(); pv.bsB = L * D * kv_bytes(); pv.flags = NPU_GF_B_KN;
       pv.C = ao_ + r0 * Hq * D; pv.dtC = NPU_DT_F32; pv.ldc = Hq * D * 4; pv.bsC = D * 4;
       pv.ind = {{4, R[0]}};
       g.gemm(pv);
@@ -599,33 +526,6 @@ void Qwen35::emit_mlp(Graph &g, const LayerW &w, float *res, int64_t M) {
   linear(g, w.down, M, ma, res, H * 4, true);
 }
 
-// LM head + greedy argmax over `nrows` rows of already-normalised f32 hidden
-// states hsrc (row stride ld_rows bytes).
-void Qwen35::emit_head(Graph &g, const float *hsrc, int64_t nrows, int64_t ld_rows, int32_t *amax_out,
-                       float *logits_out) {
-  const int64_t H = c.H, V = c.V;
-  g.label("lm_head", -1);
-  Act a;
-  if (lm_head_.is_int()) {
-    VecOp v;
-    v.fn = NPU_V_QUANT_Q8; v.rows = nrows; v.cols = H;
-    v.s0 = hsrc; v.rs0 = ld_rows;
-    v.d = xq_; v.dtD = NPU_DT_I8; v.rsD = H;
-    v.s2 = xs_; v.dt2 = NPU_DT_F16; v.rs2 = H / 32 * 2;
-    g.vec(v);
-    a.q = xq_; a.s = xs_; a.ldq = H; a.lds = H / 32 * 2;
-  } else {
-    a.f = hsrc; a.ldf = ld_rows;
-  }
-  linear(g, lm_head_, nrows, a, logits_out, V * 4, false);
-  g.label("argmax", -1);
-  VecOp v;
-  v.fn = NPU_V_RARGMAX; v.rows = nrows; v.cols = V;
-  v.s0 = logits_out; v.rs0 = V * 4;
-  v.d = amax_out; v.dtD = NPU_DT_I32; v.rsD = 4;
-  g.vec(v);
-}
-
 // ================================================================ graphs ===
 // mode bits: 1 inplace DeltaNet (prefill / plain decode), 2 logits of the last
 // row per sequence, 4 logits of all rows, 8 keep final hidden (all rows, MTP)
@@ -680,10 +580,10 @@ Graph &Qwen35::step_graph(const std::vector<int> &seq_ids, int T, int mode) {
     }
     g->vec(v);
   }
-  if (mode & 4) emit_head(*g, hf_, M, H * 4, amax_, logits_);
+  if (mode & 4) emit_head(*g, lm_head_, hf_, M, H * 4, amax_, logits_);
   else if (mode & 2) {
-    if (mode & 8) emit_head(*g, hf_ + (T - 1) * H, B, T * H * 4, amax_, logits_);
-    else emit_head(*g, hf_, B, (T > 1 ? 1 : T) * H * 4, amax_, logits_);
+    if (mode & 8) emit_head(*g, lm_head_, hf_ + (T - 1) * H, B, T * H * 4, amax_, logits_);
+    else emit_head(*g, lm_head_, hf_, B, H * 4, amax_, logits_);
   }
   g->finalize();
   Graph &ref = *g;
@@ -746,7 +646,7 @@ void Qwen35::emit_mtp(Graph &g, int64_t R, const float *hid_in, const int32_t *t
   }
   g.label("mtp.select", -2);
   g.gather(1, H * 4, mhid_, sel, msel_h_, H * 4, H * 4);
-  emit_head(g, msel_h_, 1, H * 4, draft_out, logits_ + (logit_rows_ - 1) * c.V);
+  emit_head(g, lm_head_, msel_h_, 1, H * 4, draft_out, logits_ + (logit_rows_ - 1) * c.V);
 }
 
 // MTP batch over R rows (prefill chunk or the k+1 rows of the last verify),
@@ -758,23 +658,20 @@ Graph &Qwen35::mtp_graph(int R, bool chain_verify, int k) {
   auto it = mgraphs_.find(name);
   if (it != mgraphs_.end()) return *it->second;
   auto g = std::make_unique<Graph>(name);
-  const int64_t H = c.H;
   // batch: hidden = hf_ rows of the previous main step, tokens = mtok (prefill: CPU)
   // or amax of the previous verify (round), positions mpos
   const int32_t *btok = chain_verify ? amax_ : mtok_;
   std::array<int, 6> breg{preg::M_LEN, preg::M_COFS, preg::M_KW, preg::M_KSW, preg::M_VW, preg::M_VSW};
-  emit_mtp(*g, R, hf_, btok, mpos_, breg, true, msel_, vtok_ + 1);
+  if (R > 0) emit_mtp(*g, R, hf_, btok, mpos_, breg, true, msel_, vtok_ + 1);
   if (chain_verify) {
     std::array<int, 6> creg{preg::C_LEN, preg::C_LEN, preg::C_KW, preg::C_KSW, preg::C_VW, preg::C_VSW};
     for (int j = 1; j < k; j++) {
       // input: previous draft vtok[j] and its selected hidden; position mpos[R + j - 1]
-      g->label("mtp.chain_copy", -2);
-      g->copy2d(1, H * 4, msel_h_, hf_ + (Mmax_ - 1) * H, H * 4, H * 4);
-      emit_mtp(*g, 1, hf_ + (Mmax_ - 1) * H, vtok_ + j, mpos_ + R + j - 1, creg, false, msel_ + 1, vtok_ + 1 + j);
+      emit_mtp(*g, 1, msel_h_, vtok_ + j, mpos_ + R + j - 1, creg, false, msel_ + 1, vtok_ + 1 + j);
       g->label("mtp.chain_regs", -2);
       g->addr(preg::C_LEN, 1);
-      g->addr(preg::C_KW, o_.kv8 ? c.D : c.D * 2);
-      g->addr(preg::C_VW, o_.kv8 ? c.D : c.D * 2);
+      g->addr(preg::C_KW, c.D * kv_bytes());
+      g->addr(preg::C_VW, c.D * kv_bytes());
       if (o_.kv8) {
         g->addr(preg::C_KSW, c.D / 32 * 2);
         g->addr(preg::C_VSW, 2);
@@ -788,19 +685,9 @@ Graph &Qwen35::mtp_graph(int R, bool chain_verify, int k) {
 }
 
 // ============================================================ execution ===
-void Qwen35::run(Graph &g) {
-  if (tracing && trace_supported()) {
-    traces.emplace_back();
-    run_traced(g, traces.back());
-    traces.back().tag = trace_tag;
-  } else {
-    g.run();
-  }
-}
-
 void Qwen35::set_seq_regs(int b, Seq &s, int T) {
   const int64_t D = c.D, pos = s.pos;
-  const int64_t kvb = o_.kv8 ? 1 : 2;
+  const int64_t kvb = kv_bytes();
   npu_setr(preg::seq(b, preg::LEN), (uint64_t)(pos + T));
   npu_setr(preg::seq(b, preg::COFS), (uint64_t)npu_f2u((float)pos));
   npu_setr(preg::seq(b, preg::KW), (uint64_t)(uintptr_t)mp(s.k, pos * D * kvb));
@@ -814,7 +701,7 @@ void Qwen35::set_seq_regs(int b, Seq &s, int T) {
 }
 
 void Qwen35::set_mtp_batch_regs(Seq &s, int pos, int R) {
-  const int64_t D = c.D, kvb = o_.kv8 ? 1 : 2;
+  const int64_t D = c.D, kvb = kv_bytes();
   npu_setr(preg::M_LEN, (uint64_t)(pos + R));
   npu_setr(preg::M_COFS, (uint64_t)npu_f2u((float)pos));
   npu_setr(preg::M_KW, (uint64_t)(uintptr_t)mp(s.mk, pos * D * kvb));
@@ -826,7 +713,7 @@ void Qwen35::set_mtp_batch_regs(Seq &s, int pos, int R) {
 }
 
 void Qwen35::set_mtp_chain_regs(Seq &s, int pos) {
-  const int64_t D = c.D, kvb = o_.kv8 ? 1 : 2;
+  const int64_t D = c.D, kvb = kv_bytes();
   npu_setr(preg::C_LEN, (uint64_t)(pos + 1));
   npu_setr(preg::C_KW, (uint64_t)(uintptr_t)mp(s.mk, pos * D * kvb));
   npu_setr(preg::C_VW, (uint64_t)(uintptr_t)mp(s.mv, pos * D * kvb));

@@ -16,6 +16,7 @@ case class NpuParams(
     fmaLat: Int = 4,          // accumulator interleave = FMA pipeline depth
     mres: Int = 2,            // m-tiles resident in the A buffer (B chunks reused mres times)
     abufBytes: Int = 16384,   // A-buffer bytes per row (K * elemsize must fit; runtime splits K)
+    bSlots: Int = 4,          // B/SB prefetch slots (chunks in flight ahead of the MXU)
     vlanes: Int = 16,         // VXU fp32 lanes
     dmaReadSlots: Int = 16,   // outstanding line reads per read client
     dmaWriteSlots: Int = 8,   // outstanding line writes per write client
@@ -24,6 +25,7 @@ case class NpuParams(
 ) {
   require(isPow2(dmaReadSlots) && isPow2(dmaWriteSlots))
   require(isPow2(abufBytes) && abufBytes >= 1024)
+  require(isPow2(bSlots) && bSlots >= 2)
   def ngroup: Int = nt * fmaLat
 }
 

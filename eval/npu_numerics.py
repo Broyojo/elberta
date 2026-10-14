@@ -316,9 +316,17 @@ class NPULinear(nn.Module):
         return f"{self.in_features}->{self.out_features}, a8={self.a8}, name={self.name}"
 
 
-def quantize_weight(W: torch.Tensor, bits: int | None, method: str = "rtn", imp=None, hessian=None):
+def quantize_weight(W: torch.Tensor, bits: int | None, method: str = "rtn", imp=None, hessian=None,
+                    qcache: dict | None = None, name: str = ""):
     if bits is None:
         return W.float()
+    if qcache is not None and bits == 4 and method == "gptq":
+        if name not in qcache:
+            from gptq import gptq_q4  # noqa: lazy
+            qcache[name] = gptq_q4(W, hessian)
+            qcache["__dirty__"] = True
+        q, d = qcache[name]
+        return dequant_w(q, d)
     if bits == 8:
         q, d = quant_w_q8(W)
     elif method in ("rtn", "qat"):
@@ -334,7 +342,7 @@ def quantize_weight(W: torch.Tensor, bits: int | None, method: str = "rtn", imp=
 
 
 def apply_npu_numerics(model: nn.Module, cfg: NPUConfig, stats: dict | None = None,
-                       lm_head_names=("lm_head",), log=print):
+                       lm_head_names=("lm_head",), log=print, qcache: dict | None = None):
     """Replace every nn.Linear of the language model (decoder layers + lm_head) by NPULinear.
     stats: optional dict name -> {'imp': E[x^2] [K], 'H': X^T X [K,K]} from calibration.
     Vision/audio towers are left untouched (unused in text-only evaluation)."""
@@ -350,12 +358,12 @@ def apply_npu_numerics(model: nn.Module, cfg: NPUConfig, stats: dict | None = No
         a8 = (cfg.lm_head_a8 if is_head else True) and cfg.a8
         st = (stats or {}).get(name, {})
         method = "rtn" if is_head and cfg.method in ("gptq",) else cfg.method
-        if bits == 4 and method in ("search", "gptq") and not st:
+        if bits == 4 and method in ("search", "gptq") and not st and not (qcache and name in qcache):
             log(f"[npu] no calibration stats for {name}; using unweighted search")
             method = "search"
         H = st.get("H")
         imp = torch.diag(H) / max(1, st.get("n", 1)) if H is not None else None
-        Wq = quantize_weight(mod.weight.data, bits, method, imp=imp, hessian=H)
+        Wq = quantize_weight(mod.weight.data, bits, method, imp=imp, hessian=H, qcache=qcache, name=name)
         new = NPULinear(Wq, mod.bias.data if mod.bias is not None else None, a8, name)
         parent_name, _, child = name.rpartition(".")
         parent = model.get_submodule(parent_name) if parent_name else model

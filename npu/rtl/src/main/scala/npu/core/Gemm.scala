@@ -34,6 +34,8 @@ class GemmEngine(np: NpuParams) extends Module {
   val SAW = np.abufBytes / 32 * 4 / 64 // SA words per row (fp32 scales worst case)
   val CHB = 512                      // B chunk bytes per row
   val CHW = CHB / 64
+  val NS = np.bSlots
+  val SLB = log2Ceil(NS)
   require(NT <= 16, "epilogue packs at most 16 fp32 outputs per cycle")
   require(isPow2(P) && isPow2(NT) && isPow2(MT) && isPow2(R))
 
@@ -113,8 +115,8 @@ class GemmEngine(np: NpuParams) extends Module {
   // ------------------------------------------------------------ buffers --
   val aBank = Seq.fill(MR)(SyncReadMem(AW, Vec(64, UInt(8.W))))
   val saBank = Seq.fill(MR)(SyncReadMem(SAW, Vec(64, UInt(8.W))))
-  val bBank = Seq.fill(NG)(new ByteBank(2 * CHW))
-  val sbBank = Seq.fill(NG)(SyncReadMem(4, Vec(64, UInt(8.W)))) // 2 slots x 2 words (<= 32 fp32 scales)
+  val bBank = Seq.fill(NG)(new ByteBank(NS * CHW))
+  val sbBank = Seq.fill(NG)(SyncReadMem(NS * 2, Vec(64, UInt(8.W)))) // NS slots x 2 words (<= 32 fp32 scales)
 
   // ------------------------------------------------------- loop helper ---
   class Loop extends Bundle {
@@ -154,9 +156,9 @@ class GemmEngine(np: NpuParams) extends Module {
   // ===================================================== B/SB prefetcher ==
   val pf = Reg(new Loop)
   val pfActive = RegInit(false.B)
-  val slotFull = RegInit(VecInit(Seq.fill(2)(false.B)))
-  val slotIssued = RegInit(VecInit(Seq.fill(2)(false.B)))
-  val pfSlot = RegInit(0.U(1.W))
+  val slotFull = RegInit(VecInit(Seq.fill(NS)(false.B)))
+  val slotIssued = RegInit(VecInit(Seq.fill(NS)(false.B)))
+  val pfSlot = RegInit(0.U(SLB.W))
   val pfRow = RegInit(0.U(32.W))   // NK: row index in group;  KN: k index in chunk
   val pfSbRow = RegInit(0.U(32.W))
   val pfIssuedB = RegInit(false.B) // all B requests of the slot issued
@@ -167,7 +169,7 @@ class GemmEngine(np: NpuParams) extends Module {
   val pfKcnt = Mux(K - pfKlo > epc, epc, K - pfKlo)
   val needSB = intMode && hasSB
   // metadata for routing response beats
-  class BMeta extends Bundle { val row = UInt(16.W); val beats = UInt(8.W); val slot = UInt(1.W) }
+  class BMeta extends Bundle { val row = UInt(16.W); val beats = UInt(8.W); val slot = UInt(SLB.W) }
   val bMetaQ = Module(new Queue(new BMeta, 16))
   val sbMetaQ = Module(new Queue(new BMeta, 16))
   bMetaQ.io.enq.valid := false.B
@@ -216,8 +218,8 @@ class GemmEngine(np: NpuParams) extends Module {
   val sbBeatIdx = RegInit(0.U(8.W))
   val reqBeats = Mux(io.rd(2).req.fire, bBeats, 0.U) + Mux(io.rd(3).req.fire, (sbBytes + 63.U) >> 6, 0.U)
   // Slot completion is tracked per slot: count requested beats and received beats.
-  val slotBeatsReq = RegInit(VecInit(Seq.fill(2)(0.U(32.W))))
-  val slotBeatsGot = RegInit(VecInit(Seq.fill(2)(0.U(32.W))))
+  val slotBeatsReq = RegInit(VecInit(Seq.fill(NS)(0.U(32.W))))
+  val slotBeatsGot = RegInit(VecInit(Seq.fill(NS)(0.U(32.W))))
   when(io.rd(2).req.fire || io.rd(3).req.fire) { slotBeatsReq(pfSlot) := slotBeatsReq(pfSlot) + reqBeats }
   // B beat routing
   bMetaQ.io.deq.ready := false.B
@@ -228,13 +230,13 @@ class GemmEngine(np: NpuParams) extends Module {
     val bytes = VecInit((0 until 64).map(i => beat(8 * i + 7, 8 * i)))
     when(!kn) {
       for (i <- 0 until NG) {
-        when(bm.row === i.U) { bBank(i).write((bm.slot << log2Ceil(CHW)) + bBeatIdx, bytes) }
+        when(bm.row === i.U) { bBank(i).write((bm.slot << log2Ceil(CHW)) +& bBeatIdx, bytes) }
       }
     }.otherwise {
       // KN: beat q of row k holds columns [q*64/es, ...): scatter one element per column bank
       val kLocal = bm.row
       val byteInChunk = kLocal << shB
-      val word = (bm.slot << log2Ceil(CHW)) + (byteInChunk >> 6)
+      val word = (bm.slot << log2Ceil(CHW)) +& (byteInChunk >> 6)
       val off = byteInChunk(5, 0)
       for (i <- 0 until NG) {
         val colByte = i.U(16.W) << shB        // byte offset of column i within the row segment
@@ -262,11 +264,11 @@ class GemmEngine(np: NpuParams) extends Module {
   when(io.rd(3).resp.fire) {
     val beat = io.rd(3).resp.bits.data
     val bytes = VecInit((0 until 64).map(i => beat(8 * i + 7, 8 * i)))
-    for (i <- 0 until NG) { when(sm.row === i.U) { sbBank(i).write((sm.slot << 1) + sbBeatIdx, bytes) } }
+    for (i <- 0 until NG) { when(sm.row === i.U) { sbBank(i).write((sm.slot << 1) +& sbBeatIdx, bytes) } }
     sbBeatIdx := sbBeatIdx + 1.U
     when(sbBeatIdx === sm.beats - 1.U) { sbBeatIdx := 0.U; sbMetaQ.io.deq.ready := true.B }
   }
-  for (sl <- 0 until 2) {
+  for (sl <- 0 until NS) {
     val inc = (io.rd(2).resp.fire && bm.slot === sl.U).asUInt +& (io.rd(3).resp.fire && sm.slot === sl.U).asUInt
     when(inc =/= 0.U) { slotBeatsGot(sl) := slotBeatsGot(sl) + inc }
   }
@@ -278,11 +280,11 @@ class GemmEngine(np: NpuParams) extends Module {
     pfIssuedSB := false.B
     pfRow := 0.U
     pfSbRow := 0.U
-    pfSlot := ~pfSlot
+    pfSlot := pfSlot + 1.U
     val (_, endAll) = loopNext(pf)
     when(endAll) { pfActive := false.B }
   }
-  for (sl <- 0 until 2) {
+  for (sl <- 0 until NS) {
     when(slotIssued(sl) && slotBeatsGot(sl) === slotBeatsReq(sl)) {
       slotFull(sl) := true.B
       slotIssued(sl) := false.B
@@ -354,7 +356,7 @@ class GemmEngine(np: NpuParams) extends Module {
   }
 
   // ===================================================== compute issue ===
-  val cSlot = RegInit(0.U(1.W))
+  val cSlot = RegInit(0.U(SLB.W))
   val cJ = RegInit(0.U(32.W))      // local block (int) or element (fp) index in chunk
   val cT = RegInit(0.U(log2Ceil(R max 2).W))
   val cS = RegInit(0.U(log2Ceil(P max 2).W))
@@ -410,7 +412,7 @@ class GemmEngine(np: NpuParams) extends Module {
       slotFull(cSlot) := false.B
       slotBeatsReq(cSlot) := 0.U
       slotBeatsGot(cSlot) := 0.U
-      cSlot := ~cSlot
+      cSlot := cSlot + 1.U
       when(cl.c === nChunks - 1.U) { cstate := sDrain; drainCnt := 0.U }
         .otherwise { cl.c := cl.c + 1.U }
     }
@@ -424,9 +426,9 @@ class GemmEngine(np: NpuParams) extends Module {
   val saByte = Mux(saRow, 0.U, globalItem << shS)
   val saRd = saBank.map(_.read((saByte >> 6)(log2Ceil(SAW) - 1, 0), issue))
   val bByteInChunk = Mux(intMode, Mux(bI4, cJ << 4, cJ << 5), cJ << shB)
-  val bRd = bBank.map(_.read((cSlot << log2Ceil(CHW)) + (bByteInChunk >> 6), issue))
+  val bRd = bBank.map(_.read((cSlot << log2Ceil(CHW)) +& (bByteInChunk >> 6), issue))
   val sbByte = Mux(sbRow, 0.U, cJ << shS)
-  val sbRd = sbBank.map(_.read((cSlot << 1) + (sbByte >> 6), issue))
+  val sbRd = sbBank.map(_.read((cSlot << 1) +& (sbByte >> 6), issue))
   // stage 1 control
   val v1 = RegNext(issue, false.B)
   val t1 = RegNext(cT)
