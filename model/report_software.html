@@ -1,0 +1,34 @@
+<h2 id="software">Software</h2>
+<p class="prose">The NPU is programmed with ordinary pointers. PyTorch's <code>npu</code> device hands <code>tensor.data_ptr()</code> straight to descriptors, because CPU and NPU share one coherent virtual address space. Nothing is copied or pinned beyond what the OS already does. The same C++ runtime (<code>sw/libnpu</code>) runs in three places: on a host, where the instructions are emulated by the functional model; on riscv64 Linux, where it issues the real custom-0 instructions; and in a native LLM engine that records whole decode steps as command buffers.</p>
+
+<div class="cols">
+<div class="prose">
+<h3>PyTorch, every operator</h3>
+<p><code>import torch_npu</code> registers device <code>npu</code>. Native kernels lower elementwise ops, reductions, softmax, norms, matmuls, embedding, SDPA and W4A8 linears to descriptors. Every other ATen op runs in a zero-copy CPU fallback on the same memory, so any model runs unmodified. The whole PyTorch OpInfo database was swept against the CPU:</p>
+</div>
+<div>
+<div class="tablewrap"><table>
+<thead><tr><th>dtype</th><th class="n">tested</th><th class="n">native</th><th class="n">mixed</th><th class="n">fallback</th><th class="n">fail</th><th class="n">pass</th></tr></thead>
+<tbody>
+<tr><th scope="row">float32</th><td class="n">678</td><td class="n">235</td><td class="n">118</td><td class="n">322</td><td class="n">3</td><td class="n">99.6 %</td></tr>
+<tr><th scope="row">bfloat16</th><td class="n">552</td><td class="n">224</td><td class="n">87</td><td class="n">239</td><td class="n">2</td><td class="n">99.6 %</td></tr>
+</tbody></table></div>
+<p class="note">The failures are sparse-tensor layouts, which the backend does not represent. Mixed: some kernels on the NPU, the rest in the fallback.</p>
+</div>
+</div>
+
+<h3>A real model on the real instructions</h3>
+<p class="prose">Qwen3.5-0.8B (hybrid Gated-DeltaNet and attention) generates with Hugging Face <code>transformers</code> on device <code>npu</code>. Two setups were run: the host with emulated instructions, and riscv64 Debian Linux running PyTorch 2.12, where the Xnpu custom-0 instructions execute in a patched QEMU against the functional model. Both produce the same tokens.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Precision</th><th>Compared with</th><th class="n">Tokens identical</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><th scope="row">fp32</th><td>PyTorch CPU fp32</td><td class="n">32 / 32</td><td>max logit difference 5×10<sup>-5</sup></td></tr>
+<tr><th scope="row">W4A8 (deployed format)</th><td>CPU reference of the same quantised model</td><td class="n">32 / 32</td><td>cosine ≥ 0.9994 at every position</td></tr>
+<tr><th scope="row">bf16</th><td>PyTorch CPU bf16</td><td class="n">4 / 32</td><td>first flip where the CPU's top-2 margin is one bf16 ulp; teacher-forced top-1 agreement 30/32</td></tr>
+<tr><th scope="row">all three</th><td>riscv64 Linux (QEMU) vs host emulation</td><td class="n">32 / 32</td><td>27 of 27 kernels bit-identical between the arm64 host and riscv64</td></tr>
+</tbody></table></div>
+<p class="note">The W4A8 generation on riscv64 issued 1.17 million Xnpu instructions and 73,194 descriptors (6,476 GEMM, 60,550 VEC, 6,136 COPY2D), with no faults.</p>
+
+{{NPU_LLM}}
+
+{{QUALITY}}

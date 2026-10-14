@@ -165,6 +165,9 @@ def build():
     for k in ("SILICON", "VERIFY", "SOFTWARE", "METHOD"):
         p = os.path.join(HERE, f"report_{k.lower()}.html")
         body = body.replace("{{" + k + "}}", open(p).read() if os.path.exists(p) else f'<h2>{k.title()}</h2><p class="note">pending</p>')
+    for k in ("NPU_LLM", "QUALITY"):  # sub-sections of SOFTWARE, written once their studies finish
+        p = os.path.join(HERE, f"report_{k.lower()}.html")
+        body = body.replace("{{" + k + "}}", open(p).read() if os.path.exists(p) else "")
     page = f"""<title>Edge LLM SoC</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
