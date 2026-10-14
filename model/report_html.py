@@ -239,32 +239,37 @@ def tables(studies):
         hd = head["design"]
         same = [r for r in load(os.path.join(HERE, runs), []) if all(r[k] == hd[k] for k in keys)]
         if not same:
-            rows.append(f'<tr><th scope="row">{esc(label)}</th><td colspan="10">does not fit in {hd["gb"]:g} GB</td></tr>')
+            rows.append(f'<tr><th scope="row">{esc(label)}</th><td colspan="11">does not fit in {hd["gb"]:g} GB</td></tr>')
             continue
         one = max((r for r in same if r["B"] == 1), key=lambda r: (r["tps_stream"], -r["usd_mtok"]))
         ok = [r for r in same if r["tps_stream"] >= 30]
         many = min(ok, key=lambda r: r["usd_mtok"]) if ok else None
         comm = sorted(s_.get("commercial", []), key=lambda c: c["usd_mtok"])
         c = comm[0] if comm else None
-        cells = [f'{one["tps_stream"]:.0f}', fmt_usd(one["usd_mtok"]), f'{one["j_tok"]:.3f}']
+        import dse  # noqa: E402  (model package; prefill on the headline hardware)
+        from study import hw_from_row  # noqa: E402
+        from workloads import MODELS as ARCH  # noqa: E402
+        pt, _ = dse.prefill_time(hw_from_row(hd), ARCH[key], 0, 4096)
+        cells = [f'{4096 / pt:,.0f}', f'{one["tps_stream"]:.0f}', fmt_usd(one["usd_mtok"]), f'{one["j_tok"]:.3f}']
         cells += [f'{many["B"]} × {many["tps_stream"]:.0f}', fmt_usd(many["usd_mtok"]), f'{many["j_tok"]:.3f}'] if many else ["–"] * 3
         one0 = [r for r in same if r["B"] == 1 and r["k"] == 0]
         one0 = one0[0] if one0 else one
         cells += ([esc(c["name"]), fmt_usd(c["usd_mtok"]), f'{c["usd_mtok"] / (one["usd_mtok"] * RETAIL_MARKUP):.0f}×',
                    f'{c["usd_mtok"] / (one0["usd_mtok"] * RETAIL_MARKUP):.1f}×'] if c else ["–"] * 4)
         rows.append(f'<tr><th scope="row">{esc(label)}</th>' + "".join(
-            f'<td{"" if i == 6 else " class=\"n\""}>{v}</td>' for i, v in enumerate(cells)) + "</tr>")
+            f'<td{"" if i == 7 else " class=\"n\""}>{v}</td>' for i, v in enumerate(cells)) + "</tr>")
     if rows:
         hd = head["design"]
         out.append(f'<h3>The headline SoC on every model</h3><p class="prose">One chip has to serve whatever model the user picks. '
                    f'This is the {hd["node"]}, {hd["mxu"]} MXU, {hd["vxu"]}-lane, {hd["bus"]}-bit / {hd["gb"]:g} GB design above, '
                    'run on each model.</p>')
-        out.append('<div class="tablewrap"><table><thead><tr><th>Model</th>' + N("One agent tok/s") + N("$/Mtok") + N("J/token") +
-                   N("Many agents tok/s") + N("$/Mtok") + N("J/token") + '<th>Cheapest commercial device</th>' + N("its $/Mtok") +
+        out.append('<div class="tablewrap"><table><thead><tr><th>Model</th>' + N("Prefill tok/s") + N("One agent tok/s") + N("$/Mtok") +
+                   N("J/token") + N("Many agents tok/s") + N("$/Mtok") + N("J/token") + '<th>Cheapest commercial device</th>' + N("its $/Mtok") +
                    N("Our advantage, one agent") + N("…without drafts") + '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
         out.append(f'<p class="note">Advantage: the commercial device\'s $/Mtok over ours at one agent, with our BOM marked up {RETAIL_MARKUP:g}× '
                    'to a retail-equivalent price; both at batch 1. The last column turns speculative decoding off on our side, since the commercial rates are measured without it. Commercial devices could batch too; the many-agent columns show what '
-                   'batching buys on this design. Many agents: cheapest operating point that still gives each agent at least 30 tok/s.</p>')
+                   'batching buys on this design. Many agents: cheapest operating point that still gives each agent at least 30 tok/s. '
+                   'Prefill: a 4,096-token prompt in 512-token chunks on the MXU, about 1.4 s to first token for Qwen3.5-9B.</p>')
     if st:
         srows = "".join(f'<tr><th scope="row">{esc(c["case"])}</th><td class="n">${c["capex"]:.0f}</td><td class="n">{fmt_usd(c["usd_mtok"])}</td>'
                         f'<td class="n">{c["tps"]:.0f}</td><td class="n">{c["B"]}</td><td class="n">{c["k"]}</td></tr>' for c in st.get("sensitivity", []))
