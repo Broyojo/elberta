@@ -58,14 +58,19 @@ These are updated as work completes; `docs/` has the details.
   space through virtual memory. OpenSBI boots on the RTL SoC; the kernel boot is in progress.
 * **Synthesis (TSMC 28HPC+, 1 GHz):** MXU lane 7,633 µm² (32 MACs + FP32 block accumulate),
   about 0.18 pJ/MAC.
-* **Design-space study (Qwen3.5-9B, preliminary):** about $260–290 BOM with 12 GB of
-  256-bit LPDDR5X-9600:
+* **Design-space study:** about 110,000 design and operating points per model (node, MXU, VXU,
+  scratchpad, 64–512-bit LPDDR5X, batch, draft length) under a 25 W budget. The headline SoC is
+  N12, a 16×32×64 MXU, 1,024 VXU lanes and 12 GB of 256-bit LPDDR5X-9600, with a $259 BOM:
 
-  | scenario | throughput | cost |
-  |---|---|---|
-  | one agent | ≈137 tok/s | ≈$0.044 per million tokens |
-  | 16 concurrent agents | ≈1,000 tok/s aggregate | ≈$0.007 per million tokens |
-  | commercial edge devices, same model and method | 7–44 tok/s | $0.48–2.8 per million tokens |
+  | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
+  |---|---|---|---|
+  | one agent | 139 tok/s | $0.044 per million tokens | 0.083 J/token |
+  | 16 concurrent agents | 16 × 69 = 1,105 tok/s | $0.0056 per million tokens | 0.012 J/token |
+  | cheapest commercial device, same model and method | 7–44 tok/s | $0.48–2.8 per million tokens | – |
+
+  Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 3× less
+  per token than the cheapest commercial device. With multi-token prediction it is about 7× less.
+  Full tables and every model are in `docs/report/index.html`.
 
 ## Reproducing
 
