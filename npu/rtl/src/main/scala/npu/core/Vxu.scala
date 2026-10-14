@@ -66,12 +66,23 @@ class VxuS1(VL: Int) extends Bundle {
   val sIdx = UInt(3.W)
   val valid = UInt(9.W)
   val baseF = UInt(32.W)
+  val memo = Bool()
+  val pc = UInt(7.W)
 }
 
 class VxuWb(VL: Int) extends Bundle {
   val uni = Bool()
   val d = UInt(4.W)
   val j = UInt(log2Ceil(256 / VL).W)
+  val memo = Bool() // record (pc, operand values, result) in the uniform-op memo
+  val pc = UInt(7.W)
+  val src = Vec(3, UInt(32.W))
+}
+
+class VxuMemoEnt extends Bundle {
+  val tag = UInt(7.W)
+  val src = Vec(3, UInt(32.W))
+  val res = UInt(32.W)
 }
 
 /** Vector unit (VXU): executes a VEC descriptor's microprogram over
@@ -185,10 +196,20 @@ class VxuEngine(np: NpuParams) extends Module {
   val rdy = RegInit(VecInit(Seq.fill(16)(0.U(3.W)))) // beat j of the last writer readable at start + j
   val rdyAll = RegInit(VecInit(Seq.fill(16)(0.U(6.W)))) // every beat of the last writer readable
   val uval = Reg(Vec(16, UInt(32.W)))
+  // Uniform-op memo: loop bodies recompute the same scalar chains every chunk
+  // (e.g. rsqrt of the row statistic).  A uniform uop whose current operand
+  // values equal those recorded for its pc completes in one cycle with the
+  // recorded result (exact: same opcode, same inputs).
+  val MEMO = 32
+  val memoV = RegInit(VecInit(Seq.fill(MEMO)(false.B)))
+  val memoT = Reg(Vec(MEMO, new VxuMemoEnt))
+  val inflW = Wire(Vec(16, Bool())) // a pipeline write to this vreg is in flight
+  val setPend = Wire(Valid(UInt(3.W))) // SET in S1 writes this sreg this cycle
 
   when(io.cmd.fire) {
     cmd := io.cmd.bits
     err := false.B
+    memoV.foreach(_ := false.B)
     state := sStart
   }
   when(state === sStart) {
@@ -243,7 +264,7 @@ class VxuEngine(np: NpuParams) extends Module {
   // broadcast elements pack naturally).  A request is issued as soon as fewer
   // than RD_OUT requests of its stream are in flight; while the DMA is busy,
   // further accesses accumulate into it (up to RD_MAX bytes).
-  val RD_OUT = 2
+  val RD_OUT = 4
   val RD_MAX = 4096
   val opn = RegInit(VecInit(Seq.fill(3)(false.B)))
   val opnAddr = Reg(Vec(3, UInt(64.W)))
@@ -437,8 +458,19 @@ class VxuEngine(np: NpuParams) extends Module {
     isSpecial -> (!srcBusy && pipeEmpty && Mux(isScan, !sBusy(cc(2, 0)), Mux(isRMul, !sBusy(dd(2, 0)), true.B)))
   ))
   val canStart = state === sRun && exActive && !issuing && !specWait
+  val memoCand = (isAlu || isExp) && resUni && !dd(4)
+  val mIdx = exF.pc(4, 0)
+  val ment = memoT(mIdx)
+  val mTag = memoV(mIdx) && ment.tag === exF.pc(6, 0)
+  def srcAvail(sel: UInt): Bool = Mux(!sel(4), zeroSrc(sel) || !inflW(sel(3, 0)),
+    Mux(sel >= 24.U, !sBusy(sel(2, 0)) && !(setPend.valid && setPend.bits === sel(2, 0)), true.B))
+  val mAvail = sels.zip(uses).map { case (sl, us) => !us || srcAvail(sl) }.reduce(_ && _) && !inflW(dd(3, 0))
+  val mMatch = sels.zip(uses).zipWithIndex.map { case ((sl, us), o) =>
+    !us || scalarOf(sl, zeroSrc(sl), kk) === ment.src(o) }.reduce(_ && _)
+  val memoHit = memoCand && mTag && mAvail && mMatch
+  val memoWait = memoCand && mTag && !mAvail // a hit is possible once the operands settle
   val pcOv = exF.pc(7)
-  val fire = canStart && !pcOv && !exF.skip && ready
+  val fire = canStart && !pcOv && !exF.skip && ready && !memoWait
 
   // scalar operand values (row constants are register-stable around END)
   def scalarOf(sel: UInt, zero: Bool, k: UInt): UInt = Mux(zero, 0.U, MuxLookup(sel, 0.U(32.W))(
@@ -473,6 +505,8 @@ class VxuEngine(np: NpuParams) extends Module {
   c.sIdx := dd(2, 0)
   c.valid := exF.valid
   c.baseF := uintToF32(exF.base, false.B)
+  c.memo := memoCand
+  c.pc := exF.pc(6, 0)
   s0 := c
 
   // staging read for LD beats
@@ -527,6 +561,16 @@ class VxuEngine(np: NpuParams) extends Module {
   }.elsewhen(canStart && pcOv) {
     err := true.B
     exActive := false.B
+  }.elsewhen(canStart && !pcOv && !exF.skip && memoHit) {
+    vecElems := vecElems + 256.U
+    exF.pc := exF.pc + 1.U
+    val d = dd(3, 0)
+    written(d) := true.B
+    uni(d) := true.B
+    vlen(d) := NB.U
+    rdy(d) := 0.U
+    rdyAll(d) := 0.U
+    uval(d) := ment.res
   }.elsewhen(canStart && exF.skip) {
     exF := VxuFlow.step(exF, u, cols)
   }.elsewhen(fire) {
@@ -627,6 +671,18 @@ class VxuEngine(np: NpuParams) extends Module {
     }
   }
   when(v6 && wb6.uni) { uval(wb6.d) := aluOut(0) }
+  when(v6 && wb6.memo) {
+    memoV(wb6.pc(4, 0)) := true.B
+    memoT(wb6.pc(4, 0)).tag := wb6.pc
+    memoT(wb6.pc(4, 0)).src := wb6.src
+    memoT(wb6.pc(4, 0)).res := aluOut(0)
+  }
+  for (v <- 0 until 16) {
+    inflW(v) := (s1v && s1.wen && s1.d === v.U) || (s2v && wb2.d === v.U) || (v3 && wb3.d === v.U) ||
+      (v4 && wb4.d === v.U) || (v5 && wb5.d === v.U) || (v6 && wb6.d === v.U)
+  }
+  setPend.valid := s1v && s1.set
+  setPend.bits := s1.sIdx
   spec.io.rdData := bankOut(RegNext(spec.io.rdV))
 
   // ---------------------------------------------------- S1: operands ------
@@ -665,6 +721,9 @@ class VxuEngine(np: NpuParams) extends Module {
     wb2.uni := s1.uni
     wb2.d := s1.d
     wb2.j := s1.j
+    wb2.memo := s1.memo && s1.uni
+    wb2.pc := s1.pc
+    for (o <- 0 until 3) wb2.src(o) := opv(o)(0)
   }
   alu.io.in.valid := s2v
   alu.io.in.bits := aluIn

@@ -16,3 +16,12 @@ class NpuRocketFastMemConfig extends Config(
   new chipyard.config.WithSystemBusWidth(256) ++
   new freechips.rocketchip.rocket.WithNHugeCores(1) ++
   new chipyard.config.AbstractConfig)
+
+// Performance-oriented: bigger MXU, deep DMA, 4 L2 banks, 4 memory channels
+class NpuPerfConfig extends Config(
+  new WithNpu(NpuParams(mt = 4, nt = 8, fmaLat = 4, mres = 2, vlanes = 16, dmaReadSlots = 64, dmaWriteSlots = 16)) ++
+  new chipyard.config.WithSystemBusWidth(256) ++
+  new freechips.rocketchip.subsystem.WithNBanks(4) ++
+  new freechips.rocketchip.subsystem.WithNMemoryChannels(4) ++
+  new freechips.rocketchip.rocket.WithNHugeCores(1) ++
+  new chipyard.config.AbstractConfig)

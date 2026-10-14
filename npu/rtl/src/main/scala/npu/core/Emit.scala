@@ -13,7 +13,10 @@ object Emit extends App {
     nt = if (ints.length > 1) ints(1) else 4,
     fmaLat = if (ints.length > 2) ints(2) else 4,
     vlanes = if (ints.length > 3) ints(3) else 8)
-  val firtoolOpts = Array("-disable-all-randomization", "-strip-debug-info", "--lowering-options=disallowLocalVariables")
+  // NPU_EMIT_SYN=1: memories become black boxes listed in mems.conf (costed from SRAM macro data)
+  val syn = sys.env.get("NPU_EMIT_SYN").contains("1")
+  val firtoolOpts = Array("-disable-all-randomization", "-strip-debug-info", "--lowering-options=disallowLocalVariables") ++
+    (if (syn) Array("--repl-seq-mem", s"--repl-seq-mem-file=$out/mems.conf") else Array[String]())
   which match {
     case "vxu" => ChiselStage.emitSystemVerilogFile(new VxuEngine(p), Array("--target-dir", out), firtoolOpts)
     case "gemm" => ChiselStage.emitSystemVerilogFile(new GemmEngine(p), Array("--target-dir", out), firtoolOpts)

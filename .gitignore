@@ -29,3 +29,4 @@ npu/rtl/unit/vectors/
 npu/rtl/unit/out/
 npu/rtl/unit/target/
 npu/rtl/unit/project/target/
+sw/baremetal/vectors_*.h

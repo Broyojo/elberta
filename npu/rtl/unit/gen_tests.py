@@ -366,7 +366,7 @@ def vxu_edge_cases():
         R, B = 3, 2
         x = arr(erng.standard_normal((B, R, cols)).astype(np.float32))
         y = arr(np.zeros((B, R, cols), np.float32))
-        nb = max(1, (cols + 31) // 32)
+        nb = max((cols + 31) // 32, cols // 2 + 1)  # PASS 2 range and the hi (cols/2) store
         z = arr(np.zeros((B, R, nb + 1), np.float32))
 
         def body(g):
@@ -513,6 +513,50 @@ def vxu_edge_cases():
     cases.append(Case("vxu_e_layernorm_bf16_batched").inp(xb, w, bb, yb).run(
         P.vec(P.NPU_V_LAYERNORM, 3, 896, xb, yb, P.NPU_DT_BF16, P.NPU_DT_BF16, rs0=896 * 2, rsD=896 * 2, src1=w,
               src2=bb, imm0=1e-5, imm3=1.0 / 896, batch=2, bs0=3 * 896 * 2, bsD=3 * 896 * 2)).out(yb))
+    # uniform-op memo: scalar chains whose inputs change per chunk / repeat across chunks and rows
+    R, C = 4, 2100
+    x = arr(erng.standard_normal((R, C)).astype(np.float32))
+    x[:, ::256] = np.float32(1.5)
+    x[1, 512] = np.float32(-2.0)
+    x[3, ::512] = _f32([0x7fc00077])[0]
+    y = arr(np.zeros((R, C), np.float32))
+
+    def body(g):
+        g.op("SET", "s2", "row")
+        g.pass_(0)
+        g.ld("v0", 0)
+        g.op("SET", "s1", "v0")
+        g.op("MUL", "v1", "s1", "imm0")
+        g.op("ADD", "v2", "v1", "s2")
+        g.op("MOV", "v3", "imm1")
+        g.op("FMA", "v3", "v3", "v2", "v3")
+        g.op("FMA", "v4", "v0", "v2", "v3")
+        g.op("RSUM", "s2", "v0")
+        g.st(0, "v4")
+        g.endpass()
+        g.end()
+    cases.append(Case("vxu_e_memo").inp(x, y).run(
+        P.vec(0, R, C, x, y, 0, 0, rs0=C * 4, rsD=C * 4, imm0=0.5, imm1=3.0, prog=_prog(body))).out(y))
+    # lnstats (scalar code after the passes) and many-row rmsnorm
+    try:
+        lnprog = P.desc.uprog(0x100)
+    except Exception:
+        lnprog = None
+    if lnprog is not None:
+        R, C = 5, 900
+        x = arr(erng.standard_normal((R, C)).astype(np.float32))
+        mu = arr(np.zeros(R, np.float32))
+        rs = arr(np.zeros(R, np.float32))
+        cases.append(Case("vxu_e_lnstats").inp(x, mu, rs).run(
+            P.vec(0x100, R, C, x, mu, 0, 0, rs0=C * 4, rsD=4, src2=rs, rs2=4, imm0=1e-5, imm3=1.0 / C,
+                  prog=lnprog)).out(mu, rs))
+    R, C = 16, 1536
+    xb = arr((erng.standard_normal((R, C)).astype(np.float32).view(np.uint32) >> 16).astype(np.uint16))
+    w = arr(erng.standard_normal(C).astype(np.float32))
+    yb = arr(np.zeros((R, C), np.uint16))
+    cases.append(Case("vxu_e_rmsnorm_rows16").inp(xb, w, yb).run(
+        P.vec(P.NPU_V_RMSNORM, R, C, xb, yb, P.NPU_DT_BF16, P.NPU_DT_BF16, rs0=C * 2, rsD=C * 2, src1=w,
+              imm0=1e-6, imm1=0.0, imm3=1.0 / C)).out(yb))
     # all library programs not covered above, on special-heavy data
     for fn in ("AXPBY", "SOFTCAP", "POWS", "RELU", "RECIP", "GELU", "EXP", "LOG", "TANH", "SIN"):
         R, C = 2, 520

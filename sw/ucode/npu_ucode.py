@@ -18,6 +18,10 @@ from pynpu import isa as I  # noqa: E402
 
 COEF = json.load(open(os.path.join(HERE, "coeffs.json")))
 
+# runtime-extension program ids (outside the npu_vec_fn enum of npu_isa.h)
+NPU_V_LNSTATS = 0x100
+NPU_V_SOFTMAX_NANROW = 0x101
+
 
 def f2u(f):
     return struct.unpack("<I", struct.pack("<f", float(f)))[0]
@@ -393,7 +397,7 @@ def build_library():
     L[V.NPU_V_RPROD] = reduction("rprod", "RMUL", 1.0)
 
     # ---------------------------------------------------- fused row ops --
-    def softmax(name, log=False):
+    def softmax(name, log=False, masked_row=0.0):
         P = Prog(name)
 
         def logits():
@@ -445,7 +449,7 @@ def build_library():
             e = P.exp(x)
             inv = P.rcp(P.new("MOV", "s1"))
             y = P.new("MUL", e, inv)
-            P.op("SEL", y, c, 0.0, y)
+            P.op("SEL", y, c, masked_row, y)
         P.st(0, y)
         P.endpass()
         P.end()
@@ -453,6 +457,8 @@ def build_library():
 
     L[V.NPU_V_SOFTMAX] = softmax("softmax")
     L[V.NPU_V_LOGSOFTMAX] = softmax("logsoftmax", log=True)
+    # PyTorch semantics for fully masked rows (all logits -inf): NaN instead of 0
+    L[NPU_V_SOFTMAX_NANROW] = softmax("softmax_nanrow", masked_row=float("nan"))
 
     def rmsnorm(name, l2=False):
         P = Prog(name)
@@ -509,6 +515,32 @@ def build_library():
     P.st(0, x)
     P.endpass(); P.end()
     L[V.NPU_V_LAYERNORM] = P
+
+    # Runtime-extension programs (fn ids >= 0x100; not part of the npu_vec_fn
+    # enum, the fn slot is informational).  lnstats: per-row statistics with
+    # exactly the arithmetic of the layernorm program above:
+    #   out0[r] = mean = sum*imm3,  out1[r] (aux stream, dt2) = rsqrt(var*imm3 + imm0)
+    # (used for native_layer_norm's mean/rstd outputs).
+    P = Prog("lnstats")
+    P.pass_(0)
+    x = P.tmp(); P.ld(x, 0); P.op("RSUM", "s0", x); P.rel(x)
+    P.endpass()
+    P.pass_(0)
+    x = P.tmp(); P.ld(x, 0)
+    mu = P.new("MUL", "s0", "imm3")
+    P.op("SUB", x, x, mu); P.op("MUL", x, x, x)
+    io = P.new("IOTA"); P.op("CMPGT", io, "cols", io)
+    P.op("MUL", x, x, io)
+    P.op("RSUM", "s1", x); P.rel(x, mu, io)
+    P.endpass()
+    mu = P.new("MUL", "s0", "imm3")
+    v = P.new("FMA", "s1", "imm3", "imm0")
+    r = P.rsqrt(v)
+    P.emit(I.NPU_U_PASS, k=3)
+    P.st(0, mu)
+    P.st(1, r)
+    P.endpass(); P.end()
+    L[NPU_V_LNSTATS] = P
 
     P = Prog("rope")
     P.pass_(1)
@@ -587,7 +619,9 @@ def emit_header(L, path):
         lines.append(f"  {{0x{fn:x}, \"{name}\", npu_uprog_{name}, {n}}},")
     lines.append("};")
     lines.append(f"#define NPU_UPROG_TABLE_LEN {len(names)}")
-    lines.append("#define NPU_V_QUANT_Q8_PRESCALE 0x262")
+    lines.append(f"#define NPU_V_QUANT_Q8_PRESCALE 0x{0x200 | I.NPU_V_QUANT_Q8:x}")
+    lines.append(f"#define NPU_V_LNSTATS 0x{NPU_V_LNSTATS:x}")
+    lines.append(f"#define NPU_V_SOFTMAX_NANROW 0x{NPU_V_SOFTMAX_NANROW:x}")
     lines.append("#endif")
     open(path, "w").write("\n".join(lines) + "\n")
 

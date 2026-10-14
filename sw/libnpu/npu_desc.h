@@ -55,7 +55,7 @@ static inline void npu_d_gemm(npu_desc_t *d, const npu_gemm_args_t *g) {
   d->s[16] = g->lda; d->s[17] = g->ldb; d->s[18] = g->ldc; d->s[19] = g->ldsa; d->s[20] = g->ldsb;
   d->s[21] = g->bsA; d->s[22] = g->bsB; d->s[23] = g->bsC; d->s[24] = g->bsSA; d->s[25] = g->bsSB;
   npu_desc_set_addr(d, 26, (uint64_t)(uintptr_t)g->bias);
-  d->s[28] = npu_f2u(g->alpha == 0.f && g->beta == 0.f ? 1.f : g->alpha);
+  d->s[28] = npu_f2u(g->alpha);  /* callers set alpha explicitly (0 is legal) */
   d->s[29] = npu_f2u(g->beta);
   d->s[30] = g->bdiv ? g->bdiv : 1;
 }

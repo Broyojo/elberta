@@ -1,0 +1,18 @@
+#!/bin/bash
+# Synthesize an NPU engine with DC on eic.  run_syn.sh <engine> "<mt nt fmaLat vlanes>" <clk_ns> <tag>
+set -e
+ENG=$1; PARAMS=$2; CLK=$3; TAG=$4
+REPO=$HOME/edge-llm-soc
+OUT=$REPO/npu/syn/out/$TAG
+mkdir -p $OUT
+source $HOME/opt/miniforge3/etc/profile.d/conda.sh; cd $HOME/work/chipyard; source env.sh >/dev/null
+cd $REPO/npu/rtl/unit
+NPU_EMIT_SYN=1 sbt -batch "runMain npu.Emit $ENG $OUT/rtl $PARAMS" > $OUT/sbt.log 2>&1
+TOP=$(case $ENG in vxu) echo VxuEngine;; gemm) echo GemmEngine;; copy) echo CopyEngine;; esac)
+export SNPSLMD_LICENSE_FILE="${SNPSLMD_LICENSE_FILE:?set SNPSLMD_LICENSE_FILE to your Synopsys license server}"
+export LM_LICENSE_FILE=$SNPSLMD_LICENSE_FILE
+DC=/path/to/eda/syn/T-2022.03-SP3/bin/dc_shell
+cd $OUT
+SYN_TOP=$TOP SYN_RTL="$(ls $OUT/rtl/*.sv | tr '\n' ' ')" SYN_CLK_NS=$CLK SYN_OUT=$OUT/dc \
+  $DC -f $REPO/npu/syn/dc.tcl > $OUT/dc.log 2>&1
+grep -A30 "Area" $OUT/dc/qor.rpt | head -40

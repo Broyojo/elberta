@@ -1,0 +1,128 @@
+#include "npu_runtime.h"
+
+#include <cstdlib>
+#include <cstring>
+#include <mutex>
+#include <unordered_map>
+
+#include "npu_rocc.h"
+#include "npu_ucode_lib.h"
+
+namespace npurt {
+
+void *alloc64(size_t bytes) {
+  void *p = nullptr;
+  size_t n = (bytes + 63) & ~(size_t)63;
+  if (n == 0) n = 64;
+  if (posix_memalign(&p, 64, n) != 0) throw Error("npu: out of memory");
+  return p;
+}
+void free64(void *p) { free(p); }
+
+namespace {
+struct UprogLib {
+  uint64_t *mem = nullptr;  // NPU_UPROG_TABLE_LEN programs x NPU_UPROG_MAX uops, resident
+  std::unordered_map<unsigned, const uint64_t *> by_fn;
+  UprogLib() {
+    mem = static_cast<uint64_t *>(alloc64(sizeof(uint64_t) * NPU_UPROG_MAX * NPU_UPROG_TABLE_LEN));
+    memset(mem, 0, sizeof(uint64_t) * NPU_UPROG_MAX * NPU_UPROG_TABLE_LEN);
+    for (unsigned i = 0; i < NPU_UPROG_TABLE_LEN; i++) {
+      const npu_uprog_entry_t &e = npu_uprog_table[i];
+      uint64_t *dst = mem + (size_t)i * NPU_UPROG_MAX;
+      memcpy(dst, e.prog, sizeof(uint64_t) * e.len);
+      by_fn[e.fn] = dst;
+    }
+  }
+};
+UprogLib &lib() {
+  static UprogLib *l = new UprogLib();  // never freed: resident for the process lifetime
+  return *l;
+}
+std::mutex &submit_mu() {
+  static std::mutex m;
+  return m;
+}
+}  // namespace
+
+const uint64_t *uprog(unsigned fn) {
+  auto &l = lib();
+  auto it = l.by_fn.find(fn);
+  return it == l.by_fn.end() ? nullptr : it->second;
+}
+
+Perf perf_read() {
+  Perf p;
+  for (int i = 0; i < NPU_PERF_NUM; i++) p.v[i] = npu_perf(i);
+  return p;
+}
+
+Cmd::~Cmd() {
+  for (void *p : scratch_) free64(p);
+  for (float *b : kblocks_) free64(b);
+  if (descs_) free64(descs_);
+}
+
+npu_desc_t &Cmd::add() {
+  if (n_ == cap_) {
+    size_t nc = cap_ ? cap_ * 2 : 16;
+    auto *nd = static_cast<npu_desc_t *>(alloc64(nc * sizeof(npu_desc_t)));
+    if (n_) memcpy(nd, descs_, n_ * sizeof(npu_desc_t));
+    if (descs_) free64(descs_);
+    descs_ = nd;
+    cap_ = nc;
+  }
+  npu_desc_t &d = descs_[n_++];
+  memset(&d, 0, sizeof(d));
+  return d;
+}
+
+static constexpr size_t KBLOCK = 256;  // floats per constant block
+
+const float *Cmd::konst(float v) {
+  if (kblocks_.empty() || kused_ == KBLOCK) {
+    kblocks_.push_back(static_cast<float *>(alloc64(KBLOCK * sizeof(float))));
+    kused_ = 0;
+  }
+  float *p = kblocks_.back() + kused_++;
+  *p = v;
+  return p;
+}
+
+const void *Cmd::konst_bytes(const void *src, size_t n) {
+  void *p = scratch(n);
+  memcpy(p, src, n);
+  return p;
+}
+
+void *Cmd::scratch(size_t bytes) {
+  void *p = alloc64(bytes);
+  scratch_.push_back(p);
+  return p;
+}
+
+void Cmd::truncate(size_t n) {
+  if (n < n_) n_ = n;
+}
+
+void Cmd::barrier() {
+  npu_desc_t &d = add();
+  d.s[0] = NPU_OP_BARRIER;
+}
+
+void Cmd::submit() {
+  uint64_t err = 0;
+  if (n_) {
+    std::lock_guard<std::mutex> g(submit_mu());
+    npu_exec(descs_, n_);
+    err = npu_fence();
+  }
+  n_ = 0;
+  for (void *p : scratch_) free64(p);
+  scratch_.clear();
+  for (float *b : kblocks_) free64(b);
+  kblocks_.clear();
+  kused_ = 0;
+  if (err) throw Error("npu: descriptor error status " + std::to_string(err));
+}
+
+}  // namespace npurt

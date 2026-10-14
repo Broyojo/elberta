@@ -1,0 +1,5 @@
+# build artefacts of setup.py (objects of the out-of-tree sources)
+npu/
+sw/
+*.egg-info/
+reports/.sweep_tmp/

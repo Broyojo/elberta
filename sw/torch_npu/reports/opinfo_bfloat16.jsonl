@@ -1,0 +1,703 @@
+{"i": 0, "name": "abs", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {"aten::abs": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 1, "name": "acos", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::acos.out": 3}, "reason": ""}
+{"i": 2, "name": "acosh", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::acosh.out": 3}, "reason": ""}
+{"i": 3, "name": "add", "dtype": "bfloat16", "status": "native", "nsamples": 11, "npass": 11, "nfail": 0, "native_ops": {"aten::add": 10}, "fallback_ops": {}, "reason": ""}
+{"i": 4, "name": "item", "dtype": "bfloat16", "status": "fallback", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::_local_scalar_dense": 4}, "reason": ""}
+{"i": 5, "name": "arange", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 6, "name": "cauchy", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::cauchy_": 3}, "reason": ""}
+{"i": 7, "name": "exponential", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::exponential_": 3}, "reason": ""}
+{"i": 8, "name": "geometric", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::geometric_": 3}, "reason": ""}
+{"i": 9, "name": "log_normal", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::log_normal_": 3}, "reason": ""}
+{"i": 10, "name": "normal.in_place", "dtype": "bfloat16", "status": "fallback", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::normal_": 2}, "reason": ""}
+{"i": 11, "name": "uniform", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::uniform_": 3}, "reason": ""}
+{"i": 12, "name": "clamp_max", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::clamp_max.Tensor_out": 9}, "reason": ""}
+{"i": 13, "name": "clamp_min", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::clamp_min.Tensor_out": 9}, "reason": ""}
+{"i": 14, "name": "mul", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::mul": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 15, "name": "sub", "dtype": "bfloat16", "status": "native", "nsamples": 11, "npass": 11, "nfail": 0, "native_ops": {"aten::sub": 10}, "fallback_ops": {}, "reason": ""}
+{"i": 16, "name": "addmm", "dtype": "bfloat16", "status": "native", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {"aten::addmm": 6}, "fallback_ops": {}, "reason": ""}
+{"i": 17, "name": "addmm.decomposed", "dtype": "bfloat16", "status": "native", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {"aten::addmm": 6}, "fallback_ops": {}, "reason": ""}
+{"i": 18, "name": "addmv", "dtype": "bfloat16", "status": "fallback", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::addmv.out": 6}, "reason": ""}
+{"i": 19, "name": "addbmm", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::addbmm": 9}, "reason": ""}
+{"i": 20, "name": "baddbmm", "dtype": "bfloat16", "status": "native", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {"aten::baddbmm": 6}, "fallback_ops": {}, "reason": ""}
+{"i": 21, "name": "dot", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {"aten::dot": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 22, "name": "vdot", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::vdot": 1}, "reason": ""}
+{"i": 23, "name": "bmm", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {"aten::bmm": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 24, "name": "mv", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {"aten::mv": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 25, "name": "addr", "dtype": "bfloat16", "status": "native", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {"aten::addr": 6}, "fallback_ops": {}, "reason": "samples [3]: differ from CPU bfloat16 but are at least as close to float64"}
+{"i": 26, "name": "addcmul", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::addcmul.out": 12}, "reason": ""}
+{"i": 27, "name": "addcdiv", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::addcdiv.out": 12}, "reason": ""}
+{"i": 28, "name": "asin", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::asin.out": 1}, "reason": ""}
+{"i": 29, "name": "asinh", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::asinh.out": 1}, "reason": ""}
+{"i": 30, "name": "atan", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::atan.out": 1}, "reason": ""}
+{"i": 31, "name": "atan2", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::atan2.out": 9}, "reason": ""}
+{"i": 32, "name": "atanh", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::atanh.out": 1}, "reason": ""}
+{"i": 33, "name": "allclose", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::abs": 36, "aten::add": 12, "aten::eq": 24, "aten::le": 12, "aten::mul": 12, "aten::ne.Scalar": 12, "aten::sub": 12}, "fallback_ops": {"aten::_local_scalar_dense": 12, "aten::all.all_out": 12, "aten::bitwise_and.Tensor_out": 12, "aten::bitwise_or.Tensor_out": 12, "aten::mul.Tensor": 12}, "reason": ""}
+{"i": 34, "name": "broadcast_to", "dtype": "bfloat16", "status": "native", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 35, "name": "broadcast_shapes", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 36, "name": "broadcast_tensors", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 37, "name": "block_diag", "dtype": "bfloat16", "status": "native", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {"aten::copy_": 11, "aten::fill_": 4}, "fallback_ops": {}, "reason": ""}
+{"i": 38, "name": "bitwise_not", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 39, "name": "bitwise_left_shift", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 40, "name": "bitwise_right_shift", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 41, "name": "combinations", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::fill_": 12}, "fallback_ops": {"aten::arange.start_out": 12, "aten::index.Tensor_out": 12, "aten::nonzero_static": 12, "aten::lt.Tensor": 8, "aten::mul_.Tensor": 16, "aten::le.Tensor": 8}, "reason": ""}
+{"i": 42, "name": "cartesian_prod", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::cat": 2, "aten::copy_": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 43, "name": "cdist", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 44, "name": "ceil", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::ceil.out": 1}, "reason": ""}
+{"i": 45, "name": "cholesky_inverse", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 46, "name": "cholesky_solve", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 47, "name": "chunk", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 48, "name": "unsafe_chunk", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 49, "name": "clone", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {"aten::copy_": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 50, "name": "contiguous", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 51, "name": "sum_to_size", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::sum": 10}, "fallback_ops": {}, "reason": ""}
+{"i": 52, "name": "clamp", "dtype": "bfloat16", "status": "fallback", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::clamp.Tensor_out": 7}, "reason": ""}
+{"i": 53, "name": "positive", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 54, "name": "conj", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 55, "name": "conj_physical", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 56, "name": "resolve_conj", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 57, "name": "resolve_neg", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 58, "name": "view_as_real", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 59, "name": "view_as_complex", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 60, "name": "complex", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 61, "name": "copysign", "dtype": "bfloat16", "status": "fallback", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::copysign.out": 10}, "reason": ""}
+{"i": 62, "name": "corrcoef", "dtype": "bfloat16", "status": "mixed", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {"aten::div": 14, "aten::fill_": 12, "aten::mm": 4, "aten::sub": 4, "aten::sum": 4, "aten::clamp": 2, "aten::sqrt": 2}, "fallback_ops": {"aten::equal": 4, "aten::le.Scalar": 4}, "reason": ""}
+{"i": 63, "name": "cos", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::cos": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 64, "name": "cosh", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::cosh.out": 3}, "reason": ""}
+{"i": 65, "name": "cov", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::div": 26, "aten::fill_": 38, "aten::mm": 12, "aten::sub": 14, "aten::sum": 19, "aten::ge.Scalar": 5, "aten::le.Scalar": 5, "aten::min": 5, "aten::mul": 20, "aten::ne.Scalar": 5}, "fallback_ops": {"aten::equal": 28, "aten::le.Scalar": 7, "aten::ge.Scalar": 4, "aten::min": 4, "aten::ne.Scalar": 2, "aten::sum.dim_IntList": 2, "aten::sub.Tensor": 1}, "reason": ""}
+{"i": 66, "name": "cross", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::linalg_cross.out": 3}, "reason": ""}
+{"i": 67, "name": "cumsum", "dtype": "bfloat16", "status": "mixed", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {"aten::cumsum": 3}, "fallback_ops": {"aten::cumsum": 1}, "reason": ""}
+{"i": 68, "name": "cumprod", "dtype": "bfloat16", "status": "fallback", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::cumprod.out": 10}, "reason": ""}
+{"i": 69, "name": "cummax", "dtype": "bfloat16", "status": "mixed", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::fill_": 2}, "fallback_ops": {"aten::_cummax_helper": 2, "aten::_local_scalar_dense": 1}, "reason": ""}
+{"i": 70, "name": "cummin", "dtype": "bfloat16", "status": "mixed", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::fill_": 2}, "fallback_ops": {"aten::_cummin_helper": 2, "aten::_local_scalar_dense": 1}, "reason": ""}
+{"i": 71, "name": "deg2rad", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {"aten::mul.out": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 72, "name": "diff", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 4, "aten::fill_": 4, "aten::sub": 20}, "fallback_ops": {}, "reason": ""}
+{"i": 73, "name": "div.no_rounding_mode", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::div": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 74, "name": "div.trunc_rounding", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::div.out_mode": 9}, "reason": ""}
+{"i": 75, "name": "div.floor_rounding", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::div.out_mode": 9}, "reason": ""}
+{"i": 76, "name": "true_divide", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::div": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 77, "name": "equal", "dtype": "bfloat16", "status": "fallback", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::equal": 8}, "reason": ""}
+{"i": 78, "name": "exp", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::exp": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 79, "name": "expand", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 80, "name": "expand_as", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 81, "name": "expand_copy", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::copy_": 9}, "fallback_ops": {}, "reason": ""}
+{"i": 82, "name": "diag", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 12, "aten::fill_": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 83, "name": "diag_embed", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 12, "aten::fill_": 12}, "fallback_ops": {}, "reason": ""}
+{"i": 84, "name": "diagonal", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 85, "name": "diagonal_copy", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 12}, "fallback_ops": {}, "reason": ""}
+{"i": 86, "name": "diagonal_scatter", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 24}, "fallback_ops": {}, "reason": ""}
+{"i": 87, "name": "alias_copy", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {"aten::copy_": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 88, "name": "eq", "dtype": "bfloat16", "status": "native", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {"aten::eq": 9}, "fallback_ops": {}, "reason": ""}
+{"i": 89, "name": "fmax", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::fmax.out": 9}, "reason": ""}
+{"i": 90, "name": "fmin", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::fmin.out": 9}, "reason": ""}
+{"i": 91, "name": "fmod", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::fmod.Tensor_out": 9}, "reason": ""}
+{"i": 92, "name": "remainder", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::remainder.Tensor_out": 9}, "reason": ""}
+{"i": 93, "name": "frac", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::frac.out": 1}, "reason": ""}
+{"i": 94, "name": "stft", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 95, "name": "istft", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 96, "name": "floor", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {"aten::floor": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 97, "name": "flip", "dtype": "bfloat16", "status": "fallback", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::flip": 10}, "reason": ""}
+{"i": 98, "name": "fliplr", "dtype": "bfloat16", "status": "fallback", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::flip": 2}, "reason": ""}
+{"i": 99, "name": "flipud", "dtype": "bfloat16", "status": "fallback", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::flip": 2}, "reason": ""}
+{"i": 100, "name": "sparse.sampled_addmm", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 101, "name": "sparse.mm.reduce", "dtype": "bfloat16", "status": "fail", "nsamples": 12, "npass": 0, "nfail": 12, "native_ops": {}, "fallback_ops": {}, "reason": "s0: npu raised NotImplementedError: Could not run 'aten::_sparse_mm_reduce_impl' with arguments from the 'SparseCsrnpu' backend. This could be because the operator doesn't exist for this backend, or was omitted during the selective/cust; s1: npu raised NotImplementedError: Could not run 'aten::_sparse_mm_reduce_impl' with arguments from the 'SparseCsrnpu' backend. This could be because the operator doesn't exist for this backend, or was omitted during the selective/cust; s2: npu raised NotImplementedError: Could not run 'aten::_sparse_mm_reduce_impl' with arguments from the 'SparseCsrnpu' backend. This could be because the operator doesn't exist for this backend, or was omitted during the selective/cust"}
+{"i": 102, "name": "i0", "dtype": "bfloat16", "status": "fallback", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::i0.out": 2}, "reason": ""}
+{"i": 103, "name": "floor_divide", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::floor_divide": 9}, "reason": ""}
+{"i": 104, "name": "frexp", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::frexp.Tensor_out": 3}, "reason": ""}
+{"i": 105, "name": "log1p", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::log1p.out": 1}, "reason": ""}
+{"i": 106, "name": "ge", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::ge": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 107, "name": "geqrf", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 108, "name": "gt", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::gt": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 109, "name": "imag", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 110, "name": "gradient", "dtype": "bfloat16", "status": "native", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {"aten::cat": 14, "aten::div": 68, "aten::sub": 42, "aten::add": 48, "aten::mul": 76, "aten::neg": 10}, "fallback_ops": {}, "reason": ""}
+{"i": 111, "name": "isin", "dtype": "bfloat16", "status": "fallback", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::isin.Tensor_Tensor_out": 2}, "reason": ""}
+{"i": 112, "name": "kthvalue", "dtype": "bfloat16", "status": "fallback", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::kthvalue.values": 10}, "reason": ""}
+{"i": 113, "name": "le", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::le": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 114, "name": "linspace", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 115, "name": "linspace.tensor_overload", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::_local_scalar_dense": 16}, "reason": ""}
+{"i": 116, "name": "logspace", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 117, "name": "logspace.tensor_overload", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::_local_scalar_dense": 16}, "reason": ""}
+{"i": 118, "name": "log", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::log": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 119, "name": "log10", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::log10.out": 3}, "reason": ""}
+{"i": 120, "name": "log2", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::log2.out": 3}, "reason": ""}
+{"i": 121, "name": "ldexp", "dtype": "bfloat16", "status": "mixed", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {"aten::fill_": 10, "aten::mul": 9}, "fallback_ops": {"aten::pow.Tensor_Tensor_out": 10}, "reason": ""}
+{"i": 122, "name": "logaddexp", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::logaddexp.out": 9}, "reason": ""}
+{"i": 123, "name": "logaddexp2", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::logaddexp2.out": 1}, "reason": ""}
+{"i": 124, "name": "logical_not", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::logical_not.out": 3}, "reason": ""}
+{"i": 125, "name": "lt", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::lt": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 126, "name": "lu_unpack", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 127, "name": "lu", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 128, "name": "lu_solve", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 129, "name": "masked_fill", "dtype": "bfloat16", "status": "mixed", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {"aten::copy_": 8, "aten::masked_fill_": 8}, "fallback_ops": {"aten::_local_scalar_dense": 3}, "reason": ""}
+{"i": 130, "name": "masked_scatter", "dtype": "bfloat16", "status": "mixed", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {"aten::copy_": 4}, "fallback_ops": {"aten::masked_scatter_": 4}, "reason": ""}
+{"i": 131, "name": "masked_select", "dtype": "bfloat16", "status": "fallback", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::masked_select": 7}, "reason": ""}
+{"i": 132, "name": "matrix_exp", "dtype": "bfloat16", "status": "fallback", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::linalg_matrix_exp": 2}, "reason": ""}
+{"i": 133, "name": "matmul", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::dot": 1, "aten::mv": 2, "aten::mm": 5, "aten::bmm": 3}, "fallback_ops": {}, "reason": ""}
+{"i": 134, "name": "max.reduction_with_dim", "dtype": "bfloat16", "status": "native", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {"aten::max.dim": 4}, "fallback_ops": {}, "reason": ""}
+{"i": 135, "name": "max.reduction_no_dim", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {"aten::max": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 136, "name": "median", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::median": 4, "aten::median.dim_values": 8}, "reason": ""}
+{"i": 137, "name": "nanmedian", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::nanmedian": 4, "aten::nanmedian.dim_values": 8}, "reason": ""}
+{"i": 138, "name": "var_mean", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::var_mean.correction": 12}, "reason": ""}
+{"i": 139, "name": "var_mean.unbiased", "dtype": "bfloat16", "status": "fallback", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::var_mean.correction": 4}, "reason": ""}
+{"i": 140, "name": "std_mean", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::std_mean.correction": 12}, "reason": ""}
+{"i": 141, "name": "std_mean.unbiased", "dtype": "bfloat16", "status": "fallback", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::std_mean.correction": 4}, "reason": ""}
+{"i": 142, "name": "meshgrid.variadic_tensors", "dtype": "bfloat16", "status": "native", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 143, "name": "meshgrid.list_of_tensors", "dtype": "bfloat16", "status": "native", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 144, "name": "min.reduction_with_dim", "dtype": "bfloat16", "status": "native", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {"aten::min.dim": 4}, "fallback_ops": {}, "reason": ""}
+{"i": 145, "name": "min.reduction_no_dim", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {"aten::min": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 146, "name": "quantile", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 147, "name": "nanquantile", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 148, "name": "max.binary", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::maximum": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 149, "name": "maximum", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::maximum": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 150, "name": "min.binary", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::minimum": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 151, "name": "minimum", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::minimum": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 152, "name": "logical_and", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::logical_and.out": 9}, "reason": ""}
+{"i": 153, "name": "logical_or", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::logical_or.out": 9}, "reason": ""}
+{"i": 154, "name": "logical_xor", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::logical_xor.out": 9}, "reason": ""}
+{"i": 155, "name": "bitwise_and", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 156, "name": "bitwise_or", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 157, "name": "bitwise_xor", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 158, "name": "heaviside", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::heaviside.out": 9}, "reason": ""}
+{"i": 159, "name": "lcm", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 160, "name": "gcd", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 161, "name": "isclose", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::abs": 27, "aten::add": 9, "aten::eq": 20, "aten::le": 9, "aten::mul": 9, "aten::ne.Scalar": 9, "aten::sub": 9}, "fallback_ops": {"aten::bitwise_and.Tensor_out": 11, "aten::bitwise_or.Tensor_out": 11, "aten::mul.Tensor": 10, "aten::isnan": 2}, "reason": ""}
+{"i": 162, "name": "softmax", "dtype": "bfloat16", "status": "mixed", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {"aten::_softmax": 5}, "fallback_ops": {"aten::_softmax": 1}, "reason": ""}
+{"i": 163, "name": "softmax.with_dtype", "dtype": "bfloat16", "status": "fallback", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::_softmax": 7, "aten::copy_": 6}, "reason": ""}
+{"i": 164, "name": "_softmax_backward_data", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::_softmax_backward_data.out": 3}, "reason": ""}
+{"i": 165, "name": "nn.functional.softmin", "dtype": "bfloat16", "status": "mixed", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {"aten::_softmax": 5, "aten::neg": 6}, "fallback_ops": {"aten::_softmax": 1}, "reason": ""}
+{"i": 166, "name": "nn.functional.softmin.with_dtype", "dtype": "bfloat16", "status": "mixed", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {"aten::neg": 6}, "fallback_ops": {"aten::_softmax": 7, "aten::copy_": 6}, "reason": ""}
+{"i": 167, "name": "nn.functional.cross_entropy", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::_log_softmax": 12, "aten::div": 5, "aten::mul": 6, "aten::neg": 6, "aten::sum": 6}, "fallback_ops": {"aten::nll_loss_forward.output": 3, "aten::nll_loss2d_forward": 3}, "reason": ""}
+{"i": 168, "name": "nn.functional.linear_cross_entropy", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::_log_softmax": 12, "aten::mm": 12, "aten::div": 5, "aten::mul": 5, "aten::neg": 5, "aten::sum": 5}, "fallback_ops": {"aten::nll_loss_forward.output": 4, "aten::nll_loss2d_forward": 3}, "reason": ""}
+{"i": 169, "name": "nn.functional.linear_cross_entropy.chunked", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::add_": 20, "aten::copy_": 4, "aten::div_": 4, "aten::dot": 40, "aten::eq.Scalar": 4, "aten::exp_": 20, "aten::fill_": 16, "aten::log_": 20, "aten::mm.out": 20, "aten::neg": 5, "aten::sub_": 40, "aten::sum": 35, "aten::where": 4, "aten::_log_softmax": 4, "aten::mm": 4, "aten::mul_": 10, "aten::div": 1, "aten::mul": 1}, "fallback_ops": {"aten::amax.out": 20, "aten::bitwise_not.out": 4, "aten::eq.Scalar": 4, "aten::gather.out": 10, "aten::where.self": 4, "aten::nll_loss2d_forward": 3}, "reason": ""}
+{"i": 170, "name": "nn.functional.linear_cross_entropy.chunked_none", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 14, "aten::exp_": 10, "aten::fill_": 8, "aten::log_": 10, "aten::mm.out": 10, "aten::mul_": 10, "aten::sub_": 20, "aten::sum": 15, "aten::_log_softmax": 8, "aten::mm": 8, "aten::mul": 5, "aten::neg": 5}, "fallback_ops": {"aten::amax.out": 10, "aten::bitwise_not.out": 4, "aten::eq.Scalar": 4, "aten::gather.out": 10, "aten::where.self": 4, "aten::nll_loss2d_forward": 3}, "reason": ""}
+{"i": 171, "name": "nn.functional.normalize", "dtype": "bfloat16", "status": "mixed", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {"aten::clamp_min": 8, "aten::div": 8, "aten::linalg_vector_norm": 4}, "fallback_ops": {"aten::linalg_vector_norm": 4}, "reason": ""}
+{"i": 172, "name": "aminmax", "dtype": "bfloat16", "status": "fallback", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::aminmax.out": 7}, "reason": ""}
+{"i": 173, "name": "as_strided", "dtype": "bfloat16", "status": "native", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 174, "name": "as_strided.partial_views", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 175, "name": "as_strided_copy", "dtype": "bfloat16", "status": "native", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {"aten::copy_": 5}, "fallback_ops": {}, "reason": ""}
+{"i": 176, "name": "as_strided_scatter", "dtype": "bfloat16", "status": "native", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {"aten::copy_": 14}, "fallback_ops": {}, "reason": ""}
+{"i": 177, "name": "native_group_norm", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::add": 24, "aten::mul": 24, "aten::rsqrt": 12, "aten::sub": 12}, "fallback_ops": {"aten::var_mean.correction": 12}, "reason": ""}
+{"i": 178, "name": "native_layer_norm", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::native_layer_norm": 12}, "fallback_ops": {}, "reason": ""}
+{"i": 179, "name": "native_batch_norm", "dtype": "bfloat16", "status": "fallback", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::native_batch_norm": 10}, "reason": ""}
+{"i": 180, "name": "_native_batch_norm_legit", "dtype": "bfloat16", "status": "fallback", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::_native_batch_norm_legit": 9, "aten::_native_batch_norm_legit.no_stats": 1}, "reason": ""}
+{"i": 181, "name": "_batch_norm_with_update", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::_batch_norm_with_update": 9}, "reason": ""}
+{"i": 182, "name": "nn.functional.cosine_similarity", "dtype": "bfloat16", "status": "mixed", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::copy_": 18, "aten::div": 18, "aten::fill_": 9, "aten::linalg_vector_norm": 18, "aten::mul": 9, "aten::sum": 9}, "fallback_ops": {"aten::clamp_min.Tensor_out": 18}, "reason": ""}
+{"i": 183, "name": "nn.functional.adaptive_avg_pool1d", "dtype": "bfloat16", "status": "mixed", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {"aten::mean": 2}, "fallback_ops": {"aten::_adaptive_avg_pool2d": 4}, "reason": ""}
+{"i": 184, "name": "nn.functional.adaptive_avg_pool2d", "dtype": "bfloat16", "status": "fallback", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::_adaptive_avg_pool2d": 10}, "reason": ""}
+{"i": 185, "name": "nn.functional.adaptive_avg_pool3d", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::mean": 2}, "fallback_ops": {"aten::_adaptive_avg_pool3d": 10}, "reason": ""}
+{"i": 186, "name": "nn.functional.adaptive_max_pool1d", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::adaptive_max_pool2d.out": 12}, "reason": ""}
+{"i": 187, "name": "nn.functional.adaptive_max_pool2d", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::adaptive_max_pool2d.out": 12}, "reason": ""}
+{"i": 188, "name": "nn.functional.adaptive_max_pool3d", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::adaptive_max_pool3d.out": 12}, "reason": ""}
+{"i": 189, "name": "nn.functional.avg_pool1d", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::avg_pool2d.out": 9}, "reason": ""}
+{"i": 190, "name": "nn.functional.avg_pool3d", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 191, "name": "nn.functional.binary_cross_entropy_with_logits", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::fill_": 12, "aten::mean": 8, "aten::mul_": 16, "aten::sub_": 24, "aten::sum": 2}, "fallback_ops": {"aten::log_sigmoid_forward": 12}, "reason": ""}
+{"i": 192, "name": "nn.functional.relu", "dtype": "bfloat16", "status": "native", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {"aten::relu": 4}, "fallback_ops": {}, "reason": ""}
+{"i": 193, "name": "nn.functional.conv_transpose1d", "dtype": "bfloat16", "status": "fallback", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::convolution": 10}, "reason": ""}
+{"i": 194, "name": "nn.functional.conv_transpose2d", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::convolution": 12}, "reason": ""}
+{"i": 195, "name": "nn.functional.conv_transpose3d", "dtype": "bfloat16", "status": "fallback", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::convolution": 10}, "reason": ""}
+{"i": 196, "name": "nn.functional.conv1d", "dtype": "bfloat16", "status": "fallback", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::convolution": 10}, "reason": ""}
+{"i": 197, "name": "nn.functional.conv2d", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::convolution": 12}, "reason": ""}
+{"i": 198, "name": "nn.functional.conv3d", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 2, "aten::fill_": 2}, "fallback_ops": {"aten::convolution": 12}, "reason": ""}
+{"i": 199, "name": "nn.functional.group_norm", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::add": 24, "aten::mul": 24, "aten::rsqrt": 12, "aten::sub": 12}, "fallback_ops": {"aten::var_mean.correction": 12}, "reason": ""}
+{"i": 200, "name": "nn.functional.instance_norm", "dtype": "bfloat16", "status": "mixed", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::copy_": 45, "aten::mean": 16}, "fallback_ops": {"aten::native_batch_norm": 9}, "reason": ""}
+{"i": 201, "name": "nn.functional.layer_norm", "dtype": "bfloat16", "status": "mixed", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {"aten::native_layer_norm": 5}, "fallback_ops": {"aten::native_layer_norm": 1}, "reason": ""}
+{"i": 202, "name": "nn.functional.rms_norm", "dtype": "bfloat16", "status": "mixed", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {"aten::add_": 5, "aten::copy_": 10, "aten::mean": 5, "aten::mul": 9, "aten::pow": 5, "aten::rsqrt": 5}, "fallback_ops": {"aten::mean.dim": 1}, "reason": ""}
+{"i": 203, "name": "nn.functional.local_response_norm", "dtype": "bfloat16", "status": "mixed", "nsamples": 11, "npass": 11, "nfail": 0, "native_ops": {"aten::add": 10, "aten::copy_": 10, "aten::div": 10, "aten::fill_": 9, "aten::mul": 20, "aten::pow": 6}, "fallback_ops": {"aten::avg_pool2d.out": 10, "aten::pow.Tensor_Scalar": 4}, "reason": ""}
+{"i": 204, "name": "constant_pad_nd", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 7, "aten::fill_": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 205, "name": "nn.functional.pad.constant", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 7, "aten::fill_": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 206, "name": "nn.functional.pad.reflect", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::reflection_pad1d.out": 6, "aten::reflection_pad2d": 4, "aten::reflection_pad3d.out": 2}, "reason": ""}
+{"i": 207, "name": "nn.functional.pad.replicate", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::replication_pad1d.out": 6, "aten::replication_pad2d.out": 4, "aten::replication_pad3d.out": 2}, "reason": ""}
+{"i": 208, "name": "nn.functional.pad.replicate_negative", "dtype": "bfloat16", "status": "fallback", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::replication_pad2d.out": 6}, "reason": ""}
+{"i": 209, "name": "nn.functional.pad.circular", "dtype": "bfloat16", "status": "mixed", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {"aten::copy_": 5}, "fallback_ops": {"aten::copy_": 13}, "reason": ""}
+{"i": 210, "name": "nn.functional.hardswish", "dtype": "bfloat16", "status": "fallback", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::hardswish": 4}, "reason": ""}
+{"i": 211, "name": "nn.functional.unfold", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::im2col": 12}, "reason": ""}
+{"i": 212, "name": "nn.functional.interpolate.nearest", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::upsample_nearest1d.out": 6, "aten::upsample_nearest2d.out": 6}, "reason": ""}
+{"i": 213, "name": "nn.functional.interpolate.nearest-exact", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::_upsample_nearest_exact1d.out": 6, "aten::_upsample_nearest_exact2d.out": 6}, "reason": ""}
+{"i": 214, "name": "nn.functional.interpolate.linear", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::upsample_linear1d.out": 12}, "reason": ""}
+{"i": 215, "name": "nn.functional.interpolate.bilinear", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::upsample_bilinear2d.out": 12}, "reason": ""}
+{"i": 216, "name": "nn.functional.interpolate.bicubic", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::upsample_bicubic2d.out": 12}, "reason": ""}
+{"i": 217, "name": "nn.functional.interpolate.trilinear", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::upsample_trilinear3d.out": 12}, "reason": ""}
+{"i": 218, "name": "nn.functional.interpolate.area", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::_adaptive_avg_pool2d": 12}, "reason": ""}
+{"i": 219, "name": "nn.functional.upsample_bilinear", "dtype": "bfloat16", "status": "fallback", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::upsample_bilinear2d.out": 4}, "reason": ""}
+{"i": 220, "name": "_upsample_bilinear2d_aa", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 221, "name": "nn.functional.soft_margin_loss", "dtype": "bfloat16", "status": "mixed", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {"aten::copy_": 5, "aten::exp_": 6, "aten::mean": 4, "aten::mul_": 6, "aten::neg.out": 6, "aten::sum": 1}, "fallback_ops": {"aten::log1p.out": 6}, "reason": ""}
+{"i": 222, "name": "nn.functional.upsample_nearest", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::upsample_nearest1d.out": 4, "aten::upsample_nearest2d.out": 4, "aten::upsample_nearest3d.out": 4}, "reason": ""}
+{"i": 223, "name": "nn.functional.margin_ranking_loss", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::add": 12, "aten::mul": 12, "aten::neg": 12, "aten::sub": 12, "aten::sum": 4, "aten::mean": 4}, "fallback_ops": {"aten::clamp_min.out": 12}, "reason": ""}
+{"i": 224, "name": "nn.functional.multi_margin_loss", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 225, "name": "nn.functional.multilabel_margin_loss", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 226, "name": "nn.functional.leaky_relu", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::leaky_relu.out": 9}, "reason": ""}
+{"i": 227, "name": "nn.functional.multilabel_soft_margin_loss", "dtype": "bfloat16", "status": "mixed", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {"aten::add": 4, "aten::div": 4, "aten::mean": 4, "aten::mul": 10, "aten::neg": 8, "aten::sub": 4, "aten::sum": 4}, "fallback_ops": {"aten::log_sigmoid_forward": 8}, "reason": ""}
+{"i": 228, "name": "nn.functional.avg_pool2d", "dtype": "bfloat16", "status": "fallback", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::avg_pool2d.out": 7}, "reason": ""}
+{"i": 229, "name": "nn.functional.fractional_max_pool2d", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::fractional_max_pool2d.output": 12, "aten::uniform_": 12}, "reason": ""}
+{"i": 230, "name": "nn.functional.fractional_max_pool3d", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::fractional_max_pool3d.output": 12, "aten::uniform_": 12}, "reason": ""}
+{"i": 231, "name": "nn.functional.max_pool1d", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::max_pool2d_with_indices.out": 12}, "reason": ""}
+{"i": 232, "name": "nn.functional.max_pool2d", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::max_pool2d_with_indices.out": 12}, "reason": ""}
+{"i": 233, "name": "max_pool2d_with_indices_backward", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::fill_": 12}, "fallback_ops": {"aten::max_pool2d_with_indices.out": 12, "aten::max_pool2d_with_indices_backward.grad_input": 12}, "reason": ""}
+{"i": 234, "name": "nn.functional.max_pool3d", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::max_pool3d_with_indices": 12}, "reason": ""}
+{"i": 235, "name": "nn.functional.max_unpool1d", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::max_unpool2d": 12}, "reason": ""}
+{"i": 236, "name": "nn.functional.max_unpool1d.grad", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::max_unpool2d": 12}, "reason": ""}
+{"i": 237, "name": "nn.functional.max_unpool2d", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::max_unpool2d": 12}, "reason": ""}
+{"i": 238, "name": "nn.functional.max_unpool2d.grad", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::max_unpool2d": 12}, "reason": ""}
+{"i": 239, "name": "nn.functional.max_unpool3d", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::max_unpool3d": 12}, "reason": ""}
+{"i": 240, "name": "nn.functional.max_unpool3d.grad", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::max_unpool3d": 9}, "reason": ""}
+{"i": 241, "name": "nn.functional.linear", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::addmm": 8, "aten::mm": 3}, "fallback_ops": {}, "reason": ""}
+{"i": 242, "name": "nn.functional.bilinear", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::add": 6, "aten::add_": 54, "aten::bmm": 108, "aten::fill_": 9}, "fallback_ops": {}, "reason": ""}
+{"i": 243, "name": "nn.functional.glu", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::glu.out": 12}, "reason": ""}
+{"i": 244, "name": "nn.functional.elu", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::elu.out": 3}, "reason": ""}
+{"i": 245, "name": "nn.functional.prelu", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::_prelu_kernel": 12}, "reason": ""}
+{"i": 246, "name": "nn.functional.celu", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::elu.out": 3}, "reason": ""}
+{"i": 247, "name": "nn.functional.rrelu", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::rrelu_with_noise": 5}, "reason": ""}
+{"i": 248, "name": "nn.functional.selu", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::elu.out": 3}, "reason": ""}
+{"i": 249, "name": "torch._scaled_mm_v2", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 250, "name": "torch._scaled_mm", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 251, "name": "torch.ops.aten._safe_softmax.default", "dtype": "bfloat16", "status": "mixed", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {"aten::_softmax": 8, "aten::fill_": 8}, "fallback_ops": {"aten::all.out": 8, "aten::isneginf.out": 8, "aten::where.self_out": 8}, "reason": ""}
+{"i": 252, "name": "nn.functional.scaled_dot_product_attention", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::_scaled_dot_product_fused_attention_overrideable": 6, "aten::_softmax": 6, "aten::add_": 4, "aten::bmm": 12, "aten::copy_": 30, "aten::fill_": 18, "aten::mul": 12, "aten::where": 4}, "fallback_ops": {"aten::all.out": 6, "aten::isneginf.out": 6, "aten::native_dropout": 6, "aten::tril.out": 4, "aten::where.self_out": 6}, "reason": ""}
+{"i": 253, "name": "torch.ops.aten._flash_attention_forward", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 254, "name": "torch.ops.aten._scaled_dot_product_flash_attention_for_cpu", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::_scaled_dot_product_flash_attention_for_cpu": 3}, "reason": ""}
+{"i": 255, "name": "torch.ops.aten._efficient_attention_forward", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 256, "name": "nn.functional.silu", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::silu": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 257, "name": "nn.functional.silu.complex", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 258, "name": "nn.functional.hardsigmoid", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::hardsigmoid.out": 3}, "reason": ""}
+{"i": 259, "name": "nn.functional.logsigmoid", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::log_sigmoid_forward": 3}, "reason": ""}
+{"i": 260, "name": "nn.functional.mish", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::mish.out": 3}, "reason": ""}
+{"i": 261, "name": "nn.functional.softsign", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::abs": 2, "aten::add": 2, "aten::div": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 262, "name": "nn.functional.tanhshrink", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::sub": 2, "aten::tanh": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 263, "name": "nn.functional.threshold", "dtype": "bfloat16", "status": "fallback", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::threshold.out": 4}, "reason": ""}
+{"i": 264, "name": "nn.functional.triplet_margin_loss", "dtype": "bfloat16", "status": "mixed", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {"aten::add": 22, "aten::clamp_min": 7, "aten::mean": 5, "aten::sub": 22, "aten::minimum": 1, "aten::sum": 1}, "fallback_ops": {"aten::norm.out": 15}, "reason": ""}
+{"i": 265, "name": "nn.functional.triplet_margin_with_distance_loss", "dtype": "bfloat16", "status": "mixed", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {"aten::add": 22, "aten::clamp_min": 7, "aten::mean": 5, "aten::sub": 22, "aten::minimum": 1, "aten::sum": 1}, "fallback_ops": {"aten::norm.out": 15}, "reason": ""}
+{"i": 266, "name": "nextafter", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::nextafter.out": 9}, "reason": ""}
+{"i": 267, "name": "to", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::copy_": 12}, "reason": ""}
+{"i": 268, "name": "topk", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::topk.values": 12}, "reason": ""}
+{"i": 269, "name": "nn.functional.batch_norm", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::native_batch_norm": 10}, "reason": ""}
+{"i": 270, "name": "nn.functional.batch_norm.without_cudnn", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 271, "name": "nn.functional.binary_cross_entropy", "dtype": "bfloat16", "status": "fallback", "nsamples": 11, "npass": 11, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::binary_cross_entropy": 11}, "reason": ""}
+{"i": 272, "name": "igamma", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::igamma.out": 9}, "reason": ""}
+{"i": 273, "name": "igammac", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::igammac.out": 9}, "reason": ""}
+{"i": 274, "name": "nn.functional.softshrink", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::softshrink.out": 5}, "reason": ""}
+{"i": 275, "name": "nn.functional.hardshrink", "dtype": "bfloat16", "status": "fallback", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::hardshrink.out": 6}, "reason": ""}
+{"i": 276, "name": "nn.functional.hardtanh", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::hardtanh": 5}, "reason": ""}
+{"i": 277, "name": "nn.functional.gelu", "dtype": "bfloat16", "status": "native", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {"aten::gelu": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 278, "name": "nn.functional.relu6", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::hardtanh": 3}, "reason": ""}
+{"i": 279, "name": "mm", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::mm": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 280, "name": "mode", "dtype": "bfloat16", "status": "fallback", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::mode": 7}, "reason": ""}
+{"i": 281, "name": "mvlgamma.mvlgamma_p_1", "dtype": "bfloat16", "status": "mixed", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {"aten::add": 10, "aten::add_": 10, "aten::sum": 10}, "fallback_ops": {"aten::arange.start_out": 10, "aten::lgamma.out": 10}, "reason": ""}
+{"i": 282, "name": "mvlgamma.mvlgamma_p_3", "dtype": "bfloat16", "status": "mixed", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {"aten::add": 10, "aten::add_": 10, "aten::sum": 10}, "fallback_ops": {"aten::arange.start_out": 10, "aten::lgamma.out": 10}, "reason": ""}
+{"i": 283, "name": "mvlgamma.mvlgamma_p_5", "dtype": "bfloat16", "status": "mixed", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {"aten::add": 10, "aten::add_": 10, "aten::sum": 10}, "fallback_ops": {"aten::arange.start_out": 10, "aten::lgamma.out": 10}, "reason": ""}
+{"i": 284, "name": "ne", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::ne": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 285, "name": "narrow", "dtype": "bfloat16", "status": "native", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 286, "name": "narrow_copy", "dtype": "bfloat16", "status": "native", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {"aten::copy_": 3}, "fallback_ops": {}, "reason": ""}
+{"i": 287, "name": "view_copy", "dtype": "bfloat16", "status": "native", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {"aten::copy_": 7}, "fallback_ops": {}, "reason": ""}
+{"i": 288, "name": "neg", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {"aten::neg": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 289, "name": "dist", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::sub": 12}, "fallback_ops": {"aten::norm.out": 12}, "reason": ""}
+{"i": 290, "name": "outer", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {"aten::mul": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 291, "name": "ormqr", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 292, "name": "permute", "dtype": "bfloat16", "status": "native", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 293, "name": "permute_copy", "dtype": "bfloat16", "status": "native", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {"aten::copy_": 4}, "fallback_ops": {}, "reason": ""}
+{"i": 294, "name": "pow", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::pow.Tensor_Tensor_out": 9}, "reason": ""}
+{"i": 295, "name": "float_power", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::copy_": 16, "aten::pow.Tensor_Tensor_out": 9}, "reason": ""}
+{"i": 296, "name": "rad2deg", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {"aten::mul.out": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 297, "name": "real", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 298, "name": "roll", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::roll": 12}, "reason": ""}
+{"i": 299, "name": "rot90", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 3}, "fallback_ops": {"aten::flip": 9}, "reason": ""}
+{"i": 300, "name": "round", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::round.out": 1}, "reason": ""}
+{"i": 301, "name": "round.decimals_0", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::round.decimals_out": 3}, "reason": ""}
+{"i": 302, "name": "round.decimals_3", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::round.decimals_out": 3}, "reason": ""}
+{"i": 303, "name": "round.decimals_neg_3", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::round.decimals_out": 3}, "reason": ""}
+{"i": 304, "name": "sin", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {"aten::sin": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 305, "name": "sinc", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::sinc.out": 3}, "reason": ""}
+{"i": 306, "name": "sinh", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::sinh.out": 1}, "reason": ""}
+{"i": 307, "name": "sign", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::sign.out": 1}, "reason": ""}
+{"i": 308, "name": "sgn", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::sgn.out": 1}, "reason": ""}
+{"i": 309, "name": "split", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 310, "name": "split.list_args", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 311, "name": "unsafe_split", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 312, "name": "split_with_sizes", "dtype": "bfloat16", "status": "native", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 313, "name": "split_with_sizes_copy", "dtype": "bfloat16", "status": "native", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {"aten::copy_": 11}, "fallback_ops": {}, "reason": ""}
+{"i": 314, "name": "__radd__", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::add": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 315, "name": "__rdiv__", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::mul": 8, "aten::reciprocal": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 316, "name": "__rmul__", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::mul": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 317, "name": "__rand__", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 318, "name": "__ror__", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 319, "name": "__rxor__", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 320, "name": "__rmatmul__", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::dot": 1, "aten::mv": 2, "aten::mm": 5, "aten::bmm": 3}, "fallback_ops": {}, "reason": ""}
+{"i": 321, "name": "__rmod__", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::remainder.Tensor_out": 9}, "reason": ""}
+{"i": 322, "name": "__rpow__", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::pow.Tensor_Tensor_out": 9}, "reason": ""}
+{"i": 323, "name": "__rsub__", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::rsub": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 324, "name": "rsub", "dtype": "bfloat16", "status": "native", "nsamples": 11, "npass": 11, "nfail": 0, "native_ops": {"aten::rsub": 10}, "fallback_ops": {}, "reason": ""}
+{"i": 325, "name": "select", "dtype": "bfloat16", "status": "native", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 326, "name": "select_scatter", "dtype": "bfloat16", "status": "native", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {"aten::copy_": 10}, "fallback_ops": {}, "reason": ""}
+{"i": 327, "name": "slice", "dtype": "bfloat16", "status": "native", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 328, "name": "slice_scatter", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::copy_": 18}, "fallback_ops": {}, "reason": ""}
+{"i": 329, "name": "signbit", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::signbit.out": 1}, "reason": ""}
+{"i": 330, "name": "tan", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::tan.out": 1}, "reason": ""}
+{"i": 331, "name": "tanh", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {"aten::tanh": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 332, "name": "tensor_split", "dtype": "bfloat16", "status": "native", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 333, "name": "hsplit", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 334, "name": "vsplit", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 335, "name": "dsplit", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 336, "name": "triangular_solve", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 337, "name": "trunc", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {"aten::trunc": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 338, "name": "exp2", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::exp2.out": 3}, "reason": ""}
+{"i": 339, "name": "expm1", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::expm1.out": 1}, "reason": ""}
+{"i": 340, "name": "nan_to_num", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::nan_to_num.out": 3}, "reason": ""}
+{"i": 341, "name": "reciprocal", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::reciprocal": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 342, "name": "rsqrt", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::rsqrt": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 343, "name": "sqrt", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {"aten::sqrt": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 344, "name": "square", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::pow": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 345, "name": "lerp", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::lerp.Scalar_out": 7, "aten::lerp.Tensor_out": 5}, "reason": ""}
+{"i": 346, "name": "angle", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::angle": 1}, "reason": ""}
+{"i": 347, "name": "isfinite", "dtype": "bfloat16", "status": "mixed", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::abs": 2, "aten::eq": 2, "aten::ne.Scalar": 2}, "fallback_ops": {"aten::mul.Tensor": 3}, "reason": ""}
+{"i": 348, "name": "isinf", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {"aten::abs": 1, "aten::eq.Scalar": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 349, "name": "isposinf", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::isposinf.out": 1}, "reason": ""}
+{"i": 350, "name": "isneginf", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::isneginf.out": 1}, "reason": ""}
+{"i": 351, "name": "isreal", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::fill_": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 352, "name": "isnan", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::isnan": 1}, "reason": ""}
+{"i": 353, "name": "einsum", "dtype": "bfloat16", "status": "native", "nsamples": 11, "npass": 11, "nfail": 0, "native_ops": {"aten::sum": 5, "aten::mul": 3, "aten::bmm": 4}, "fallback_ops": {}, "reason": ""}
+{"i": 354, "name": "svd", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 355, "name": "svd_lowrank", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 356, "name": "pca_lowrank", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 357, "name": "polar", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 358, "name": "polygamma.polygamma_n_0", "dtype": "bfloat16", "status": "fallback", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::polygamma.out": 10}, "reason": ""}
+{"i": 359, "name": "polygamma.polygamma_n_1", "dtype": "bfloat16", "status": "fallback", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::polygamma.out": 10}, "reason": ""}
+{"i": 360, "name": "polygamma.polygamma_n_2", "dtype": "bfloat16", "status": "fallback", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::polygamma.out": 10}, "reason": ""}
+{"i": 361, "name": "polygamma.polygamma_n_3", "dtype": "bfloat16", "status": "fallback", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::polygamma.out": 10}, "reason": ""}
+{"i": 362, "name": "polygamma.polygamma_n_4", "dtype": "bfloat16", "status": "fallback", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::polygamma.out": 10}, "reason": ""}
+{"i": 363, "name": "ravel", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 364, "name": "unravel_index", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 365, "name": "reshape", "dtype": "bfloat16", "status": "native", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 366, "name": "reshape_as", "dtype": "bfloat16", "status": "native", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 367, "name": "view", "dtype": "bfloat16", "status": "native", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 368, "name": "view_as", "dtype": "bfloat16", "status": "native", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 369, "name": "atleast_1d", "dtype": "bfloat16", "status": "native", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 370, "name": "atleast_2d", "dtype": "bfloat16", "status": "native", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 371, "name": "atleast_3d", "dtype": "bfloat16", "status": "native", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 372, "name": "flatten", "dtype": "bfloat16", "status": "native", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 373, "name": "unflatten", "dtype": "bfloat16", "status": "native", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 374, "name": "column_stack", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::cat": 3}, "fallback_ops": {}, "reason": ""}
+{"i": 375, "name": "pinverse", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 376, "name": "gather", "dtype": "bfloat16", "status": "fallback", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::gather.out": 7}, "reason": ""}
+{"i": 377, "name": "index_fill", "dtype": "bfloat16", "status": "mixed", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {"aten::copy_": 6}, "fallback_ops": {"aten::index_fill_.int_Scalar": 3, "aten::index_fill_.int_Tensor": 3}, "reason": ""}
+{"i": 378, "name": "index_copy", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::index_copy.out": 3}, "reason": ""}
+{"i": 379, "name": "index_select", "dtype": "bfloat16", "status": "mixed", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::index_select": 2}, "fallback_ops": {"aten::index_select": 1}, "reason": ""}
+{"i": 380, "name": "index_add", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::index_add.out": 9}, "reason": ""}
+{"i": 381, "name": "index_reduce.mean", "dtype": "bfloat16", "status": "fallback", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::index_reduce.out": 8}, "reason": ""}
+{"i": 382, "name": "index_reduce.prod", "dtype": "bfloat16", "status": "fallback", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::index_reduce.out": 8}, "reason": ""}
+{"i": 383, "name": "index_reduce.amin", "dtype": "bfloat16", "status": "fallback", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::index_reduce.out": 8}, "reason": ""}
+{"i": 384, "name": "index_reduce.amax", "dtype": "bfloat16", "status": "fallback", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::index_reduce.out": 8}, "reason": ""}
+{"i": 385, "name": "_unsafe_masked_index", "dtype": "bfloat16", "status": "mixed", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {"aten::copy_": 6, "aten::masked_fill_": 6}, "fallback_ops": {"aten::clamp": 14, "aten::index.Tensor_out": 6, "aten::logical_not.out": 6}, "reason": ""}
+{"i": 386, "name": "_unsafe_masked_index_put_accumulate", "dtype": "bfloat16", "status": "mixed", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {"aten::copy_": 12, "aten::masked_fill_": 6}, "fallback_ops": {"aten::_index_put_impl_": 6, "aten::clamp": 14, "aten::logical_not.out": 6}, "reason": ""}
+{"i": 387, "name": "__getitem__", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 15}, "fallback_ops": {"aten::index.Tensor_out": 10}, "reason": ""}
+{"i": 388, "name": "index_put", "dtype": "bfloat16", "status": "mixed", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {"aten::copy_": 4}, "fallback_ops": {"aten::_index_put_impl_": 4}, "reason": ""}
+{"i": 389, "name": "sort", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::sort.values_stable": 12}, "reason": ""}
+{"i": 390, "name": "unique", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::_unique2": 12}, "reason": ""}
+{"i": 391, "name": "unique_consecutive", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::unique_consecutive": 12}, "reason": ""}
+{"i": 392, "name": "put", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 12}, "fallback_ops": {"aten::put_": 12}, "reason": ""}
+{"i": 393, "name": "take", "dtype": "bfloat16", "status": "fallback", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::take": 10}, "reason": ""}
+{"i": 394, "name": "scatter", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::scatter.src_out": 4, "aten::scatter.reduce_out": 8}, "reason": ""}
+{"i": 395, "name": "bfloat16", "dtype": "bfloat16", "status": "native", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {"aten::copy_": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 396, "name": "bool", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::copy_": 5}, "reason": ""}
+{"i": 397, "name": "byte", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::copy_": 5}, "reason": ""}
+{"i": 398, "name": "char", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::copy_": 5}, "reason": ""}
+{"i": 399, "name": "double", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::copy_": 5}, "reason": ""}
+{"i": 400, "name": "float", "dtype": "bfloat16", "status": "native", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {"aten::copy_": 5}, "fallback_ops": {}, "reason": ""}
+{"i": 401, "name": "half", "dtype": "bfloat16", "status": "native", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {"aten::copy_": 5}, "fallback_ops": {}, "reason": ""}
+{"i": 402, "name": "int", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::copy_": 5}, "reason": ""}
+{"i": 403, "name": "long", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::copy_": 5}, "reason": ""}
+{"i": 404, "name": "short", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::copy_": 5}, "reason": ""}
+{"i": 405, "name": "cdouble", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::copy_": 5}, "reason": ""}
+{"i": 406, "name": "cfloat", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::copy_": 5}, "reason": ""}
+{"i": 407, "name": "chalf", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::copy_": 5}, "reason": ""}
+{"i": 408, "name": "empty_like", "dtype": "bfloat16", "status": "native", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 409, "name": "zeros_like", "dtype": "bfloat16", "status": "native", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {"aten::fill_": 3}, "fallback_ops": {}, "reason": ""}
+{"i": 410, "name": "ones_like", "dtype": "bfloat16", "status": "native", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {"aten::fill_": 3}, "fallback_ops": {}, "reason": ""}
+{"i": 411, "name": "randn", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 412, "name": "randn_like", "dtype": "bfloat16", "status": "fallback", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::normal_": 4}, "reason": ""}
+{"i": 413, "name": "rand_like", "dtype": "bfloat16", "status": "fallback", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::normal_": 4}, "reason": ""}
+{"i": 414, "name": "randint", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 415, "name": "randint_like", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::random_.from": 8}, "reason": ""}
+{"i": 416, "name": "full_like", "dtype": "bfloat16", "status": "native", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {"aten::fill_": 3}, "fallback_ops": {}, "reason": ""}
+{"i": 417, "name": "new_zeros", "dtype": "bfloat16", "status": "native", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {"aten::fill_": 3}, "fallback_ops": {}, "reason": ""}
+{"i": 418, "name": "new_ones", "dtype": "bfloat16", "status": "native", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {"aten::fill_": 3}, "fallback_ops": {}, "reason": ""}
+{"i": 419, "name": "ones", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 420, "name": "zeros", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 421, "name": "full", "dtype": "bfloat16", "status": "native", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 422, "name": "new_empty", "dtype": "bfloat16", "status": "native", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 423, "name": "new_empty_strided", "dtype": "bfloat16", "status": "native", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 424, "name": "empty_strided", "dtype": "bfloat16", "status": "native", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 425, "name": "empty", "dtype": "bfloat16", "status": "native", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 426, "name": "eye", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 427, "name": "empty_permuted", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 428, "name": "scalar_tensor", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 429, "name": "new_full", "dtype": "bfloat16", "status": "native", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {"aten::fill_": 3}, "fallback_ops": {}, "reason": ""}
+{"i": 430, "name": "multinomial", "dtype": "bfloat16", "status": "fallback", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::multinomial": 7}, "reason": ""}
+{"i": 431, "name": "normal", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::normal.Tensor_Tensor": 4, "aten::normal.Tensor_float": 1}, "reason": ""}
+{"i": 432, "name": "normal.number_mean", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::normal.Tensor_float": 1}, "reason": ""}
+{"i": 433, "name": "bernoulli", "dtype": "bfloat16", "status": "fallback", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::bernoulli_.Tensor": 4}, "reason": ""}
+{"i": 434, "name": "scatter_add", "dtype": "bfloat16", "status": "fallback", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::scatter_add.out": 7}, "reason": ""}
+{"i": 435, "name": "stack", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::cat": 6}, "fallback_ops": {}, "reason": ""}
+{"i": 436, "name": "_chunk_cat", "dtype": "bfloat16", "status": "native", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {"aten::cat": 8, "aten::copy_": 18, "aten::fill_": 18}, "fallback_ops": {}, "reason": ""}
+{"i": 437, "name": "hstack", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {"aten::cat": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 438, "name": "hypot", "dtype": "bfloat16", "status": "fallback", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::hypot.out": 10}, "reason": ""}
+{"i": 439, "name": "histogram", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 440, "name": "histogramdd", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 441, "name": "histc", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::histc": 12}, "reason": ""}
+{"i": 442, "name": "bincount", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 443, "name": "bucketize", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::bucketize.Tensor": 12}, "reason": ""}
+{"i": 444, "name": "searchsorted", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::searchsorted.Tensor": 12}, "reason": ""}
+{"i": 445, "name": "cat", "dtype": "bfloat16", "status": "mixed", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::cat": 8}, "fallback_ops": {"aten::cat": 1}, "reason": ""}
+{"i": 446, "name": "unbind", "dtype": "bfloat16", "status": "native", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 447, "name": "unbind_copy", "dtype": "bfloat16", "status": "native", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {"aten::copy_": 25}, "fallback_ops": {}, "reason": ""}
+{"i": 448, "name": "vstack", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {"aten::cat": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 449, "name": "dstack", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {"aten::cat": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 450, "name": "unfold", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 451, "name": "unfold_copy", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 12}, "fallback_ops": {}, "reason": ""}
+{"i": 452, "name": "msort", "dtype": "bfloat16", "status": "fallback", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::sort.values_stable": 2}, "reason": ""}
+{"i": 453, "name": "movedim", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 454, "name": "renorm", "dtype": "bfloat16", "status": "fallback", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::renorm.out": 4}, "reason": ""}
+{"i": 455, "name": "repeat", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 3}, "fallback_ops": {}, "reason": ""}
+{"i": 456, "name": "squeeze", "dtype": "bfloat16", "status": "native", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 457, "name": "squeeze.multiple", "dtype": "bfloat16", "status": "native", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 458, "name": "squeeze_copy", "dtype": "bfloat16", "status": "native", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {"aten::copy_": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 459, "name": "fill", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::fill_": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 460, "name": "resize_", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::copy_": 3}, "fallback_ops": {}, "reason": ""}
+{"i": 461, "name": "resize_as_", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::copy_": 3}, "fallback_ops": {}, "reason": ""}
+{"i": 462, "name": "take_along_dim", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::gather.out": 5, "aten::remainder.Tensor_out": 4}, "reason": ""}
+{"i": 463, "name": "tile", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 3}, "fallback_ops": {}, "reason": ""}
+{"i": 464, "name": "trapz", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::add": 9, "aten::div": 6, "aten::mul": 12, "aten::sub": 9, "aten::sum": 9}, "fallback_ops": {}, "reason": ""}
+{"i": 465, "name": "trapezoid", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::add": 9, "aten::div": 6, "aten::mul": 12, "aten::sub": 9, "aten::sum": 9}, "fallback_ops": {}, "reason": ""}
+{"i": 466, "name": "cumulative_trapezoid", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::add": 9, "aten::cumsum": 9, "aten::div": 6, "aten::mul": 9, "aten::sub": 6}, "fallback_ops": {}, "reason": ""}
+{"i": 467, "name": "unsqueeze", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 468, "name": "unsqueeze_copy", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {"aten::copy_": 9}, "fallback_ops": {}, "reason": ""}
+{"i": 469, "name": "xlogy", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::xlogy.OutTensor": 9}, "reason": ""}
+{"i": 470, "name": "zero_", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::copy_": 3, "aten::fill_": 3}, "fallback_ops": {}, "reason": ""}
+{"i": 471, "name": "logsumexp", "dtype": "bfloat16", "status": "mixed", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {"aten::abs": 5, "aten::add_": 5, "aten::amax": 5, "aten::eq.Scalar": 5, "aten::exp_": 5, "aten::log_": 5, "aten::masked_fill_": 5, "aten::sub": 5}, "fallback_ops": {"aten::sum.IntList_out": 5}, "reason": ""}
+{"i": 472, "name": "trace", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::trace": 5}, "reason": ""}
+{"i": 473, "name": "transpose", "dtype": "bfloat16", "status": "native", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 474, "name": "transpose_copy", "dtype": "bfloat16", "status": "native", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {"aten::copy_": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 475, "name": "T", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 476, "name": "H", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 477, "name": "mT", "dtype": "bfloat16", "status": "native", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 478, "name": "mH", "dtype": "bfloat16", "status": "native", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 479, "name": "tril", "dtype": "bfloat16", "status": "fallback", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::tril.out": 8}, "reason": ""}
+{"i": 480, "name": "triu", "dtype": "bfloat16", "status": "fallback", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::triu.out": 8}, "reason": ""}
+{"i": 481, "name": "triu_indices", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 482, "name": "tril_indices", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 483, "name": "kron", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {"aten::mul": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 484, "name": "inner", "dtype": "bfloat16", "status": "native", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {"aten::dot": 1, "aten::mul": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 485, "name": "tensordot", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::mm": 1, "aten::mul": 1, "aten::sum": 3, "aten::dot": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 486, "name": "to_sparse", "dtype": "bfloat16", "status": "fail", "nsamples": 2, "npass": 0, "nfail": 2, "native_ops": {}, "fallback_ops": {"aten::_to_sparse": 1, "aten::_to_sparse.sparse_dim": 1}, "reason": "s0: npu raised RuntimeError: npu fallback: CPU kernel returned a non-strided tensor (layout Sparse), which the npu backend cannot represent; s1: npu raised RuntimeError: npu fallback: CPU kernel returned a non-strided tensor (layout Sparse), which the npu backend cannot represent"}
+{"i": 487, "name": "logcumsumexp", "dtype": "bfloat16", "status": "fallback", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::_logcumsumexp": 6}, "reason": ""}
+{"i": 488, "name": "sigmoid", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::sigmoid": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 489, "name": "digamma", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::digamma.out": 3}, "reason": ""}
+{"i": 490, "name": "erf", "dtype": "bfloat16", "status": "native", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {"aten::erf": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 491, "name": "erfc", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::erfc.out": 3}, "reason": ""}
+{"i": 492, "name": "erfinv", "dtype": "bfloat16", "status": "fallback", "nsamples": 1, "npass": 1, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::erfinv.out": 1}, "reason": ""}
+{"i": 493, "name": "nn.functional.smooth_l1_loss", "dtype": "bfloat16", "status": "mixed", "nsamples": 8, "npass": 8, "nfail": 0, "native_ops": {"aten::abs": 1, "aten::mean": 1, "aten::sub": 1}, "fallback_ops": {"aten::smooth_l1_loss.out": 7}, "reason": ""}
+{"i": 494, "name": "nn.functional.l1_loss", "dtype": "bfloat16", "status": "native", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {"aten::abs": 6, "aten::mean": 4, "aten::sub": 6, "aten::sum": 1}, "fallback_ops": {}, "reason": ""}
+{"i": 495, "name": "lgamma", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::lgamma.out": 3}, "reason": ""}
+{"i": 496, "name": "logdet", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 497, "name": "log_softmax", "dtype": "bfloat16", "status": "mixed", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {"aten::_log_softmax": 5}, "fallback_ops": {"aten::_log_softmax": 1}, "reason": ""}
+{"i": 498, "name": "log_softmax.with_dtype", "dtype": "bfloat16", "status": "fallback", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::_log_softmax": 7, "aten::copy_": 6}, "reason": ""}
+{"i": 499, "name": "logit", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::logit": 5}, "reason": ""}
+{"i": 500, "name": "where", "dtype": "bfloat16", "status": "native", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {"aten::where": 6}, "fallback_ops": {}, "reason": ""}
+{"i": 501, "name": "nonzero", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::nonzero": 12}, "reason": ""}
+{"i": 502, "name": "nonzero_static", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::nonzero_static": 12}, "reason": ""}
+{"i": 503, "name": "jiterator_unary", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 504, "name": "jiterator_binary", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 505, "name": "jiterator_4inputs_with_extra_args", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 506, "name": "jiterator_binary_return_by_ref", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 507, "name": "jiterator_2inputs_2outputs", "dtype": "bfloat16", "status": "native", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 508, "name": "norm", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::linalg_vector_norm": 2}, "fallback_ops": {"aten::linalg_vector_norm": 10}, "reason": ""}
+{"i": 509, "name": "norm.nuc", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 510, "name": "norm.fro", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::linalg_vector_norm": 3}, "fallback_ops": {}, "reason": ""}
+{"i": 511, "name": "norm.inf", "dtype": "bfloat16", "status": "mixed", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {"aten::linalg_vector_norm": 3}, "fallback_ops": {"aten::linalg_vector_norm": 1}, "reason": ""}
+{"i": 512, "name": "t", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 513, "name": "t_copy", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::copy_": 3}, "fallback_ops": {}, "reason": ""}
+{"i": 514, "name": "nn.functional.dropout", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::fill_": 2, "aten::mul": 2}, "fallback_ops": {"aten::native_dropout": 2}, "reason": ""}
+{"i": 515, "name": "native_dropout_backward", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::native_dropout_backward": 9}, "reason": ""}
+{"i": 516, "name": "nn.functional.dropout2d", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::div_": 2, "aten::mul": 4, "aten::fill_": 2}, "fallback_ops": {"aten::bernoulli_.float": 2}, "reason": ""}
+{"i": 517, "name": "nn.functional.dropout3d", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::div_": 2, "aten::mul": 4, "aten::fill_": 2}, "fallback_ops": {"aten::bernoulli_.float": 2}, "reason": ""}
+{"i": 518, "name": "nn.functional.alpha_dropout", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::add": 2, "aten::add_": 4, "aten::mul": 4, "aten::mul.out": 4, "aten::fill_": 2}, "fallback_ops": {"aten::bernoulli_.float": 2}, "reason": ""}
+{"i": 519, "name": "nn.functional.feature_alpha_dropout.with_train", "dtype": "bfloat16", "status": "mixed", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {"aten::add": 2, "aten::add_": 4, "aten::mul": 4, "aten::mul.out": 4, "aten::fill_": 2}, "fallback_ops": {"aten::bernoulli_.float": 2}, "reason": ""}
+{"i": 520, "name": "nn.functional.feature_alpha_dropout.without_train", "dtype": "bfloat16", "status": "native", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 521, "name": "nn.functional.one_hot", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 522, "name": "nn.functional.embedding", "dtype": "bfloat16", "status": "mixed", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {"aten::embedding": 10}, "fallback_ops": {"aten::embedding_renorm_": 3}, "reason": ""}
+{"i": 523, "name": "nn.functional.embedding_bag", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::_embedding_bag_forward_only": 12, "aten::arange.start_out": 5, "aten::embedding_renorm_": 2}, "reason": ""}
+{"i": 524, "name": "nn.functional.multi_head_attention_forward", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::_softmax": 12, "aten::addmm": 48, "aten::bmm": 24, "aten::cat": 24, "aten::copy_": 26, "aten::mean": 12, "aten::mul": 12}, "fallback_ops": {"aten::native_dropout": 6}, "reason": ""}
+{"i": 525, "name": "nn.functional.softplus", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::softplus": 3}, "reason": ""}
+{"i": 526, "name": "nn.functional.mse_loss", "dtype": "bfloat16", "status": "fallback", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::mse_loss.out": 6}, "reason": ""}
+{"i": 527, "name": "nn.functional.grid_sample", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::grid_sampler_2d": 12}, "reason": ""}
+{"i": 528, "name": "grid_sampler_2d", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::grid_sampler_2d": 12}, "reason": ""}
+{"i": 529, "name": "grid_sampler_3d", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::grid_sampler_3d": 12}, "reason": ""}
+{"i": 530, "name": "argwhere", "dtype": "bfloat16", "status": "fallback", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::nonzero": 6}, "reason": ""}
+{"i": 531, "name": "all", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 3}, "fallback_ops": {"aten::all.all_out": 3, "aten::all.out": 9, "aten::copy_": 1}, "reason": ""}
+{"i": 532, "name": "any", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 3}, "fallback_ops": {"aten::any.all_out": 3, "aten::any.out": 9, "aten::copy_": 1}, "reason": ""}
+{"i": 533, "name": "amax", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::amax": 12}, "fallback_ops": {}, "reason": ""}
+{"i": 534, "name": "amin", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::amin": 12}, "fallback_ops": {}, "reason": ""}
+{"i": 535, "name": "argmax", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::argmax": 12}, "fallback_ops": {}, "reason": ""}
+{"i": 536, "name": "argmin", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::argmin": 12}, "fallback_ops": {}, "reason": ""}
+{"i": 537, "name": "count_nonzero", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::count_nonzero.dim_IntList": 12}, "reason": ""}
+{"i": 538, "name": "mean", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::mean": 12}, "fallback_ops": {}, "reason": ""}
+{"i": 539, "name": "nanmean", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::div": 12, "aten::ne": 12}, "fallback_ops": {"aten::logical_not.out": 12, "aten::nansum": 12, "aten::sum.dim_IntList": 12}, "reason": ""}
+{"i": 540, "name": "std", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::std": 12}, "fallback_ops": {}, "reason": ""}
+{"i": 541, "name": "std.unbiased", "dtype": "bfloat16", "status": "mixed", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {"aten::std": 2}, "fallback_ops": {"aten::std.correction": 2}, "reason": ""}
+{"i": 542, "name": "var", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::var": 12}, "fallback_ops": {}, "reason": ""}
+{"i": 543, "name": "var.unbiased", "dtype": "bfloat16", "status": "mixed", "nsamples": 4, "npass": 4, "nfail": 0, "native_ops": {"aten::var": 2}, "fallback_ops": {"aten::var.correction": 2}, "reason": ""}
+{"i": 544, "name": "prod", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::prod": 5}, "fallback_ops": {"aten::prod": 6, "aten::prod.dim_int": 1}, "reason": ""}
+{"i": 545, "name": "sum", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::sum": 12}, "fallback_ops": {}, "reason": ""}
+{"i": 546, "name": "nansum", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::nansum": 12}, "reason": ""}
+{"i": 547, "name": "hash_tensor", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::hash_tensor.out": 12}, "reason": ""}
+{"i": 548, "name": "nn.functional.ctc_loss", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 549, "name": "nn.functional.cosine_embedding_loss", "dtype": "bfloat16", "status": "mixed", "nsamples": 6, "npass": 6, "nfail": 0, "native_ops": {"aten::add": 18, "aten::div": 6, "aten::eq.Scalar": 12, "aten::fill_": 12, "aten::mul": 24, "aten::sqrt_": 6, "aten::sub": 6, "aten::sub_": 6, "aten::sum": 20, "aten::where": 12, "aten::mean": 2}, "fallback_ops": {"aten::clamp_min.out": 6}, "reason": ""}
+{"i": 550, "name": "nn.functional.nll_loss", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::nll_loss_forward.output": 12}, "reason": ""}
+{"i": 551, "name": "nn.functional.gaussian_nll_loss", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::add": 12, "aten::clamp_": 12, "aten::copy_": 12, "aten::div": 12, "aten::log": 12, "aten::lt.Scalar": 12, "aten::mul": 12, "aten::pow": 12, "aten::sub": 12, "aten::add_": 6}, "fallback_ops": {"aten::_local_scalar_dense": 12, "aten::any.all_out": 12}, "reason": ""}
+{"i": 552, "name": "nn.functional.hinge_embedding_loss", "dtype": "bfloat16", "status": "mixed", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {"aten::add": 10, "aten::fill_": 20, "aten::ne.Scalar": 20, "aten::sub_": 10, "aten::where": 20, "aten::mean": 4, "aten::sum": 3}, "fallback_ops": {"aten::clamp_min.out": 10}, "reason": ""}
+{"i": 553, "name": "nn.functional.huber_loss", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::huber_loss": 9}, "reason": ""}
+{"i": 554, "name": "nn.functional.pdist", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 555, "name": "nn.functional.poisson_nll_loss", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::add": 10, "aten::add_": 6, "aten::copy_": 6, "aten::exp": 8, "aten::le.Scalar": 6, "aten::log": 16, "aten::masked_fill_": 6, "aten::mul": 30, "aten::sub": 18, "aten::mean": 4}, "fallback_ops": {}, "reason": ""}
+{"i": 556, "name": "argsort", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::sort.values_stable": 12}, "reason": ""}
+{"i": 557, "name": "repeat_interleave", "dtype": "bfloat16", "status": "mixed", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {"aten::copy_": 3, "aten::index_select": 2}, "fallback_ops": {"aten::repeat_interleave.Tensor": 2}, "reason": ""}
+{"i": 558, "name": "nn.functional.pairwise_distance", "dtype": "bfloat16", "status": "mixed", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {"aten::add": 7, "aten::sub": 7}, "fallback_ops": {"aten::norm.out": 7}, "reason": ""}
+{"i": 559, "name": "nn.functional.pixel_shuffle", "dtype": "bfloat16", "status": "native", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {"aten::copy_": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 560, "name": "nn.functional.pixel_unshuffle", "dtype": "bfloat16", "status": "native", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {"aten::copy_": 2}, "fallback_ops": {}, "reason": ""}
+{"i": 561, "name": "nn.functional.channel_shuffle", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::channel_shuffle": 3}, "reason": ""}
+{"i": 562, "name": "nn.functional.kl_div", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::exp": 6, "aten::mul": 12, "aten::sub": 12, "aten::mean": 4, "aten::div": 2, "aten::sum": 4}, "fallback_ops": {"aten::xlogy.OutTensor": 6}, "reason": ""}
+{"i": 563, "name": "diagflat", "dtype": "bfloat16", "status": "native", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {"aten::copy_": 5, "aten::fill_": 5}, "fallback_ops": {}, "reason": ""}
+{"i": 564, "name": "scatter_reduce.sum", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::scatter_reduce.two_out": 12}, "reason": ""}
+{"i": 565, "name": "scatter_reduce.prod", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::scatter_reduce.two_out": 12}, "reason": ""}
+{"i": 566, "name": "scatter_reduce.mean", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::scatter_reduce.two_out": 12}, "reason": ""}
+{"i": 567, "name": "scatter_reduce.amin", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::scatter_reduce.two_out": 12}, "reason": ""}
+{"i": 568, "name": "scatter_reduce.amax", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::scatter_reduce.two_out": 12}, "reason": ""}
+{"i": 569, "name": "_segment_reduce.lengths", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::segment_reduce": 12}, "reason": ""}
+{"i": 570, "name": "_segment_reduce.offsets", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::segment_reduce": 12}, "reason": ""}
+{"i": 571, "name": "fft.fft", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 572, "name": "fft.fft2", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 573, "name": "fft.fftn", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 574, "name": "fft.hfft", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 575, "name": "fft.hfft2", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 576, "name": "fft.hfftn", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 577, "name": "fft.rfft", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 578, "name": "fft.rfft2", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 579, "name": "fft.rfftn", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 580, "name": "fft.ifft", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 581, "name": "fft.ifft2", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 582, "name": "fft.ifftn", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 583, "name": "fft.ihfft", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 584, "name": "fft.ihfft2", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 585, "name": "fft.ihfftn", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 586, "name": "fft.irfft", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 587, "name": "fft.irfft2", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 588, "name": "fft.irfftn", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 589, "name": "fft.fftshift", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::roll": 5}, "reason": ""}
+{"i": 590, "name": "fft.ifftshift", "dtype": "bfloat16", "status": "fallback", "nsamples": 5, "npass": 5, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::roll": 5}, "reason": ""}
+{"i": 591, "name": "linalg.cross", "dtype": "bfloat16", "status": "fallback", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::linalg_cross.out": 3}, "reason": ""}
+{"i": 592, "name": "linalg.det", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 593, "name": "linalg.diagonal", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {}, "reason": ""}
+{"i": 594, "name": "linalg.matrix_sqrth", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 595, "name": "linalg.cholesky", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 596, "name": "linalg.cholesky_ex", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 597, "name": "linalg.vecdot", "dtype": "bfloat16", "status": "fallback", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::vdot": 8, "aten::sum.dim_IntList": 4}, "reason": ""}
+{"i": 598, "name": "linalg.cond", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 599, "name": "linalg.eig", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 600, "name": "linalg.eigvals", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 601, "name": "linalg.eigh", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 602, "name": "linalg.eigvalsh", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 603, "name": "linalg.householder_product", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 604, "name": "linalg.ldl_factor", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 605, "name": "linalg.ldl_factor_ex", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 606, "name": "linalg.ldl_solve", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 607, "name": "linalg.lstsq", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 608, "name": "linalg.lstsq.grad_oriented", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 609, "name": "linalg.matrix_power", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 610, "name": "linalg.multi_dot", "dtype": "bfloat16", "status": "native", "nsamples": 7, "npass": 7, "nfail": 0, "native_ops": {"aten::mm": 12}, "fallback_ops": {}, "reason": ""}
+{"i": 611, "name": "linalg.norm", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::linalg_vector_norm": 5}, "fallback_ops": {"aten::linalg_vector_norm": 7}, "reason": ""}
+{"i": 612, "name": "linalg.norm.subgradients_at_zero", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::linalg_vector_norm": 4}, "fallback_ops": {"aten::linalg_vector_norm": 8}, "reason": ""}
+{"i": 613, "name": "linalg.matrix_norm", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::linalg_vector_norm": 12, "aten::amax": 4, "aten::amin": 4}, "fallback_ops": {}, "reason": ""}
+{"i": 614, "name": "linalg.qr", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 615, "name": "linalg.polar", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 616, "name": "linalg.slogdet", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 617, "name": "linalg.vander", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 618, "name": "linalg.vector_norm", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::linalg_vector_norm": 4}, "fallback_ops": {"aten::linalg_vector_norm": 8}, "reason": ""}
+{"i": 619, "name": "linalg.lu_factor", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 620, "name": "linalg.lu_factor_ex", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 621, "name": "linalg.lu", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 622, "name": "linalg.lu_solve", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 623, "name": "linalg.inv", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 624, "name": "linalg.inv_ex", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 625, "name": "linalg.solve", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 626, "name": "linalg.solve_ex", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 627, "name": "linalg.solve_triangular", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 628, "name": "linalg.matrix_rank", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 629, "name": "linalg.matrix_rank.hermitian", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 630, "name": "linalg.pinv", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 631, "name": "linalg.pinv.singular", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 632, "name": "linalg.pinv.hermitian", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 633, "name": "linalg.svd", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 634, "name": "linalg.svdvals", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 635, "name": "linalg.tensorinv", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 636, "name": "linalg.tensorsolve", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 637, "name": "signal.windows.hamming", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 638, "name": "signal.windows.hann", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 639, "name": "signal.windows.bartlett", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 640, "name": "signal.windows.blackman", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 641, "name": "signal.windows.cosine", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 642, "name": "signal.windows.exponential", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 643, "name": "signal.windows.gaussian", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 644, "name": "signal.windows.kaiser", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 645, "name": "signal.windows.general_cosine", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 646, "name": "signal.windows.general_hamming", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 647, "name": "signal.windows.nuttall", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 648, "name": "special.i0e", "dtype": "bfloat16", "status": "fallback", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::special_i0e.out": 2}, "reason": ""}
+{"i": 649, "name": "special.i1", "dtype": "bfloat16", "status": "fallback", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::special_i1.out": 2}, "reason": ""}
+{"i": 650, "name": "special.i1e", "dtype": "bfloat16", "status": "fallback", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::special_i1e.out": 2}, "reason": ""}
+{"i": 651, "name": "special.ndtr", "dtype": "bfloat16", "status": "native", "nsamples": 3, "npass": 3, "nfail": 0, "native_ops": {"aten::add": 2, "aten::erf": 2, "aten::mul": 4}, "fallback_ops": {}, "reason": ""}
+{"i": 652, "name": "special.polygamma.special_polygamma_n_0", "dtype": "bfloat16", "status": "fallback", "nsamples": 10, "npass": 10, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::polygamma.out": 10}, "reason": ""}
+{"i": 653, "name": "special.xlog1py", "dtype": "bfloat16", "status": "fallback", "nsamples": 9, "npass": 9, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::special_xlog1py.out": 9}, "reason": ""}
+{"i": 654, "name": "special.zeta", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 655, "name": "special.entr", "dtype": "bfloat16", "status": "fallback", "nsamples": 2, "npass": 2, "nfail": 0, "native_ops": {}, "fallback_ops": {"aten::special_entr.out": 2}, "reason": ""}
+{"i": 656, "name": "special.ndtri", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 657, "name": "special.log_ndtr", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 658, "name": "special.erfcx", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 659, "name": "special.airy_ai", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 660, "name": "special.bessel_j0", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 661, "name": "special.bessel_j1", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 662, "name": "special.bessel_y0", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 663, "name": "special.bessel_y1", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 664, "name": "special.chebyshev_polynomial_t", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 665, "name": "special.chebyshev_polynomial_u", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 666, "name": "special.chebyshev_polynomial_v", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 667, "name": "special.chebyshev_polynomial_w", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 668, "name": "special.hermite_polynomial_h", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 669, "name": "special.hermite_polynomial_he", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 670, "name": "special.laguerre_polynomial_l", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 671, "name": "special.legendre_polynomial_p", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 672, "name": "special.modified_bessel_i0", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 673, "name": "special.modified_bessel_i1", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 674, "name": "special.modified_bessel_k0", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 675, "name": "special.modified_bessel_k1", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 676, "name": "special.scaled_modified_bessel_k0", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 677, "name": "special.scaled_modified_bessel_k1", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 678, "name": "special.shifted_chebyshev_polynomial_t", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 679, "name": "special.shifted_chebyshev_polynomial_u", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 680, "name": "special.shifted_chebyshev_polynomial_v", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 681, "name": "special.shifted_chebyshev_polynomial_w", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 682, "name": "special.spherical_bessel_j0", "dtype": "bfloat16", "status": "skip", "reason": "bfloat16 not supported on CPU"}
+{"i": 683, "name": "masked.sum", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::sum": 12, "aten::copy_": 6, "aten::where": 6}, "fallback_ops": {}, "reason": ""}
+{"i": 684, "name": "masked.prod", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 6, "aten::where": 6, "aten::prod": 8}, "fallback_ops": {}, "reason": ""}
+{"i": 685, "name": "masked.cumsum", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 17, "aten::cumsum": 10, "aten::where": 10}, "fallback_ops": {}, "reason": ""}
+{"i": 686, "name": "masked.cumprod", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 17, "aten::where": 10}, "fallback_ops": {"aten::cumprod.out": 12}, "reason": ""}
+{"i": 687, "name": "masked.amax", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::amax": 12, "aten::copy_": 6, "aten::where": 6}, "fallback_ops": {}, "reason": ""}
+{"i": 688, "name": "masked.amin", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::amin": 12, "aten::copy_": 6, "aten::where": 6}, "fallback_ops": {}, "reason": ""}
+{"i": 689, "name": "masked.argmax", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::argmax": 12, "aten::copy_": 18, "aten::where": 6}, "fallback_ops": {}, "reason": ""}
+{"i": 690, "name": "masked.argmin", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::argmin": 12, "aten::copy_": 18, "aten::where": 6}, "fallback_ops": {}, "reason": ""}
+{"i": 691, "name": "masked.mean", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::div": 12, "aten::fill_": 6, "aten::sum": 12, "aten::copy_": 6, "aten::where": 6}, "fallback_ops": {"aten::sum.dim_IntList": 12}, "reason": ""}
+{"i": 692, "name": "masked.median", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 9, "aten::where": 7}, "fallback_ops": {"aten::nanmedian.dim_values": 12}, "reason": ""}
+{"i": 693, "name": "masked.norm", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::linalg_vector_norm": 12, "aten::copy_": 6, "aten::where": 6}, "fallback_ops": {}, "reason": ""}
+{"i": 694, "name": "masked.var", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 30, "aten::div": 24, "aten::fill_": 16, "aten::maximum": 11, "aten::mul": 12, "aten::sub": 23, "aten::sum": 24, "aten::where": 14}, "fallback_ops": {"aten::sum.dim_IntList": 12}, "reason": ""}
+{"i": 695, "name": "masked.std", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::copy_": 30, "aten::div": 24, "aten::fill_": 16, "aten::maximum": 11, "aten::mul": 12, "aten::sqrt": 12, "aten::sub": 23, "aten::sum": 24, "aten::where": 14}, "fallback_ops": {"aten::sum.dim_IntList": 12}, "reason": ""}
+{"i": 696, "name": "masked.softmax", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::_softmax": 12, "aten::copy_": 9, "aten::where": 7}, "fallback_ops": {}, "reason": ""}
+{"i": 697, "name": "masked.log_softmax", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::_log_softmax": 12, "aten::copy_": 9, "aten::where": 7}, "fallback_ops": {}, "reason": ""}
+{"i": 698, "name": "masked.softmin", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::_softmax": 12, "aten::neg": 12, "aten::copy_": 9, "aten::where": 7}, "fallback_ops": {}, "reason": ""}
+{"i": 699, "name": "masked.normalize", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::div": 12, "aten::fill_": 12, "aten::linalg_vector_norm": 12, "aten::maximum": 12}, "fallback_ops": {}, "reason": ""}
+{"i": 700, "name": "masked.logaddexp", "dtype": "bfloat16", "status": "mixed", "nsamples": 11, "npass": 11, "nfail": 0, "native_ops": {"aten::copy_": 26, "aten::where": 16}, "fallback_ops": {"aten::logaddexp.out": 11}, "reason": ""}
+{"i": 701, "name": "masked.logsumexp", "dtype": "bfloat16", "status": "mixed", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::abs": 12, "aten::add_": 12, "aten::amax": 12, "aten::eq.Scalar": 12, "aten::exp_": 12, "aten::log_": 12, "aten::masked_fill_": 12, "aten::sub": 12, "aten::copy_": 6, "aten::where": 6}, "fallback_ops": {"aten::sum.IntList_out": 12}, "reason": ""}
+{"i": 702, "name": "bmm.triton_optimized", "dtype": "bfloat16", "status": "native", "nsamples": 12, "npass": 12, "nfail": 0, "native_ops": {"aten::bmm": 12}, "fallback_ops": {}, "reason": ""}
