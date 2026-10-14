@@ -20,7 +20,7 @@ from workloads import Op
 # wafer price, D0, mask+design NRE ($M).  docs/research/cost_energy_inputs.md
 NODES = {
     #       logic_area  energy  sram_Mb_mm2  wafer$  D0     nre_M  phy_mm2_per_64b  fmax_GHz
-    "N28": dict(la=1.00, en=1.00, sram=4.5, wafer=3000, d0=0.06, nre=15, phy=9.5, fmax=1.0),
+    "N28": dict(la=1.00, en=1.00, sram=4.1, wafer=3000, d0=0.06, nre=15, phy=9.5, fmax=1.0),
     "N12": dict(la=0.42, en=0.45, sram=8.5, wafer=5500, d0=0.07, nre=25, phy=8.5, fmax=1.4),
     "N6":  dict(la=0.155, en=0.20, sram=22.0, wafer=9500, d0=0.08, nre=50, phy=7.5, fmax=1.8),
     "N4":  dict(la=0.10, en=0.12, sram=30.0, wafer=19400, d0=0.09, nre=90, phy=6.5, fmax=2.0),
@@ -40,7 +40,7 @@ UNIT28 = {
     "fma_pj": 2.5,              # fp32 FMA
     "vxu_pj_elem": 6.0,         # per element-pass (read+op+write regs)
     "sfu_pj": 12.0,
-    "spm_pj_bit": 0.08,         # SRAM access per bit (256KB banks)
+    "spm_pj_bit": 0.18,         # SRAM access per bit: TSMC 28HPC+ 4Kx64 macro, 11.7 pJ/64b read (npu/syn/sram)
     "noc_pj_bit": 0.15,         # on-chip interconnect per bit (L2 <-> NPU)
     "leak_mw_mm2": 8.0,         # leakage per mm2 of logic+SRAM at 28nm TT 25C
     "cpu_active_mw": 120.0,     # per core while orchestrating

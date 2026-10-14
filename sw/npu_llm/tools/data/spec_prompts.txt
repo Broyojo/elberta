@@ -1,0 +1,8 @@
+Write a Python function that checks whether a string is a palindrome, with a short docstring.
+You have access to a function get_weather(city: str, unit: str). The user asks: "What's the weather in Paris in celsius?" Respond with the JSON function call only.
+Explain the difference between a process and a thread in an operating system.
+List the planets of the solar system in order from the sun, one per line.
+Summarize the plot of Romeo and Juliet in three sentences.
+Convert this to JSON with keys name, age, city: Alice is 31 and lives in Berlin.
+Write a SQL query that returns the ten customers with the highest total order amount from tables customers(id, name) and orders(id, customer_id, amount).
+Give step-by-step instructions to make a cup of green tea.
