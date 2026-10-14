@@ -566,6 +566,21 @@ def vxu_edge_cases():
         y = arr(np.zeros((R, C), np.float32))
         cases.append(Case(f"vxu_e_lib_{fn.lower()}").inp(x, y).run(
             P.vec(getattr(P, "NPU_V_" + fn), R, C, x, y, 0, 0, rs0=C * 4, rsD=C * 4, imm0=2.5, imm1=-1.0)).out(y))
+    # LLM-engine programs 0x300.. (sw/npu_llm): generic bit-exact conformance on padded random streams.
+    # Whatever a program computes for these operands, the RTL must produce the same bits.
+    for code in range(0x300, 0x318):
+        try:
+            prog = P.desc.uprog(code)
+        except Exception:
+            continue
+        R, C = 3, 512
+        s0 = arr(erng.standard_normal((R, 2 * C)).astype(np.float32))
+        s1 = arr((erng.standard_normal((R, 2 * C)) * 0.5).astype(np.float32))
+        s2 = arr((erng.standard_normal((R, 2 * C)) * 0.5).astype(np.float32))
+        d = arr(np.zeros((R, 2 * C), np.float32))
+        cases.append(Case(f"vxu_llm_{code:03x}").inp(s0, s1, s2, d).run(
+            P.vec(code, R, C, s0, d, 0, 0, rs0=2 * C * 4, rsD=2 * C * 4, src1=s1, rs1=2 * C * 4, src2=s2, rs2=2 * C * 4,
+                  imm0=0.5, imm1=0.1, imm2=0.0, imm3=1.0 / C, prog=prog)).out(d, s2))
     return cases
 
 
