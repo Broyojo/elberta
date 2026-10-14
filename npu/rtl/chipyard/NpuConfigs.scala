@@ -25,3 +25,10 @@ class NpuPerfConfig extends Config(
   new freechips.rocketchip.subsystem.WithNMemoryChannels(4) ++
   new freechips.rocketchip.rocket.WithNHugeCores(1) ++
   new chipyard.config.AbstractConfig)
+
+// Minimal NPU for long Linux-boot RTL simulations (same ISA, smallest datapath)
+class NpuLinuxConfig extends Config(
+  new WithNpu(NpuParams(mt = 1, nt = 4, fmaLat = 2, mres = 1, vlanes = 8, abufBytes = 4096)) ++
+  new chipyard.config.WithSystemBusWidth(256) ++
+  new freechips.rocketchip.rocket.WithNHugeCores(1) ++
+  new chipyard.config.AbstractConfig)
