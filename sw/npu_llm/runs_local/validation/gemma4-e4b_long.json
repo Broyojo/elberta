@@ -1,0 +1,69 @@
+{
+ "name": "gemma4-e4b",
+ "repo": "google/gemma-4-E4B-it",
+ "prompt": "<bos># npu-llm \u2014 native LLM inference on the edge-LLM SoC NPU `npu-llm` is a self-contained C++17 inference engine (llama.cpp-style, no PyTorch) that runs **Qwen3.5** (0.8B / 2B / 4B / 9B: hybrid Gated-DeltaNet + gated attention, MTP head) and **Gemma 4** (E4B with per-layer embeddings and KV sharing; 12B dense) on the NPU through the Xnpu instruction set (`npu/include/npu_isa.h`). **Every tensor operation is an NPU descriptor** (block-scaled INT8\u00d7INT4/INT8 GEMMs, FP32/BF16 GEMMs, VXU microprograms, GATHER, COPY2D, P-register ops); the CPU only fills a few token / position words, sets P-registers and issues **one `npu.exec` per decode step** (or per speculative round) of a descriptor graph that was captured once. The same source builds for host emulation (x86-64 / AArch64: the Xnpu instructions are executed by the functional model `npu/func`) and for riscv64 Linux (real `custom-0` instructions; runs under the Xnpu QEMU of `sw/qemu`). Validation results, speculative-decoding statistics, descriptors and DRAM bytes per token: [`reports/validation.md`](reports/validation.md); descriptor traces for the performance model: [`reports/traces/`](reports/traces/). ## Usage ```bash # build (host emulation) -> build/npu-llm, build/npu-llm-convert, build/test_ops cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j # build (riscv64 Linux, static, real Xnpu instructions) cmake -B build/riscv -DNPU_TARGET=riscv -DCMAKE_TOOLCHAIN_FILE=cmake/riscv64-linux.cmake \\ -DRISCV_PREFIX=$HOME/opt/riscv64-lp64d--glibc--stable-2024.05-1/bin/riscv64-linux- cmake --build build/riscv -j build/riscv/npu-llm ... # on the SoC, or: build/qemu/bin/qemu-riscv64 build/riscv/npu-llm ... # convert a Hugging Face checkpoint (directory with config.json + *.safetensors + tokenizer.json) build/npu-llm-convert <hf_dir> qwen3.5-4b-q4.npullm --wtype q4 # W4 (lm_head Q8 by default) build/npu-llm-convert <hf_dir> qwen3.5-4b-bf16.npullm --wtype bf16 # exact (HF checkpoints are bf16) # --wtype q4|q8|bf16|f32 --lm-head q4|q8|bf16|f32 --embed bf16|f32 --q4-search --no-mtp # generate build/npu-llm qwen3.5-4b-q4.npullm --prompt \"Explain transistors.\" --chat -n 128 build/npu-llm m.npullm --prompt \"...\" --chat --spec mtp --k 3 # MTP speculative decoding build/npu-llm m.npullm --prompt \"...\" --chat --spec ngram --k 4 # prompt-lookup drafting build/npu-llm m.npullm --prompts-file p.txt --chat --batch 4 -n 64 # 4 independent sequences build/npu-llm m.npullm --prompt-ids 760,3712,314 -n 32 --kv bf16 # token ids in, int8/bf16/f32 KV build/npu-llm m.npullm ... --trace-dir traces/ --json stats.json # descriptor traces + stats # --ctx N (KV capacity) --chunk N (prefill chunk) --threads N (host emulation) --gdn mxu|vxu # validation against Hugging Face (server; Python env with torch/transformers) python tools/validate.py --name qwen3.5-4b --repo Qwen/Qwen3.5-4B \\ --exact qwen3.5-4b-bf16.npullm --quant qwen3.5-4b-q4.npullm build/test_ops # microprogram unit tests ``` ## Architecture ``` main.cc CLI: tokenizer, generation modes, validation (--eval-logits), traces, stats generate.cc greedy / MTP speculative / n-gram speculative / batched drivers engine.{h,cc} Engine base: weights, activation buffers, linear layers (FP or block-scaled int GEMM), LM head (+softcap) + argmax, execution / tracing; factory by architecture qwen35.cc Qwen3.5 graphs: Gated DeltaNet (conv, gates, recurrence on the MXU, chunked prefill), gated attention with KV8, SwiGLU MLP, MTP head graphs gemma4_engine.cc Gemma 4 graphs: sliding/global attention, PLE, KV sharing, GeGLU, softcap graph.{h,cc} descriptor graphs (capture, labels, finalize, run), Arena, tracing functional model convert.cc, gemma4.cc safetensors -> .npullm converters (fusion, quantisation, layout) fileio.{h,cc} mmap, safetensors reader, .npullm format, Q4/Q8 quantisers, bf16/f16 tokenizer.{h,cc} byte-level BPE (Qwen) and SentencePiece-BPE (Gemma) from tokenizer.json json.{h,cc} minimal JSON tools/ ref_hf.py (HF reference logits), compare.py, validate.py, mtp_ref.py ``` The engine links `sw/libnpu` (`npu_runtime.cc`: resident microprogram table, `alloc64`; `npu_host.cc` + `npu/func` under host emulation). New VXU microprograms are appended to `sw/ucode/npu_ucode.py` (ids `0x300..0x313`, `NPU_V_*` defines in `npu/include/npu_ucode_lib.h`): fused `rmsnorm_q8`, `swiglu_q8`, `geglu_q8`, `sigmul(_q8)`, `quant_q8_row` (V cache), `gdn_gate(_log)`, `gdn_step` (fused VXU recurrence, optional), `gdn_delta_out`, `decay_mask`, `tri_unit`, `rmsnorm_gated`, `conv2(_silu)` (depthwise causal conv), `softmax_win` (sliding window), `rmsnorm_add` (post-norm residual), `scale_add`. Fused `*_q8` programs end in exactly the `quant_q8` uop sequence, so they are bit-identical to op + `QUANT_Q8` (checked by `tests/test_ops.cc`). ### Model file (`.npullm`) `\"NPULLM01\" | u64 header length | JSON {config, tensors} | data`, every tensor 4 KiB aligned so the mmap'd file is used in place (unified, virtually addressed memory: file pages are NPU operands). Linear weights are `q4` (int4 two's complement, element 2i in the low nibble, `[N, K/2]` + fp16 block-32 scales `[N, K/32]`, GGML Q4_0 RTN or `--q4-search`), `q8`, `bf16` or `f32`. The converter fuses projections that share an input (Qwen attention `q|gate,k,v`, DeltaNet `qkv|z|a|b`, MLP `gate|up`), transposes the depthwise conv kernel to `[4][C]`, folds `-exp(A_log)` next to `dt_bias`, keeps norms in f32 and stores the raw `tokenizer.json`. ### Activations and numerics The residual stream and all VXU arithmetic are fp32. With integer weights every linear layer's input is quantised on the VXU to int8 with one fp16 scale per 32 elements (fused into the producing norm / activation program) and the GEMM is block-scaled INT8\u00d7INT4 (or INT8\u00d7INT8) with fp32 accumulation (W4A8 / W8A8, exactly the numerics of `eval/npu_numerics.py`). BF16/F32 weights use the FP GEMM with fp32 activations. Residual adds are fused into the output-projection GEMMs (`ACCUM`, beta = 1). **KV cache** (`--kv int8|bf16|f32`): int8 K with fp16 scales per 32 elements of head_dim (quantised by `QUANT_Q8` straight into the cache), int8 V with one fp16 scale per token and head (`quant_q8_row`). Attention per sequence: Q quantised \u2192 `S = Q8\u00b7K8\u1d40` block-scaled GEMM (GQA through the GEMM batch divisor) \u2192 softmax (causal offset in a P-register) \u2192 `P' = P\u00b7v_scale[token]` quantised in blocks of 32 tokens (`QUANT_Q8_PRESCALE`, the per-token V scale folded into P) \u2192 `P'8\u00b7V8` INT8 GEMM (V in KN layout). ### Gated DeltaNet on the MXU State `S[head] \u2208 R^{Dk\u00d7Dv}` (fp32). Per decode/verify token, all heads batched: | step | descriptor | |---|---| | `S \u2190 g\u00b7S` (per-head decay) | VXU `MUL` (one row of Dk\u00b7Dv per head) | | `[u; p] = [k; q] \u00b7 S` | FP32 GEMM, M = 2, K = Dk, N = Dv, batch = H_v | | `\u03b4 = \u03b2(v \u2212 u)`, `o = s\u00b7(p + (k\u00b7q) \u03b4)` | VXU `gdn_delta_out` (k\u00b7q from one `RDOT` for all tokens/heads) | | `S \u2190 S + k \u03b4\u1d40` | FP32 GEMM, K = 1, `ACCUM` (beta = 1) | Prefill uses the **chunked (WY / UT-transform) gated delta rule** in chunks of power-of-two sizes \u2264 64: cumulative log-decay (`CUMSUM`), decay mask, `M = I + strictly_lower((k\u03b2)k\u1d40 \u2218 D)` written block-diagonally for all heads, `M\u207b\u00b9` by blocked doubling (log\u2082C levels \u00d7 2 batched GEMMs over all diagonal block pairs), `U = M\u207b\u00b9(v\u03b2)`,\n\nSummary of the above in one sentence:",
+ "ref_gen_text": "\n\n**`npu-llm",
+ "prompt_len": 2546,
+ "len": 2554,
+ "runs": [
+  {
+   "label": "",
+   "positions": 9,
+   "top1_agree": 1.0,
+   "top1_agree_n": 9,
+   "max_abs_diff": 0.0010139942169189453,
+   "mean_abs_diff": 9.610582492314279e-05,
+   "max_abs_diff_after_first": 0.0006580352783203125,
+   "rel_max_diff": 3.4647433494683355e-05,
+   "min_cosine": 0.9999998807907104,
+   "mean_kl": 2.5916005341741766e-08,
+   "max_kl": 2.064433175519298e-07,
+   "disagree_ref_margins": [],
+   "run": "exact_kvf32_prefill",
+   "weights": "gemma4-e4b-bf16.npullm",
+   "kv": "f32",
+   "vmode": "prefill",
+   "ref": "hf_fp32"
+  },
+  {
+   "label": "",
+   "positions": 9,
+   "top1_agree": 0.8888888888888888,
+   "top1_agree_n": 8,
+   "max_abs_diff": 11.844900131225586,
+   "mean_abs_diff": 1.779213786125183,
+   "max_abs_diff_after_first": 11.844900131225586,
+   "rel_max_diff": 0.40473151206970215,
+   "min_cosine": 0.8113323450088501,
+   "mean_kl": 0.12873965501785278,
+   "max_kl": 0.875780463218689,
+   "disagree_ref_margins": [
+    0.25745582580566406
+   ],
+   "run": "w4a8_kv8_decode",
+   "weights": "gemma4-e4b-q4.npullm",
+   "kv": "int8",
+   "vmode": "decode",
+   "ref": "hf_fp32"
+  },
+  {
+   "label": "",
+   "positions": 9,
+   "top1_agree": 1.0,
+   "top1_agree_n": 9,
+   "max_abs_diff": 1.4910106658935547,
+   "mean_abs_diff": 0.1594781130552292,
+   "max_abs_diff_after_first": 1.2525012493133545,
+   "rel_max_diff": 0.051220718771219254,
+   "min_cosine": 0.996877133846283,
+   "mean_kl": 0.0006078703445382416,
+   "max_kl": 0.004681006073951721,
+   "disagree_ref_margins": [],
+   "run": "w4a8_kv8_decode",
+   "weights": "gemma4-e4b-q4.npullm",
+   "kv": "int8",
+   "vmode": "decode",
+   "ref": "hf_fakequant"
+  }
+ ]
+}

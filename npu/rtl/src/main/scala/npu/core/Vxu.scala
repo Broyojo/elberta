@@ -159,11 +159,16 @@ class VxuEngine(np: NpuParams) extends Module {
   val mod3 = VecInit((0 until 32).map(i => (i % 3).U(2.W)))
 
   // ------------------------------------------------------- program fetch --
-  val prog = Reg(Vec(128, UInt(64.W)))
-  // Resident-program cache: microprograms are immutable while resident (ISA rule),
-  // so a descriptor naming the program already loaded skips the 1 KB fetch.
-  val progValid = RegInit(false.B)
-  val progTag = Reg(UInt(64.W))
+  // Resident-program cache (np.vprogs entries of 128 uops): microprograms are
+  // immutable while resident (ISA rule), so a descriptor naming a program that
+  // is already loaded skips the 1 KB fetch.  A decode step cycles through a
+  // handful of programs per layer, so a few entries hit in steady state.
+  val NPROG = np.vprogs
+  val prog = Reg(Vec(NPROG * 128, UInt(64.W)))
+  val progValid = RegInit(VecInit(Seq.fill(NPROG)(false.B)))
+  val progTag = Reg(Vec(NPROG, UInt(64.W)))
+  val progCur = RegInit(0.U(log2Ceil(NPROG max 2).W))
+  val progVictim = RegInit(0.U(log2Ceil(NPROG max 2).W))
   val progHits = RegInit(0.U(32.W))
   val fetchReqSent = RegInit(false.B)
   val fetchBeats = RegInit(0.U(5.W))
@@ -173,7 +178,7 @@ class VxuEngine(np: NpuParams) extends Module {
   io.rd(3).resp.ready := state === sFetch && fetchReqSent
   when(io.rd(3).req.fire) { fetchReqSent := true.B }
   when(io.rd(3).resp.fire) {
-    for (i <- 0 until 8) prog(Cat(fetchBeats(3, 0), i.U(3.W))) := io.rd(3).resp.bits.data(64 * i + 63, 64 * i)
+    for (i <- 0 until 8) prog(Cat(progCur, fetchBeats(3, 0), i.U(3.W))) := io.rd(3).resp.bits.data(64 * i + 63, 64 * i)
     fetchBeats := fetchBeats + 1.U
   }
 
@@ -227,15 +232,18 @@ class VxuEngine(np: NpuParams) extends Module {
       state := sDrain
     }.otherwise {
       state := sFetch
-      val hit = progValid && progTag === progAddr
+      val hits = VecInit((0 until NPROG).map(e => progValid(e) && progTag(e) === progAddr))
+      val hit = hits.asUInt.orR
       fetchReqSent := hit
       fetchBeats := Mux(hit, 16.U, 0.U)
+      progCur := Mux(hit, PriorityEncoder(hits.asUInt), progVictim)
       when(hit) { progHits := progHits + 1.U }
+        .otherwise { progValid(progVictim) := false.B; progVictim := progVictim + 1.U }
     }
   }
   when(state === sFetch && fetchBeats === 16.U) {
-    progValid := true.B
-    progTag := progAddr
+    progValid(progCur) := true.B
+    progTag(progCur) := progAddr
     state := sRun
     exActive := true.B
     wkActive := true.B
@@ -258,7 +266,7 @@ class VxuEngine(np: NpuParams) extends Module {
 
   // ---------------------------------------------------- prefetch walker ----
   val recQ = Seq.fill(3)(Module(new Queue(new VxuLdRec, 8)))
-  val wu = prog(wkF.pc(6, 0))
+  val wu = prog(Cat(progCur, wkF.pc(6, 0)))
   val wopc = wu(7, 0)
   val wfl = wu(31, 28)
   val wk = mod3(wu(17, 13))
@@ -377,7 +385,7 @@ class VxuEngine(np: NpuParams) extends Module {
   val curLdK = Reg(UInt(2.W))
   val specWait = RegInit(false.B)
 
-  val u = prog(exF.pc(6, 0))
+  val u = prog(Cat(progCur, exF.pc(6, 0)))
   val opc = u(7, 0)
   val dd = u(12, 8)
   val aa = u(17, 13)

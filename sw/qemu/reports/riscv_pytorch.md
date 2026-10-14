@@ -57,8 +57,8 @@ x86-64 2.12.1 wheel was done first).
 
 | step | command | wall time |
 |---|---|---|
-| static QEMU + libxnpu | `sw/qemu/build_static.sh` (64 jobs) | a few minutes (container image build ~1 min the first time) |
-| rootfs | `sw/qemu/mkrootfs.sh` (proot + patched qemu, 235 packages, 323 MB of .debs) | ~20 min apt + ~3 min `libtorch-dev pybind11-dev` (see Notes) |
+| static QEMU + libxnpu | `sw/qemu/build_static.sh` (64 jobs) | a few minutes (plus ~1 min for the container image the first time) |
+| rootfs | `sw/qemu/mkrootfs.sh` (proot + patched qemu, ~250 packages) | 13 min 50 s (final script, fresh run, 24 cores; the rootfs used for the tests was made by an earlier revision plus the manual fixes that are now in the script) |
 | libnpu + test_libnpu | `build_torch_npu.sh` (native g++ in emulation) | 120 s |
 | torch_npu `_C` (7 TUs, 28.9 MB .so) | `build_torch_npu.sh` (`setup.py build_ext`, ninja, 32 jobs, emulated g++) | 1415 s |
 | `import torch, torch_npu` | `sw/qemu/rv python3 ...` | 28-60 s (load-dependent) |
@@ -205,7 +205,7 @@ Per native op call, torch_npu issues one `npu.exec` (all descriptors of the op),
   py3compile diverted to a no-op during the install (byte-compiling all of
   PyTorch in emulated Python is the slowest part; Python writes `__pycache__` on
   first import instead), and no-op `systemd-sysusers`/`systemctl` wrappers in
-  `/usr/local/sbin` (systemd's tools fail under proot; `libibverbs1` pulls in
+  `/usr/local/sbin` with apt's `DPkg::Path` including it (systemd's tools fail under proot; `libibverbs1` pulls in
   systemd through `libtorch` -> `libgloo0`).  Absolute symlinks are rewritten as
   relative ones (`relink_rootfs.py`) so that `qemu-riscv64 -L rootfs` resolves
   e.g. `libblas.so.3 -> /etc/alternatives/...` inside the rootfs.

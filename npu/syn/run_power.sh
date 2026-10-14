@@ -7,7 +7,7 @@ export LM_LICENSE_FILE=$SNPSLMD_LICENSE_FILE
 export VCS_HOME=/path/to/eda/vcs/V-2023.12-SP2-1
 OUT=$HOME/edge-llm-soc/npu/syn/out/$TAG/power
 mkdir -p $OUT
-$VCS_HOME/bin/vcd2saif -input $VCD -output $OUT/$NAME.saif > $OUT/$NAME.vcd2saif.log 2>&1
+/path/to/eda/syn/T-2022.03-SP3/bin/vcd2saif -input $VCD -output $OUT/$NAME.saif > $OUT/$NAME.vcd2saif.log 2>&1
 cd $OUT
 PWR_TOP=$TOP PWR_NETLIST=$HOME/edge-llm-soc/npu/syn/out/$TAG/dc/$TOP.netlist.v PWR_SAIF=$OUT/$NAME.saif \
 PWR_INST=TOP/$TOP PWR_CLK_NS=$CLK PWR_OUT=$OUT/$NAME \
