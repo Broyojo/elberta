@@ -60,6 +60,9 @@ from the functional model.
 | `test_vec`: VEC ADD with broadcast | NpuRocketConfig | PASS |
 | `test_mlp`: one `npu.exec` of 6 descriptors (RMSNorm → Q8 → W4A8 GEMM → SwiGLU → Q8 → W4A8 GEMM + residual) | NpuRocketConfig | PASS (bit-exact, 49k cycles) |
 | whole regression after adding streaming descriptor prefetch and the 4-entry VXU program cache | NpuRocketConfig | PASS; VXU unit tests 185/185 |
+| `test_copy`, `test_gemm`, `test_mlp` on an out-of-order host | NpuBoomConfig (SonicBOOM) | PASS (bit-exact; MLP 49,056 cycles) |
+| `test_mc`: both harts each drive their own NPU concurrently (W4A8 GEMV, bit-exact check per hart) | NpuDualRocketConfig | PASS (21.7k cycles per hart, no slowdown from sharing the L2) |
+| `test_uart`: console throughput probe | NpuLinuxConfig | 1.25k cycles/char at 3.69 Mbaud |
 
 Bugs found at this level:
 * An illegal-instruction trap for funct3 = `{xd, xs2}`: Rocket only decodes forms where xs2
@@ -73,9 +76,14 @@ Bugs found at this level:
 | platform | result |
 |---|---|
 | Spike ISS + `xnpu` extension (`sw/spike`; functional model behind the hart MMU) | OpenSBI v1.6 → Linux 6.12.48 boots. **User-space programs run W4A8 GEMV/GEMM, the MLP block and VEC on the NPU through virtual addresses**: all PASS. |
-| RTL simulation (NpuLinuxConfig, multithreaded Verilator) | Running. Boot to a shell takes about 10⁹ simulated cycles. |
+| RTL simulation (NpuLinuxConfig, multithreaded Verilator, ~15k cycles/s) | OpenSBI v1.6 → Linux 6.12.48 boots on the RTL (`Linux version …`, `Machine model: ucb-bar,chipyard`, SBI v2.0 with DBCN earlycon). Continuing to init and the NPU apps. |
 
 Kernel findings:
+* At 115200 baud the simulated UART turned every console line into millions of cycles. The
+  Linux config now runs the UART at 32 × 115200 (`WithUARTInitBaudRate`), and `build.sh` adds
+  the matching `current-speed` to the device tree, which OpenSBI uses for the divisor.
+* OpenSBI spends most of its ~15M cycles before the banner walking the device tree
+  (`fdt_next_tag`), so it is slow on a 15k cycles/s simulator, not stuck.
 * tinyconfig drops `RISCV_ISA_FALLBACK`, which the legacy `riscv,isa` device-tree property needs,
   causing a panic.
 * The NPU cannot demand-fault pages, so NPU-visible memory must be resident (`mlockall` /
