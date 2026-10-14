@@ -1,0 +1,80 @@
+<main class="wrap">
+<header>
+  <div class="eyebrow">RISC-V SoC · unified-memory NPU · local LLM inference</div>
+  <h1>Edge LLM SoC</h1>
+  <p class="lede">An edge LLM SoC: a Linux RISC-V system-on-chip whose NPU shares the CPU's coherent, virtually addressed memory and is driven by a custom instruction-set extension. It is sized against our own RTL, synthesis and memory-price data to minimise dollars and joules per generated token for 2–12 B-parameter agentic models.</p>
+</header>
+
+<section class="spec" aria-label="Key figures">
+  <div><div class="k">Host CPU</div><div class="v">RV64GC</div><div class="s">Rocket or out-of-order BOOM; Linux 6.12; Sv39</div></div>
+  <div><div class="k">NPU interface</div><div class="v">Xnpu</div><div class="s">custom-0 instructions, 128-byte descriptors in virtual memory</div></div>
+  <div><div class="k">Memory</div><div class="v">12 GB · 307 GB/s</div><div class="s">256-bit LPDDR5X-9600, shared by CPU and NPU</div></div>
+  <div><div class="k">Qwen3.5-9B, one agent</div><div class="v">{{SPEC_TPS1}}</div><div class="s">{{SPEC_TPS1_S}}</div></div>
+  <div><div class="k">Qwen3.5-9B, many agents</div><div class="v">{{SPEC_TPSN}}</div><div class="s">{{SPEC_TPSN_S}}</div></div>
+  <div><div class="k">Bill of materials</div><div class="v">{{SPEC_BOM}}</div><div class="s">{{SPEC_BOM_S}}</div></div>
+</section>
+<p class="note">{{SPEC_NOTE}}</p>
+
+<h2 id="arch">Architecture</h2>
+<div class="cols">
+<div class="prose">
+<p>The NPU is a RoCC co-processor. A hart writes operator descriptors into ordinary memory and issues <code>npu.exec</code>. The NPU then fetches the descriptors, translates every address through the hart's own page tables, and reads and writes tensors coherently through the shared L2. A PyTorch tensor's pointer is directly an NPU operand.</p>
+<ul class="tight">
+  <li><b>MXU:</b> each cycle, each lane takes an exact 32-element INT8×INT4 dot product and folds it into an FP32 accumulator with one fused multiply-add per block scale. This is the Q4_0 / QAT format of Gemma 4 and Qwen checkpoints. An FP32/BF16 mode serves generic float GEMMs.</li>
+  <li><b>VXU:</b> a microprogrammed FP32 vector unit. Softmax, norms, RoPE, activation quantisation and Gated-DeltaNet gating are 55 programs in memory. Transcendentals are accurate to 0.5–6 ulp.</li>
+  <li><b>DMA:</b> byte streams in virtual addresses, re-aligned in hardware and kept in order per client, with a TLB on the hart's page walker.</li>
+  <li><b>Command buffers:</b> P-registers and indirect descriptor slots let a whole decode step be recorded once and replayed.</li>
+</ul>
+</div>
+<figure>
+<div class="diagram">
+<svg viewBox="0 0 660 380" role="img" aria-label="SoC block diagram">
+  <rect class="box" x="20" y="20" width="200" height="120" rx="6"/>
+  <text x="34" y="44">RISC-V harts (RV64GC)</text>
+  <text class="sub" x="34" y="62">Rocket / SonicBOOM · L1 I/D · PTW</text>
+  <text class="sub" x="34" y="80">Linux 6.12, OpenSBI</text>
+  <rect class="box npu" x="34" y="96" width="172" height="30" rx="4"/>
+  <text x="44" y="116">RoCC custom-0 → NPU</text>
+  <rect class="box npu" x="270" y="20" width="370" height="200" rx="6"/>
+  <text x="286" y="44">NPU</text>
+  <rect class="box" x="286" y="56" width="160" height="40" rx="4"/>
+  <text x="296" y="74">Frontend</text><text class="sub" x="296" y="88">cmd queue · P-regs · desc. stream</text>
+  <rect class="box" x="464" y="56" width="160" height="40" rx="4"/>
+  <text x="474" y="74">DMA + TLB</text><text class="sub" x="474" y="88">virtual byte streams, 64 B beats</text>
+  <rect class="box" x="286" y="110" width="110" height="94" rx="4"/>
+  <text x="296" y="130">MXU</text><text class="sub" x="296" y="146">INT8×INT4 dot32</text><text class="sub" x="296" y="160">FP32 block FMA</text><text class="sub" x="296" y="174">FP32/BF16 mode</text>
+  <rect class="box" x="406" y="110" width="110" height="94" rx="4"/>
+  <text x="416" y="130">VXU</text><text class="sub" x="416" y="146">FP32 lanes</text><text class="sub" x="416" y="160">microprograms</text><text class="sub" x="416" y="174">exp, rsqrt, tanh …</text>
+  <rect class="box" x="526" y="110" width="98" height="94" rx="4"/>
+  <text x="536" y="130">Copy</text><text class="sub" x="536" y="146">gather</text><text class="sub" x="536" y="160">2-D copy</text>
+  <rect class="box" x="20" y="260" width="620" height="44" rx="6"/>
+  <text x="34" y="280">System bus + inclusive L2 (coherent)</text><text class="sub" x="34" y="296">NPU traffic enters through its own master port and is coherent with CPU caches</text>
+  <rect class="box mem" x="20" y="320" width="620" height="44" rx="6"/>
+  <text x="34" y="340">LPDDR5X controllers + PHY</text><text class="sub" x="34" y="356">weights, KV cache, activations: one address space for CPU, NPU and PyTorch</text>
+  <path class="wire" d="M120 140 V260"/>
+  <path class="wire" d="M206 111 H270"/>
+  <path class="wire hot" d="M544 96 V240 H330 V260"/>
+  <path class="wire hot" d="M330 304 V320"/>
+</svg>
+</div>
+<figcaption>Every byte the NPU touches is a virtual address of the calling process, served coherently through the same L2 and DRAM the CPU uses. Copper lines carry the weight stream that dominates decode cost.</figcaption>
+</figure>
+</div>
+
+<h2 id="frontier">Cost and speed frontier</h2>
+<p class="prose">Each point is one SoC design (node, MXU and VXU size, memory width and speed, capacity) at one operating point (concurrent agents, speculative draft length). Cost is the bill of materials amortised over three years at 50 % utilisation, plus electricity, per million generated tokens. Commercial devices are costed the same way at their retail prices on the same model. Hover a point for its configuration.</p>
+<div class="tabs" role="tablist">{{TABS}}</div>
+{{PANELS}}
+{{LEGEND}}
+
+<h2 id="points">Recommended design points</h2>
+{{TABLES}}
+
+{{SILICON}}
+
+{{VERIFY}}
+
+{{SOFTWARE}}
+
+{{METHOD}}
+</main>
