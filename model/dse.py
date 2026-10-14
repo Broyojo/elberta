@@ -147,7 +147,7 @@ def sweep(model_key, quick=False):
     for hw in designs:
         pts = evaluate(hw, m)
         for p in pts:
-            rows.append(dict(**p, node=hw.node, f=hw.f_ghz, mxu=f"{hw.mt}x{hw.nt}x{hw.kt}", tops=hw.tops,
+            rows.append(dict(**p, peak_w=hw.peak_power_w(), node=hw.node, f=hw.f_ghz, mxu=f"{hw.mt}x{hw.nt}x{hw.kt}", tops=hw.tops,
                              vxu=hw.vxu_lanes, spm=hw.spm_mb, bus=hw.bus_bits, mtps=hw.dram_mtps, gb=hw.dram_gb,
                              die_mm2=hw.die_mm2, capex=hw.capex, die_usd=hw.die_cost()))
     return rows

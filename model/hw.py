@@ -187,6 +187,16 @@ class HWConfig:
         leak = logic_mm2 / self.node_p["la"] * UNIT28["leak_mw_mm2"] * self.node_p["la"] * 1e-3 * (self.node_p["en"] ** 0.5)
         return leak + self.dram_gb * DRAM_IDLE_MW_PER_GB * 1e-3 + 0.3  # + always-on/PMIC losses
 
+    def peak_power_w(self):
+        """Sustained power with the MXU busy at INT8 rate and DRAM streaming at full bandwidth (prefill)."""
+        e = self.node_p["en"]
+        u = UNIT28
+        f = self.f_ghz * 1e9
+        mxu = self.macs_per_cycle * f * u["mac_pj"] * e * 1e-12 + self.mt * self.nt * (self.kt // 32) * f * u["fma_pj"] * e * 1e-12
+        vxu = self.vxu_lanes * f * u["vxu_pj_elem"] * e * 1e-12 * 0.5
+        dram = self.bw * 8 * DRAM_PJ_BIT * 1e-12
+        return mxu * self.mxu_eff + vxu + dram + self.static_w() + self.cpu_cores * u["cpu_active_mw"] * 1e-3
+
     def check(self):
         return self.f_ghz <= self.node_p["fmax"]
 

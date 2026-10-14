@@ -30,3 +30,4 @@ npu/rtl/unit/out/
 npu/rtl/unit/target/
 npu/rtl/unit/project/target/
 sw/baremetal/vectors_*.h
+model/runs_*.json
