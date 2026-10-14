@@ -59,6 +59,7 @@ from the functional model.
 | `test_gemm`: W4A8 GEMV 1×256×1024 and GEMM 8×64×512 | NpuRocketConfig, NpuPerfConfig, NpuLinuxConfig | PASS (bit-exact) |
 | `test_vec`: VEC ADD with broadcast | NpuRocketConfig | PASS |
 | `test_mlp`: one `npu.exec` of 6 descriptors (RMSNorm → Q8 → W4A8 GEMM → SwiGLU → Q8 → W4A8 GEMM + residual) | NpuRocketConfig | PASS (bit-exact, 49k cycles) |
+| whole regression after adding streaming descriptor prefetch and the 4-entry VXU program cache | NpuRocketConfig | PASS; VXU unit tests 185/185 |
 
 Bugs found at this level:
 * An illegal-instruction trap for funct3 = `{xd, xs2}`: Rocket only decodes forms where xs2
@@ -85,7 +86,16 @@ Kernel findings:
 * **PyTorch `npu` device** (`sw/torch_npu`, host emulation): 99.6 % of 703 OpInfo ops pass in
   fp32 and bf16 (235 fully native, 118 mixed, the rest through the zero-copy CPU fallback; the only
   failures are sparse layouts).
-* **End to end, Qwen3.5-0.8B:**
+* **PyTorch on riscv64 Linux with the real Xnpu instructions** (`sw/qemu`): QEMU 11.1.2 linux-user
+  is patched to execute custom-0 through the functional model. It runs Debian riscv64 PyTorch 2.12 +
+  transformers, with `libnpu` and `torch_npu` compiled natively for riscv64.
+  * 131/132 kernel tests pass. The one miss is the riscv64 CPU reference double-rounding fp16;
+    the NPU is within 0.5 ulp of float64.
+  * 27/27 native kernels are bit-exact against host emulation.
+  * Qwen3.5-0.8B greedy-decodes 32/32 tokens identical to host emulation in fp32, bf16 and W4A8.
+    The W4A8 run executed 1.17M Xnpu instructions and 73k descriptors (6.5k GEMM, 60.6k VEC,
+    6.1k COPY2D).
+* **End to end, Qwen3.5-0.8B (host emulation):**
   * fp32 tokens identical to CPU (32/32);
   * W4A8 identical to the CPU reference of the same quantised model (32/32);
   * bf16 diverges only at a one-ulp top-2 tie.

@@ -18,6 +18,7 @@ elaborate $top
 current_design $top
 link
 # black-boxed memories (from --repl-seq-mem) are left unresolved: area accounted separately
+saif_map -start
 set clkport [expr {[info exists env(SYN_CLKPORT)] ? $env(SYN_CLKPORT) : "clock"}]
 create_clock -name clk -period $clk [get_ports $clkport]
 set_clock_uncertainty 0.05 [get_clocks clk]
@@ -38,8 +39,18 @@ report_qor > $out/qor.rpt
 report_area -hierarchy -nosplit > $out/area.rpt
 report_timing -max_paths 5 -nosplit > $out/timing.rpt
 report_reference -hierarchy -nosplit > $out/ref.rpt
-if {[info exists env(SYN_SAIF)] && [file exists $env(SYN_SAIF)]} {
-  read_saif -auto_map_names -input $env(SYN_SAIF) -instance_name $env(SYN_SAIF_INST)
+report_power -nosplit > $out/power_default.rpt
+# SYN_SAIFS = "name:file.saif name2:file2.saif" (VCD->SAIF of RTL sims of real workloads)
+if {[info exists env(SYN_SAIFS)]} {
+  foreach pair [split $env(SYN_SAIFS)] {
+    set nm [lindex [split $pair :] 0]
+    set fn [lindex [split $pair :] 1]
+    reset_switching_activity
+    read_saif -auto_map_names -input $fn -instance_name TOP/$top > $out/saif_$nm.log
+    report_saif -hier -missing > $out/saif_cov_$nm.rpt
+    report_power -nosplit > $out/power_$nm.rpt
+    report_power -hierarchy -levels 1 -nosplit > $out/power_hier_$nm.rpt
+  }
 }
 report_power -hierarchy -nosplit > $out/power_hier.rpt
 report_power -nosplit > $out/power.rpt
