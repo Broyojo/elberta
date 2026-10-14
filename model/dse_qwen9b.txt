@@ -1,0 +1,15 @@
+36288 points; Pareto ($/Mtok vs tok/s/stream):
+    141.3 tok/s/stream    141.3 tot  $0.0534/Mtok  0.078 J/tok  B= 1 k=5  N4 32x64x64 vxu512 spm1.0 256b@9600 12.0GB die 38mm2 capex $330
+    140.4 tok/s/stream    140.4 tot  $0.0470/Mtok  0.079 J/tok  B= 1 k=5  N6 32x64x64 vxu512 spm1.0 256b@9600 12.0GB die 46mm2 capex $286
+    137.9 tok/s/stream    137.9 tot  $0.0439/Mtok  0.082 J/tok  B= 1 k=5  N12 32x64x64 vxu512 spm1.0 256b@9600 12.0GB die 65mm2 capex $259
+    130.4 tok/s/stream    260.7 tot  $0.0289/Mtok  0.041 J/tok  B= 2 k=5  N4 32x64x64 vxu512 spm1.0 256b@9600 12.0GB die 38mm2 capex $330
+    128.9 tok/s/stream    257.8 tot  $0.0256/Mtok  0.042 J/tok  B= 2 k=5  N6 32x64x64 vxu512 spm1.0 256b@9600 12.0GB die 46mm2 capex $286
+    124.9 tok/s/stream    249.8 tot  $0.0242/Mtok  0.045 J/tok  B= 2 k=5  N12 32x64x64 vxu512 spm1.0 256b@9600 12.0GB die 65mm2 capex $259
+    112.9 tok/s/stream    451.6 tot  $0.0166/Mtok  0.023 J/tok  B= 4 k=5  N4 32x64x64 vxu512 spm1.0 256b@9600 12.0GB die 38mm2 capex $330
+    110.8 tok/s/stream    443.1 tot  $0.0148/Mtok  0.024 J/tok  B= 4 k=5  N6 32x64x64 vxu512 spm1.0 256b@9600 12.0GB die 46mm2 capex $286
+    105.3 tok/s/stream    421.1 tot  $0.0144/Mtok  0.027 J/tok  B= 4 k=4  N12 32x64x64 vxu512 spm1.0 256b@9600 12.0GB die 65mm2 capex $259
+     90.0 tok/s/stream    720.4 tot  $0.0104/Mtok  0.015 J/tok  B= 8 k=4  N4 32x64x64 vxu512 spm1.0 256b@9600 12.0GB die 38mm2 capex $330
+     87.6 tok/s/stream    701.0 tot  $0.0094/Mtok  0.015 J/tok  B= 8 k=4  N6 32x64x64 vxu512 spm1.0 256b@9600 12.0GB die 46mm2 capex $286
+     81.4 tok/s/stream    651.1 tot  $0.0093/Mtok  0.017 J/tok  B= 8 k=4  N12 32x64x64 vxu512 spm1.0 256b@9600 12.0GB die 65mm2 capex $259
+     65.0 tok/s/stream   1039.4 tot  $0.0072/Mtok  0.010 J/tok  B=16 k=3  N4 32x64x64 vxu512 spm1.0 256b@9600 12.0GB die 38mm2 capex $330
+     62.7 tok/s/stream   1003.8 tot  $0.0066/Mtok  0.011 J/tok  B=16 k=3  N6 32x64x64 vxu512 spm1.0 256b@9600 12.0GB die 46mm2 capex $286

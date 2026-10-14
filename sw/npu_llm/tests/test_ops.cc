@@ -275,6 +275,87 @@ int main() {
     }
     check("rmsnorm_gated", e, 1e-5);
   }
+  // ------------------------------------------------ softmax_win
+  {
+    const int R = 5, C = 40, H = 2;
+    float *x = A.alloc_t<float>(H * R * C), *y = A.alloc_t<float>(H * R * C);
+    for (int i = 0; i < H * R * C; i++) x[i] = rnd(3);
+    const float lo = 3.f, hi = 30.f;
+    Graph g("t");
+    VecOp v;
+    v.fn = NPU_V_SOFTMAX_WIN; v.rows = R; v.cols = C; v.batch = H;
+    v.s0 = x; v.rs0 = C * 4; v.bs0 = R * C * 4; v.d = y; v.rsD = C * 4; v.bsD = R * C * 4;
+    v.imm0 = 0.5f; v.imm1 = lo; v.imm2 = hi;
+    g.vec(v);
+    g.run();
+    double e = 0;
+    for (int h = 0; h < H; h++)
+      for (int r = 0; r < R; r++) {
+        double mx = -1e30, sum = 0;
+        for (int c = 0; c < C; c++) if (c >= r + lo && c <= r + hi) mx = std::max(mx, 0.5 * x[(h * R + r) * C + c]);
+        for (int c = 0; c < C; c++) if (c >= r + lo && c <= r + hi) sum += std::exp(0.5 * x[(h * R + r) * C + c] - mx);
+        for (int c = 0; c < C; c++) {
+          double ref = (c >= r + lo && c <= r + hi) ? std::exp(0.5 * x[(h * R + r) * C + c] - mx) / sum : 0.0;
+          e = std::max(e, std::fabs(ref - y[(h * R + r) * C + c]));
+        }
+      }
+    check("softmax_win", e, 1e-6);
+  }
+  // ------------------------------------------------ rmsnorm_add / scale_add / geglu_q8
+  {
+    const int R = 3, C = 512;
+    float *x = A.alloc_t<float>(R * C), *w = A.alloc_t<float>(C), *res = A.alloc_t<float>(R * C), *y = A.alloc_t<float>(R * C);
+    std::vector<float> r0(R * C);
+    for (int i = 0; i < R * C; i++) { x[i] = rnd(3); res[i] = r0[i] = rnd(10); }
+    for (int i = 0; i < C; i++) w[i] = rnd(1);
+    Graph g("t");
+    VecOp v;
+    v.fn = NPU_V_RMSNORM_ADD; v.rows = R; v.cols = C; v.s0 = x; v.rs0 = C * 4; v.s1 = w; v.rs1 = 0;
+    v.s2 = res; v.rs2 = C * 4; v.d = res; v.rsD = C * 4; v.imm0 = 1e-6f; v.imm1 = 0.f; v.imm3 = 1.f / C;
+    g.vec(v);
+    VecOp u;
+    u.fn = NPU_V_SCALE_ADD; u.rows = R; u.cols = C; u.s0 = x; u.rs0 = C * 4; u.s1 = r0.data(); u.rs1 = C * 4;
+    u.d = y; u.rsD = C * 4; u.imm0 = 0.7f; u.imm1 = 3.f;
+    g.vec(u);
+    g.run();
+    double e = 0, e2 = 0;
+    for (int r = 0; r < R; r++) {
+      double ss = 0;
+      for (int c = 0; c < C; c++) ss += (double)x[r * C + c] * x[r * C + c];
+      double inv = 1 / std::sqrt(ss / C + 1e-6);
+      for (int c = 0; c < C; c++) {
+        e = std::max(e, std::fabs(r0[r * C + c] + x[r * C + c] * inv * w[c] - res[r * C + c]));
+        e2 = std::max(e2, std::fabs(0.7 * x[r * C + c] + 3.0 * r0[r * C + c] - y[r * C + c]));
+      }
+    }
+    check("rmsnorm_add", e, 1e-5);
+    check("scale_add", e2, 1e-5);
+  }
+  {
+    const int R = 2, I = 320;
+    float *x = A.alloc_t<float>(R * 2 * I), *y = A.alloc_t<float>(R * I);
+    for (int i = 0; i < R * 2 * I; i++) x[i] = rnd(4);
+    int8_t *q1 = A.alloc_t<int8_t>(R * I), *q2 = A.alloc_t<int8_t>(R * I);
+    uint16_t *s1 = A.alloc_t<uint16_t>(R * I / 32), *s2 = A.alloc_t<uint16_t>(R * I / 32);
+    Graph g("t");
+    VecOp v;
+    v.fn = NPU_V_GEGLU; v.rows = R; v.cols = I; v.s0 = x; v.rs0 = 2 * I * 4; v.s1 = x + I; v.rs1 = 2 * I * 4;
+    v.d = y; v.rsD = I * 4;
+    g.vec(v);
+    VecOp u;
+    u.fn = NPU_V_QUANT_Q8; u.rows = R; u.cols = I; u.s0 = y; u.rs0 = I * 4;
+    u.d = q1; u.dtD = NPU_DT_I8; u.rsD = I; u.s2 = s1; u.dt2 = NPU_DT_F16; u.rs2 = I / 32 * 2;
+    g.vec(u);
+    VecOp w;
+    w.fn = NPU_V_GEGLU_Q8; w.rows = R; w.cols = 2 * I; w.s0 = x; w.rs0 = 2 * I * 4;
+    w.d = q2; w.dtD = NPU_DT_I8; w.rsD = I; w.s2 = s2; w.dt2 = NPU_DT_F16; w.rs2 = I / 32 * 2;
+    g.vec(w);
+    g.run();
+    int bad = 0;
+    for (int i = 0; i < R * I; i++) bad += q1[i] != q2[i];
+    for (int i = 0; i < R * I / 32; i++) bad += s1[i] != s2[i];
+    check("geglu_q8 == geglu+quant", bad, 0);
+  }
   printf("%s\n", fails ? "SOME TESTS FAILED" : "all tests passed");
   return fails ? 1 : 0;
 }

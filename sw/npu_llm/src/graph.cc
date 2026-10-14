@@ -144,6 +144,11 @@ void Graph::setr(int preg, uint64_t value) {
   npu_d_reg(&d, NPU_OP_SETR, (unsigned)preg, value);
 }
 
+void Graph::loadr(int preg, const void *addr) {
+  npu_desc_t &d = add();
+  npu_d_reg(&d, NPU_OP_LOADR, (unsigned)preg, (uint64_t)(uintptr_t)addr);
+}
+
 void Graph::finalize() {
   if (buf_) npurt::free64(buf_);
   buf_ = static_cast<npu_desc_t *>(npurt::alloc64(std::max<size_t>(1, d_.size()) * sizeof(npu_desc_t)));

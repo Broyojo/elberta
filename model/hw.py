@@ -71,7 +71,10 @@ class HWConfig:
     dram_mtps: int = 8533
     bus_bits: int = 128
     dram_gb: float = 16
-    dram_eff: float = 0.85  # CAL: achieved / peak streaming bandwidth
+    dram_eff: float = 0.88  # CAL (RTL): GEMV weight stream reached 88-91 % of available bandwidth
+    mxu_eff: float = 0.78   # CAL (RTL): 71-81 % MXU utilisation on prefill-shaped W4A8 GEMMs
+    vxu_overhead: float = 1.3  # CAL (RTL): issue/dependency overhead over ideal lane throughput
+    dram_lat_cycles: int = 150  # DRAM round trip seen by the NPU (sets DMA in-flight buffer)
     desc_overhead_ns: float = 250.0  # CAL: per-descriptor fixed latency
     usd_per_gb: float = 15.0
     volume: float = 1e6
@@ -105,18 +108,19 @@ class HWConfig:
             rows_spm = max(self.mt, int(self.spm_mb * 2**20 * 0.5 / max(op.K, 1)))
             restream = math.ceil(op.M / rows_spm)
             dram = op.w_bytes * restream + (op.M * op.K + op.M * op.N * 2 if op.M > 64 else 0)
-            return max(cyc / f, dram / self.bw) + ov
+            eff = self.mxu_eff if op.M > self.mt else 1.0
+            return max(cyc / f / eff, dram / self.bw) + ov
+        vx = op.vec_elems / self.vxu_lanes * self.vxu_overhead / f
         if op.kind == "attn":
-            # QK^T and PV on the MXU int8 path (head rows batched), softmax on VXU
-            cyc_mxu = op.macs / (self.macs_per_cycle * min(1.0, op.M / self.mt) if op.M < self.mt else self.macs_per_cycle)
-            cyc_vxu = op.vec_elems / self.vxu_lanes + op.sfu_elems / self.sfu_lanes
-            return max(cyc_mxu / f + cyc_vxu / f, op.dram_bytes / self.bw) + 4 * ov
+            # QK^T and PV on the MXU int8 path (head rows batched), softmax/quantisation on VXU
+            util = min(1.0, op.M / self.mt)
+            cyc_mxu = op.macs / (self.macs_per_cycle * util)
+            return max(cyc_mxu / f / self.mxu_eff + vx, op.dram_bytes / self.bw) + 6 * ov
         if op.kind == "state":
-            cyc = op.vec_elems / self.vxu_lanes
-            return max(cyc / f, op.dram_bytes / self.bw) + 6 * ov
+            fm = op.fmacs / (self.mt * self.nt * f * self.mxu_eff)
+            return max(fm + vx, op.dram_bytes / self.bw) + 10 * ov
         if op.kind == "vec":
-            cyc = op.vec_elems / self.vxu_lanes + op.sfu_elems / self.sfu_lanes
-            return cyc / f + 6 * ov
+            return vx + 6 * ov
         raise ValueError(op.kind)
 
     def op_energy(self, op: Op) -> float:
@@ -130,7 +134,7 @@ class HWConfig:
         mac = op.macs * u["mac_pj"] * e
         if op.kind == "gemm":
             mac += op.macs / max(op.K, 1) * (op.K / 32) * u["fma_pj"] * e  # block-scale FMA per 32 MACs
-        vec = (op.vec_elems * u["vxu_pj_elem"] + op.sfu_elems * u["sfu_pj"]) * e
+        vec = (op.vec_elems * u["vxu_pj_elem"] + op.fmacs * u["fma_pj"]) * e
         sram = onchip_bits * (u["spm_pj_bit"] * 2 + u["noc_pj_bit"]) * e
         return (dram + mac + vec + sram) * 1e-12
 
@@ -150,6 +154,9 @@ class HWConfig:
         l2 = self.l2_mb * sram_mm2_per_mb
         cpu = self.cpu_cores * u["cpu_core_mm2"] * la
         ctrl = u["ctrl_mm2"] * la
+        # DMA reorder buffering must cover bandwidth x latency for the weight stream (+50 % for other streams)
+        dma_buf_mb = self.peak_bw / (self.f_ghz * 1e9) * self.dram_lat_cycles * 1.5 / 2**20
+        ctrl += dma_buf_mb * sram_mm2_per_mb
         phy = n["phy"] * self.bus_bits / 64
         misc = u["misc_io_mm2"] * (0.5 + 0.5 * la)
         return dict(mxu=mxu, vxu=vxu, spm=spm, l2=l2, cpu=cpu, npu_ctrl=ctrl, dram_phy=phy, misc_io=misc)

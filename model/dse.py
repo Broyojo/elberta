@@ -127,12 +127,12 @@ def sweep(model_key, quick=False):
     m = MODELS[model_key]
     designs = []
     nodes = ["N28", "N12", "N6", "N4"]
-    mxus = [(8, 16, 32), (16, 16, 32), (16, 32, 32), (16, 32, 64), (32, 32, 64)]
+    mxus = [(8, 16, 32), (16, 16, 32), (16, 32, 32), (16, 32, 64), (32, 32, 64), (32, 64, 64)]
     buses = [64, 128, 256]
     speeds = [8533, 9600]
     for node, (mt, nt, kt), bus, mtps, vx, spm in itertools.product(
-            nodes, mxus, buses, speeds, [32, 64, 128], [1.0, 2.0, 4.0]):
-        if quick and (vx != 64 or spm != 2.0):
+            nodes, mxus, buses, speeds, [64, 128, 256, 512], [1.0, 2.0, 4.0]):
+        if quick and (vx != 256 or spm != 2.0):
             continue
         f = NODES[node]["fmax"]
         for per32 in (1.5, 2, 3, 4):

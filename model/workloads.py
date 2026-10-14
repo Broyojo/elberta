@@ -151,8 +151,9 @@ class Op:
     w_bytes: float = 0   # bytes of stationary operand that must come from DRAM
     io_bytes: float = 0  # activation bytes in/out (may be cache resident)
     macs: float = 0
-    vec_elems: float = 0  # vector-unit element-passes
-    sfu_elems: float = 0  # transcendental evaluations
+    vec_elems: float = 0  # VXU lane-ops (microcode uops x elements; see sw/ucode)
+    sfu_elems: float = 0  # (unused; transcendentals are microcode on the FMA lanes)
+    fmacs: float = 0      # FP32 MACs executed on the MXU FP mode
     dram_bytes: float = 0  # total bytes that must come from / go to DRAM
 
 
@@ -180,9 +181,10 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
                 continue
             ops.append(Op("gemm", f"L{li}.{name}", MT, n, k, w_bytes=n * k * bpw / 8, macs=MT * n * k,
                           io_bytes=MT * (k + n) * 2))
-        # elementwise per token: 2 norms, residual adds, activation, quantisation passes (~12 passes of h)
-        ops.append(Op("vec", f"L{li}.elem", vec_elems=MT * (12 * h + 2 * (m.inter or m.moe_inter * m.top_k)),
-                      sfu_elems=MT * (m.inter or m.moe_inter * m.top_k)))
+        # per token, from the microcode library (lane-ops per element): 2x rmsnorm (30), 2x residual add (7),
+        # activation quantisation of h and inter (24 each), swiglu (32)
+        inter_a = m.inter or (m.moe_inter * m.top_k + m.shared_inter)
+        ops.append(Op("vec", f"L{li}.elem", vec_elems=MT * (2 * 30 * h + 2 * 7 * h + 24 * h + 24 * inter_a + 32 * inter_a)))
         if t in ("full", "sliding"):
             if t == "full" and m.g_heads:
                 nh, nkv, hd = m.g_heads, m.g_kv, m.g_head_dim
@@ -192,17 +194,20 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
             shared = m.kv_shared_layers and li >= m.layers - m.kv_shared_layers
             kv_planes = 1 if (t == "full" and m.k_eq_v) else 2
             kv_read = B * L * nkv * hd * kv_planes * kvb
+            # QK^T and PV on the MXU int8 path; per score: softmax (~92 lane-ops) + P quantisation (~26)
             ops.append(Op("attn", f"L{li}.attn", M=MT, N=L, K=hd,
                           w_bytes=kv_read, macs=B * T * nh * L * hd * 2,
-                          vec_elems=B * T * nh * L * 4, sfu_elems=B * T * nh * L,
+                          vec_elems=B * T * nh * L * 120 + B * T * nh * hd * 60,
                           dram_bytes=kv_read + (0 if shared else B * T * nkv * hd * kv_planes * kvb)))
         elif t == "linear":
             st = B * m.la_v_heads * m.la_dk * m.la_dv * m.la_state_bytes
             # per token: decay, k^T S, rank-1 update, q^T S  (~5 passes over the state)
+            # recurrence on the MXU FP32 mode: u = S^T k, o = S^T q, S += k (b(v-u))^T  (3 dk*dv FMAs/head/token);
+            # gating, l2norm, short conv and output norm on the VXU
+            nst = m.la_v_heads * m.la_dk * m.la_dv
             ops.append(Op("state", f"L{li}.deltanet", M=MT, N=m.la_v_heads, K=m.la_dk * m.la_dv,
-                          w_bytes=st, dram_bytes=2 * st,
-                          vec_elems=MT * m.la_v_heads * m.la_dk * m.la_dv * 5,
-                          sfu_elems=MT * m.la_v_heads * 4))
+                          w_bytes=st, dram_bytes=2 * st, fmacs=MT * 3 * nst + B * nst,
+                          vec_elems=MT * (m.la_v_heads * (m.la_dk + m.la_dv) * 60 + 2 * m.la_k_heads * m.la_dk * 40)))
     rows = MT if lm_rows is None else lm_rows
     vocab = draft_vocab or m.vocab
     ops.append(Op("gemm", "lm_head", rows, vocab, h, w_bytes=vocab * h * hbpw / 8, macs=rows * vocab * h,

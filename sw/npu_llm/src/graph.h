@@ -80,6 +80,7 @@ class Graph {
               int64_t dst_rs);
   void addr(int preg, int64_t delta);   // in-stream P[preg] += delta
   void setr(int preg, uint64_t value);  // in-stream P[preg] = value
+  void loadr(int preg, const void *addr);  // in-stream P[preg] = *(uint64_t *)addr
 
   void finalize();                      // copy descriptors into resident (64B aligned) memory
   void run();                           // npu.exec + npu.fence (throws on error)

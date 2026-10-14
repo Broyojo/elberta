@@ -35,11 +35,11 @@ step "1. xnpu_smoke"
 mkdir -p "$WORK/tests"
 "$RV" --proot gcc -O2 -I"$ROOT/sw/libnpu" -I"$ROOT/npu/include" "$HERE/tests/xnpu_smoke.c" -o "$WORK/tests/xnpu_smoke" || rc=1
 timed "$RV" "$WORK/tests/xnpu_smoke" || rc=1
-QEMU_XNPU=0 "$RV" "$WORK/tests/xnpu_smoke" >/dev/null 2>&1; echo "with QEMU_XNPU=0: exit $? (132 = SIGILL expected)"
+(ulimit -c 0; QEMU_XNPU=0 exec "$RV" "$WORK/tests/xnpu_smoke" >/dev/null 2>&1); echo "with QEMU_XNPU=0: exit $? (132 = SIGILL expected)"
 
 step "2. test_libnpu"
 timed "$RV" "$S/sw/libnpu/build-riscv/test_libnpu" || rc=1
-QEMU_XNPU=0 "$RV" "$S/sw/libnpu/build-riscv/test_libnpu" >/dev/null 2>&1; echo "with QEMU_XNPU=0: exit $? (132 = SIGILL expected)"
+(ulimit -c 0; QEMU_XNPU=0 exec "$RV" "$S/sw/libnpu/build-riscv/test_libnpu" >/dev/null 2>&1); echo "with QEMU_XNPU=0: exit $? (132 = SIGILL expected)"
 
 step "3a. pytest test_kernels.py + tiny LLM ${PYTEST_ARGS:-}"
 (cd "$S/sw/torch_npu" && timed "$RV" python3 -m pytest -q -p no:cacheprovider tests/test_kernels.py \
