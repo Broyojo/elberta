@@ -61,7 +61,7 @@ from the functional model.
 | `test_mlp`: one `npu.exec` of 6 descriptors (RMSNorm → Q8 → W4A8 GEMM → SwiGLU → Q8 → W4A8 GEMM + residual) | NpuRocketConfig | PASS (bit-exact, 49k cycles) |
 | whole regression after adding streaming descriptor prefetch and the 4-entry VXU program cache | NpuRocketConfig | PASS; VXU unit tests 185/185 |
 | `test_copy`, `test_gemm`, `test_mlp` on an out-of-order host | NpuBoomConfig (SonicBOOM) | PASS (bit-exact; MLP 49,056 cycles) |
-| `test_mc`: both harts each drive their own NPU concurrently (W4A8 GEMV, bit-exact check per hart) | NpuDualRocketConfig | PASS (21.7k cycles per hart, no slowdown from sharing the L2) |
+| `test_mc`: both harts each drive their own NPU concurrently (W4A8 GEMV, bit-exact check per hart) | NpuDualRocketConfig | PASS (21.7k cycles per hart, running at the same time) |
 | `test_uart`: console throughput probe | NpuLinuxConfig | 1.25k cycles/char at 3.69 Mbaud |
 
 Bugs found at this level:
