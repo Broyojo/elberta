@@ -1,0 +1,353 @@
+package npu
+
+import chisel3._
+import chisel3.util._
+import org.chipsalliance.cde.config.Parameters
+import freechips.rocketchip.diplomacy._
+import freechips.rocketchip.tilelink._
+import freechips.rocketchip.rocket._
+import freechips.rocketchip.tile.CoreModule
+import freechips.rocketchip.util._
+
+/** Byte-stream DMA.  Clients see virtual-address byte streams packed into
+  * 64-byte beats (beat i holds stream bytes [64i, 64i+64)), regardless of the
+  * alignment of the address in memory.  The engine splits streams into
+  * cache-line TileLink transactions, translates with the NPU TLB (backed by
+  * the hart's page-table walker), keeps reads in order per client and
+  * re-aligns data in both directions.
+  */
+object Dma {
+  val lineBytes = 64
+  val lineBits = 512
+}
+
+class DmaReadReq extends Bundle {
+  val addr = UInt(64.W)
+  val bytes = UInt(32.W) // > 0
+}
+class DmaBeat extends Bundle {
+  val data = UInt(Dma.lineBits.W)
+  val bytes = UInt(7.W) // valid bytes (1..64)
+  val last = Bool()     // last beat of the request
+}
+class DmaReadPort extends Bundle {
+  val req = Decoupled(new DmaReadReq)
+  val resp = Flipped(Decoupled(new DmaBeat))
+}
+class DmaWriteReq extends Bundle {
+  val addr = UInt(64.W)
+  val bytes = UInt(32.W)
+}
+class DmaWritePort extends Bundle {
+  val req = Decoupled(new DmaWriteReq)
+  val data = Decoupled(new DmaBeat) // stream-packed; `bytes`/`last` informational
+}
+
+class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Parameters) extends LazyModule {
+  val readSources = nRead * p0.dmaReadSlots
+  val writeSources = nWrite * p0.dmaWriteSlots
+  val node = TLClientNode(Seq(TLMasterPortParameters.v1(Seq(TLMasterParameters.v1(
+    name = "npu-dma", sourceId = IdRange(0, readSources + writeSources))))))
+  lazy val module = new Impl
+  class Impl extends LazyModuleImp(this) {
+    val (tl, edge) = node.out(0)
+    val io = IO(new Bundle {
+      val rd = Flipped(Vec(nRead, new DmaReadPort))
+      val wr = Flipped(Vec(nWrite, new DmaWritePort))
+      val ptw = new TLBPTWIO()(p)
+      val status = Input(new MStatus)
+      val flushTlb = Input(Bool())
+      val writesIdle = Output(Bool())
+      val readsIdle = Output(Bool())
+      val fault = Output(Bool())
+      val bytesRd = Output(UInt(64.W))
+      val bytesWr = Output(UInt(64.W))
+      val tlbMisses = Output(UInt(64.W))
+    })
+    require(edge.manager.beatBytes == Dma.lineBytes, s"NPU DMA expects 64B beats, got ${edge.manager.beatBytes}")
+    val S = p0.dmaReadSlots
+    val W = p0.dmaWriteSlots
+    val pgIdx = 12
+
+    // ------------------------------------------------------------- TLB --
+    val tlb = Module(new TLB(false, log2Ceil(Dma.lineBytes), TLBConfig(nSets = 1, nWays = p0.tlbEntries))(edge, p))
+    io.ptw <> tlb.io.ptw
+    tlb.io.ptw.status := io.status
+    tlb.io.kill := false.B
+    tlb.io.sfence.valid := io.flushTlb
+    tlb.io.sfence.bits := DontCare
+    tlb.io.sfence.bits.rs1 := false.B
+    tlb.io.sfence.bits.rs2 := false.B
+    tlb.io.sfence.bits.hv := false.B
+    tlb.io.sfence.bits.hg := false.B
+    tlb.io.req.valid := false.B
+    tlb.io.req.bits := DontCare
+    tlb.io.req.bits.passthrough := false.B
+    tlb.io.req.bits.size := log2Ceil(Dma.lineBytes).U
+    tlb.io.req.bits.prv := io.status.prv
+    tlb.io.req.bits.v := false.B
+
+    val fault = RegInit(false.B)
+    io.fault := fault
+    val tlbMisses = RegInit(0.U(64.W))
+    io.tlbMisses := tlbMisses
+
+    // ---------------------------------------------------- read clients --
+    class RdState extends Bundle {
+      val active = Bool()
+      val vline = UInt(64.W) // next line virtual address (aligned)
+      val lines = UInt(32.W) // lines left to issue
+    }
+    class RdMeta extends Bundle {
+      val off = UInt(6.W)
+      val bytes = UInt(32.W)
+    }
+    val rdQ = io.rd.map(r => Queue(r.req, 2))
+    val rst = RegInit(VecInit(Seq.fill(nRead)(0.U.asTypeOf(new RdState))))
+    val metaQ = Seq.fill(nRead)(Module(new Queue(new RdMeta, 4)))
+    val robData = Seq.fill(nRead)(Mem(S, UInt(Dma.lineBits.W)))
+    val robValid = RegInit(VecInit(Seq.fill(nRead)(VecInit(Seq.fill(S)(false.B)))))
+    val robHead = RegInit(VecInit(Seq.fill(nRead)(0.U(log2Ceil(S).W))))
+    val robTail = RegInit(VecInit(Seq.fill(nRead)(0.U(log2Ceil(S).W))))
+    val robCount = RegInit(VecInit(Seq.fill(nRead)(0.U(log2Ceil(S + 1).W))))
+
+    for (c <- 0 until nRead) {
+      val q = rdQ(c)
+      metaQ(c).io.enq.valid := false.B
+      metaQ(c).io.enq.bits.off := q.bits.addr(5, 0)
+      metaQ(c).io.enq.bits.bytes := q.bits.bytes
+      q.ready := !rst(c).active && metaQ(c).io.enq.ready
+      when(q.fire) {
+        val first = q.bits.addr(63, 6)
+        val last = (q.bits.addr + q.bits.bytes - 1.U)(63, 6)
+        rst(c).active := true.B
+        rst(c).vline := Cat(first, 0.U(6.W))
+        rst(c).lines := last - first + 1.U
+        metaQ(c).io.enq.valid := true.B
+      }
+    }
+
+    // ---------------------------------------------------- write clients --
+    class WrState extends Bundle {
+      val active = Bool()
+      val vline = UInt(64.W)
+      val line = UInt(32.W)  // index of next line to emit
+      val lines = UInt(32.W)
+      val off = UInt(6.W)
+      val bytes = UInt(32.W)
+      val prev = UInt(Dma.lineBits.W) // previous stream beat
+      val consumed = UInt(32.W) // stream beats consumed
+      val beats = UInt(32.W)    // stream beats in request
+    }
+    val wrQ = io.wr.map(w => Queue(w.req, 2))
+    val wdQ = io.wr.map(w => Queue(w.data, 2))
+    val wst = RegInit(VecInit(Seq.fill(nWrite)(0.U.asTypeOf(new WrState))))
+    val wInUse = RegInit(VecInit(Seq.fill(nWrite)(0.U(W.W))))
+    for (c <- 0 until nWrite) {
+      val q = wrQ(c)
+      q.ready := !wst(c).active
+      when(q.fire) {
+        val first = q.bits.addr(63, 6)
+        val last = (q.bits.addr + q.bits.bytes - 1.U)(63, 6)
+        wst(c).active := true.B
+        wst(c).vline := Cat(first, 0.U(6.W))
+        wst(c).line := 0.U
+        wst(c).lines := last - first + 1.U
+        wst(c).off := q.bits.addr(5, 0)
+        wst(c).bytes := q.bits.bytes
+        wst(c).prev := 0.U
+        wst(c).consumed := 0.U
+        wst(c).beats := (q.bits.bytes + 63.U) >> 6
+      }
+    }
+
+    // compute the line a write client would emit now (needs the next stream beat
+    // unless the stream is exhausted) and its byte mask
+    def wrLine(c: Int): (Bool, UInt, UInt, Bool) = {
+      val s = wst(c)
+      val needBeat = s.consumed < s.beats
+      // line k covers stream bytes [64k - off, 64k - off + 64): needs beat k (if it exists)
+      val haveBeat = !needBeat || wdQ(c).valid
+      val cur = Mux(needBeat, wdQ(c).bits.data, 0.U(Dma.lineBits.W))
+      val cat = Cat(cur, s.prev) // 1024 bits: [prev | cur]
+      val shifted = (cat << (s.off << 3))(2 * Dma.lineBits - 1, Dma.lineBits) // upper half
+      val lineData = Mux(s.off === 0.U, cur, shifted)
+      val startB = Mux(s.line === 0.U, s.off, 0.U)
+      val endAbs = s.off +& s.bytes // bytes from the first line base
+      val lineEnd = Mux(s.line === s.lines - 1.U, endAbs - (s.line << 6), 64.U)
+      val maskLo = (~0.U(64.W)) << startB
+      val maskHi = ((1.U(65.W) << lineEnd(6, 0)) - 1.U)(63, 0)
+      val mask = maskLo(63, 0) & maskHi
+      // with off == 0, line k uses beat k exactly; with off > 0 line k uses beat k (and prev)
+      (s.active && haveBeat, lineData, mask, needBeat)
+    }
+
+    // ------------------------------------------------- issue arbitration --
+    // Requesters: read clients (need ROB slot) then write clients (need a source).
+    val nReq = nRead + nWrite
+    val l0Valid = RegInit(VecInit(Seq.fill(nReq)(false.B)))
+    val l0Vpn = Reg(Vec(nReq, UInt(52.W)))
+    val l0Ppn = Reg(Vec(nReq, UInt(52.W)))
+    when(io.flushTlb) { l0Valid.foreach(_ := false.B) }
+
+    val rdWant = VecInit((0 until nRead).map(c => rst(c).active && robCount(c) =/= S.U))
+    val wrInfo = (0 until nWrite).map(wrLine)
+    val wrFree = (0 until nWrite).map(c => !wInUse(c).andR)
+    val wrWant = VecInit((0 until nWrite).map(c => wrInfo(c)._1 && wrFree(c)))
+    val want = VecInit(rdWant ++ wrWant)
+    val vaddr = VecInit((0 until nRead).map(c => rst(c).vline) ++ (0 until nWrite).map(c => wst(c).vline + (wst(c).line << 6)))
+
+    val rr = RegInit(0.U(log2Ceil(nReq max 2).W))
+    val order = VecInit((0 until nReq).map(i => ((rr +& i.U) % nReq.U)(log2Ceil(nReq max 2) - 1, 0)))
+    val anyWant = want.asUInt.orR
+    val selIdx = PriorityMux(order.map(want(_)), order)
+    val va = vaddr(selIdx)
+    val vpn = va(63, pgIdx)
+    val l0Hit = l0Valid(selIdx) && l0Vpn(selIdx) === vpn
+    tlb.io.req.valid := anyWant && !l0Hit
+    tlb.io.req.bits.vaddr := va
+    tlb.io.req.bits.cmd := Mux(selIdx < nRead.U, M_XRD, M_XWR)
+    val tlbOk = tlb.io.req.valid && !tlb.io.resp.miss
+    val tlbFault = tlbOk && Mux(selIdx < nRead.U, tlb.io.resp.pf.ld || tlb.io.resp.ae.ld, tlb.io.resp.pf.st || tlb.io.resp.ae.st)
+    when(tlb.io.req.valid && tlb.io.resp.miss) { tlbMisses := tlbMisses + 1.U }
+    val paddr = Mux(l0Hit, Cat(l0Ppn(selIdx), va(pgIdx - 1, 0)), tlb.io.resp.paddr)
+    val translated = anyWant && (l0Hit || tlbOk)
+    when(tlbOk && !tlbFault) {
+      l0Valid(selIdx) := true.B
+      l0Vpn(selIdx) := vpn
+      l0Ppn(selIdx) := tlb.io.resp.paddr >> pgIdx
+    }
+    when(tlbFault) { fault := true.B }
+
+    // A channel
+    val isRd = selIdx < nRead.U
+    val rdc = selIdx(log2Ceil(nReq max 2) - 1, 0)
+    val wrc = (selIdx - nRead.U)(log2Ceil(nReq max 2) - 1, 0)
+    val rdSource = (rdc * S.U) + robTail(rdc)
+    val wrSlot = PriorityEncoder(~wInUse(wrc))
+    val wrSource = readSources.U + wrc * W.U + wrSlot
+    val wrData = VecInit(wrInfo.map(_._2))(wrc)
+    val wrMask = VecInit(wrInfo.map(_._3))(wrc)
+    val wrFull = wrMask.andR
+    val getMsg = edge.Get(rdSource, paddr, log2Ceil(Dma.lineBytes).U)._2
+    val putFull = edge.Put(wrSource, paddr, log2Ceil(Dma.lineBytes).U, wrData)._2
+    val putPart = edge.Put(wrSource, paddr, log2Ceil(Dma.lineBytes).U, wrData, wrMask)._2
+    tl.a.valid := translated && !tlbFault
+    tl.a.bits := Mux(isRd, getMsg, Mux(wrFull, putFull, putPart))
+    val issued = (tl.a.fire) || (translated && tlbFault) // faulting lines are dropped (reads -> zeros)
+    when(issued) { rr := Mux(selIdx === (nReq - 1).U, 0.U, selIdx + 1.U) }
+
+    val bytesRd = RegInit(0.U(64.W))
+    val bytesWr = RegInit(0.U(64.W))
+    io.bytesRd := bytesRd
+    io.bytesWr := bytesWr
+
+    for (c <- 0 until nRead) {
+      val fire = issued && isRd && rdc === c.U
+      when(fire) {
+        rst(c).vline := rst(c).vline + 64.U
+        rst(c).lines := rst(c).lines - 1.U
+        when(rst(c).lines === 1.U) { rst(c).active := false.B }
+        robTail(c) := robTail(c) + 1.U
+        when(tlbFault) { robData(c).write(robTail(c), 0.U); robValid(c)(robTail(c)) := true.B }
+      }
+    }
+    for (c <- 0 until nWrite) {
+      val fire = issued && !isRd && wrc === c.U
+      val needBeat = wrInfo(c)._4
+      wdQ(c).ready := fire && needBeat
+      when(fire) {
+        val s = wst(c)
+        when(needBeat) { s.prev := wdQ(c).bits.data; s.consumed := s.consumed + 1.U }
+        s.line := s.line + 1.U
+        when(s.line === s.lines - 1.U) { s.active := false.B }
+        when(tl.a.fire) { wInUse(c) := wInUse(c) | UIntToOH(wrSlot, W) }
+        bytesWr := bytesWr + PopCount(wrMask)
+      }
+    }
+
+    // D channel
+    tl.d.ready := true.B
+    val dSrc = tl.d.bits.source
+    val dIsRd = dSrc < readSources.U
+    for (c <- 0 until nRead) {
+      when(tl.d.fire && dIsRd && (dSrc / S.U) === c.U) {
+        val slot = (dSrc % S.U)(log2Ceil(S) - 1, 0)
+        robData(c).write(slot, tl.d.bits.data)
+        robValid(c)(slot) := true.B
+        bytesRd := bytesRd + 64.U
+      }
+    }
+    for (c <- 0 until nWrite) {
+      val ws = dSrc - readSources.U
+      when(tl.d.fire && !dIsRd && (ws / W.U) === c.U) {
+        wInUse(c) := wInUse(c) & ~UIntToOH((ws % W.U)(log2Ceil(W) - 1, 0), W)
+      }
+    }
+    // note: wInUse set and clear in the same cycle for different slots is fine;
+    // the same slot cannot be both issued and acked in one cycle.
+
+    // ------------------------------------------------- read realignment --
+    val pops = Wire(Vec(nRead, Bool()))
+    for (c <- 0 until nRead) {
+      val out = io.rd(c).resp
+      val m = metaQ(c).io.deq
+      val linesInReq = ((m.bits.off +& m.bits.bytes + 63.U) >> 6)
+      val beatsInReq = (m.bits.bytes + 63.U) >> 6
+      val havePrev = RegInit(false.B)
+      val prev = Reg(UInt(Dma.lineBits.W))
+      val linesTaken = RegInit(0.U(32.W))
+      val beatsOut = RegInit(0.U(32.W))
+      val headValid = robValid(c)(robHead(c))
+      val headData = robData(c).read(robHead(c))
+      val needNext = linesTaken < linesInReq
+      // fill prev with the first line
+      val popLine = WireDefault(false.B)
+      when(m.valid && !havePrev && headValid) {
+        popLine := true.B
+        prev := headData
+        havePrev := true.B
+        linesTaken := 1.U
+      }
+      val nextAvail = linesTaken < linesInReq && headValid
+      val canEmit = m.valid && havePrev && (!(linesTaken < linesInReq) || nextAvail)
+      val cat = Cat(Mux(linesTaken < linesInReq, headData, 0.U(Dma.lineBits.W)), prev)
+      val shifted = (cat >> (m.bits.off << 3))(Dma.lineBits - 1, 0)
+      val remaining = m.bits.bytes - (beatsOut << 6)
+      out.valid := canEmit
+      out.bits.data := shifted
+      out.bits.bytes := Mux(remaining > 64.U, 64.U, remaining)
+      out.bits.last := beatsOut === beatsInReq - 1.U
+      m.ready := out.fire && out.bits.last
+      when(out.fire) {
+        beatsOut := beatsOut + 1.U
+        when(linesTaken < linesInReq) {
+          popLine := true.B
+          prev := headData
+          linesTaken := linesTaken + 1.U
+        }
+        when(out.bits.last) {
+          havePrev := false.B
+          beatsOut := 0.U
+          linesTaken := 0.U
+        }
+      }
+      // An unaligned request spans beats+1 lines; the extra line is consumed when the
+      // last beat is emitted (linesTaken reaches linesInReq above).  When off == 0 and
+      // the request is a whole number of lines, beats == lines.
+      pops(c) := popLine
+      when(popLine) {
+        robValid(c)(robHead(c)) := false.B
+        robHead(c) := robHead(c) + 1.U
+      }
+    }
+    // ROB occupancy: allocate at issue, free when the realigner pops the line
+    for (c <- 0 until nRead) {
+      val alloc = issued && isRd && rdc === c.U
+      robCount(c) := robCount(c) + alloc.asUInt - pops(c).asUInt
+    }
+
+    io.writesIdle := (0 until nWrite).map(c => !wst(c).active && !wrQ(c).valid && wInUse(c) === 0.U).foldLeft(true.B)(_ && _)
+    io.readsIdle := (0 until nRead).map(c => !rst(c).active && !rdQ(c).valid && !metaQ(c).io.deq.valid).foldLeft(true.B)(_ && _)
+  }
+}

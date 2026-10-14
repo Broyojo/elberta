@@ -1,0 +1,5 @@
+#!/bin/bash
+# Run a bare-metal binary on a built Verilator simulator.
+#   scripts/npu_run CONFIG <repo-relative path to .riscv> [max-cycles] [extra sim args]
+CONFIG=$1; BIN='$HOME/edge-llm-soc/'$2; MAXC=${3:-20000000}; shift 3 2>/dev/null
+$(dirname "$0")/cy "cd sims/verilator && timeout 7200 ./simulator-chipyard.harness-$CONFIG +permissive +dramsim +dramsim_ini_dir=\$PWD/../../generators/testchipip/src/main/resources/dramsim2_ini +max-cycles=$MAXC +loadmem=$BIN $* +permissive-off $BIN 2>&1 | tail -40"

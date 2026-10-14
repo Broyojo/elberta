@@ -1,0 +1,3 @@
+#!/bin/bash
+# Run a command inside the Chipyard environment on eic: scripts/cy '<cmd>' (cwd = chipyard root)
+exec "$(dirname "$0")/eic" "source ~/opt/miniforge3/etc/profile.d/conda.sh; cd ~/work/chipyard; source env.sh >/dev/null; $*"

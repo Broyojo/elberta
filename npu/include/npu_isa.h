@@ -21,18 +21,19 @@ extern "C" {
 #endif
 
 /* ---------------------------------------------------------------- RoCC ---- */
-/* funct7 values for custom-0 */
+/* funct7 values for custom-0.  Rocket decodes only funct3 in {000,010,011,100,
+ * 110,111} (xs2 implies xs1), so single-operand reads take their index in rs1. */
 enum npu_funct {
   NPU_F_EXEC   = 0, /* rs1 = descriptor VA, rs2 = count. Async; stalls only if queue full. */
   NPU_F_SETR   = 1, /* rs1 = value, rs2 = P-register index. Ordered with EXEC stream.     */
-  NPU_F_GETR   = 2, /* rd  = P[rs2] after all earlier work completed.                     */
+  NPU_F_GETR   = 2, /* rd  = P[rs1] after all earlier work completed.                     */
   NPU_F_FENCE  = 3, /* rd  = error status after all earlier work completed (0 = ok).      */
   NPU_F_STATUS = 4, /* rd  = {err[63:48], busy[32], outstanding[31:0]} (non-blocking).     */
   NPU_F_CFG    = 5, /* rs1 = value, rs2 = key (see npu_cfg_key).                           */
-  NPU_F_PERF   = 6, /* rd  = performance counter rs2 (see npu_perf_ctr).                   */
+  NPU_F_PERF   = 6, /* rd  = performance counter rs1 (see npu_perf_ctr).                   */
 };
 
-enum npu_cfg_key { NPU_CFG_CTRL = 0, NPU_CFG_PERF_RESET = 1 };
+enum npu_cfg_key { NPU_CFG_CTRL = 0, NPU_CFG_PERF_RESET = 1, NPU_CFG_TLB_FLUSH = 2 };
 
 enum npu_perf_ctr {
   NPU_PERF_CYCLES_BUSY = 0,

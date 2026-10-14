@@ -1,0 +1,315 @@
+package npu
+
+import chisel3._
+import chisel3.util._
+import org.chipsalliance.cde.config.Parameters
+import freechips.rocketchip.diplomacy._
+import freechips.rocketchip.tilelink._
+import freechips.rocketchip.tile._
+import freechips.rocketchip.rocket.MStatus
+
+/** The NPU as a RoCC accelerator (custom-0, "Xnpu").  DMA traffic leaves the
+  * tile through the dedicated `tlNode` port into the system bus, so it is
+  * coherent with the CPU caches through the inclusive L2: tensors are shared
+  * with the CPU in place (unified memory, virtual addresses). */
+class NpuRoCC(opcodes: OpcodeSet)(implicit p: Parameters) extends LazyRoCC(opcodes, nPTWPorts = 1) {
+  val np = p(NpuKey).getOrElse(NpuParams())
+  // physical DMA clients: rd0 = frontend, rd1..5 = engines; wr0 = frontend, wr1..2 = engines
+  val nEngRd = 5
+  val nEngWr = 2
+  val dma = LazyModule(new NpuDma(1 + nEngRd, 1 + nEngWr, np))
+  val idNode = TLIdentityNode()
+  idNode := TLWidthWidget(Dma.lineBytes) := TLBuffer() := dma.node
+  override val tlNode = idNode
+  override lazy val module = new NpuRoCCImp(this)
+}
+
+class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCModuleImp(outer) {
+  val np = outer.np
+  val dma = outer.dma.module
+  dma.io.ptw <> io.ptw(0)
+
+  // ------------------------------------------------------------ engines --
+  val copyE = Module(new CopyEngine)
+  val gemmE = Module(new GemmEngine(np))
+  val vxuE = Module(new VxuEngine(np))
+  val engines = Seq(copyE.io, gemmE.io, vxuE.io)
+  val eCopy = 0; val eGemm = 1; val eVxu = 2
+  val active = RegInit(0.U(2.W))
+  // DMA port muxing: engine port i -> physical client 1+i
+  for (i <- 0 until outer.nEngRd) {
+    val phys = dma.io.rd(1 + i)
+    phys.req.valid := false.B
+    phys.req.bits := DontCare
+    phys.resp.ready := false.B
+    engines.zipWithIndex.foreach { case (e, ei) =>
+      if (i < e.nRd) {
+        e.rd(i).req.ready := false.B
+        e.rd(i).resp.valid := false.B
+        e.rd(i).resp.bits := phys.resp.bits
+        when(active === ei.U) {
+          phys.req <> e.rd(i).req
+          e.rd(i).resp <> phys.resp
+        }
+      }
+    }
+  }
+  for (i <- 0 until outer.nEngWr) {
+    val phys = dma.io.wr(1 + i)
+    phys.req.valid := false.B
+    phys.req.bits := DontCare
+    phys.data.valid := false.B
+    phys.data.bits := DontCare
+    engines.zipWithIndex.foreach { case (e, ei) =>
+      if (i < e.nWr) {
+        e.wr(i).req.ready := false.B
+        e.wr(i).data.ready := false.B
+        when(active === ei.U) {
+          phys.req <> e.wr(i).req
+          phys.data <> e.wr(i).data
+        }
+      }
+    }
+  }
+
+  // ----------------------------------------------------- command queue --
+  class Cmd extends Bundle {
+    val funct = UInt(7.W)
+    val a = UInt(64.W)
+    val b = UInt(64.W)
+    val rd = UInt(5.W)
+  }
+  val cmdQ = Module(new Queue(new Cmd, np.cmdQueue))
+  val status = Reg(new MStatus)
+  dma.io.status := status
+  val pregs = Reg(Vec(Isa.NPU_NUM_PREGS, UInt(64.W)))
+  val err = RegInit(0.U(16.W))
+  val perfBusy = RegInit(0.U(64.W))
+  val perfDescs = RegInit(0.U(64.W))
+  val macBase = RegInit(0.U(64.W))
+
+  // immediate (non-queued) instructions: STATUS, CFG, PERF
+  val f = io.cmd.bits.inst.funct
+  val isImm = f === Isa.NPU_F_STATUS.U || f === Isa.NPU_F_CFG.U || f === Isa.NPU_F_PERF.U
+  val respQ = Module(new Queue(new RoCCResponse, 2))
+  io.resp <> respQ.io.deq
+  val seqResp = Wire(Decoupled(new RoCCResponse))
+  val immResp = Wire(Decoupled(new RoCCResponse))
+  val respArb = Module(new Arbiter(new RoCCResponse, 2))
+  respArb.io.in(0) <> seqResp
+  respArb.io.in(1) <> immResp
+  respQ.io.enq <> respArb.io.out
+
+  cmdQ.io.enq.valid := io.cmd.valid && !isImm
+  cmdQ.io.enq.bits.funct := f
+  cmdQ.io.enq.bits.a := io.cmd.bits.rs1
+  cmdQ.io.enq.bits.b := io.cmd.bits.rs2
+  cmdQ.io.enq.bits.rd := io.cmd.bits.inst.rd
+  val immNeedsResp = f =/= Isa.NPU_F_CFG.U
+  io.cmd.ready := Mux(isImm, !immNeedsResp || immResp.ready, cmdQ.io.enq.ready)
+  when(io.cmd.fire && f === Isa.NPU_F_EXEC.U) { status := io.cmd.bits.status }
+
+  val flushTlb = WireDefault(false.B)
+  dma.io.flushTlb := flushTlb
+  val perfReset = WireDefault(false.B)
+
+  val seqBusy = Wire(Bool())
+  val perfVals = VecInit(Seq(
+    perfBusy, dma.io.bytesRd, dma.io.bytesWr,
+    engines.map(_.macs).reduce(_ + _), 0.U(64.W),
+    engines.map(_.vecElems).reduce(_ + _), perfDescs, dma.io.tlbMisses))
+  immResp.valid := io.cmd.valid && isImm && immNeedsResp
+  immResp.bits.rd := io.cmd.bits.inst.rd
+  immResp.bits.data := Mux(f === Isa.NPU_F_STATUS.U,
+    Cat(err, 0.U(15.W), seqBusy, cmdQ.io.count.pad(32)),
+    perfVals(io.cmd.bits.rs1(2, 0)))
+  when(io.cmd.fire && f === Isa.NPU_F_CFG.U) {
+    when(io.cmd.bits.rs2 === Isa.NPU_CFG_PERF_RESET.U) { perfReset := true.B }
+    when(io.cmd.bits.rs2 === Isa.NPU_CFG_TLB_FLUSH.U) { flushTlb := true.B }
+  }
+  when(perfReset) { perfBusy := 0.U; perfDescs := 0.U }
+
+  // ---------------------------------------------------------- sequencer --
+  val sIdle :: sFetch :: sFetchWait :: sDecode :: sLoadR :: sStoreR :: sEngine :: sEngineDrain :: sReply :: Nil = Enum(9)
+  val state = RegInit(sIdle)
+  val cur = Reg(new Cmd)
+  val descPtr = Reg(UInt(64.W))
+  val descLeft = Reg(UInt(64.W))
+  val desc = Reg(Vec(32, UInt(32.W)))
+  val beatsGot = RegInit(0.U(2.W))
+  seqBusy := state =/= sIdle || cmdQ.io.deq.valid
+  io.busy := seqBusy || !dma.io.writesIdle
+  io.interrupt := false.B
+  when(state =/= sIdle) { perfBusy := perfBusy + 1.U }
+
+  cmdQ.io.deq.ready := state === sIdle
+  seqResp.valid := false.B
+  seqResp.bits.rd := cur.rd
+  seqResp.bits.data := 0.U
+
+  val rd0 = dma.io.rd(0)
+  val wr0 = dma.io.wr(0)
+  rd0.req.valid := false.B
+  rd0.req.bits := DontCare
+  rd0.resp.ready := false.B
+  wr0.req.valid := false.B
+  wr0.req.bits := DontCare
+  wr0.data.valid := false.B
+  wr0.data.bits := DontCare
+
+  val allIdle = dma.io.writesIdle && dma.io.readsIdle
+  when(cmdQ.io.deq.fire) {
+    cur := cmdQ.io.deq.bits
+    val c = cmdQ.io.deq.bits
+    switch(c.funct) {
+      is(Isa.NPU_F_EXEC.U) {
+        descPtr := c.a
+        descLeft := c.b
+        state := Mux(c.b === 0.U, sIdle, sFetch)
+      }
+      is(Isa.NPU_F_SETR.U) { pregs(c.b(5, 0)) := c.a }
+      is(Isa.NPU_F_GETR.U) { state := sReply }
+      is(Isa.NPU_F_FENCE.U) { state := sReply }
+    }
+  }
+  // fetch a 128-byte descriptor
+  rd0.req.valid := state === sFetch
+  rd0.req.bits.addr := descPtr
+  rd0.req.bits.bytes := Isa.NPU_DESC_BYTES.U
+  when(rd0.req.fire) { state := sFetchWait; beatsGot := 0.U }
+  when(state === sFetchWait) {
+    rd0.resp.ready := true.B
+    when(rd0.resp.fire) {
+      for (i <- 0 until 16) {
+        when(beatsGot === 0.U) { desc(i) := rd0.resp.bits.data(32 * i + 31, 32 * i) }
+          .otherwise { desc(16 + i) := rd0.resp.bits.data(32 * i + 31, 32 * i) }
+      }
+      beatsGot := beatsGot + 1.U
+      when(rd0.resp.bits.last) { state := sDecode }
+    }
+  }
+
+  // indirect resolution: address slots take all 64 bits of the P register
+  val opc = NPU_D.opcode(desc(0))
+  def addrSlots(o: UInt): UInt = {
+    val m = WireDefault(0.U(32.W))
+    def bits(xs: Seq[Int]) = xs.map(i => (BigInt(1) << i)).sum.U(32.W)
+    switch(o) {
+      is(Isa.NPU_OP_GEMM.U) { m := bits(Seq(6, 8, 10, 12, 14, 26)) }
+      is(Isa.NPU_OP_VEC.U) { m := bits(Seq(6, 8, 10, 12, 30)) }
+      is(Isa.NPU_OP_GATHER.U) { m := bits(Seq(6, 8, 10)) }
+      is(Isa.NPU_OP_COPY2D.U) { m := bits(Seq(6, 10)) }
+      is(Isa.NPU_OP_LOADR.U) { m := bits(Seq(6)) }
+      is(Isa.NPU_OP_STORER.U) { m := bits(Seq(6)) }
+    }
+    m
+  }
+  val ind = desc(1)
+  val am = addrSlots(opc)
+  val resolved = Wire(new EngineCmd)
+  for (i <- 0 until 32) {
+    val pv = pregs(desc(i)(5, 0))
+    val hiFromPrev = if (i >= 3) am(i - 1) && ind(i - 1) else false.B
+    val prevP = if (i >= 3) pregs(desc(i - 1)(5, 0)) else 0.U
+    resolved.s(i) := Mux(i.U >= 2.U && ind(i), pv(31, 0), Mux(hiFromPrev, prevP(63, 32), desc(i)))
+  }
+  val engIdx = Mux(opc === Isa.NPU_OP_GEMM.U, eGemm.U, Mux(opc === Isa.NPU_OP_VEC.U, eVxu.U, eCopy.U))
+  engines.foreach { e => e.cmd.valid := false.B; e.cmd.bits := resolved }
+  val pidx = desc(2)(5, 0)
+
+  def nextDesc(): Unit = {
+    perfDescs := perfDescs + 1.U
+    descPtr := descPtr + Isa.NPU_DESC_BYTES.U
+    descLeft := descLeft - 1.U
+    state := Mux(descLeft === 1.U, sIdle, sFetch)
+  }
+
+  when(state === sDecode) {
+    switch(opc) {
+      is(Isa.NPU_OP_NOP.U, Isa.NPU_OP_BARRIER.U) { nextDesc() }
+      is(Isa.NPU_OP_SETR.U) { pregs(pidx) := Cat(desc(7), desc(6)); nextDesc() }
+      is(Isa.NPU_OP_ADDR.U) { pregs(pidx) := pregs(pidx) + Cat(desc(7), desc(6)); nextDesc() }
+      is(Isa.NPU_OP_LOADR.U) { state := sLoadR }
+      is(Isa.NPU_OP_STORER.U) { state := sStoreR }
+      is(Isa.NPU_OP_GEMM.U, Isa.NPU_OP_VEC.U, Isa.NPU_OP_GATHER.U, Isa.NPU_OP_COPY2D.U) {
+        active := engIdx
+        state := sEngine
+      }
+    }
+    when(!(opc === Isa.NPU_OP_NOP.U || opc === Isa.NPU_OP_BARRIER.U || opc === Isa.NPU_OP_SETR.U ||
+      opc === Isa.NPU_OP_ADDR.U || opc === Isa.NPU_OP_LOADR.U || opc === Isa.NPU_OP_STORER.U ||
+      opc === Isa.NPU_OP_GEMM.U || opc === Isa.NPU_OP_VEC.U || opc === Isa.NPU_OP_GATHER.U ||
+      opc === Isa.NPU_OP_COPY2D.U)) {
+      err := err | 1.U
+      nextDesc()
+    }
+  }
+  // LOADR: 8-byte read
+  val lrSent = RegInit(false.B)
+  when(state === sLoadR) {
+    rd0.req.valid := !lrSent
+    rd0.req.bits.addr := resolved.addr(6)
+    rd0.req.bits.bytes := 8.U
+    when(rd0.req.fire) { lrSent := true.B }
+    rd0.resp.ready := lrSent
+    when(rd0.resp.fire) {
+      pregs(pidx) := rd0.resp.bits.data(63, 0)
+      lrSent := false.B
+      nextDesc()
+    }
+  }
+  // STORER: 8-byte write, then wait for the ack
+  val srReq = RegInit(false.B)
+  val srData = RegInit(false.B)
+  when(state === sStoreR) {
+    wr0.req.valid := !srReq
+    wr0.req.bits.addr := resolved.addr(6)
+    wr0.req.bits.bytes := 8.U
+    wr0.data.valid := !srData
+    wr0.data.bits.data := pregs(pidx)
+    wr0.data.bits.bytes := 8.U
+    wr0.data.bits.last := true.B
+    when(wr0.req.fire) { srReq := true.B }
+    when(wr0.data.fire) { srData := true.B }
+    when((srReq || wr0.req.fire) && (srData || wr0.data.fire)) {
+      srReq := false.B
+      srData := false.B
+      state := sEngineDrain // reuse: wait for write acks
+    }
+  }
+  // engines
+  val launched = RegInit(false.B)
+  when(state === sEngine) {
+    val e = VecInit(engines.map(_.cmd.ready))
+    engines.zipWithIndex.foreach { case (en, i) => en.cmd.valid := !launched && active === i.U }
+    when(!launched && e(active)) { launched := true.B }
+    val doneV = VecInit(engines.map(_.done))
+    when(launched && doneV(active)) {
+      launched := false.B
+      state := sEngineDrain
+      when(VecInit(engines.map(_.error))(active)) { err := err | 2.U }
+    }
+  }
+  when(state === sEngineDrain && allIdle) { nextDesc() }
+  when(dma.io.fault) { err := err | 4.U }
+
+  // replies for GETR / FENCE (after all earlier work)
+  when(state === sReply && allIdle) {
+    seqResp.valid := true.B
+    seqResp.bits.data := Mux(cur.funct === Isa.NPU_F_GETR.U, pregs(cur.a(5, 0)), err)
+    when(seqResp.fire) {
+      when(cur.funct === Isa.NPU_F_FENCE.U) { err := 0.U }
+      state := sIdle
+    }
+  }
+
+  io.mem.req.valid := false.B
+  io.mem.req.bits := DontCare
+  io.mem.s1_kill := false.B
+  io.mem.s2_kill := false.B
+  io.mem.s1_data := DontCare
+  io.mem.keep_clock_enabled := false.B
+  io.fpu_req.valid := false.B
+  io.fpu_req.bits := DontCare
+  io.fpu_resp.ready := true.B
+}
