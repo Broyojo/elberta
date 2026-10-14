@@ -1,0 +1,72 @@
+#!/bin/bash
+# Build Linux + BusyBox initramfs + OpenSBI fw_payload for the edge-LLM SoC.
+#   build.sh <chipyard-config-name> [extra files to put in /bin of the initramfs...]
+# Runs on eic. Sources in ~/work/linux (kernel 6.12.48, busybox 1.36.1, opensbi v1.6).
+set -e
+CONFIG=${1:-NpuRocketConfig}; shift || true
+W=$HOME/work/linux
+TC=$HOME/opt/riscv64-lp64d--glibc--stable-2024.05-1/bin
+export PATH=$TC:$PATH
+CROSS=riscv64-buildroot-linux-gnu-
+command -v ${CROSS}gcc >/dev/null || CROSS=riscv64-linux-
+REPO=$HOME/edge-llm-soc
+OUT=$W/out-$CONFIG
+mkdir -p $OUT
+J=64
+
+# ---- busybox (static)
+if [ ! -x $W/busybox-1.36.1/busybox ]; then
+  cd $W/busybox-1.36.1
+  make CROSS_COMPILE=$CROSS defconfig >/dev/null
+  sed -i 's/# CONFIG_STATIC is not set/CONFIG_STATIC=y/; s/CONFIG_TC=y/# CONFIG_TC is not set/' .config
+  make CROSS_COMPILE=$CROSS -j$J >/dev/null 2>&1 || make CROSS_COMPILE=$CROSS -j$J
+fi
+
+# ---- rootfs
+R=$OUT/rootfs
+rm -rf $R && mkdir -p $R/{bin,sbin,etc,proc,sys,dev,tmp,root}
+cp $W/busybox-1.36.1/busybox $R/bin/
+for a in sh ls cat echo mount dmesg uname free top ps sleep poweroff; do ln -sf busybox $R/bin/$a; done
+for f in "$@"; do cp $f $R/bin/; done
+cat > $R/init <<'INIT'
+#!/bin/sh
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev 2>/dev/null
+echo "=== edge-llm-soc Linux up: $(uname -a)"
+cat /proc/cpuinfo | head -12
+free
+for t in /bin/npu_*; do [ -x "$t" ] && { echo "=== running $t"; $t; echo "=== $t exit $?"; }; done
+echo "=== init done"
+poweroff -f
+INIT
+chmod +x $R/init
+cat > $OUT/initramfs.list <<LIST
+dir /dev 0755 0 0
+nod /dev/console 0600 0 0 c 5 1
+LIST
+
+# ---- kernel
+K=$W/linux-6.12.48
+python3 $REPO/sw/linux/apply_xnpu.py $K
+cd $K
+make ARCH=riscv CROSS_COMPILE=$CROSS O=$OUT/kbuild tinyconfig >/dev/null
+cat $REPO/sw/linux/xnpu.config | sed "s|CONFIG_INITRAMFS_SOURCE=.*|CONFIG_INITRAMFS_SOURCE=\"$R $OUT/initramfs.list\"|" > $OUT/frag.config
+scripts/kconfig/merge_config.sh -m -O $OUT/kbuild $OUT/kbuild/.config $OUT/frag.config >/dev/null
+make ARCH=riscv CROSS_COMPILE=$CROSS O=$OUT/kbuild olddefconfig >/dev/null
+make ARCH=riscv CROSS_COMPILE=$CROSS O=$OUT/kbuild -j$J Image > $OUT/kbuild.log 2>&1 || (tail -30 $OUT/kbuild.log; false)
+ls -la $OUT/kbuild/arch/riscv/boot/Image
+
+# ---- device tree from the Chipyard build
+DTS=$(ls $HOME/work/chipyard/sims/verilator/generated-src/chipyard.harness.TestHarness.$CONFIG/gen-collateral/*.dts 2>/dev/null | head -1)
+[ -z "$DTS" ] && DTS=$(ls $HOME/work/chipyard/sims/verilator/generated-src/chipyard.harness.TestHarness.$CONFIG/*.dts | head -1)
+DTC=$(command -v dtc || echo $HOME/work/chipyard/.conda-env/bin/dtc)
+$DTC -I dts -O dtb -o $OUT/soc.dtb $DTS
+echo "DTS: $DTS"
+
+# ---- OpenSBI fw_payload
+cd $W/opensbi
+make CROSS_COMPILE=$CROSS PLATFORM=generic O=$OUT/opensbi FW_PAYLOAD_PATH=$OUT/kbuild/arch/riscv/boot/Image \
+     FW_FDT_PATH=$OUT/soc.dtb FW_PAYLOAD_OFFSET=0x200000 -j$J > $OUT/opensbi.log 2>&1 || (tail -20 $OUT/opensbi.log; false)
+cp $OUT/opensbi/platform/generic/firmware/fw_payload.elf $OUT/fw_payload.elf
+ls -la $OUT/fw_payload.elf

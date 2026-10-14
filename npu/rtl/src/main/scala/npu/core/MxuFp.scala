@@ -1,0 +1,98 @@
+package npu
+
+import chisel3._
+import chisel3.util._
+
+/** Bit-exact IEEE format helpers mirroring npu/func/npusim.cpp
+  * (f16_to_f32, f32_to_bf16, f32_to_f16) plus HardFloat glue. */
+object MxuFp {
+  val RNE = hardfloat.consts.round_near_even
+  val TININESS = hardfloat.consts.tininess_afterRounding
+
+  def f16ToF32(h: UInt): UInt = {
+    val s = h(15)
+    val e = h(14, 10)
+    val m = h(9, 0)
+    val lz = PriorityEncoder(Reverse(m)) // leading zeros in the 10-bit field
+    val subM = (m << (lz +& 1.U))(9, 0)
+    val subE = 112.U(8.W) - lz
+    val exp = Mux(e === 0.U, Mux(m === 0.U, 0.U(8.W), subE), Mux(e === 31.U, 255.U(8.W), e +& 112.U))
+    val man = Mux(e === 0.U, Mux(m === 0.U, 0.U(23.W), Cat(subM, 0.U(13.W))), Cat(m, 0.U(13.W)))
+    Cat(s, exp(7, 0), man)
+  }
+
+  def bf16ToF32(h: UInt): UInt = Cat(h(15, 0), 0.U(16.W))
+
+  def f32ToBf16(u: UInt): UInt = {
+    val isNaN = u(30, 0) > "h7f800000".U
+    val lsb = u(16)
+    val r = (u +& "h7fff".U +& lsb)(31, 16)
+    Mux(isNaN, u(31, 16) | "h0040".U, r)
+  }
+
+  def f32ToF16(u: UInt): UInt = {
+    val s = Cat(u(31), 0.U(15.W))
+    val a = u(30, 0)
+    val e = a(30, 23).zext - 127.S // SInt
+    val m = Cat(1.U(1.W), a(22, 0)) // 24 bits
+    // subnormal path
+    val sh = (-14.S - e + 13.S).asUInt(5, 0) // 14..24 when e < -14
+    val rSub = (m >> sh)(10, 0)
+    val remMask = ((1.U(25.W) << sh) - 1.U)(23, 0)
+    val rem = m & remMask
+    val half = (1.U(25.W) << (sh - 1.U))(23, 0)
+    val rSubR = rSub + Mux(rem > half || (rem === half && rSub(0)), 1.U, 0.U)
+    // normal path
+    val rN = m(23, 13)
+    val remN = m(12, 0)
+    val rNR = rN +& Mux(remN > "h1000".U || (remN === "h1000".U && rN(0)), 1.U, 0.U) // 12 bits
+    val ee = (e + 15.S).asUInt(5, 0)
+    val ovf = rNR(11)
+    val rFin = Mux(ovf, rNR >> 1, rNR)(9, 0)
+    val eFin = ee + ovf
+    val normal = Mux(eFin >= 31.U, s | "h7c00".U, s | Cat(eFin(4, 0), rFin))
+    val sub = s | rSubR
+    Mux(a > "h7f800000".U, s | "h7e00".U,
+      Mux(a >= "h477ff000".U, s | "h7c00".U,
+        Mux(a < "h33000001".U, s,
+          Mux(e < -14.S, sub, normal))))
+  }
+
+  /** element bits of dtype `dt` (F32/BF16/F16) -> f32 bits */
+  def toF32(raw: UInt, dt: UInt): UInt =
+    Mux(dt === Isa.NPU_DT_F32.U, raw(31, 0), Mux(dt === Isa.NPU_DT_BF16.U, bf16ToF32(raw(15, 0)), f16ToF32(raw(15, 0))))
+
+  def rec(f32: UInt): UInt = hardfloat.recFNFromFN(8, 24, f32)
+  def unrec(r: UInt): UInt = hardfloat.fNFromRecFN(8, 24, r)
+  def recOne: UInt = rec("h3f800000".U(32.W))
+  def recNegZero: UInt = rec("h80000000".U(32.W))
+
+  /** a * b + c (fused, RNE) on recoded fp32 */
+  def fma(a: UInt, b: UInt, c: UInt): UInt = {
+    val u = Module(new hardfloat.MulAddRecFN(8, 24))
+    u.io.op := 0.U
+    u.io.a := a
+    u.io.b := b
+    u.io.c := c
+    u.io.roundingMode := RNE
+    u.io.detectTininess := TININESS
+    u.io.out
+  }
+  def mul(a: UInt, b: UInt): UInt = {
+    val u = Module(new hardfloat.MulRecFN(8, 24))
+    u.io.a := a
+    u.io.b := b
+    u.io.roundingMode := RNE
+    u.io.detectTininess := TININESS
+    u.io.out
+  }
+  def add(a: UInt, b: UInt): UInt = fma(recOne, a, b)
+  def intToRec(x: SInt, w: Int): UInt = {
+    val u = Module(new hardfloat.INToRecFN(w, 8, 24))
+    u.io.signedIn := true.B
+    u.io.in := x.asUInt
+    u.io.roundingMode := RNE
+    u.io.detectTininess := TININESS
+    u.io.out
+  }
+}

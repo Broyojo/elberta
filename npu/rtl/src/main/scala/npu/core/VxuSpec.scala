@@ -1,0 +1,218 @@
+package npu
+
+import chisel3._
+import chisel3.util._
+import hardfloat._
+
+/** Blocking multi-cycle uops that need cross-lane sequential semantics; the
+  * sequencer drains the lane pipeline before starting one, so the unit owns
+  * the VRF ports while busy.
+  *   SCAN     : inclusive prefix sum, one element per cycle (vxu SCAN loop).
+  *   SEG32MAX : sequential fmax_nan over each 32-lane segment (computed as a
+  *              right-tie max tree, which is identical), d[j<8], rest 0.
+  *   RMUL     : pairwise product tree over the 256 lanes, evaluated as a
+  *              binary counter with one multiplier (x*1 == x, so identity
+  *              leaves can be skipped); s = s * tree. */
+class VxuSpec(VL: Int) extends Module {
+  val NB = 256 / VL
+  val L1 = log2Ceil(VL)
+  val LNB = log2Ceil(NB)
+  val io = IO(new Bundle {
+    val start = Input(Bool())
+    val op = Input(UInt(2.W)) // 0 scan, 1 seg32max, 2 rmul
+    val srcVec = Input(Bool())
+    val srcV = Input(UInt(4.W))
+    val srcScalar = Input(UInt(32.W))
+    val d = Input(UInt(4.W))
+    val sIdx = Input(UInt(3.W))
+    val sVal = Input(UInt(32.W))
+    val nb = Input(UInt((LNB + 1).W))
+    val valid = Input(UInt(9.W))
+    val busy = Output(Bool())
+    val rdEn = Output(Bool())
+    val rdV = Output(UInt(4.W))
+    val rdAddr = Output(UInt(LNB.W))
+    val rdData = Input(Vec(VL, UInt(32.W))) // data of the read issued in the previous cycle
+    val wrEn = Output(Bool())
+    val wrV = Output(UInt(4.W))
+    val wrAddr = Output(UInt(LNB.W))
+    val wrData = Output(Vec(VL, UInt(32.W)))
+    val sWr = Output(Valid(new VxuSregWr))
+  })
+  import VxuFp._
+
+  val sIdle :: sRd :: sLatch :: sProc :: sWr :: sSegWr :: sMulFin :: sFin :: Nil = Enum(8)
+  val st = RegInit(sIdle)
+  val op = Reg(UInt(2.W))
+  val srcVec = Reg(Bool())
+  val srcV = Reg(UInt(4.W))
+  val srcScalar = Reg(UInt(32.W))
+  val d = Reg(UInt(4.W))
+  val sIdx = Reg(UInt(3.W))
+  val acc = Reg(UInt(32.W))
+  val nb = Reg(UInt((LNB + 1).W))
+  val valid = Reg(UInt(9.W))
+  val j = Reg(UInt((LNB + 1).W))
+  val k = Reg(UInt((L1 + 1).W))
+  val buf = Reg(Vec(VL, UInt(32.W)))
+  val obuf = Reg(Vec(VL, UInt(32.W)))
+  io.busy := st =/= sIdle
+
+  io.rdEn := st === sRd
+  io.rdV := srcV
+  io.rdAddr := j(math.max(LNB, 1) - 1, 0)
+  io.wrEn := false.B
+  io.wrV := d
+  io.wrAddr := j(math.max(LNB, 1) - 1, 0)
+  io.wrData := obuf
+  io.sWr.valid := false.B
+  io.sWr.bits.idx := sIdx
+  io.sWr.bits.data := acc
+
+  when(io.start) {
+    op := io.op
+    srcVec := io.srcVec
+    srcV := io.srcV
+    srcScalar := io.srcScalar
+    d := io.d
+    sIdx := io.sIdx
+    acc := io.sVal
+    nb := io.nb
+    valid := io.valid
+    j := 0.U
+    st := Mux(io.nb === 0.U, Mux(io.op === 2.U, sMulFin, sFin), sRd)
+  }
+
+  // ---------------------------------------------------------------- SCAN --
+  def fadd(a: UInt, b: UInt): UInt = {
+    val m = Module(new AddRecFN(8, 24))
+    m.io.subOp := false.B
+    m.io.a := recFNFromFN(8, 24, a)
+    m.io.b := recFNFromFN(8, 24, b)
+    m.io.roundingMode := consts.round_near_even
+    m.io.detectTininess := consts.tininess_afterRounding
+    canon(fNFromRecFN(8, 24, m.io.out))
+  }
+  val laneVal = buf(k(L1 - 1, 0))
+  val gi = Cat(j(math.max(LNB, 1) - 1, 0), k(L1 - 1, 0))(7, 0)
+  val inRange = k < VL.U && gi < valid
+  val scanSum = fadd(acc, laneVal)
+
+  // ------------------------------------------------------------ SEG32MAX --
+  val g = math.min(32, VL)
+  val segVal = Reg(Vec(8, UInt(32.W)))
+  val segCnt = Reg(Vec(8, UInt(6.W)))
+  val segFirst = Reg(Vec(8, UInt(32.W)))
+  when(io.start) { segCnt.foreach(_ := 0.U) }
+
+  // --------------------------------------------------------------- RMUL ---
+  val stk = Reg(Vec(16, UInt(32.W)))
+  val lvl = Reg(Vec(16, UInt(4.W)))
+  val sp = RegInit(0.U(4.W))
+  when(io.start) { sp := 0.U }
+  val mulA = WireDefault(stk(sp - 2.U))
+  val mulB = WireDefault(stk(sp - 1.U))
+  val mul = Module(new MulRecFN(8, 24))
+  mul.io.a := recFNFromFN(8, 24, mulA)
+  mul.io.b := recFNFromFN(8, 24, mulB)
+  mul.io.roundingMode := consts.round_near_even
+  mul.io.detectTininess := consts.tininess_afterRounding
+  val prod = canon(fNFromRecFN(8, 24, mul.io.out))
+  val canMerge = sp >= 2.U && lvl(sp - 1.U) === lvl(sp - 2.U)
+
+  switch(st) {
+    is(sRd) { st := sLatch }
+    is(sLatch) {
+      buf := Mux(srcVec, io.rdData, VecInit(Seq.fill(VL)(srcScalar)))
+      k := 0.U
+      st := sProc
+    }
+    is(sProc) {
+      switch(op) {
+        is(0.U) { // SCAN: one lane per cycle
+          when(inRange) {
+            acc := scanSum
+            obuf(k(L1 - 1, 0)) := scanSum
+          }.otherwise {
+            obuf(k(L1 - 1, 0)) := 0.U
+          }
+          k := k + 1.U
+          when(k === (VL - 1).U) { st := sWr }
+        }
+        is(1.U) { // SEG32MAX: whole beat in one cycle
+          for (q <- 0 until VL / g) {
+            val leaves = (0 until g).map { i =>
+              val gix = Cat(j(math.max(LNB, 1) - 1, 0), (q * g + i).U(L1.W))(7, 0)
+              Mux(gix < valid, buf(q * g + i), NINF.U(32.W))
+            }
+            val cnt = PopCount((0 until g).map { i =>
+              Cat(j(math.max(LNB, 1) - 1, 0), (q * g + i).U(L1.W))(7, 0) < valid
+            })
+            val tree = VecInit(leaves).reduceTree((a, b) => fmax(a, b))
+            val seg = (Cat(j(math.max(LNB, 1) - 1, 0), (q * g).U(L1.W))(7, 0) >> 5)(2, 0)
+            when(segCnt(seg) === 0.U) {
+              segVal(seg) := tree
+              segFirst(seg) := buf(q * g)
+            }.otherwise {
+              segVal(seg) := fmax(segVal(seg), tree)
+            }
+            segCnt(seg) := segCnt(seg) + cnt
+          }
+          j := j + 1.U
+          when(j + 1.U === nb) {
+            j := 0.U
+            st := sSegWr
+          }.otherwise {
+            st := sRd
+          }
+        }
+        is(2.U) { // RMUL: merge equal levels, else push the next valid lane
+          when(canMerge) {
+            stk(sp - 2.U) := prod
+            lvl(sp - 2.U) := lvl(sp - 2.U) + 1.U
+            sp := sp - 1.U
+          }.elsewhen(inRange) {
+            stk(sp) := laneVal
+            lvl(sp) := 0.U
+            sp := sp + 1.U
+            k := k + 1.U
+          }.otherwise {
+            j := j + 1.U
+            st := Mux(j + 1.U === nb, sMulFin, sRd)
+          }
+        }
+      }
+    }
+    is(sWr) { // SCAN: write the finished beat
+      io.wrEn := true.B
+      j := j + 1.U
+      st := Mux(j + 1.U === nb, sFin, sRd)
+    }
+    is(sSegWr) {
+      io.wrEn := true.B
+      for (i <- 0 until VL) {
+        if (i < 8) {
+          val r = Mux(segCnt(i) === 0.U, 0.U, Mux(segCnt(i) === 1.U, segFirst(i), segVal(i)))
+          io.wrData(i) := Mux(j === 0.U, r, 0.U)
+        } else io.wrData(i) := 0.U
+      }
+      j := j + 1.U
+      when(j + 1.U === nb) { st := sIdle }
+    }
+    is(sMulFin) {
+      when(sp >= 2.U) {
+        stk(sp - 2.U) := prod
+        sp := sp - 1.U
+      }.otherwise {
+        mulA := acc
+        mulB := Mux(sp === 1.U, stk(0), ONE.U(32.W))
+        acc := prod
+        st := sFin
+      }
+    }
+    is(sFin) { // SCAN / RMUL: write the scalar
+      io.sWr.valid := op =/= 1.U
+      st := sIdle
+    }
+  }
+}

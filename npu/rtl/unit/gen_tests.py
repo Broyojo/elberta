@@ -187,6 +187,356 @@ def vxu_cases():
     y = arr(np.zeros(4000, np.float32))
     cases.append(Case("vxu_unaligned_strided").inp(big, y).run(
         P.vec(P.NPU_V_SILU, 7, 300, big[3:], y[5:], 0, 0, rs0=1300 * 1 + 4, rsD=1204)).out(y))
+    cases += vxu_edge_cases()
+    return _with_uprogs(cases)
+
+
+# ---- VXU corner cases: hand-written microprograms + special values ----------
+_SPECIAL = [0x00000000, 0x80000000, 0x7f800000, 0xff800000, 0x7fc00000, 0xffc00000, 0x7fc00001, 0x7f800001,
+            0xff800123, 0x00000001, 0x807fffff, 0x00400000, 0x00800000, 0x80800000, 0x7f7fffff, 0xff7fffff,
+            0x3f000000, 0xbf000000, 0x3fc00000, 0xbfc00000, 0x40200000, 0xc0200000, 0x3f800000, 0xbf800000,
+            0x4b000000, 0x4b000001, 0xcb7fffff, 0x4affffff, 0x3effffff, 0x3f000001, 0x33000000, 0x33000001,
+            0x387fc000, 0x477ff000, 0x477fefff, 0x47800000, 0x38800000, 0x387fffff, 0x5f000000, 0xdf000000,
+            0x5effffff, 0x5eff6000, 0x4f000000, 0xcf000000, 0x4effffff, 0x43000000, 0xc3000000, 0x437f0000,
+            0x43800000, 0xc3010000, 0x43c80000, 0x43c88000, 0xc3c80000, 0x447a0000, 0x3f7fffff, 0xbf7fffff,
+            0x3f400000, 0x40400000, 0x40a00000, 0xc0a00000, 0x00000400, 0x80000003, 0x34000000, 0x2f800000,
+            0x7e000000, 0x3effffff, 0x3f7f0000, 0x3f810000, 0x3e800000, 0x41200000]
+
+
+def _f32(bits):
+    return np.array(bits, np.uint32).view(np.float32)
+
+
+def _mix(erng, shape, frac=0.4, scale_exp=(-40, 40)):
+    """Random floats with a fraction of special bit patterns."""
+    n = int(np.prod(shape))
+    e = erng.integers(scale_exp[0], scale_exp[1], n).astype(np.float64)
+    x = (erng.standard_normal(n) * np.exp2(e)).astype(np.float32)
+    sp = erng.random(n) < frac
+    x[sp] = _f32(erng.choice(np.array(_SPECIAL, np.uint32), int(sp.sum())))
+    return x.reshape(shape)
+
+
+def _prog(build):
+    sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "sw", "ucode"))
+    import npu_ucode
+    g = npu_ucode.Prog("t")
+    build(g)
+    w = np.zeros(P.NPU_UPROG_MAX, np.uint64)
+    w[:len(g.uops)] = g.uops
+    return arr(w)
+
+
+def vxu_edge_cases():
+    erng = np.random.default_rng(777)
+    cases = []
+    I = P
+
+    # 1. every lane-ALU uop on special values (a, b, c from three streams), f32 out
+    ops = ["ADD", "SUB", "MUL", "FMA", "FNMA", "MAX", "MIN", "CMPGT", "CMPEQ", "SEL", "ABS", "NEG", "FLOOR", "TRUNC",
+           "RNE", "LDEXP", "GETEXP", "GETMANT", "TBLRCP", "TBLRSQ", "MOV", "ISNAN", "COPYSIGN", "RNDDT", "RNDDT"]
+    for idx, op in enumerate(ops):
+        R, C = 3, 300
+        a = arr(_mix(erng, (R, C)))
+        b = arr(_mix(erng, (R, C)))
+        cc = arr(_mix(erng, (R, C)))
+        if op == "LDEXP":
+            b = arr(np.concatenate([erng.integers(-300, 300, C).astype(np.float32),
+                                    (erng.standard_normal(C) * 100).astype(np.float32), _mix(erng, (C,))]).reshape(R, C))
+        if op in ("FMA", "FNMA", "ADD", "SUB"):  # exercise cancellation / exact zeros
+            b[1] = -a[1]
+            cc[2] = -(a[2] * b[2])
+        dt2 = P.NPU_DT_F32
+        if op == "RNDDT":
+            dt2 = P.NPU_DT_BF16 if idx == len(ops) - 2 else P.NPU_DT_F16
+        y = arr(np.zeros((R, C), np.float32))
+        opc = getattr(I, "NPU_U_" + op)
+
+        def body(g, opc=opc):
+            g.pass_(0)
+            g.ld("v0", 0)
+            g.ld("v1", 1)
+            g.ld("v2", 2)
+            g.emit(opc, "v3", "v0", "v1", "v2")
+            g.st(0, "v3")
+            g.endpass()
+            g.end()
+        prog = _prog(body)
+        src2 = cc if dt2 == P.NPU_DT_F32 else None
+        name = f"vxu_e_op_{op.lower()}" + (f"_dt{dt2}" if op == "RNDDT" else "")
+        cases.append(Case(name).inp(a, b, cc, y).run(
+            P.vec(0, R, C, a, y, 0, 0, rs0=C * 4, rsD=C * 4, src1=b, rs1=C * 4, src2=src2, dt2=dt2, rs2=C * 4,
+                  prog=prog)).out(y))
+
+    # 2. reductions: exact tree order at many column counts, -0 / NaN / ties / inf
+    def red_rows(cols, kind):
+        rows = []
+        rows.append(np.full(cols, -0.0, np.float32))                                   # all -0
+        rows.append(_f32(erng.choice([0, 0x80000000], cols).astype(np.uint32)))         # +-0 mix
+        r = (erng.standard_normal(cols)).astype(np.float32)
+        r[erng.integers(0, cols)] = _f32([0x7fc00123])[0]
+        rows.append(r)                                                                   # NaN somewhere
+        rows.append(erng.standard_normal(cols).astype(np.float32) * (0.01 if kind == "RMUL" else 1) +
+                    (1 if kind == "RMUL" else 0))                                        # random
+        rows.append(_f32(erng.choice([0x7f800000, 0xff800000, 0x3f800000], cols).astype(np.uint32)))  # infs
+        t = erng.integers(-3, 3, cols).astype(np.float32)
+        rows.append(t)                                                                   # many ties
+        rows.append(_f32(erng.integers(1, 0x00800000, cols).astype(np.uint32)) *
+                    np.where(erng.random(cols) < 0.5, -1, 1).astype(np.float32))         # subnormals
+        rows.append(_mix(erng, (cols,), 0.2, (-3, 3)))
+        return np.stack(rows).astype(np.float32)
+
+    for kind, init in [("RSUM", -0.0), ("RMAX", float("-inf")), ("RMIN", float("inf")), ("RMUL", 1.0),
+                       ("RARGMAX", float("-inf")), ("RARGMIN", float("inf"))]:
+        for cols in (1, 9, 33, 255, 256, 257, 513, 1027):
+            x = arr(red_rows(cols, kind))
+            R = x.shape[0]
+            y = arr(np.zeros(R, np.float32))
+            yi = arr(np.zeros(R, np.float32))
+            opc = getattr(I, "NPU_U_" + kind)
+
+            def body(g, opc=opc, init=init, kind=kind):
+                g.op("SET", "s3", init)
+                g.op("SET", "s4", 0.0)
+                g.pass_(0)
+                g.ld("v0", 0)
+                g.emit(opc, "s3", "v0")
+                g.endpass()
+                g.pass_(3)
+                g.st(0, "s3")
+                g.st(1, "s4")
+                g.endpass()
+                g.end()
+            cases.append(Case(f"vxu_e_{kind.lower()}_c{cols}").inp(x, y, yi).run(
+                P.vec(0, R, cols, x, y, 0, 0, rs0=cols * 4, rsD=4, src2=yi, rs2=4, prog=_prog(body))).out(y, yi))
+
+    # 3. SEG32MAX / EXPAND32 (incl. in place) / seg32 stores / single-element segments with NaN payloads
+    for cols in (1, 33, 65, 100, 257, 289, 300, 545):
+        R = 6
+        x = arr(_mix(erng, (R, cols), 0.3, (-5, 5)))
+        x[1] = _f32(erng.choice([0, 0x80000000], cols).astype(np.uint32))
+        x[2, -1] = _f32([0x7fc0abcd])[0]
+        x[3, ::32] = _f32([0xffc00042])[0]
+        nb = (cols + 31) // 32
+        y = arr(np.zeros((R, cols), np.float32))
+        s = arr(np.zeros((R, nb), np.float32))
+
+        def body(g):
+            g.pass_(0)
+            g.ld("v0", 0)
+            g.op("ABS", "v4", "v0")
+            g.op("SEG32MAX", "v1", "v0")
+            g.st(1, "v1", seg32=True)
+            g.op("SEG32MAX", "v4", "v4")
+            g.op("EXPAND32", "v4", "v4")
+            g.op("EXPAND32", "v2", "v1")
+            g.op("ADD", "v2", "v2", "v4")
+            g.st(0, "v2")
+            g.endpass()
+            g.end()
+        cases.append(Case(f"vxu_e_seg32_c{cols}").inp(x, y, s).run(
+            P.vec(0, R, cols, x, y, 0, 0, rs0=cols * 4, rsD=cols * 4, src2=s, rs2=nb * 4, prog=_prog(body))).out(y, s))
+
+    # 4. SCAN (in place, with carried scalar), SCAN of a scalar operand
+    for cols in (1, 255, 600):
+        R = 4
+        x = arr(_mix(erng, (R, cols), 0.05, (-3, 3)))
+        y = arr(np.zeros((R, cols), np.float32))
+        t = arr(np.zeros((R, 2), np.float32))
+
+        def body(g):
+            g.op("SET", "s2", 0.5)
+            g.pass_(0)
+            g.ld("v0", 0)
+            g.op("SCAN", "v0", "v0", 0, "s2")
+            g.op("SCAN", "v1", "imm0", 0, "s5")
+            g.op("ADD", "v0", "v0", "v1")
+            g.st(0, "v0")
+            g.endpass()
+            g.pass_(3)
+            g.st(1, "s2")
+            g.st(1, "s5", hi=True)
+            g.endpass()
+            g.end()
+        cases.append(Case(f"vxu_e_scan_c{cols}").inp(x, y, t).run(
+            P.vec(0, R, cols, x, y, 0, 0, rs0=cols * 4, rsD=cols * 4, src2=t, rs2=8, imm0=0.25, prog=_prog(body))).out(y, t))
+
+    # 5. selectors (row/cols/batch/imm/const), IOTA, pass modes 1/2/3 with odd cols, LD hi, aa%3 streams
+    for cols in (1, 2, 3, 63, 65, 513):
+        R, B = 3, 2
+        x = arr(erng.standard_normal((B, R, cols)).astype(np.float32))
+        y = arr(np.zeros((B, R, cols), np.float32))
+        nb = max(1, (cols + 31) // 32)
+        z = arr(np.zeros((B, R, nb + 1), np.float32))
+
+        def body(g):
+            g.pass_(1)
+            g.ld("v0", 3)                 # stream 3 % 3 = 0
+            g.ld("v1", 0, hi=True)
+            g.op("SUB", "v2", "v1", "v0")
+            g.op("IOTA", "v3")
+            g.op("FMA", "v2", "v3", "row", "v2")
+            g.st(0, "v2")
+            g.op("MUL", "v2", "v2", "batch")
+            g.op("ADD", "v2", "v2", "imm3")
+            g.st(0, "v2", hi=True)
+            g.endpass()
+            g.pass_(2)
+            g.op("IOTA", "v4")
+            g.op("FMA", "v4", "v4", "cols", "imm1")
+            g.op("ADD", "v4", "v4", 0.125)
+            g.st(1, "v4")
+            g.endpass()
+            g.pass_(3)
+            g.op("MUL", "v5", "imm2", "cols")
+            g.st(1, "v5", hi=True)
+            g.endpass()
+            g.end()
+        cases.append(Case(f"vxu_e_passes_c{cols}").inp(x, y, z).run(
+            P.vec(0, R, cols, x, y, 0, 0, rs0=cols * 4, rsD=cols * 4, src2=z, rs2=(nb + 1) * 4,
+                  imm0=1.0, imm1=-2.5, imm2=3.0, imm3=7.0, batch=B, bs0=R * cols * 4, bsD=R * cols * 4,
+                  bs2=R * (nb + 1) * 4, prog=_prog(body))).out(y, z))
+
+    # 6. scalar code outside passes (uniform chains), SET from a vreg lane, unwritten vregs read as 0,
+    #    cross-chunk reuse, unknown opcode -> 0, empty-chunk reductions outside passes
+    for cols in (5, 300, 700):
+        R = 5
+        x = arr(erng.standard_normal((R, cols)).astype(np.float32))
+        y = arr(np.zeros((R, cols), np.float32))
+        t = arr(np.zeros((R, 4), np.float32))
+
+        def body(g):
+            g.op("RSUM", "s6", "v9")           # before any pass: valid = 0, empty tree
+            g.op("SET", "s7", -0.0)
+            g.op("RMUL", "s7", "v9")           # empty product: s7 = -0 * 1
+            g.pass_(0)
+            g.ld("v0", 0)
+            g.op("ADD", "v5", "v5", "v0")      # v5 unwritten in chunk 0 -> 0; later chunks reuse
+            g.op("RSUM", "s0", "v0")
+            g.st(0, "v5")
+            g.endpass()
+            g.op("MOV", "v1", "s0")
+            g.op("SET", "s1", "v0")            # lane 0 of the last chunk
+            g.op("FMA", "v2", "v1", "imm0", "s1")
+            g.emit(0x39, "v6", "v1", "v2", "v1")   # unknown opcode -> 0
+            g.op("ADD", "v2", "v2", "v6")
+            r = g.rsqrt("v2")
+            g.op("RMAX", "s6", "v9")           # after the pass: stale valid
+            g.pass_(3)
+            g.st(1, r)
+            g.st(1, "s1", hi=True)
+            g.endpass()
+            g.op("SET", "s2", "s6")
+            g.pass_(3)
+            g.op("ADD", "v7", "s2", "s7")
+            g.st(1, "v7")
+            g.endpass()
+            g.end()
+        cases.append(Case(f"vxu_e_scalar_c{cols}").inp(x, y, t).run(
+            P.vec(0, R, cols, x, y, 0, 0, rs0=cols * 4, rsD=cols * 4, src2=t, rs2=16, imm0=0.75,
+                  prog=_prog(body))).out(y, t))
+
+    # 7. dtype extremes: loads (U8, I64, F16 specials, broadcast bf16/i8) and stores (BF16/F16 NaN payloads,
+    #    rounding boundaries, saturating ints), column stride 0 outputs, negative row stride
+    n = 1000
+    u8 = arr(erng.integers(0, 256, n).astype(np.uint8))
+    y = arr(np.zeros(n, np.float32))
+    cases.append(Case("vxu_e_load_u8").inp(u8, y).run(P.vec(P.NPU_V_COPY, 1, n, u8, y, P.NPU_DT_U8, 0)).out(y))
+    i64 = arr(np.concatenate([erng.integers(-2**62, 2**62, n // 2), erng.integers(-2**30, 2**30, n // 4),
+                              np.array([2**24 + 1, 2**24 + 3, -(2**24 + 1), 2**63 - 1, -2**63, 0, 1, -1] * 32)[:n - n // 2 - n // 4]
+                              ]).astype(np.int64))
+    y = arr(np.zeros(n, np.float32))
+    cases.append(Case("vxu_e_load_i64").inp(i64, y).run(P.vec(P.NPU_V_COPY, 1, n, i64, y, P.NPU_DT_I64, 0)).out(y))
+    h = arr(np.concatenate([np.arange(0, 65536, 97, dtype=np.uint32), [0x7c00, 0xfc00, 0x7e01, 0xfd23, 0x0001, 0x83ff]])
+            .astype(np.uint16))
+    y = arr(np.zeros(len(h), np.float32))
+    cases.append(Case("vxu_e_load_f16").inp(h, y).run(P.vec(P.NPU_V_COPY, 1, len(h), h, y, P.NPU_DT_F16, 0)).out(y))
+    i32 = arr(np.concatenate([erng.integers(-2**31, 2**31, 900), [2**31 - 1, -2**31, 16777217, -16777219, 0] * 20])
+              .astype(np.int32))
+    y = arr(np.zeros(len(i32), np.float32))
+    cases.append(Case("vxu_e_load_i32").inp(i32, y).run(
+        P.vec(P.NPU_V_COPY, 1, len(i32), i32, y, P.NPU_DT_I32, 0)).out(y))
+    xs = arr(np.concatenate([_mix(erng, (700,), 0.5, (-30, 70)), _f32(np.array(_SPECIAL, np.uint32)),
+                             np.linspace(-300, 300, 230).astype(np.float32)]).astype(np.float32))
+    for dto, npdt in [(P.NPU_DT_BF16, np.uint16), (P.NPU_DT_F16, np.uint16), (P.NPU_DT_I8, np.int8),
+                      (P.NPU_DT_U8, np.uint8), (P.NPU_DT_I32, np.int32), (P.NPU_DT_I64, np.int64)]:
+        y = arr(np.zeros(len(xs), npdt))
+        cases.append(Case(f"vxu_e_store_dt{dto}").inp(xs, y).run(
+            P.vec(P.NPU_V_COPY, 1, len(xs), xs, y, 0, dto)).out(y))
+    # broadcast loads of bf16 / i8 per-row scalars, column-stride-0 stores, negative row stride
+    R, C = 6, 300
+    x = arr(erng.standard_normal((R, C)).astype(np.float32))
+    sb = arr((erng.standard_normal(R).astype(np.float32).view(np.uint32) >> 16).astype(np.uint16))
+    si = arr(erng.integers(-128, 128, R).astype(np.int8))
+    y = arr(np.zeros((R, C), np.float32))
+    y2 = arr(np.zeros((R, C), np.float32))
+    sb2 = arr((erng.standard_normal(R).astype(np.float32).view(np.uint32) >> 16).astype(np.uint16))
+    lastf = arr(np.zeros(R, np.float32))
+    lastb = arr(np.zeros(R, np.uint16))
+
+    def body(g):
+        g.pass_(0)
+        g.ld("v0", 0)
+        g.ld("v1", 1)
+        g.ld("v2", 2)
+        g.op("FMA", "v3", "v0", "v1", "v2")
+        g.st(0, "v3")
+        g.endpass()
+        g.end()
+
+    def body2(g):
+        g.pass_(0)
+        g.ld("v0", 0)
+        g.ld("v1", 1)
+        g.op("MUL", "v3", "v0", "v1")
+        g.st(0, "v3")
+        g.st(1, "v3")
+        g.endpass()
+        g.end()
+    cases.append(Case("vxu_e_bcast_cs0_negrs").inp(x, sb, si, sb2, y, y2, lastf, lastb).run(
+        P.vec(0, R, C, x[R - 1], y[R - 1], 0, 0, rs0=-C * 4, rsD=-C * 4, src1=sb, dt1=P.NPU_DT_BF16, rs1=2, cs1=0,
+              src2=sb2, dt2=P.NPU_DT_BF16, rs2=2, cs2=0, prog=_prog(body)),
+        P.vec(0, R, C, x, lastf, 0, 0, rs0=C * 4, rsD=4, src1=si, dt1=P.NPU_DT_I8, rs1=1, cs1=0,
+              csD=0, prog=_prog(body)),
+        P.vec(0, R, C, x, y2, 0, 0, rs0=C * 4, rsD=C * 4, src1=sb, dt1=P.NPU_DT_BF16, rs1=2, cs1=0,
+              src2=lastb, dt2=P.NPU_DT_BF16, rs2=2, cs2=0, prog=_prog(body2))).out(y, y2, lastf, lastb))
+    # long softmax / rmsnorm rows (many chunks) and a batched layernorm with bf16 io
+    R, C = 3, 2050
+    x = arr((erng.standard_normal((R, C)) * 4).astype(np.float32))
+    y = arr(np.zeros((R, C), np.float32))
+    cases.append(Case("vxu_e_softmax_long").inp(x, y).run(
+        P.vec(P.NPU_V_SOFTMAX, R, C, x, y, 0, 0, rs0=C * 4, rsD=C * 4, imm0=0.5, imm2=1000)).out(y))
+    xb = arr((erng.standard_normal((2, 3, 896)).astype(np.float32).view(np.uint32) >> 16).astype(np.uint16))
+    w = arr(erng.standard_normal(896).astype(np.float32))
+    bb = arr(erng.standard_normal(896).astype(np.float32))
+    yb = arr(np.zeros((2, 3, 896), np.uint16))
+    cases.append(Case("vxu_e_layernorm_bf16_batched").inp(xb, w, bb, yb).run(
+        P.vec(P.NPU_V_LAYERNORM, 3, 896, xb, yb, P.NPU_DT_BF16, P.NPU_DT_BF16, rs0=896 * 2, rsD=896 * 2, src1=w,
+              src2=bb, imm0=1e-5, imm3=1.0 / 896, batch=2, bs0=3 * 896 * 2, bsD=3 * 896 * 2)).out(yb))
+    # all library programs not covered above, on special-heavy data
+    for fn in ("AXPBY", "SOFTCAP", "POWS", "RELU", "RECIP", "GELU", "EXP", "LOG", "TANH", "SIN"):
+        R, C = 2, 520
+        x = arr(_mix(erng, (R, C), 0.15, (-8, 8)))
+        if fn == "POWS":
+            x = arr(np.abs(x))
+        y = arr(np.zeros((R, C), np.float32))
+        cases.append(Case(f"vxu_e_lib_{fn.lower()}").inp(x, y).run(
+            P.vec(getattr(P, "NPU_V_" + fn), R, C, x, y, 0, 0, rs0=C * 4, rsD=C * 4, imm0=2.5, imm1=-1.0)).out(y))
+    return cases
+
+
+def _with_uprogs(cases):
+    """The VXU fetches its microprogram (NPU_UPROG_MAX uops) from memory: make
+    the program image part of each case's input memory."""
+    import ctypes
+    for c in cases:
+        have = {a for a, _ in c.inputs}
+        for d in c.descs:
+            if (d.s[0] & 0xFF) == P.NPU_OP_VEC:
+                pa = d.s[30] | (d.s[31] << 32)
+                if pa and pa not in have:
+                    c.inputs.insert(0, (pa, ctypes.string_at(pa, P.NPU_UPROG_MAX * 8)))
+                    have.add(pa)
     return cases
 
 

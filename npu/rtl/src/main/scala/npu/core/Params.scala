@@ -14,8 +14,8 @@ case class NpuParams(
     mt: Int = 4,              // MXU token rows
     nt: Int = 8,              // MXU output columns per cycle
     fmaLat: Int = 4,          // accumulator interleave = FMA pipeline depth
-    kmax: Int = 8192,         // max K held in the A buffer (runtime splits larger K)
-    kchunk: Int = 256,        // B streaming chunk along K (elements)
+    mres: Int = 2,            // m-tiles resident in the A buffer (B chunks reused mres times)
+    abufBytes: Int = 16384,   // A-buffer bytes per row (K * elemsize must fit; runtime splits K)
     vlanes: Int = 16,         // VXU fp32 lanes
     dmaReadSlots: Int = 16,   // outstanding line reads per read client
     dmaWriteSlots: Int = 8,   // outstanding line writes per write client
@@ -23,7 +23,7 @@ case class NpuParams(
     cmdQueue: Int = 8
 ) {
   require(isPow2(dmaReadSlots) && isPow2(dmaWriteSlots))
-  require(kchunk % 64 == 0 && kmax % kchunk == 0)
+  require(isPow2(abufBytes) && abufBytes >= 1024)
   def ngroup: Int = nt * fmaLat
 }
 

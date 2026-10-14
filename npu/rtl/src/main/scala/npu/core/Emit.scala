@@ -13,7 +13,7 @@ object Emit extends App {
     nt = if (ints.length > 1) ints(1) else 4,
     fmaLat = if (ints.length > 2) ints(2) else 4,
     vlanes = if (ints.length > 3) ints(3) else 8)
-  val firtoolOpts = Array("-disable-all-randomization", "-strip-debug-info", "--lowering-options=disallowLocalVariables,disallowPackedArrays")
+  val firtoolOpts = Array("-disable-all-randomization", "-strip-debug-info", "--lowering-options=disallowLocalVariables")
   which match {
     case "vxu" => ChiselStage.emitSystemVerilogFile(new VxuEngine(p), Array("--target-dir", out), firtoolOpts)
     case "gemm" => ChiselStage.emitSystemVerilogFile(new GemmEngine(p), Array("--target-dir", out), firtoolOpts)

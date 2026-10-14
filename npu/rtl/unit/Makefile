@@ -27,7 +27,7 @@ $(OUT)/tb: $(OUT)/$(TOPNAME).sv tb/engine_tb.cpp
 	  -CFLAGS "-O2 -DTB_TOP=V$(TOPNAME) -DTOP_HEADER='\"V$(TOPNAME).h\"' -DNRD=$(NRD_$(ENGINE)) -DNWR=$(NWR_$(ENGINE))" \
 	  -o tb $(TOPNAME).sv $(abspath tb/engine_tb.cpp) > verilator.log 2>&1 || (tail -30 verilator.log; false)
 	$(MAKE) -C $(OUT)/obj_dir -f V$(TOPNAME).mk -j 32 >> $(OUT)/verilator.log 2>&1 || (grep -E "error" $(OUT)/verilator.log | head; false)
-	cp $(OUT)/obj_dir/tb $(OUT)/tb
+	cp $(OUT)/obj_dir/tb $(OUT)/tb.new && mv -f $(OUT)/tb.new $(OUT)/tb
 
 test: $(OUT)/tb
 	$(OUT)/tb vectors/$(ENGINE).tests $(TBARGS)

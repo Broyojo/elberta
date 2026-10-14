@@ -1,0 +1,96 @@
+package npu
+
+import chisel3._
+import chisel3.util._
+
+/** One ST access: `cnt` elements of out-stream `o`, packed from the lane-words
+  * that the pipeline pushed (ceil(cnt/VL) of them), or a single element
+  * (column stride 0: only the last element is visible) taken from lane `lane`. */
+class VxuStRec extends Bundle {
+  val o = UInt(1.W)
+  val cnt = UInt(9.W)
+  val single = Bool()
+  val lane = UInt(6.W)
+}
+class VxuWrReq extends Bundle {
+  val o = UInt(1.W)
+  val addr = UInt(64.W)
+  val bytes = UInt(32.W)
+}
+
+/** Output path: converts binary32 lanes to the stream dtype (store_elem of
+  * npusim.cpp: RNE to bf16/f16, truncate+saturate to ints, NaN -> 0) and packs
+  * them into 64-byte beats, G = min(VL, 64/esz) elements per cycle. */
+class VxuStoreDrain(VL: Int) extends Module {
+  val io = IO(new Bundle {
+    val dt = Input(Vec(2, UInt(4.W)))
+    val rec = Flipped(Decoupled(new VxuStRec))
+    val data = Flipped(Decoupled(Vec(VL, UInt(32.W))))
+    val out = Vec(2, Decoupled(UInt(512.W)))
+    val idle = Output(Bool())
+  })
+  import VxuFp._
+  val L1 = log2Ceil(VL)
+  val sizes = Seq(1, 2, 4, 8)
+  def gOf(esz: Int) = math.min(VL, 64 / esz)
+  val o = io.rec.bits.o
+  val dt = io.dt(o)
+  val cls = VecInit(
+    dt === Isa.NPU_DT_I8.U || dt === Isa.NPU_DT_U8.U,
+    dt === Isa.NPU_DT_BF16.U || dt === Isa.NPU_DT_F16.U,
+    !(dt === Isa.NPU_DT_I8.U || dt === Isa.NPU_DT_U8.U || dt === Isa.NPU_DT_BF16.U || dt === Isa.NPU_DT_F16.U ||
+      dt === Isa.NPU_DT_I64.U),
+    dt === Isa.NPU_DT_I64.U)
+  val eszL = Mux1H(cls, Seq(0.U(2.W), 1.U, 2.U, 3.U))
+
+  val oq = Seq.fill(2)(Module(new Queue(UInt(512.W), 2)))
+  for (p <- 0 until 2) io.out(p) <> oq(p).io.deq
+
+  val e = RegInit(0.U(9.W))
+  val sub = RegInit(0.U(3.W))
+  val beat = RegInit(0.U(512.W))
+  val single = io.rec.bits.single
+  val cnt = Mux(single, 1.U, io.rec.bits.cnt)
+  val lw = io.data.bits
+
+  def conv(ci: Int): UInt = {
+    val esz = sizes(ci)
+    val G = gOf(esz)
+    val lanes = (0 until G).map { i =>
+      val x = if (i == 0) {
+        val sel = VecInit((0 until VL / G).map(s => lw(s * G)))(sub)
+        Mux(single, lw(io.rec.bits.lane(L1 - 1, 0)), sel)
+      } else VecInit((0 until VL / G).map(s => lw(s * G + i)))(sub)
+      ci match {
+        case 0 => Mux(dt === Isa.NPU_DT_I8.U, f32ToIntSat(x, 8, -128, 127, 8), f32ToIntSat(x, 8, 0, 255, 8))
+        case 1 => Mux(dt === Isa.NPU_DT_BF16.U, f32ToBf16(x), f32ToF16(x))
+        case 2 => Mux(dt === Isa.NPU_DT_I32.U, f32ToIntSat(x, 31, -(BigInt(1) << 31), (BigInt(1) << 31) - 1, 32), x)
+        case _ => f32ToIntSat(x, 63, -BigInt("9200000000000000000"), BigInt("9200000000000000000"), 64)
+      }
+    }
+    Cat(lanes.reverse)
+  }
+  val grp = Mux1H(cls, (0 until 4).map(ci => conv(ci).pad(512)))
+  val G = Mux1H(cls, sizes.map(s => gOf(s).U(7.W)))
+  val gpw = Mux1H(cls, sizes.map(s => (VL / gOf(s) - 1).U(3.W)))
+  val byteOff = (e << eszL)(5, 0)
+  val newBeat = beat | (grp << Cat(byteOff, 0.U(3.W)))(511, 0)
+  val eNext = e +& G
+  val recDone = eNext >= cnt
+  val beatFull = (eNext << eszL)(5, 0) === 0.U || recDone
+  val wordDone = sub === gpw || recDone
+  val qReady = Mux(o === 0.U, oq(0).io.enq.ready, oq(1).io.enq.ready)
+  val step = io.rec.valid && io.data.valid && (!beatFull || qReady)
+  for (p <- 0 until 2) {
+    oq(p).io.enq.valid := step && beatFull && o === p.U
+    oq(p).io.enq.bits := newBeat
+  }
+  io.data.ready := step && wordDone
+  io.rec.ready := step && recDone
+  when(step) {
+    e := Mux(recDone, 0.U, eNext)
+    sub := Mux(wordDone, 0.U, sub + 1.U)
+    beat := Mux(beatFull, 0.U, newBeat)
+  }
+  io.idle := !io.rec.valid && !oq(0).io.deq.valid && !oq(1).io.deq.valid
+}
