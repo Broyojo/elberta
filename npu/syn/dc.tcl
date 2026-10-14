@@ -28,6 +28,7 @@ set_wire_load_mode top
 compile_ultra -retime -no_autoungroup
 optimize_registers
 write -format verilog -hierarchy -output $out/$top.netlist.v
+write -format ddc -hierarchy -output $out/$top.ddc
 report_qor > $out/qor.rpt
 report_area -hierarchy -nosplit > $out/area.rpt
 report_timing -max_paths 5 -nosplit > $out/timing.rpt

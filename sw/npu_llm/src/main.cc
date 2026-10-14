@@ -22,11 +22,12 @@ using namespace nl;
 static void usage() {
   fprintf(stderr,
           "usage: npu-llm <model.npullm> [options]\n"
-          "  input:   --prompt TEXT [--chat] | --prompt-ids 1,2,3 | --ids-file FILE | --prompts-file FILE (one per line)\n"
-          "  decode:  -n N  --spec none|mtp|ngram  --k K  --batch B  --ngram N\n"
+          "  input:   --prompt TEXT | --prompt-file F [--chat] | --prompt-ids 1,2,3 | --ids-file FILE | --prompts-file FILE (one per line)\n"
+          "  decode:  -n N  --spec none|mtp|ngram  --k K  --draft-vocab N  --batch B  --ngram N\n"
           "  memory:  --ctx N  --chunk N  --kv int8|bf16|f32  --gdn mxu|vxu (DeltaNet recurrence mapping)\n"
           "  host:    --threads N\n"
           "  output:  --json FILE (stats)  --trace-dir DIR (descriptor traces of selected steps)\n"
+          "           --trace-skip-prefill  --trace-tokens N (default 6)  --trace-max N (traced graph runs)\n"
           "  validation: --eval-logits FILE (teacher-forced logits of --ids-file, raw f32 [n,V])\n"
           "              --vmode prefill|decode|verify  --split P (tokens prefilled before decode/verify)\n");
 }
@@ -70,6 +71,9 @@ int main(int argc, char **argv) {
   std::string vmode = "prefill", kv = "int8";
   bool chat = false, quiet = false;
   std::string gdn = "mxu";
+  long long draft_vocab = 0;
+  bool trace_skip_prefill = false;
+  int trace_tokens = 6, trace_max = 1000;
   int n = 32, k = 3, batch = 1, ctx = 4096, chunk = 64, threads = 0, split = -1, ngram = 3;
   for (int i = 2; i < argc; i++) {
     std::string a = argv[i];
@@ -78,6 +82,7 @@ int main(int argc, char **argv) {
       return argv[++i];
     };
     if (a == "--prompt") prompt = next();
+    else if (a == "--prompt-file") prompt = read_file(next());
     else if (a == "--chat") chat = true;
     else if (a == "--prompt-ids") prompt_ids = next();
     else if (a == "--ids-file") ids_file = next();
@@ -93,11 +98,15 @@ int main(int argc, char **argv) {
     else if (a == "--threads") threads = atoi(next().c_str());
     else if (a == "--json") json_out = next();
     else if (a == "--trace-dir") trace_dir = next();
+    else if (a == "--trace-skip-prefill") trace_skip_prefill = true;
+    else if (a == "--trace-tokens") trace_tokens = atoi(next().c_str());
+    else if (a == "--trace-max") trace_max = atoi(next().c_str());
     else if (a == "--eval-logits") eval_logits = next();
     else if (a == "--vmode") vmode = next();
     else if (a == "--split") split = atoi(next().c_str());
     else if (a == "-q") quiet = true;
     else if (a == "--gdn") gdn = next();
+    else if (a == "--draft-vocab") draft_vocab = atoll(next().c_str());
     else { fprintf(stderr, "unknown option %s\n", a.c_str()); usage(); return 1; }
   }
   try {
@@ -137,6 +146,7 @@ int main(int argc, char **argv) {
     eo.kv8 = kv == "int8";
     eo.kv_f32 = kv == "f32";
     eo.gdn_vxu = gdn == "vxu";
+    eo.draft_vocab = draft_vocab;
     eo.max_seqs = std::max(1, batch);
     eo.mtp = spec == "mtp";
     eo.max_draft = (spec == "none" && vmode != "verify") ? 0 : k;
@@ -148,6 +158,13 @@ int main(int argc, char **argv) {
              model_path.c_str(), e.describe().c_str(), wfmt_name(e.wfmt), model.config().gets("lm_head_type", "?").c_str(),
              kv.c_str(), e.weight_bytes() / 1e6, e.arena_bytes() / 1e6, t1 - t0,
              npu_host_is_emulated() ? "host emulation" : "NPU");
+    e.trace_meta.set("model", model_path.substr(model_path.find_last_of('/') + 1));
+    e.trace_meta.set("arch", e.arch);
+    e.trace_meta.set("weights", wfmt_name(e.wfmt));
+    e.trace_meta.set("lm_head", model.config().gets("lm_head_type", "?"));
+    e.trace_meta.set("kv", kv);
+    e.trace_meta.set("gdn", gdn);
+    e.trace_meta.set("spec", spec);
     Json res = Json::object();
     res.set("model", model_path);
     res.set("weights", wfmt_name(e.wfmt));
@@ -203,18 +220,19 @@ int main(int argc, char **argv) {
       fflush(stdout);
     };
     if (!trace_dir.empty()) {
-      // trace the prefill and the first decode steps
-      e.tracing = true;
+      // trace the prefill (unless --trace-skip-prefill) and the first decode steps
+      e.tracing = !trace_skip_prefill;
       e.trace_tag = "prefill";
+      e.trace_limit = trace_max;
     }
-    // tracing is switched off after a few steps by the callback
+    // tracing is switched off after --trace-tokens generated tokens by the callback
     int ntok = 0;
     auto cb = [&](int32_t t) {
       printer(t);
       ntok++;
-      if (e.tracing) {
+      if (!trace_dir.empty()) {
         e.trace_tag = "decode";
-        if (ntok > 6) e.tracing = false;
+        e.tracing = ntok <= trace_tokens;
       }
     };
     if (!quiet && batch == 1) {

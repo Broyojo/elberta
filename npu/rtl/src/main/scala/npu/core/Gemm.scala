@@ -36,7 +36,9 @@ class GemmEngine(np: NpuParams) extends Module {
   val CHW = CHB / 64
   val NS = np.bSlots
   val SLB = log2Ceil(NS)
-  require(NT <= 16, "epilogue packs at most 16 fp32 outputs per cycle")
+  val E = NT min 16          // epilogue columns per cycle (<= 64 B of fp32 output)
+  val G = NT / E             // epilogue steps per n-subtile
+  require(NT % E == 0)
   require(isPow2(P) && isPow2(NT) && isPow2(MT) && isPow2(R))
 
   // ------------------------------------------------------- descriptor ----
@@ -515,7 +517,7 @@ class GemmEngine(np: NpuParams) extends Module {
 
   // ========================================================== epilogue ===
   val eRow = RegInit(0.U(16.W))       // resident row index
-  val eS = RegInit(0.U(log2Ceil(P max 2).W))
+  val eS = RegInit(0.U(log2Ceil((P * G) max 2).W))  // epilogue step: (subtile, column group)
   val ePhase = RegInit(0.U(3.W))      // 0 bias req, 1 bias wait, 2 row start, 3 cold wait, 4 out
   val biasBuf = Reg(Vec(NG, UInt(32.W)))
   val coldBuf = Reg(Vec(NG, UInt(32.W)))
@@ -591,12 +593,15 @@ class GemmEngine(np: NpuParams) extends Module {
   // output lanes for (eRow, eS)
   val tE = eRow >> log2Ceil(MT)
   val rE = eRow(log2Ceil(MT max 2) - 1, 0)
-  val accSel = acc((tE * P.U + eS)(log2Ceil(R * P max 2) - 1, 0))
-  val outBytes = Wire(Vec(NT * 4, UInt(8.W)))
-  val out16 = Wire(Vec(NT * 2, UInt(8.W)))
-  for (c <- 0 until NT) {
-    val col = eS * NT.U + c.U
-    val av = VecInit((0 until MT).map(r => accSel(r)(c)))(if (MT > 1) rE else 0.U)
+  val eSub = if (G > 1) eS >> log2Ceil(G) else eS
+  val eGrp = if (G > 1) eS(log2Ceil(G) - 1, 0) else 0.U
+  val accSel = acc((tE * P.U + eSub)(log2Ceil(R * P max 2) - 1, 0))
+  val outBytes = Wire(Vec(E * 4, UInt(8.W)))
+  val out16 = Wire(Vec(E * 2, UInt(8.W)))
+  for (c <- 0 until E) {
+    val col = eS * E.U + c.U
+    val lane = eGrp * E.U + c.U
+    val av = VecInit((0 until MT).map(r => accSel(r)(lane)))(if (MT > 1) rE else 0.U)
     val o1 = MxuFp.fma(MxuFp.rec(alpha), av, MxuFp.recNegZero)
     val bc = MxuFp.fma(MxuFp.rec(beta), MxuFp.rec(coldBuf(col)), MxuFp.recNegZero)
     val o2 = Mux(accum, MxuFp.add(o1, bc), o1)
@@ -608,11 +613,11 @@ class GemmEngine(np: NpuParams) extends Module {
     out16(c * 2 + 1) := h(15, 8)
   }
   // number of valid output bytes this step
-  val colsLeft = cNcols - eS * NT.U
-  val stepCols = Mux(colsLeft > NT.U, NT.U, colsLeft)
+  val colsLeft = cNcols - eS * E.U
+  val stepCols = Mux(colsLeft > E.U, E.U, colsLeft)
   val stepBytes = stepCols << shC
-  val stepData = Mux(dtC === Isa.NPU_DT_F32.U, outBytes, VecInit(out16 ++ Seq.fill(NT * 2)(0.U(8.W))))
-  val rowEnd = eS === (P - 1).U || (eS + 1.U) * NT.U >= cNcols
+  val stepData = Mux(dtC === Isa.NPU_DT_F32.U, outBytes, VecInit(out16 ++ Seq.fill(E * 2)(0.U(8.W))))
+  val rowEnd = eS === (P * G - 1).U || (eS + 1.U) * E.U >= cNcols
   val totalRowBytes = rowBytesC
   // emit a beat when >= 64 bytes buffered, or the row's tail
   val tailLeft = totalRowBytes - pkSent
@@ -633,7 +638,7 @@ class GemmEngine(np: NpuParams) extends Module {
   when(canAccept) {
     for (i <- 0 until 128) {
       val rel = i.U - pkCnt
-      when(i.U >= pkCnt && rel < stepBytes) { pk(i) := stepData(rel(log2Ceil(NT * 4) - 1, 0)) }
+      when(i.U >= pkCnt && rel < stepBytes) { pk(i) := stepData(rel(log2Ceil(E * 4) - 1, 0)) }
     }
     pkCnt := pkCnt + stepBytes
     eS := eS + 1.U

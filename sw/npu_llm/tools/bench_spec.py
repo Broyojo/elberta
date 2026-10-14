@@ -25,6 +25,7 @@ def main():
     ap.add_argument("--ks", default="1,2,3,4")
     ap.add_argument("--ngram-k", type=int, default=4)
     ap.add_argument("--no-mtp", action="store_true")
+    ap.add_argument("--dv", type=int, default=0, help="also run MTP k=3 with this draft vocabulary")
     ap.add_argument("--max-prompts", type=int, default=8)
     ap.add_argument("--threads", type=int, default=48)
     a = ap.parse_args()
@@ -34,6 +35,8 @@ def main():
     configs = [("greedy", [])]
     if not a.no_mtp:
         configs += [(f"mtp_k{k}", ["--spec", "mtp", "--k", k]) for k in a.ks.split(",")]
+    if a.dv and not a.no_mtp:
+        configs += [(f"mtp_k3_dv{a.dv // 1024}k", ["--spec", "mtp", "--k", "3", "--draft-vocab", str(a.dv)])]
     configs += [(f"ngram_k{a.ngram_k}", ["--spec", "ngram", "--k", str(a.ngram_k)])]
     res = {"name": a.name, "model": a.model, "n": a.n, "prompts": prompts, "configs": {}}
     ref = {}

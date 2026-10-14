@@ -20,6 +20,11 @@
 #include <vector>
 
 #include TOP_HEADER
+#ifdef TB_TRACE
+#include <verilated_vcd_c.h>
+static VerilatedVcdC *tfp = nullptr;
+static bool tracing = false;
+#endif
 
 #ifndef NRD
 #error "define NRD (read ports)"
@@ -190,14 +195,23 @@ static void sample() {
   }
 }
 
+static uint64_t tsim = 0;
 static void tick() {
   produce_and_drain();
   drive();
   top->clock = 0;
   top->eval();
+#ifdef TB_TRACE
+  if (tracing) tfp->dump(tsim);
+#endif
+  tsim += 500;
   sample();
   top->clock = 1;
   top->eval();
+#ifdef TB_TRACE
+  if (tracing) tfp->dump(tsim);
+#endif
+  tsim += 500;
   cyc++;
   bw_credit = std::min(bw_credit + BW, BW + 1.0);
 }
@@ -239,6 +253,7 @@ int main(int argc, char **argv) {
   Verilated::commandArgs(argc, argv);
   const char *tf = nullptr;
   bool trace = false;
+  std::string vcdfile, vcdcase;
   uint64_t max_cycles = 200000000;
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
@@ -249,11 +264,21 @@ int main(int argc, char **argv) {
     else if (a.rfind("+seed=", 0) == 0) rng.seed(atoll(a.c_str() + 6));
     else if (a.rfind("+max=", 0) == 0) max_cycles = atoll(a.c_str() + 5);
     else if (a == "+trace") trace = true;
+    else if (a.rfind("+vcd=", 0) == 0) vcdfile = a.substr(5);
+    else if (a.rfind("+vcdcase=", 0) == 0) vcdcase = a.substr(9);
     else if (a[0] != '+') tf = argv[i];
   }
   if (!tf) { fprintf(stderr, "usage: tb testfile [+lat=N] [+bw=X] [+stall=P]\n"); return 2; }
   top = new TB_TOP;
   bind_ports();
+#ifdef TB_TRACE
+  if (!vcdfile.empty()) {
+    Verilated::traceEverOn(true);
+    tfp = new VerilatedVcdC;
+    top->trace(tfp, 99);
+    tfp->open(vcdfile.c_str());
+  }
+#endif
   top->reset = 1;
   for (int i = 0; i < 5; i++) tick();
   top->reset = 0;
@@ -261,6 +286,9 @@ int main(int argc, char **argv) {
   int fails = 0;
   for (auto &c : cases) {
     for (auto &s : c.inputs) for (size_t i = 0; i < s.data.size(); i++) mem.wr(s.addr + i, s.data[i]);
+#ifdef TB_TRACE
+    tracing = tfp && (vcdcase.empty() || c.name == vcdcase);
+#endif
     uint64_t c0 = cyc, rd0 = bytes_rd, wr0 = bytes_wr, mac0 = top->io_macs, ve0 = top->io_vecElems;
     bool err = false;
     for (auto &d : c.descs) {
@@ -319,6 +347,9 @@ int main(int argc, char **argv) {
     (void)trace;
   }
   printf("%s: %d/%zu cases failed\n", fails ? "FAILED" : "PASSED", fails, cases.size());
+#ifdef TB_TRACE
+  if (tfp) tfp->close();
+#endif
   delete top;
   return fails ? 1 : 0;
 }

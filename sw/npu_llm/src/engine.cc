@@ -157,8 +157,12 @@ std::unique_ptr<Engine> make_engine(const NlModel &m, const EngineOpts &o) {
 
 void Engine::run(Graph &g) {
   last_graph_size = g.size();
-  if (tracing && trace_supported()) {
+  if (tracing && trace_supported() && traces.size() < trace_limit) {
     traces.emplace_back();
+    Json meta = trace_meta;
+    meta.set("seq0_pos_before", Json(seqs_.empty() ? 0 : seqs_[0].pos));
+    meta.set("descriptors_in_graph", Json((uint64_t)g.size()));
+    traces.back().meta = meta;
     run_traced(g, traces.back());
     traces.back().tag = trace_tag;
   } else {

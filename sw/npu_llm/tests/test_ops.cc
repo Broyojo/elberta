@@ -356,6 +356,59 @@ int main() {
     for (int i = 0; i < R * I / 32; i++) bad += s1[i] != s2[i];
     check("geglu_q8 == geglu+quant", bad, 0);
   }
+  // ------------------------------------------------ gdn_delta_out / decay_mask / tri_unit / gdn_gate_log
+  {
+    const int H = 3, Dv = 128;
+    float *up = A.alloc_t<float>(H * 2 * Dv), *v = A.alloc_t<float>(H * Dv), *sc = A.alloc_t<float>(H * 4 + 16);
+    float *out = A.alloc_t<float>(H * 2 * Dv);
+    for (int i = 0; i < H * 2 * Dv; i++) up[i] = rnd(2);
+    for (int i = 0; i < H * Dv; i++) v[i] = rnd(2);
+    for (int h = 0; h < H; h++) { sc[h * 4 + 1] = (float)sigm(rnd(2)); sc[h * 4 + 2] = rnd(1); sc[h * 4 + 3] = rnd(5); }
+    Graph g("t");
+    VecOp d;
+    d.fn = NPU_V_GDN_DELTA_OUT; d.rows = H; d.cols = 2 * Dv;
+    d.s0 = up; d.rs0 = 2 * Dv * 4; d.s1 = v; d.rs1 = Dv * 4; d.s2 = sc + 1; d.rs2 = 16; d.cs2 = 1;
+    d.d = out; d.rsD = 2 * Dv * 4; d.imm0 = 0.125f;
+    g.vec(d);
+    const int C = 8, Hh = 2;
+    float *cum = A.alloc_t<float>(Hh * C), *dm = A.alloc_t<float>(Hh * C * C), *x = A.alloc_t<float>(Hh * C * C),
+          *tri = A.alloc_t<float>(Hh * C * C);
+    for (int h = 0; h < Hh; h++) {
+      float a = 0;
+      for (int t = 0; t < C; t++) { a -= std::fabs(rnd(0.5)); cum[h * C + t] = a; }
+    }
+    for (int i = 0; i < Hh * C * C; i++) x[i] = rnd(1);
+    VecOp m;
+    m.fn = NPU_V_DECAY_MASK; m.rows = C; m.cols = C; m.batch = Hh;
+    m.s0 = cum; m.rs0 = 4; m.cs0 = 0; m.bs0 = C * 4; m.s1 = cum; m.rs1 = 0; m.cs1 = 1; m.bs1 = C * 4;
+    m.d = dm; m.rsD = C * 4; m.bsD = C * C * 4;
+    g.vec(m);
+    VecOp t;
+    t.fn = NPU_V_TRI_UNIT; t.rows = C; t.cols = C; t.batch = Hh;
+    t.s0 = x; t.rs0 = C * 4; t.bs0 = C * C * 4; t.s1 = dm; t.rs1 = C * 4; t.bs1 = C * C * 4;
+    t.d = tri; t.rsD = C * 4; t.bsD = C * C * 4;
+    g.vec(t);
+    g.run();
+    double e1 = 0, e2 = 0, e3 = 0;
+    for (int h = 0; h < H; h++)
+      for (int j = 0; j < Dv; j++) {
+        double beta = sc[h * 4 + 1], kq = sc[h * 4 + 2];
+        double delta = beta * (v[h * Dv + j] - up[h * 2 * Dv + j]);
+        double o = 0.125 * (up[h * 2 * Dv + Dv + j] + kq * delta);
+        e1 = std::max(e1, std::fabs(delta - out[h * 2 * Dv + j]) + std::fabs(o - out[h * 2 * Dv + Dv + j]));
+      }
+    for (int h = 0; h < Hh; h++)
+      for (int r = 0; r < C; r++)
+        for (int c2 = 0; c2 < C; c2++) {
+          double ref = c2 <= r ? std::exp((double)cum[h * C + r] - cum[h * C + c2]) : 0.0;
+          e2 = std::max(e2, std::fabs(ref - dm[(h * C + r) * C + c2]));
+          double rt = c2 < r ? (double)x[(h * C + r) * C + c2] * dm[(h * C + r) * C + c2] : (c2 == r ? 1.0 : 0.0);
+          e3 = std::max(e3, std::fabs(rt - tri[(h * C + r) * C + c2]));
+        }
+    check("gdn_delta_out", e1, 1e-5);
+    check("decay_mask", e2, 1e-6);
+    check("tri_unit", e3, 1e-6);
+  }
   printf("%s\n", fails ? "SOME TESTS FAILED" : "all tests passed");
   return fails ? 1 : 0;
 }

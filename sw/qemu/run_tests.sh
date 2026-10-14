@@ -6,6 +6,8 @@
 #                   (test_descriptor_trace deselected: the per-descriptor trace is a
 #                   host-emulation-only hook; test_opinfo_subset runs under --proot
 #                   because it spawns a child python)
+#   3c. bitexact    sw/qemu/tests/bitexact.py: output digests of 27 native kernels must equal
+#                   the host-emulation digests in reports/bitexact_host_arm64.json
 #   4. e2e          sw/qemu/tests/e2e_riscv.py [E2E_ARGS]   (skipped unless E2E=1)
 # Each step also runs once with QEMU_XNPU=0 where cheap, to show that the
 # binaries really execute custom-0 instructions (SIGILL without the patch).
@@ -49,6 +51,16 @@ step "3a. pytest test_kernels.py + tiny LLM ${PYTEST_ARGS:-}"
 step "3b. pytest test_coverage_e2e.py::test_opinfo_subset (proot)"
 (cd "$S/sw/torch_npu" && timed "$RV" --proot python3 -m pytest -q -p no:cacheprovider \
    tests/test_coverage_e2e.py::test_opinfo_subset) || rc=1
+
+step "3c. bitexact (riscv64 Xnpu vs host-emulation digests)"
+TORCH_NPU_DIR="$S/sw/torch_npu" timed "$RV" python3 "$HERE/tests/bitexact.py" --json "$WORK/bitexact_riscv64.json" || rc=1
+python3 - "$HERE/reports/bitexact_host_arm64.json" "$WORK/bitexact_riscv64.json" <<'PY' || rc=1
+import json, sys
+h, r = (json.load(open(f))["results"] for f in sys.argv[1:3])
+bad = [k for k in h if h[k]["sha"] != r.get(k, {}).get("sha")]
+print("bitexact: %d/%d identical to host emulation%s" % (len(h) - len(bad), len(h), (": differ " + ", ".join(bad)) if bad else ""))
+sys.exit(1 if bad else 0)
+PY
 
 if [ "${E2E:-0}" = 1 ]; then
   step "4. e2e ${E2E_ARGS:-}"

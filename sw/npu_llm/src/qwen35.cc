@@ -888,7 +888,9 @@ void Qwen35::emit_mtp(Graph &g, int64_t R, const float *hid_in, const int32_t *t
   }
   g.label("mtp.select", -2);
   g.gather(1, H * 4, mhid_, sel, msel_h_, H * 4, H * 4);
-  emit_head(g, lm_head_, msel_h_, 1, H * 4, draft_out, logits_ + (logit_rows_ - 1) * c.V);
+  Lin dh = lm_head_;  // draft head: optionally only the first draft_vocab token ids (most frequent BPE merges)
+  if (o_.draft_vocab > 0 && o_.draft_vocab < dh.N) dh.N = o_.draft_vocab;
+  emit_head(g, dh, msel_h_, 1, H * 4, draft_out, logits_ + (logit_rows_ - 1) * c.V);
 }
 
 // MTP batch over R rows (prefill chunk or the k+1 rows of the last verify),

@@ -223,6 +223,7 @@ Json RunTrace::to_json(bool per_desc) const {
   Json j = Json::object();
   j.set("graph", graph);
   if (!tag.empty()) j.set("tag", tag);
+  for (auto &kv : meta.o) j.set(kv.first, kv.second);
   j.set("totals", totals());
   // per-label aggregation
   std::map<std::string, std::array<uint64_t, 6>> agg;
@@ -241,6 +242,32 @@ Json RunTrace::to_json(bool per_desc) const {
     by.set(kv.first, e);
   }
   j.set("by_label", by);
+  // per layer (layer -1 = embedding / head, -2 = MTP), and per label within the layer
+  std::map<int, std::map<std::string, std::array<uint64_t, 6>>> lay;
+  for (size_t i = 0; i < d.size(); i++) {
+    int l = g ? g->desc_layer(i) : -1;
+    auto &a = lay[l][g ? g->desc_label(i) : "op"];
+    a[0]++; a[1] += d[i].uniq_rd + d[i].uniq_wr; a[2] += d[i].macs; a[3] += d[i].fmacs; a[4] += d[i].lane_ops;
+    a[5] += d[i].opcode == NPU_OP_GEMM;
+  }
+  Json bl = Json::array();
+  for (auto &kv : lay) {
+    Json e = Json::object(), ops = Json::object();
+    uint64_t n = 0, by = 0, im = 0, fm = 0, lo = 0, ng = 0;
+    for (auto &op : kv.second) {
+      Json o = Json::object();
+      o.set("n", Json(op.second[0])); o.set("gemm", Json(op.second[5])); o.set("dram_bytes", Json(op.second[1]));
+      o.set("int_macs", Json(op.second[2])); o.set("fp_macs", Json(op.second[3])); o.set("vxu_lane_ops", Json(op.second[4]));
+      ops.set(op.first, o);
+      n += op.second[0]; by += op.second[1]; im += op.second[2]; fm += op.second[3]; lo += op.second[4]; ng += op.second[5];
+    }
+    e.set("layer", Json(kv.first));
+    e.set("descriptors", Json(n)); e.set("gemm", Json(ng)); e.set("dram_bytes", Json(by));
+    e.set("int_macs", Json(im)); e.set("fp_macs", Json(fm)); e.set("vxu_lane_ops", Json(lo));
+    e.set("ops", ops);
+    bl.push(e);
+  }
+  j.set("by_layer", bl);
   if (per_desc) {
     Json arr = Json::array();
     for (size_t i = 0; i < d.size(); i++) {

@@ -44,7 +44,8 @@ struct EngineOpts {
   bool kv8 = true;        // int8 KV cache (else bf16, or f32 if kv_f32)
   bool kv_f32 = false;    // f32 KV cache (validation)
   bool mtp = false;       // allocate / run the MTP head
-  bool gdn_vxu = false;   // Gated-DeltaNet recurrence as one fused VXU program (else FP32 GEMMs on the MXU)
+  bool gdn_vxu = false;
+  int64_t draft_vocab = 0; // MTP draft head over token ids [0, draft_vocab) only (0 = full vocabulary)   // Gated-DeltaNet recurrence as one fused VXU program (else FP32 GEMMs on the MXU)
 };
 
 // Per-sequence recurrent state bookkeeping
@@ -120,9 +121,11 @@ class Engine {
   // tracing
   bool tracing = false;
   std::string trace_tag;
+  Json trace_meta = Json::object();
   std::vector<RunTrace> traces;
   void run(Graph &g);
   size_t last_graph_size = 0;
+  size_t trace_limit = 1000;  // at most this many traced graph runs
 
  protected:
   const NlModel &m_;

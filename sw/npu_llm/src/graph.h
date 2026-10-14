@@ -119,6 +119,7 @@ struct DescTrace {
 
 struct RunTrace {
   std::string graph, tag;
+  Json meta = Json::object();
   std::vector<DescTrace> d;
   const Graph *g = nullptr;
   Json to_json(bool per_desc) const;

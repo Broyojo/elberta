@@ -1,0 +1,143 @@
+{
+ "meta": {
+  "machine": "riscv64",
+  "torch": "2.12.1+debian"
+ },
+ "results": {
+  "mm_float32": {
+   "sha": "759e6eaa10e04cad",
+   "descs": 3,
+   "fallback": []
+  },
+  "linear_float32": {
+   "sha": "083b544ee0fe99fe",
+   "descs": 4,
+   "fallback": []
+  },
+  "softmax_float32": {
+   "sha": "101e519f1d81b52b",
+   "descs": 2,
+   "fallback": []
+  },
+  "log_softmax_float32": {
+   "sha": "9a21c5402ae9a99c",
+   "descs": 2,
+   "fallback": []
+  },
+  "layer_norm_float32": {
+   "sha": "f48fd9268f113b39",
+   "descs": 5,
+   "fallback": []
+  },
+  "rms_norm_float32": {
+   "sha": "48a25dea0820c867",
+   "descs": 3,
+   "fallback": []
+  },
+  "silu_exp_tanh_float32": {
+   "sha": "1fd0adb8d0fdc90d",
+   "descs": 8,
+   "fallback": []
+  },
+  "gelu_sigmoid_rsqrt_float32": {
+   "sha": "afdc52cc61a0eef3",
+   "descs": 10,
+   "fallback": []
+  },
+  "div_pow_float32": {
+   "sha": "7a98db04afc8612d",
+   "descs": 8,
+   "fallback": []
+  },
+  "sum_mean_amax_float32": {
+   "sha": "1c64bf66d454e657",
+   "descs": 9,
+   "fallback": []
+  },
+  "sdpa_gqa_causal_float32": {
+   "sha": "a9fe5be4f3547d12",
+   "descs": 9,
+   "fallback": []
+  },
+  "embedding_float32": {
+   "sha": "b2e671b2513ba2a9",
+   "descs": 3,
+   "fallback": []
+  },
+  "cumsum_float32": {
+   "sha": "324ff8a43faaa39e",
+   "descs": 2,
+   "fallback": []
+  },
+  "mm_bfloat16": {
+   "sha": "485b04c633e358d1",
+   "descs": 3,
+   "fallback": []
+  },
+  "linear_bfloat16": {
+   "sha": "cbf8765f049a8d39",
+   "descs": 5,
+   "fallback": []
+  },
+  "softmax_bfloat16": {
+   "sha": "00996f0f13b176f7",
+   "descs": 2,
+   "fallback": []
+  },
+  "log_softmax_bfloat16": {
+   "sha": "215076ebced97fcb",
+   "descs": 2,
+   "fallback": []
+  },
+  "layer_norm_bfloat16": {
+   "sha": "bd0fbe6187781584",
+   "descs": 5,
+   "fallback": []
+  },
+  "rms_norm_bfloat16": {
+   "sha": "fbc5266056a66e91",
+   "descs": 3,
+   "fallback": []
+  },
+  "silu_exp_tanh_bfloat16": {
+   "sha": "688139af0ea364d8",
+   "descs": 8,
+   "fallback": []
+  },
+  "gelu_sigmoid_rsqrt_bfloat16": {
+   "sha": "724a034065bdc88a",
+   "descs": 10,
+   "fallback": []
+  },
+  "div_pow_bfloat16": {
+   "sha": "9d5aa2263da729e5",
+   "descs": 8,
+   "fallback": []
+  },
+  "sum_mean_amax_bfloat16": {
+   "sha": "ae552a6314e54118",
+   "descs": 9,
+   "fallback": []
+  },
+  "sdpa_gqa_causal_bfloat16": {
+   "sha": "783aad773689aa01",
+   "descs": 9,
+   "fallback": []
+  },
+  "embedding_bfloat16": {
+   "sha": "782782b572362a1d",
+   "descs": 3,
+   "fallback": []
+  },
+  "cumsum_bfloat16": {
+   "sha": "b892a6f8566ca53e",
+   "descs": 3,
+   "fallback": []
+  },
+  "w4a8_linear_bf16": {
+   "sha": "161b16f71c37aefa",
+   "descs": 6,
+   "fallback": []
+  }
+ }
+}

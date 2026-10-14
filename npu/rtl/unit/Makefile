@@ -14,7 +14,7 @@ NRD_copy = 2
 NWR_copy = 1
 TOPNAME = $(TOPNAME_$(ENGINE))
 SRCS = $(wildcard ../src/main/scala/npu/core/*.scala)
-VFLAGS = -O3 --x-assign fast --x-initial fast --noassert -Wno-fatal -Wno-WIDTH -Wno-UNUSED --threads 1
+VFLAGS = $(if $(TRACE),--trace -CFLAGS -DTB_TRACE,) -O3 --x-assign fast --x-initial fast --noassert -Wno-fatal -Wno-WIDTH -Wno-UNUSED --threads 1
 
 all: $(OUT)/tb
 
