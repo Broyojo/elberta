@@ -1,0 +1,236 @@
+"""LLM workload characterisation: turns a model architecture into the list of
+NPU-level operations (GEMMs, attention, recurrent-state updates, vector ops)
+executed for one decode step or one prefill chunk.
+
+Every op records the bytes it must move from DRAM (weights / KV / state, i.e.
+data that cannot stay on chip across steps), its MACs, and its vector-unit
+element-passes, so the hardware model can apply its own roofline and tiling
+assumptions.
+"""
+from dataclasses import dataclass, field
+from typing import List, Optional
+
+
+# ----------------------------------------------------------------- formats --
+# bits per weight including block scales (32-element blocks, 16-bit scale)
+WEIGHT_BPW = {
+    "q4": 4.0 + 16 / 32,   # INT4 + fp16 scale per 32  (Q4_0 / Gemma QAT q4_0)
+    "q8": 8.0 + 16 / 32,   # INT8 + fp16 scale per 32
+    "bf16": 16.0,
+}
+KV_BYTES = {"q8": 1.0 + 2 / 32, "bf16": 2.0}  # per element, K blocks along head_dim
+
+
+@dataclass
+class ModelArch:
+    name: str
+    hidden: int
+    layers: int
+    vocab: int
+    tied_embed: bool
+    inter: int                       # dense MLP intermediate size (0 if MoE only)
+    mlp_mats: int = 3                # gated MLP (gate, up, down)
+    # full softmax attention
+    n_heads: int = 0
+    n_kv: int = 0
+    head_dim: int = 0
+    attn_gate: bool = False          # Qwen3.5: q_proj also produces an output gate
+    # per-layer type list: "full", "sliding", "linear"
+    layer_types: List[str] = field(default_factory=list)
+    sliding_window: int = 0
+    # global (full) layers can have their own geometry (Gemma 4)
+    g_heads: int = 0
+    g_kv: int = 0
+    g_head_dim: int = 0
+    k_eq_v: bool = False             # Gemma 4 global layers share K and V
+    kv_shared_layers: int = 0        # Gemma 4 E-models reuse KV of earlier layers
+    # Gated DeltaNet (linear attention)
+    la_k_heads: int = 0
+    la_v_heads: int = 0
+    la_dk: int = 0
+    la_dv: int = 0
+    la_conv: int = 4
+    la_state_bytes: int = 4          # fp32 state
+    # MoE
+    n_experts: int = 0
+    top_k: int = 0
+    moe_inter: int = 0
+    shared_inter: int = 0
+    # speculative decoding support
+    mtp_layers: int = 0
+    ple_dim: int = 0                 # Gemma per-layer embeddings (lookup only)
+    note: str = ""
+
+    # ------------------------------------------------------------ params --
+    def linear_layers(self, kind):
+        """[(name, K_in, N_out, count_active_fraction)] for one layer of `kind`."""
+        h = self.hidden
+        mats = []
+        if kind in ("full", "sliding"):
+            if kind == "full" and self.g_heads:
+                nh, nkv, hd = self.g_heads, self.g_kv, self.g_head_dim
+            else:
+                nh, nkv, hd = self.n_heads, self.n_kv, self.head_dim
+            qn = nh * hd * (2 if self.attn_gate else 1)
+            mats += [("q", h, qn), ("k", h, nkv * hd)]
+            if not (kind == "full" and self.k_eq_v):
+                mats += [("v", h, nkv * hd)]
+            mats += [("o", nh * hd, h)]
+        elif kind == "linear":
+            kd = self.la_k_heads * self.la_dk
+            vd = self.la_v_heads * self.la_dv
+            mats += [("qkvz", h, 2 * kd + 2 * vd), ("ba", h, 2 * self.la_v_heads), ("out", vd, h)]
+        if self.n_experts:
+            mats += [("router", h, self.n_experts)]
+            mats += [("experts", h, self.top_k * self.mlp_mats * self.moe_inter)]  # active
+            if self.shared_inter:
+                mats += [("shared", h, self.mlp_mats * self.shared_inter)]
+        else:
+            mats += [("mlp", h, self.mlp_mats * self.inter)]
+        return mats
+
+    def params_total(self):
+        p = 0
+        for t in self.layer_types:
+            for name, k, n in self.linear_layers(t):
+                if name == "experts":
+                    p += self.n_experts * self.mlp_mats * self.moe_inter * self.hidden
+                else:
+                    p += k * n
+        p += self.vocab * self.hidden * (1 if self.tied_embed else 2)
+        p += self.ple_dim * self.layers * self.vocab
+        return p
+
+    def params_active_decode(self):
+        """Weights read per decode step (excl. embedding lookup, incl. LM head)."""
+        p = 0
+        for t in self.layer_types:
+            for name, k, n in self.linear_layers(t):
+                p += k * n
+        return p + self.vocab * self.hidden
+
+
+def _qwen35(name, hidden, layers, inter, heads, kv, vh, tied, note=""):
+    lt = ["linear", "linear", "linear", "full"] * (layers // 4)
+    return ModelArch(name=name, hidden=hidden, layers=layers, vocab=248320, tied_embed=tied, inter=inter,
+                     n_heads=heads, n_kv=kv, head_dim=256, attn_gate=True, layer_types=lt,
+                     la_k_heads=16, la_v_heads=vh, la_dk=128, la_dv=128, mtp_layers=1, note=note)
+
+
+MODELS = {
+    "qwen3.5-9b": _qwen35("Qwen3.5-9B", 4096, 32, 12288, 16, 4, 32, False, "hybrid Gated-DeltaNet, MTP"),
+    "qwen3.5-4b": _qwen35("Qwen3.5-4B", 2560, 32, 9216, 16, 4, 32, True, "hybrid Gated-DeltaNet, MTP"),
+    "qwen3.5-2b": _qwen35("Qwen3.5-2B", 2048, 24, 6144, 8, 2, 16, True, "hybrid Gated-DeltaNet, MTP"),
+    "gemma-4-12b": ModelArch(
+        name="Gemma-4-12B", hidden=3840, layers=48, vocab=262144, tied_embed=True, inter=15360,
+        n_heads=16, n_kv=8, head_dim=256, layer_types=(["sliding"] * 5 + ["full"]) * 8, sliding_window=1024,
+        g_heads=16, g_kv=1, g_head_dim=512, k_eq_v=True, note="5:1 sliding/global, QAT q4_0"),
+    "gemma-4-e4b": ModelArch(
+        name="Gemma-4-E4B", hidden=2560, layers=42, vocab=262144, tied_embed=True, inter=10240,
+        n_heads=8, n_kv=2, head_dim=256, layer_types=(["sliding"] * 5 + ["full"]) * 7, sliding_window=512,
+        g_heads=8, g_kv=2, g_head_dim=512, kv_shared_layers=18, ple_dim=256, note="per-layer embeddings"),
+    "qwen3-8b": ModelArch(
+        name="Qwen3-8B", hidden=4096, layers=36, vocab=151936, tied_embed=False, inter=12288,
+        n_heads=32, n_kv=8, head_dim=128, layer_types=["full"] * 36, note="dense GQA baseline"),
+    "qwen3.5-35b-a3b": ModelArch(
+        name="Qwen3.5-35B-A3B", hidden=2048, layers=40, vocab=248320, tied_embed=False, inter=0,
+        n_heads=16, n_kv=2, head_dim=256, attn_gate=True, layer_types=["linear", "linear", "linear", "full"] * 10,
+        la_k_heads=16, la_v_heads=32, la_dk=128, la_dv=128, n_experts=256, top_k=8, moe_inter=512,
+        shared_inter=512, mtp_layers=1, note="MoE 3B active"),
+}
+
+
+# ---------------------------------------------------------------- ops -------
+@dataclass
+class Op:
+    kind: str            # "gemm" | "attn" | "state" | "vec"
+    name: str
+    M: int = 0           # token rows (T*B)
+    N: int = 0
+    K: int = 0
+    w_bytes: float = 0   # bytes of stationary operand that must come from DRAM
+    io_bytes: float = 0  # activation bytes in/out (may be cache resident)
+    macs: float = 0
+    vec_elems: float = 0  # vector-unit element-passes
+    sfu_elems: float = 0  # transcendental evaluations
+    dram_bytes: float = 0  # total bytes that must come from / go to DRAM
+
+
+def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", kvfmt="q8",
+                    head_wfmt=None, lm_rows: Optional[int] = None, draft_vocab: Optional[int] = None) -> List[Op]:
+    """Ops for one forward step processing T tokens for each of B sequences
+    with context length `ctx` (tokens already in the cache).
+
+    lm_rows: tokens that need logits (default all T*B).  draft_vocab: if set,
+    the LM head is a truncated-vocabulary head (speculative drafting)."""
+    bpw = WEIGHT_BPW[wfmt]
+    hbpw = WEIGHT_BPW[head_wfmt or wfmt]
+    kvb = KV_BYTES[kvfmt]
+    MT = T * B
+    ops: List[Op] = []
+    h = m.hidden
+    for li, t in enumerate(m.layer_types):
+        for name, k, n in m.linear_layers(t):
+            if name == "experts" and B * T > 1:
+                # distinct experts touched by MT tokens (uniform routing)
+                frac = 1 - (1 - m.top_k / m.n_experts) ** MT
+                n_eff = int(m.n_experts * frac * m.mlp_mats * m.moe_inter)
+                ops.append(Op("gemm", f"L{li}.{name}", MT * m.top_k // max(1, int(m.n_experts * frac)) or 1, n_eff, k,
+                              w_bytes=n_eff * k * bpw / 8, macs=MT * m.top_k * m.mlp_mats * m.moe_inter * k))
+                continue
+            ops.append(Op("gemm", f"L{li}.{name}", MT, n, k, w_bytes=n * k * bpw / 8, macs=MT * n * k,
+                          io_bytes=MT * (k + n) * 2))
+        # elementwise per token: 2 norms, residual adds, activation, quantisation passes (~12 passes of h)
+        ops.append(Op("vec", f"L{li}.elem", vec_elems=MT * (12 * h + 2 * (m.inter or m.moe_inter * m.top_k)),
+                      sfu_elems=MT * (m.inter or m.moe_inter * m.top_k)))
+        if t in ("full", "sliding"):
+            if t == "full" and m.g_heads:
+                nh, nkv, hd = m.g_heads, m.g_kv, m.g_head_dim
+            else:
+                nh, nkv, hd = m.n_heads, m.n_kv, m.head_dim
+            L = ctx + T if t == "full" else min(ctx + T, m.sliding_window)
+            shared = m.kv_shared_layers and li >= m.layers - m.kv_shared_layers
+            kv_planes = 1 if (t == "full" and m.k_eq_v) else 2
+            kv_read = B * L * nkv * hd * kv_planes * kvb
+            ops.append(Op("attn", f"L{li}.attn", M=MT, N=L, K=hd,
+                          w_bytes=kv_read, macs=B * T * nh * L * hd * 2,
+                          vec_elems=B * T * nh * L * 4, sfu_elems=B * T * nh * L,
+                          dram_bytes=kv_read + (0 if shared else B * T * nkv * hd * kv_planes * kvb)))
+        elif t == "linear":
+            st = B * m.la_v_heads * m.la_dk * m.la_dv * m.la_state_bytes
+            # per token: decay, k^T S, rank-1 update, q^T S  (~5 passes over the state)
+            ops.append(Op("state", f"L{li}.deltanet", M=MT, N=m.la_v_heads, K=m.la_dk * m.la_dv,
+                          w_bytes=st, dram_bytes=2 * st,
+                          vec_elems=MT * m.la_v_heads * m.la_dk * m.la_dv * 5,
+                          sfu_elems=MT * m.la_v_heads * 4))
+    rows = MT if lm_rows is None else lm_rows
+    vocab = draft_vocab or m.vocab
+    ops.append(Op("gemm", "lm_head", rows, vocab, h, w_bytes=vocab * h * hbpw / 8, macs=rows * vocab * h,
+                  vec_elems=rows * vocab * 2))
+    for o in ops:
+        if o.kind == "gemm":
+            o.dram_bytes = o.w_bytes
+    return ops
+
+
+def mtp_draft_ops(m: ModelArch, ctx: int, B: int = 1, wfmt="q4", draft_vocab: Optional[int] = None) -> List[Op]:
+    """One MTP draft token: one extra full-attention transformer layer + LM head."""
+    one = ModelArch(**{**m.__dict__, "layer_types": ["full"], "layers": 1})
+    ops = decode_step_ops(one, ctx, T=1, B=B, wfmt=wfmt, draft_vocab=draft_vocab)
+    # MTP fuses [embed; hidden] -> hidden first (2h x h projection)
+    ops.append(Op("gemm", "mtp.fc", B, m.hidden, 2 * m.hidden, w_bytes=2 * m.hidden * m.hidden * WEIGHT_BPW[wfmt] / 8,
+                  macs=B * 2 * m.hidden * m.hidden, dram_bytes=2 * m.hidden * m.hidden * WEIGHT_BPW[wfmt] / 8))
+    return ops
+
+
+def prefill_chunk_ops(m: ModelArch, ctx: int, chunk: int, wfmt="q4", kvfmt="q8") -> List[Op]:
+    """Prefill `chunk` tokens on top of `ctx` cached tokens.  Only the last
+    token needs logits."""
+    return decode_step_ops(m, ctx, T=chunk, B=1, wfmt=wfmt, kvfmt=kvfmt, lm_rows=1)
+
+
+if __name__ == "__main__":
+    for k, m in MODELS.items():
+        pa = m.params_active_decode()
+        print(f"{m.name:18s} total {m.params_total()/1e9:6.2f}B  read/step {pa/1e9:5.2f}B params"
+              f" = {pa*WEIGHT_BPW['q4']/8/1e9:5.2f} GB @q4")

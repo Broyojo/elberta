@@ -1,0 +1,190 @@
+"""Hardware performance / energy / area / cost model of the SoC.
+
+Parameters marked CAL are meant to be replaced by measured values:
+  * per-unit area and energy at 28 nm come from Design Compiler synthesis of
+    our RTL with the TSMC 28HPC+ libraries (see model/calib.json, written by
+    the synthesis flow) -- the defaults below are pre-synthesis estimates;
+  * DMA/DRAM efficiency comes from RTL simulation of the NPU streaming engine.
+Everything else is sourced in docs/research/cost_energy_inputs.md.
+"""
+import json
+import math
+import os
+from dataclasses import dataclass, field, replace
+from typing import Dict, List
+
+from workloads import Op
+
+# ------------------------------------------------------------ technology ----
+# logic area scale (relative to 28nm) and energy scale, SRAM macro density,
+# wafer price, D0, mask+design NRE ($M).  docs/research/cost_energy_inputs.md
+NODES = {
+    #       logic_area  energy  sram_Mb_mm2  wafer$  D0     nre_M  phy_mm2_per_64b  fmax_GHz
+    "N28": dict(la=1.00, en=1.00, sram=4.5, wafer=3000, d0=0.06, nre=15, phy=9.5, fmax=1.0),
+    "N12": dict(la=0.42, en=0.45, sram=8.5, wafer=5500, d0=0.07, nre=25, phy=8.5, fmax=1.4),
+    "N6":  dict(la=0.155, en=0.20, sram=22.0, wafer=9500, d0=0.08, nre=50, phy=7.5, fmax=1.8),
+    "N4":  dict(la=0.10, en=0.12, sram=30.0, wafer=19400, d0=0.09, nre=90, phy=6.5, fmax=2.0),
+    "N3":  dict(la=0.075, en=0.09, sram=31.0, wafer=20000, d0=0.10, nre=150, phy=6.5, fmax=2.2),
+}
+
+# ------------------------------------------------- 28nm unit costs (CAL) ---
+UNIT28 = {
+    "mac_area_um2": 105.0,      # INT8 x INT4/INT8 MAC incl. share of adder tree
+    "fma_area_um2": 4200.0,     # fp32 FMA (block-scale accumulate), per output lane
+    "vxu_lane_um2": 9000.0,     # fp32 FMA lane + regfile slice + conversion
+    "sfu_lane_um2": 14000.0,    # exp/log/rcp/rsqrt lane
+    "ctrl_mm2": 0.6,            # descriptor fetch, tilers, DMA, TLB
+    "cpu_core_mm2": 0.9,        # Rocket-class core + 32K/32K L1 (BOOM ~3x)
+    "misc_io_mm2": 6.0,         # UART/SPI/I2C/GPIO/USB/eMMC/PCIe-lite, PLLs, pad ring share
+    "mac_pj": 0.20,             # INT8xINT4 MAC energy incl. local operand regs
+    "fma_pj": 2.5,              # fp32 FMA
+    "vxu_pj_elem": 6.0,         # per element-pass (read+op+write regs)
+    "sfu_pj": 12.0,
+    "spm_pj_bit": 0.08,         # SRAM access per bit (256KB banks)
+    "noc_pj_bit": 0.15,         # on-chip interconnect per bit (L2 <-> NPU)
+    "leak_mw_mm2": 8.0,         # leakage per mm2 of logic+SRAM at 28nm TT 25C
+    "cpu_active_mw": 120.0,     # per core while orchestrating
+}
+_cal = os.path.join(os.path.dirname(__file__), "calib.json")
+if os.path.exists(_cal):
+    UNIT28.update(json.load(open(_cal)).get("unit28", {}))
+
+DRAM_PJ_BIT = 5.0         # LPDDR5X total access energy incl. PHY+controller
+DRAM_IDLE_MW_PER_GB = 12.0  # self-refresh / standby
+ELEC_USD_PER_KWH = 0.182
+
+
+@dataclass
+class HWConfig:
+    name: str = "base"
+    node: str = "N6"
+    f_ghz: float = 1.2
+    mt: int = 16          # MXU token rows
+    nt: int = 32          # MXU output columns
+    kt: int = 32          # MXU reduction width (multiple of 32)
+    bf16_div: int = 4     # BF16 throughput = INT8 throughput / bf16_div
+    vxu_lanes: int = 64
+    sfu_lanes: int = 16
+    spm_mb: float = 2.0
+    l2_mb: float = 2.0
+    cpu_cores: int = 4
+    dram_mtps: int = 8533
+    bus_bits: int = 128
+    dram_gb: float = 16
+    dram_eff: float = 0.85  # CAL: achieved / peak streaming bandwidth
+    desc_overhead_ns: float = 250.0  # CAL: per-descriptor fixed latency
+    usd_per_gb: float = 15.0
+    volume: float = 1e6
+
+    # ----------------------------------------------------------- derived --
+    @property
+    def bw(self):  # bytes/s achievable
+        return self.dram_mtps * 1e6 * self.bus_bits / 8 * self.dram_eff
+
+    @property
+    def peak_bw(self):
+        return self.dram_mtps * 1e6 * self.bus_bits / 8
+
+    @property
+    def macs_per_cycle(self):
+        return self.mt * self.nt * self.kt
+
+    @property
+    def tops(self):
+        return 2 * self.macs_per_cycle * self.f_ghz * 1e9 / 1e12
+
+    # ---------------------------------------------------------- per op --
+    def op_time(self, op: Op) -> float:
+        f = self.f_ghz * 1e9
+        ov = self.desc_overhead_ns * 1e-9
+        if op.kind == "gemm":
+            # cycles: each cycle consumes one (nt x kt) weight block for one mt row-block
+            m_tiles = math.ceil(op.M / self.mt)
+            cyc = m_tiles * math.ceil(op.N / self.nt) * math.ceil(op.K / self.kt)
+            # prefill: weights re-streamed once per SPM-resident activation block
+            rows_spm = max(self.mt, int(self.spm_mb * 2**20 * 0.5 / max(op.K, 1)))
+            restream = math.ceil(op.M / rows_spm)
+            dram = op.w_bytes * restream + (op.M * op.K + op.M * op.N * 2 if op.M > 64 else 0)
+            return max(cyc / f, dram / self.bw) + ov
+        if op.kind == "attn":
+            # QK^T and PV on the MXU int8 path (head rows batched), softmax on VXU
+            cyc_mxu = op.macs / (self.macs_per_cycle * min(1.0, op.M / self.mt) if op.M < self.mt else self.macs_per_cycle)
+            cyc_vxu = op.vec_elems / self.vxu_lanes + op.sfu_elems / self.sfu_lanes
+            return max(cyc_mxu / f + cyc_vxu / f, op.dram_bytes / self.bw) + 4 * ov
+        if op.kind == "state":
+            cyc = op.vec_elems / self.vxu_lanes
+            return max(cyc / f, op.dram_bytes / self.bw) + 6 * ov
+        if op.kind == "vec":
+            cyc = op.vec_elems / self.vxu_lanes + op.sfu_elems / self.sfu_lanes
+            return cyc / f + 6 * ov
+        raise ValueError(op.kind)
+
+    def op_energy(self, op: Op) -> float:
+        e = self.node_p["en"]
+        u = UNIT28
+        dram = op.dram_bytes * 8 * DRAM_PJ_BIT
+        if op.kind == "gemm" and op.M > 64:
+            rows_spm = max(self.mt, int(self.spm_mb * 2**20 * 0.5 / max(op.K, 1)))
+            dram = (op.w_bytes * math.ceil(op.M / rows_spm) + op.M * op.K + op.M * op.N * 2) * 8 * DRAM_PJ_BIT
+        onchip_bits = (op.dram_bytes + op.io_bytes) * 8
+        mac = op.macs * u["mac_pj"] * e
+        if op.kind == "gemm":
+            mac += op.macs / max(op.K, 1) * (op.K / 32) * u["fma_pj"] * e  # block-scale FMA per 32 MACs
+        vec = (op.vec_elems * u["vxu_pj_elem"] + op.sfu_elems * u["sfu_pj"]) * e
+        sram = onchip_bits * (u["spm_pj_bit"] * 2 + u["noc_pj_bit"]) * e
+        return (dram + mac + vec + sram) * 1e-12
+
+    @property
+    def node_p(self):
+        return NODES[self.node]
+
+    # ------------------------------------------------------------- area --
+    def area_breakdown(self) -> Dict[str, float]:
+        n = self.node_p
+        u = UNIT28
+        la = n["la"]
+        mxu = (self.macs_per_cycle * u["mac_area_um2"] + self.mt * self.nt * (self.kt // 32) * u["fma_area_um2"]) * 1e-6 * la
+        vxu = (self.vxu_lanes * u["vxu_lane_um2"] + self.sfu_lanes * u["sfu_lane_um2"]) * 1e-6 * la
+        sram_mm2_per_mb = 8.0 / n["sram"] * 1.15  # MB -> Mb, plus periphery
+        spm = self.spm_mb * sram_mm2_per_mb
+        l2 = self.l2_mb * sram_mm2_per_mb
+        cpu = self.cpu_cores * u["cpu_core_mm2"] * la
+        ctrl = u["ctrl_mm2"] * la
+        phy = n["phy"] * self.bus_bits / 64
+        misc = u["misc_io_mm2"] * (0.5 + 0.5 * la)
+        return dict(mxu=mxu, vxu=vxu, spm=spm, l2=l2, cpu=cpu, npu_ctrl=ctrl, dram_phy=phy, misc_io=misc)
+
+    @property
+    def die_mm2(self):
+        return sum(self.area_breakdown().values()) * 1.12  # floorplan/whitespace overhead
+
+    # ------------------------------------------------------------- cost --
+    def die_cost(self):
+        n = self.node_p
+        A = self.die_mm2
+        dpw = math.pi * 150**2 / A - math.pi * 300 / math.sqrt(2 * A)
+        y = (1 + A / 100 * n["d0"] / 3.0) ** -3.0 * 0.97
+        return n["wafer"] / (dpw * y)
+
+    def bom(self) -> Dict[str, float]:
+        return dict(soc_die=self.die_cost(), package_test=8.5, dram=self.dram_gb * self.usd_per_gb,
+                    board=40.0, nre=self.node_p["nre"] * 1e6 / self.volume)
+
+    @property
+    def capex(self):
+        return sum(self.bom().values())
+
+    # ------------------------------------------------------- static power --
+    def static_w(self):
+        logic_mm2 = self.die_mm2 - self.area_breakdown()["dram_phy"]
+        leak = logic_mm2 / self.node_p["la"] * UNIT28["leak_mw_mm2"] * self.node_p["la"] * 1e-3 * (self.node_p["en"] ** 0.5)
+        return leak + self.dram_gb * DRAM_IDLE_MW_PER_GB * 1e-3 + 0.3  # + always-on/PMIC losses
+
+    def check(self):
+        return self.f_ghz <= self.node_p["fmax"]
+
+
+def run_ops(hw: HWConfig, ops: List[Op]):
+    t = sum(hw.op_time(o) for o in ops)
+    e = sum(hw.op_energy(o) for o in ops)
+    return t, e

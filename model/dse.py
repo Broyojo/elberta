@@ -1,0 +1,170 @@
+"""Design-space exploration: sweep SoC configurations x operating points and
+extract the cost / latency / throughput Pareto frontiers.
+
+Metrics (per design point, per model):
+  tok/s/stream   decode speed seen by one agent (latency axis)
+  tok/s total    aggregate throughput (B streams)
+  $/Mtok         (amortised capex + electricity) per million generated tokens
+  J/tok          energy per generated token (incl. static power)
+  $/task         cost of a representative agentic episode (prefill + decode)
+"""
+import argparse
+import itertools
+import json
+import math
+import os
+from dataclasses import asdict, replace
+
+from hw import ELEC_USD_PER_KWH, HWConfig, NODES, UNIT28, run_ops
+from workloads import KV_BYTES, MODELS, WEIGHT_BPW, decode_step_ops, mtp_draft_ops, prefill_chunk_ops
+
+LIFETIME_S = 3 * 365 * 24 * 3600
+OS_GB = 2.5              # Linux + agent runtime + tools working set
+CPU_STEP_S = 0.25e-3     # sampling / scheduling per step on the CPU cluster
+
+# Agentic episode: cached system+tool prompt, then turns of (tool output in, reasoning+call out)
+TASK = dict(sys_ctx=6000, turns=15, in_tok=800, out_tok=250)
+
+
+def mem_needed_gb(m, ctx, B, wfmt="q4"):
+    w = m.params_total() * WEIGHT_BPW[wfmt] / 8 / 1e9
+    kv = 0.0
+    for t in m.layer_types:
+        if t == "full":
+            nkv, hd = (m.g_kv, m.g_head_dim) if m.g_heads else (m.n_kv, m.head_dim)
+            kv += ctx * nkv * hd * (1 if m.k_eq_v else 2) * KV_BYTES["q8"]
+        elif t == "sliding":
+            kv += min(ctx, m.sliding_window) * m.n_kv * m.head_dim * 2 * KV_BYTES["q8"]
+        elif t == "linear":
+            kv += m.la_v_heads * m.la_dk * m.la_dv * 4
+    return w + B * kv / 1e9 + OS_GB
+
+
+def spec_expected(alpha, k):
+    return (1 - alpha ** (k + 1)) / (1 - alpha) if alpha < 1 else k + 1
+
+
+def decode_point(hw, m, ctx, B, k, alpha, draft_vocab=32768):
+    """One speculative step: k MTP drafts (truncated-vocab head) + verify k+1."""
+    t = e = 0.0
+    if k > 0 and m.mtp_layers:
+        for _ in range(k):
+            dt, de = run_ops(hw, mtp_draft_ops(m, ctx, B=B, draft_vocab=draft_vocab))
+            t += dt + CPU_STEP_S * 0.3
+            e += de
+    elif k > 0:
+        return None
+    vt, ve = run_ops(hw, decode_step_ops(m, ctx, T=k + 1, B=B))
+    t += vt + CPU_STEP_S
+    e += ve
+    toks = B * spec_expected(alpha, k)
+    p_static = hw.static_w() + hw.cpu_cores * UNIT28["cpu_active_mw"] * 1e-3 * 0.5
+    e += p_static * t
+    return t, e, toks
+
+
+def prefill_time(hw, m, ctx, n):
+    t = e = 0.0
+    chunk = 512
+    done = 0
+    while done < n:
+        c = min(chunk, n - done)
+        dt, de = run_ops(hw, prefill_chunk_ops(m, ctx + done, c))
+        t += dt
+        e += de
+        done += c
+    p_static = hw.static_w() + hw.cpu_cores * UNIT28["cpu_active_mw"] * 1e-3 * 0.5
+    return t, e + p_static * t
+
+
+def usd_per_s(hw, util):
+    return hw.capex / (LIFETIME_S * util)
+
+
+def evaluate(hw, m, alpha=0.75, util=0.5, ctx=8192, ks=(0, 1, 2, 3, 4, 5, 7), Bs=(1, 2, 4, 8, 16)):
+    pts = []
+    for B in Bs:
+        if mem_needed_gb(m, ctx, B) > hw.dram_gb:
+            continue
+        for k in ks:
+            r = decode_point(hw, m, ctx, B, k, alpha)
+            if r is None:
+                continue
+            t, e, toks = r
+            cost = (usd_per_s(hw, util) * t + e / 3.6e6 * ELEC_USD_PER_KWH) / toks * 1e6
+            pts.append(dict(B=B, k=k, tps_stream=toks / B / t, tps_total=toks / t, usd_mtok=cost,
+                            j_tok=e / toks, power_w=e / t))
+    return pts
+
+
+def task_cost(hw, m, alpha=0.75, util=0.5, k=3):
+    """$ and seconds for the agentic episode at batch 1."""
+    ctx = TASK["sys_ctx"]
+    T = E = 0.0
+    for _ in range(TASK["turns"]):
+        pt, pe = prefill_time(hw, m, ctx, TASK["in_tok"])
+        ctx += TASK["in_tok"]
+        r = decode_point(hw, m, ctx + TASK["out_tok"] // 2, 1, k if m.mtp_layers else 0, alpha)
+        st, se, toks = r
+        steps = TASK["out_tok"] / toks
+        T += pt + steps * st
+        E += pe + steps * se
+        ctx += TASK["out_tok"]
+    usd = usd_per_s(hw, util) * T + E / 3.6e6 * ELEC_USD_PER_KWH
+    return dict(task_s=T, task_j=E, task_usd=usd)
+
+
+def pareto(points, xkey, ykey, xmax=True, ymin=True):
+    """Non-dominated points: maximise x, minimise y."""
+    out = []
+    for p in sorted(points, key=lambda p: (-p[xkey] if xmax else p[xkey])):
+        if not out or (p[ykey] < out[-1][ykey] if ymin else p[ykey] > out[-1][ykey]):
+            out.append(p)
+    return out
+
+
+def sweep(model_key, quick=False):
+    m = MODELS[model_key]
+    designs = []
+    nodes = ["N28", "N12", "N6", "N4"]
+    mxus = [(8, 16, 32), (16, 16, 32), (16, 32, 32), (16, 32, 64), (32, 32, 64)]
+    buses = [64, 128, 256]
+    speeds = [8533, 9600]
+    for node, (mt, nt, kt), bus, mtps, vx, spm in itertools.product(
+            nodes, mxus, buses, speeds, [32, 64, 128], [1.0, 2.0, 4.0]):
+        if quick and (vx != 64 or spm != 2.0):
+            continue
+        f = NODES[node]["fmax"]
+        for per32 in (1.5, 2, 3, 4):
+            gb = bus / 32 * per32
+            hw = HWConfig(name="", node=node, f_ghz=f, mt=mt, nt=nt, kt=kt, vxu_lanes=vx, spm_mb=spm,
+                          bus_bits=bus, dram_mtps=mtps, dram_gb=gb)
+            if mem_needed_gb(m, 8192, 1) > gb:
+                continue
+            designs.append(hw)
+            break  # smallest feasible capacity for this bus
+    rows = []
+    for hw in designs:
+        pts = evaluate(hw, m)
+        for p in pts:
+            rows.append(dict(**p, node=hw.node, f=hw.f_ghz, mxu=f"{hw.mt}x{hw.nt}x{hw.kt}", tops=hw.tops,
+                             vxu=hw.vxu_lanes, spm=hw.spm_mb, bus=hw.bus_bits, mtps=hw.dram_mtps, gb=hw.dram_gb,
+                             die_mm2=hw.die_mm2, capex=hw.capex, die_usd=hw.die_cost()))
+    return rows
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", default="qwen3.5-9b")
+    ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--out", default=None)
+    a = ap.parse_args()
+    rows = sweep(a.model, a.quick)
+    front = pareto(rows, "tps_stream", "usd_mtok")
+    print(f"{len(rows)} points; Pareto ($/Mtok vs tok/s/stream):")
+    for p in front:
+        print(f"  {p['tps_stream']:7.1f} tok/s/stream  {p['tps_total']:7.1f} tot  ${p['usd_mtok']:.4f}/Mtok  "
+              f"{p['j_tok']:.3f} J/tok  B={p['B']:2d} k={p['k']}  {p['node']} {p['mxu']} vxu{p['vxu']} spm{p['spm']} "
+              f"{p['bus']}b@{p['mtps']} {p['gb']}GB die {p['die_mm2']:.0f}mm2 capex ${p['capex']:.0f}")
+    if a.out:
+        json.dump(rows, open(a.out, "w"))
