@@ -49,7 +49,7 @@ These are updated as work completes; `docs/` has the details.
 
 * **Bit-exact RTL:**
   * GEMM / MXU engine: 27 cases across 4 configurations.
-  * VXU: 185 cases at 8–64 lanes, under DMA latency, bandwidth and stall stress.
+  * VXU: 209 cases at 8–64 lanes, under DMA latency, bandwidth and stall stress.
   * Full SoC: W4A8 GEMV/GEMM, and a whole transformer MLP block as a single `npu.exec`
     (6 descriptors).
 * **Bandwidth:** in the SoC, a decode-style weight stream sustains 91 % of the system-bus

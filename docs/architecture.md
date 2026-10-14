@@ -165,7 +165,7 @@ sequences. It is accurate to 0.5–6 ulp against float64 references
 | level | method | status |
 |---|---|---|
 | ISA / functional model | numpy/torch references, ulp sweeps | 43 tests pass |
-| Engine RTL | standalone Verilator TB with DMA model (latency, bandwidth, random stalls), vectors from the functional model, bit-exact | GEMM 12 + 8 debug cases; VXU 185 cases at vlanes 8/16/32/64; COPY 2 cases; all pass, including stress |
+| Engine RTL | standalone Verilator TB with DMA model (latency, bandwidth, random stalls), vectors from the functional model, bit-exact | GEMM 12 + 8 debug cases; VXU 209 cases at vlanes 8/16/32/64; COPY 2 cases; all pass, including stress |
 | SoC RTL | Chipyard Verilator (Rocket + L2 + DRAMSim/AXI memory), bare-metal C tests using the real instructions | copy/gather/command buffers, W4A8 GEMV/GEMM bit-exact; MLP-block command buffer (in progress) |
 | Linux | OpenSBI + Linux 6.12 + BusyBox on the RTL | in progress |
 | Software | PyTorch backend, OpInfo sweep, end-to-end LLM | 99.6 % OpInfo pass; Qwen3.5-0.8B on "npu" |

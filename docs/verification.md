@@ -39,7 +39,7 @@ device all execute the same code.
 | engine | configurations | cases | default | stress `+lat=200 +bw=0.3 +stall=30` |
 |---|---|---|---|---|
 | GEMM / MXU | (mt, nt, fmaLat) = (2,4,4), (4,8,4), (2,32,4), (1,4,2); 4 prefetch slots | 12 regression + 9 directed debug + 6 performance | all bit-exact | all bit-exact |
-| VXU | vlanes 8, 16, 32, 64 | 185 | all bit-exact | all bit-exact (also `+lat=7 +bw=2 +stall=60`) |
+| VXU | vlanes 8, 16, 32, 64 | 209 (incl. the 24 LLM-engine programs) | all bit-exact | all bit-exact (also `+lat=7 +bw=2 +stall=60`) |
 | COPY / GATHER | – | 2 | pass | pass |
 
 Bugs found and fixed at this level:
@@ -47,6 +47,11 @@ Bugs found and fixed at this level:
   shift and mask arithmetic; firtool silently dropping write masks on multi-port Vec memories,
   fixed by `ByteBank`; a Scala initialisation-order NPE.
 * **VXU:** the program image was missing from the test vectors (a test-harness bug).
+* **VXU:** the engine's two-pass decode softmax read back, in a third pass, block scales it had stored in
+  its second pass. The VXU's prefetch walker had already issued that read, so it returned stale
+  data. The ISA gained a `WFENCE` uop: the walker waits until execution reaches the fence and the
+  DMA write ports report every earlier write done. Found by the new LLM-program conformance cases
+  (`vxu_llm_317`, the only failure at all four widths).
 
 ## 3. SoC RTL (Chipyard: Rocket RV64GC + NPU + coherent L2 + memory)
 
@@ -59,17 +64,12 @@ from the functional model.
 | `test_gemm`: W4A8 GEMV 1×256×1024 and GEMM 8×64×512 | NpuRocketConfig, NpuPerfConfig, NpuLinuxConfig | PASS (bit-exact) |
 | `test_vec`: VEC ADD with broadcast | NpuRocketConfig | PASS |
 | `test_mlp`: one `npu.exec` of 6 descriptors (RMSNorm → Q8 → W4A8 GEMM → SwiGLU → Q8 → W4A8 GEMM + residual) | NpuRocketConfig | PASS (bit-exact, 49k cycles) |
-| whole regression after adding streaming descriptor prefetch and the 4-entry VXU program cache | NpuRocketConfig | PASS; VXU unit tests 185/185 |
+| whole regression after adding streaming descriptor prefetch and the 4-entry VXU program cache | NpuRocketConfig | PASS; VXU unit tests 185/185 (now 209/209) |
 | `test_copy`, `test_gemm`, `test_mlp` on an out-of-order host | NpuBoomConfig (SonicBOOM) | PASS (bit-exact; MLP 49,056 cycles) |
 | `test_mc`: both harts each drive their own NPU concurrently (W4A8 GEMV, bit-exact check per hart) | NpuDualRocketConfig | PASS (21.7k cycles per hart, running at the same time) |
 | `test_uart`: console throughput probe | NpuLinuxConfig | 1.25k cycles/char at 3.69 Mbaud |
 
 Bugs found at this level:
-* The engine's two-pass decode softmax read back, in a third pass, block scales it had stored in
-  its second pass. The VXU's prefetch walker had already issued that read, so it returned stale
-  data. The ISA gained a `WFENCE` uop: the walker waits until execution reaches the fence and the
-  DMA write ports report every earlier write done. Found by the new LLM-program conformance cases
-  (`vxu_llm_317`, the only failure at all four widths).
 * An illegal-instruction trap for funct3 = `{xd, xs2}`: Rocket only decodes forms where xs2
   implies xs1, so the ISA was changed and GETR/PERF now take their index in rs1.
 * A **TileLink A-channel source-ID reuse**, caught by the TileLink protocol monitor, when a write
