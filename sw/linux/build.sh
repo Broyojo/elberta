@@ -10,7 +10,7 @@ export PATH=$TC:$PATH
 CROSS=riscv64-buildroot-linux-gnu-
 command -v ${CROSS}gcc >/dev/null || CROSS=riscv64-linux-
 REPO=$HOME/edge-llm-soc
-OUT=$W/out-$CONFIG
+OUT=$W/out-$CONFIG${OUTSUFFIX}
 mkdir -p $OUT
 J=64
 
@@ -67,6 +67,9 @@ DTC=$(command -v dtc || echo $HOME/work/chipyard/.conda-env/bin/dtc)
 BAUD=$(grep -o 'WithUARTInitBaudRate(BigInt([0-9]*' $REPO/npu/rtl/chipyard/NpuConfigs.scala | head -1 | grep -o '[0-9]*$')
 [ "$CONFIG" = NpuLinuxConfig ] && [ -n "$BAUD" ] || BAUD=115200
 sed "s|compatible = \"sifive,uart0\";|compatible = \"sifive,uart0\"; current-speed = <$BAUD>;|" $DTS > $OUT/soc.dts
+# SIM_TIMEBASE: advertise a slower timebase than mtime really ticks at, so kernel sleeps and
+# timer ticks cost proportionally fewer simulated cycles (RTL simulation only)
+[ -n "$SIM_TIMEBASE" ] && sed -i "s|timebase-frequency = <[0-9]*>|timebase-frequency = <$SIM_TIMEBASE>|" $OUT/soc.dts
 $DTC -I dts -O dtb -o $OUT/soc.dtb $OUT/soc.dts
 echo "DTS: $DTS"
 FDTARG="FW_FDT_PATH=$OUT/soc.dtb"
