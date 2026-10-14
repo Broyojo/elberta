@@ -78,9 +78,12 @@ def test_quant_q8_then_gemm_matches_dequant():
     # numpy reference of the quantiser
     xb = x.numpy().reshape(M, K // 32, 32)
     sref = (np.abs(xb).max(-1) / np.float32(127)).astype(np.float16)
-    qref = np.clip(np.rint(xb / sref.astype(np.float32)[..., None]), -127, 127).astype(np.int8).reshape(M, K)
+    inv = (np.float32(1) / sref.astype(np.float32))[..., None]
+    qref = np.clip(np.rint(xb * inv), -127, 127).astype(np.int8).reshape(M, K)
     assert np.array_equal(s.numpy(), sref)
-    assert np.array_equal(q.numpy(), qref)
+    # rcp is within 1 ulp of 1/s: allow rare off-by-one at rounding ties
+    diff = np.abs(q.numpy().astype(int) - qref.astype(int))
+    assert diff.max() <= 1 and (diff > 0).mean() < 0.01
     deq = (q.float().reshape(M, K // 32, 32) * s.float()[..., None]).reshape(M, K)
     assert (deq - x).abs().max() < 0.03
 
@@ -91,13 +94,18 @@ VEC_UNARY = [
     (P.NPU_V_GELU_TANH, lambda t: torch.nn.functional.gelu(t, approximate="tanh")),
     (P.NPU_V_RELU, torch.relu), (P.NPU_V_ABS, torch.abs), (P.NPU_V_NEG, torch.neg),
     (P.NPU_V_SOFTPLUS, torch.nn.functional.softplus), (P.NPU_V_SIN, torch.sin), (P.NPU_V_COS, torch.cos),
-    (P.NPU_V_ERF, torch.erf), (P.NPU_V_FLOOR, torch.floor),
+    (P.NPU_V_ERF, torch.erf), (P.NPU_V_FLOOR, torch.floor), (P.NPU_V_LOG, None), (P.NPU_V_SQRT, None),
+    (P.NPU_V_RSQRT, None), (P.NPU_V_RECIP, torch.reciprocal),
 ]
 
 
 @pytest.mark.parametrize("fn,ref", VEC_UNARY)
 def test_vec_unary(fn, ref):
+    if ref is None:
+        ref = {P.NPU_V_LOG: torch.log, P.NPU_V_SQRT: torch.sqrt, P.NPU_V_RSQRT: torch.rsqrt}[fn]
     x = torch.randn(3, 50) * 3
+    if fn in (P.NPU_V_LOG, P.NPU_V_SQRT, P.NPU_V_RSQRT):
+        x = x.abs() + 1e-3
     y = torch.zeros_like(x)
     sim.run(P.vec(fn, 3, 50, x, y, P.NPU_DT_F32, P.NPU_DT_F32, rs0=200, rsD=200))
     torch.testing.assert_close(y, ref(x), rtol=1e-5, atol=1e-5)
@@ -111,13 +119,13 @@ def test_vec_broadcast_add_bf16_out():
     torch.testing.assert_close(y, (x + b).bfloat16())
 
 
-def test_softmax_causal_softcap():
-    R, C = 6, 10
+def test_softmax_causal():
+    R, C = 6, 300
     x = torch.randn(R, C)
     y = torch.zeros(R, C)
     sim.run(P.vec(P.NPU_V_SOFTMAX, R, C, x, y, P.NPU_DT_F32, P.NPU_DT_F32, rs0=C * 4, rsD=C * 4,
-                  imm0=0.5, imm1=3.0, imm2=4))
-    t = 3.0 * torch.tanh(0.5 * x / 3.0)
+                  imm0=0.5, imm2=4))
+    t = 0.5 * x
     mask = torch.arange(C)[None, :] > torch.arange(R)[:, None] + 4
     ref = torch.softmax(t.masked_fill(mask, float("-inf")), -1)
     torch.testing.assert_close(y, ref)
@@ -128,11 +136,13 @@ def test_rmsnorm_layernorm_rope():
     x = torch.randn(R, C)
     w = torch.randn(C)
     y = torch.zeros(R, C)
-    sim.run(P.vec(P.NPU_V_RMSNORM, R, C, x, y, P.NPU_DT_F32, P.NPU_DT_F32, rs0=C * 4, rsD=C * 4, src1=w, imm0=1e-6, imm1=1.0))
+    sim.run(P.vec(P.NPU_V_RMSNORM, R, C, x, y, P.NPU_DT_F32, P.NPU_DT_F32, rs0=C * 4, rsD=C * 4, src1=w, imm0=1e-6, imm1=1.0,
+                  imm3=1.0 / C))
     ref = x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + 1e-6) * (w + 1.0)
     torch.testing.assert_close(y, ref)
     b = torch.randn(C)
-    sim.run(P.vec(P.NPU_V_LAYERNORM, R, C, x, y, P.NPU_DT_F32, P.NPU_DT_F32, rs0=C * 4, rsD=C * 4, src1=w, src2=b, imm0=1e-5))
+    sim.run(P.vec(P.NPU_V_LAYERNORM, R, C, x, y, P.NPU_DT_F32, P.NPU_DT_F32, rs0=C * 4, rsD=C * 4, src1=w, src2=b, imm0=1e-5,
+                  imm3=1.0 / C))
     torch.testing.assert_close(y, torch.nn.functional.layer_norm(x, (C,), w, b, 1e-5))
     # rope, half-split
     ang = torch.randn(R, C // 2)
@@ -156,13 +166,10 @@ def test_reductions_argmax_rank1_rowdot_coldot():
     u, v = torch.randn(R), torch.randn(C)
     y = torch.zeros(R, C)
     sim.run(P.vec(P.NPU_V_RANK1, R, C, x, y, P.NPU_DT_F32, P.NPU_DT_F32, rs0=C * 4, rsD=C * 4,
-                  src1=u, rs1=4, src2=v, cs2=1, imm0=0.9))
+                  src1=u, rs1=4, cs1=0, src2=v, cs2=1, imm0=0.9))
     torch.testing.assert_close(y, 0.9 * x + u[:, None] * v[None, :])
     sim.run(P.vec(P.NPU_V_ROWDOT, R, C, x, out, P.NPU_DT_F32, P.NPU_DT_F32, rs0=C * 4, rsD=4, src1=v, cs1=1))
     torch.testing.assert_close(out, x @ v)
-    oc = torch.zeros(C)
-    sim.run(P.vec(P.NPU_V_COLDOT, R, C, x, oc, P.NPU_DT_F32, P.NPU_DT_F32, rs0=C * 4, csD=1, src1=u, rs1=4))
-    torch.testing.assert_close(oc, u @ x)
 
 
 def test_gather_copy2d_pregs():

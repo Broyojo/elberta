@@ -57,8 +57,28 @@ def gemm(M, N, K, A, B, C, dtA, dtB, dtC, lda, ldb, ldc, SA=None, SB=None, dtS=N
     return d
 
 
+_UPROGS = None
+
+
+def uprog(fn):
+    """numpy array holding the library microprogram for `fn` (kept alive)."""
+    global _UPROGS
+    if _UPROGS is None:
+        import os
+        import sys
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "ucode"))
+        import npu_ucode
+        lib = npu_ucode.build_library()
+        _UPROGS = {}
+        for k, P in lib.items():
+            w = np.zeros(I.NPU_UPROG_MAX, np.uint64)
+            w[:len(P.uops)] = P.uops
+            _UPROGS[k] = w
+    return _UPROGS[fn]
+
+
 def vec(fn, rows, cols, src0, dst, dt0, dtD, rs0=0, cs0=1, rsD=0, csD=1, src1=None, dt1=None, rs1=0, cs1=1,
-        src2=None, dt2=None, rs2=0, cs2=1, imm0=0.0, imm1=0.0, imm2=0, imm3=0.0, batch=1, bs0=0, bs1=0, bsD=0, bs2=0):
+        src2=None, dt2=None, rs2=0, cs2=1, imm0=0.0, imm1=0.0, imm2=0, imm3=0.0, batch=1, bs0=0, bs1=0, bsD=0, bs2=0, prog=None):
     dt1 = I.NPU_DT_F32 if dt1 is None else dt1
     dt2 = I.NPU_DT_F32 if dt2 is None else dt2
     d = Desc(I.NPU_OP_VEC, 0, dt0 | dt1 << 4 | dtD << 8 | dt2 << 12)
@@ -66,8 +86,9 @@ def vec(fn, rows, cols, src0, dst, dt0, dtD, rs0=0, cs0=1, rsD=0, csD=1, src1=No
     d.addr(6, _p(src0)).addr(8, _p(src1)).addr(10, _p(dst)).addr(12, _p(src2))
     d.set(14, rs0).set(15, rs1).set(16, rsD).set(17, rs2)
     d.set(18, cs0).set(19, cs1).set(20, csD).set(21, cs2)
-    d.f32(22, imm0).f32(23, imm1).set(24, imm2 & 0xFFFFFFFF)
+    d.f32(22, imm0).f32(23, imm1).f32(24, imm2)
     d.set(25, bs0).set(26, bs1).set(27, bsD).set(28, bs2).f32(29, imm3)
+    d.addr(30, _p(uprog(fn) if prog is None else prog))
     return d
 
 

@@ -127,83 +127,153 @@ enum npu_gemm_flags {
 };
 
 /* -------------------------------------------------------------- VEC ------ *
- * Operates on a [rows x cols] view (per batch) of up to three sources.
- * Element (r,c) of operand X lives at  X + r*rsX + c*csX*elemsize(dtX)
- * (rsX in bytes, csX in elements; csX = 0 broadcasts along columns, rsX = 0
- * broadcasts along rows).  Arithmetic is fp32 internally.
+ * The vector unit (VXU) runs a *microprogram* over a [rows x cols] view (per
+ * batch) of up to three input streams and two output streams.  Element (r,c)
+ * of stream X lives at  X + b*bsX + r*rsX + c*csX*elemsize(dtX)
+ * (rsX in bytes; csX in elements, 0 = broadcast, 1 = contiguous; other values
+ * are executed by the functional model but rejected by the RTL v1).
+ * Streams: in0 = src0, in1 = src1, in2 / out1 = src2 (aux), out0 = dst.
  * Slots:
  *  0 op|flags|(dt0 | dt1<<4 | dtD<<8 | dt2<<12)
- *  1 indirect   2 rows   3 cols   4 fn   5 batch
+ *  1 indirect   2 rows   3 cols   4 fn (library id, informational)   5 batch
  *  6,7 src0  8,9 src1  10,11 dst  12,13 src2/aux
  *  14 rs0 15 rs1 16 rsD 17 rs2      (row strides, bytes)
  *  18 cs0 19 cs1 20 csD 21 cs2      (col strides, elements)
- *  22 imm0(f32) 23 imm1(f32) 24 imm2(i32)
+ *  22 imm0(f32) 23 imm1(f32) 24 imm2(f32) 29 imm3(f32)
  *  25 bs0 26 bs1 27 bsD 28 bs2      (batch strides, bytes)
- *  29 imm3(f32) 30,31 reserved
+ *  30,31 microprogram address (array of 64-bit uops, <= NPU_UPROG_MAX)
+ *
+ * Execution model.  For each batch b and row r the program runs from uop 0.
+ * PASS..ENDPASS brackets a loop over the row in chunks of NPU_VCHUNK
+ * elements (chunk i covers elements [i*C, i*C+C) of the pass range).  Vector
+ * registers hold NPU_VCHUNK 32-bit values; lanes past the end of the range
+ * are invalid: LD writes 0 there, ST does not write them, and reductions
+ * ignore them.  LD from an absent stream (address 0) yields 0; ST to an absent
+ * stream is dropped.  ST flag bit0 adds cols/2 to the element offset (also LD);
+ * ST flag bit1 (seg32) stores lanes [0, ceil(valid/32)) at element offset
+ * chunk_base/32 (block-scale output).  Scalar registers persist for the row
+ * and are reset to 0 at row start.  All arithmetic is IEEE-754 binary32, RNE, subnormal outputs
+ * flushed to zero (FTZ) only where stated (LDEXP); FMA is fused.
+ * Chunk reductions use a pairwise tree over the 256 lanes in index order
+ * (invalid lanes = identity), then combine into the scalar: s = op(s, tree).
+ *
+ * uop (64 bit):  [7:0] opc  [12:8] d  [17:13] a  [22:18] b  [27:23] c
+ *                [31:28] flags  [63:32] const (f32 bits or int)
+ * Operand selectors (5 bit): 0-15 v0-v15; 16-19 imm0..imm3 (descriptor);
+ *  20 uop const; 21 row index r; 22 cols; 23 batch index; 24-31 s0-s7.
  */
+#define NPU_VCHUNK 256
+#define NPU_UPROG_MAX 128
+#define NPU_VREGS 16
+#define NPU_SREGS 8
+enum npu_uop_opc {
+  NPU_U_END = 0x00,     /* end of row                                          */
+  NPU_U_PASS = 0x01,    /* begin chunk loop. const: 0 = [0,cols), 1 = [0,cols/2), 2 = [0,ceil(cols/32)), 3 = [0,1) */
+  NPU_U_ENDPASS = 0x02, /* next chunk, or fall through when the range is done   */
+  NPU_U_LD = 0x10,      /* vd = in-stream[a] chunk; flags bit0: +cols/2 offset   */
+  NPU_U_ST = 0x11,      /* out-stream[d] chunk = va; flags bit0: +cols/2 offset   */
+  NPU_U_ADD = 0x20,     /* d = a + b              */
+  NPU_U_SUB = 0x21,     /* d = a - b              */
+  NPU_U_MUL = 0x22,     /* d = a * b              */
+  NPU_U_FMA = 0x23,     /* d = a * b + c (fused)  */
+  NPU_U_FNMA = 0x24,    /* d = c - a * b (fused)  */
+  NPU_U_MAX = 0x25,     /* d = max(a,b) (NaN if either NaN) */
+  NPU_U_MIN = 0x26,
+  NPU_U_CMPGT = 0x27,   /* d = a > b ? 1.0 : 0.0  */
+  NPU_U_CMPEQ = 0x28,
+  NPU_U_SEL = 0x29,     /* d = a != 0 ? b : c     */
+  NPU_U_ABS = 0x2a,
+  NPU_U_NEG = 0x2b,
+  NPU_U_FLOOR = 0x2c,   /* exact                  */
+  NPU_U_TRUNC = 0x2d,
+  NPU_U_RNE = 0x2e,     /* round to nearest-even integer value */
+  NPU_U_LDEXP = 0x2f,   /* d = a * 2^int(b), b integer-valued; FTZ, overflow -> inf */
+  NPU_U_GETEXP = 0x30,  /* d = unbiased exponent of a as f32 (a normal, >0)        */
+  NPU_U_GETMANT = 0x31, /* d = a with exponent forced to 0 (in [1,2))            */
+  NPU_U_TBLRCP = 0x32,  /* d = seed 1/a   (7-bit mantissa table)                  */
+  NPU_U_TBLRSQ = 0x33,  /* d = seed 1/sqrt(a) (exp parity + 6-bit mantissa table) */
+  NPU_U_IOTA = 0x34,    /* d[i] = element index within the row (f32)            */
+  NPU_U_MOV = 0x35,     /* d = a                  */
+  NPU_U_ISNAN = 0x36,   /* d = a != a             */
+  NPU_U_COPYSIGN = 0x37,/* d = |a| with sign of b */
+  NPU_U_RNDDT = 0x38,   /* d = f32(round_RNE_to_dtype(dt2, a)) (scale rounding) */
+  NPU_U_RSUM = 0x40,    /* s_d = s_d + tree_sum(a)                              */
+  NPU_U_RMAX = 0x41,    /* s_d = max(s_d, tree_max(a)); s_d initialised by SET  */
+  NPU_U_RMIN = 0x42,
+  NPU_U_RARGMAX = 0x43, /* s_d,s_d+1 = running (max, first index of max)         */
+  NPU_U_RARGMIN = 0x44,
+  NPU_U_SEG32MAX = 0x45,/* d[j] = max_{i<32} a[32j+i] over valid lanes, j < 8     */
+  NPU_U_EXPAND32 = 0x46,/* d[i] = a[i/32]                                       */
+  NPU_U_SCAN = 0x47,    /* d = inclusive prefix sum of a (sequential) + s_c; s_c = last */
+  NPU_U_SET = 0x50,     /* s_d = operand a (scalar or lane 0 of vreg)           */
+  NPU_U_RMUL = 0x51,    /* s_d = s_d * tree_prod(a)                             */
+};
+#define NPU_UOP(opc, d, a, b, c, fl, k)                                                     \
+  ((uint64_t)(opc) | ((uint64_t)(d) << 8) | ((uint64_t)(a) << 13) | ((uint64_t)(b) << 18) | \
+   ((uint64_t)(c) << 23) | ((uint64_t)(fl) << 28) | ((uint64_t)(uint32_t)(k) << 32))
+enum npu_uop_sel { NPU_SEL_IMM0 = 16, NPU_SEL_CONST = 20, NPU_SEL_ROW = 21, NPU_SEL_COLS = 22,
+                   NPU_SEL_BATCH = 23, NPU_SEL_S0 = 24 };
+
+/* library programs (fn ids); the runtime's program library provides them */
 enum npu_vec_fn {
-  /* elementwise:  d = f(s0, s1, s2, imm) */
   NPU_V_COPY = 0,   /* d = s0 (with dtype conversion)              */
   NPU_V_ADD,        /* d = s0 + imm0*s1                            */
   NPU_V_SUB,        /* d = s0 - s1                                 */
   NPU_V_MUL,        /* d = s0 * s1                                 */
-  NPU_V_DIV,        /* d = s0 / s1                                 */
-  NPU_V_MAX,        /* d = max(s0, s1)                             */
-  NPU_V_MIN,        /* d = min(s0, s1)                             */
+  NPU_V_DIV,        /* d = s0 * rcp(s1)  (<= 1 ulp)                */
+  NPU_V_MAX,
+  NPU_V_MIN,
   NPU_V_FMA,        /* d = s0 * s1 + s2                            */
   NPU_V_AXPBY,      /* d = imm0*s0 + imm1                          */
-  NPU_V_EXP,        /* d = exp(s0)                                 */
-  NPU_V_LOG,        /* d = log(s0)                                 */
+  NPU_V_EXP,
+  NPU_V_LOG,
   NPU_V_SQRT,
   NPU_V_RSQRT,
   NPU_V_RECIP,
   NPU_V_TANH,
   NPU_V_SIGMOID,
-  NPU_V_SILU,       /* s0 * sigmoid(s0)                            */
+  NPU_V_SILU,
   NPU_V_GELU,       /* erf form                                    */
   NPU_V_GELU_TANH,
   NPU_V_RELU,
   NPU_V_ABS,
   NPU_V_NEG,
-  NPU_V_SOFTPLUS,   /* log(1+exp(s0))                              */
+  NPU_V_SOFTPLUS,
   NPU_V_SWIGLU,     /* d = silu(s0) * s1                           */
   NPU_V_GEGLU,      /* d = gelu_tanh(s0) * s1                      */
-  NPU_V_POW,        /* d = s0 ^ s1                                 */
-  NPU_V_CMP_GT,     /* d = s0 > s1                                 */
+  NPU_V_POW,        /* d = s0 ^ s1  (s0 > 0)                       */
+  NPU_V_CMP_GT,
   NPU_V_CMP_EQ,
   NPU_V_WHERE,      /* d = s0 != 0 ? s1 : s2                       */
   NPU_V_SIN,
   NPU_V_COS,
   NPU_V_ERF,
   NPU_V_FLOOR,
-  NPU_V_TRUNC,      /* round toward zero                           */
+  NPU_V_TRUNC,
   NPU_V_SOFTCAP,    /* d = imm0 * tanh(s0 / imm0)                  */
   NPU_V_POWS,       /* d = s0 ^ imm0                               */
-  NPU_V_REM,        /* d = fmod-like python remainder              */
-  /* row reductions: d[r, 0] */
-  NPU_V_RSUM = 64,  /* d = imm0 * sum_c s0                         */
+  NPU_V_SUBR,       /* d = s1 - s0  (rsub)                         */
+  NPU_V_RSUM = 64,  /* d[r] = imm0 * sum_c s0   (imm0 = 0 -> 1)    */
   NPU_V_RMAX,
   NPU_V_RMIN,
-  NPU_V_RARGMAX,    /* d (I32/I64) = argmax_c s0                   */
+  NPU_V_RARGMAX,    /* d (I32/I64) = first argmax_c s0             */
   NPU_V_RSUMSQ,
-  NPU_V_RDOT,       /* d = sum_c s0*s1                             */
+  NPU_V_RDOT,       /* d[r] = sum_c s0*s1 (s1 indexed by row and col) */
   NPU_V_RARGMIN,
   NPU_V_RPROD,
-  /* fused row operators: d[r, :] */
-  NPU_V_SOFTMAX = 96, /* d = softmax(imm0*s0 + mask) ; imm2 = causal offset (-1 = none),
-                         imm1 = softcap (0 = none); src2 optional additive mask      */
-  NPU_V_RMSNORM,      /* d = s0 * rsqrt(mean(s0^2)+imm0) * (s1 + imm1)  (s1 = weight) */
-  NPU_V_LAYERNORM,    /* d = (s0-mean)*rsqrt(var+imm0) * s1 + s2                    */
-  NPU_V_ROPE,         /* rotary: s1 = cos[rows x cols/2], s2 = sin; imm2: 0 = half-split
-                         (NeoX), 1 = interleaved (GPT-J). Rotates first `cols` elems.  */
-  NPU_V_QUANT_Q8,     /* d(I8) = round(s0 / s), s per 32-block = amax/127, written to
-                         src2 (aux) as dtS (dt2); fused prescale by s1[c] if src1 != 0 */
+  NPU_V_SOFTMAX = 96, /* d = softmax(x), x = imm0*s0 + s2, masked (-inf) where
+                         c > r + imm2 when imm2 >= 0 (causal with offset)          */
+  NPU_V_RMSNORM,      /* d = s0 * rsqrt(sumsq*imm3 + imm0) * (s1 + imm1); imm3 = 1/cols */
+  NPU_V_LAYERNORM,    /* d = (s0-mean)*rsqrt(var+imm0) * s1 + s2 ; imm3 = 1/cols    */
+  NPU_V_ROPE,         /* half-split (NeoX) rotary over `cols` dims; s1 = cos, s2 = sin
+                         [rows x cols/2].  Interleaved layouts are permuted offline.  */
+  NPU_V_QUANT_Q8,     /* d(I8) = clamp(rne(x * rcp(s)), +-127), x = s0 (* s1 if given),
+                         s = round_dtS(amax32 * (1/127)); scales -> out1 (src2, dt2)  */
   NPU_V_LOGSOFTMAX,
-  NPU_V_L2NORM,       /* d = s0 * rsqrt(sum(s0^2) + imm0)                           */
+  NPU_V_L2NORM,       /* d = s0 * rsqrt(sumsq + imm0)                               */
   NPU_V_CUMSUM,
-  NPU_V_RANK1,        /* d[r,c] = imm0*s0[r,c] + s1[r]*s2[c]   (rs1/cs2 index vectors) */
-  NPU_V_ROWDOT,       /* d[r]   = sum_c s0[r,c]*s1[c]   (matrix-vector, fp32)        */
-  NPU_V_COLDOT,       /* d[c]   = sum_r s0[r,c]*s1[r]   (vector-matrix, fp32)        */
+  NPU_V_RANK1,        /* d[r,c] = imm0*s0[r,c] + s1[r]*s2[c]  (s1: cs1=0 per row)   */
+  NPU_V_ROWDOT,       /* d[r]   = sum_c s0[r,c]*s1[c]          (s1: rs1=0)          */
 };
 
 /* ------------------------------------------------------------ GATHER ----- *
