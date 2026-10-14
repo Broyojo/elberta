@@ -1,0 +1,27 @@
+# Collaborator-provided vendor material (licensed Siemens/Catapult docs & archives) -- never publish
+materials/
+# Foundry / PDK derived files must never be committed (NDA)
+*.lib
+*.db
+*.lef
+*.gds
+*.ndm
+*.tluplus
+# build outputs
+build/
+**/build_*/
+*.fsdb
+*.vcd
+*.saif
+__pycache__/
+*.pyc
+.venv/
+*.o
+*.so
+*.a
+*.elf
+*.bin
+!sw/**/*.bin.keep
+.DS_Store
+work/
+scratch/
