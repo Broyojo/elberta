@@ -12,6 +12,6 @@ for k, v in sorted(CONSTS.items(), key=lambda kv: kv[0]):
     if isinstance(v, int) and v >= 0:
         out.append(f"  val {k} = {v}")
 out.append("}")
-dst = os.path.join(HERE, "..", "src", "main", "scala", "npu", "IsaConsts.scala")
+dst = os.path.join(HERE, "..", "src", "main", "scala", "npu", "core", "IsaConsts.scala")
 open(dst, "w").write("\n".join(out) + "\n")
 print("wrote", dst, len(CONSTS), "constants")

@@ -277,11 +277,12 @@ void Sim::gemm(const npu_desc_t &d, DescStats &st) {
             for (int j = 0; j < NPU_QBLK; j++) dot += (int32_t)pa[j] * (int32_t)pb[j];
             part = (float)dot;
           } else {
+            // FP mode: acc = fma(a_k, b_k, acc) sequentially over k (scales unsupported)
             const float *pa = &af[(size_t)(m * nblk + k) * NPU_QBLK];
             const float *pb = &bf[(size_t)k * NPU_QBLK];
-            double dot = 0;
-            for (int j = 0; j < NPU_QBLK; j++) dot += (double)pa[j] * (double)pb[j];
-            part = (float)dot;
+            const int lim = (int)std::min<int64_t>(NPU_QBLK, K - k * NPU_QBLK);
+            for (int j = 0; j < lim; j++) acc = std::fma(pa[j], pb[j], acc);
+            continue;
           }
           float s = sa[(size_t)m * nblk + k] * sb[k];
           acc = std::fma(part, s, acc);
@@ -291,6 +292,7 @@ void Sim::gemm(const npu_desc_t &d, DescStats &st) {
         uint8_t *pc = mem_->ptr(rc + n * esize(dtC), esize(dtC), true);
         if (accum) out = out + beta * load_elem(pc, dtC, 0);
         if (bias) out = out + biasv[n];
+        if (std::isnan(out)) out = npu_u2f(0x7fc00000u);  // canonical NaN
         store_elem(pc, dtC, 0, out);
         mem_->done(rc + n * esize(dtC), esize(dtC), true);
       }

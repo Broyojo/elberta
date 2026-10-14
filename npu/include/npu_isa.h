@@ -108,8 +108,8 @@ enum npu_opcode {
  *     acc = fma(fp32(sum_{k in blk} A[m,k]*B[n,k]), s, acc)    (fused, RNE)
  *  computed sequentially over blocks in ascending k order (the integer block
  *  dot product is exact).
- *  A missing scale pointer (0) means scale 1.0.  FP mode (A,B BF16) accumulates
- *  products exactly per block of 32 then adds to the fp32 accumulator.
+ *  A missing scale pointer (0) means scale 1.0.  FP mode (A,B in F32/BF16/F16):
+ *     acc = fma(a_k, b_k, acc) sequentially over ascending k (no scales).
  *  g(b) = b / bdiv  (bdiv = slot 30, 0 treated as 1): grouped-query attention.
  * Slots:
  *  0 op|flags|(dtA | dtB<<4 | dtC<<8 | dtS<<12)
@@ -154,7 +154,9 @@ enum npu_gemm_flags {
  * ST flag bit1 (seg32) stores lanes [0, ceil(valid/32)) at element offset
  * chunk_base/32 (block-scale output).  Scalar registers persist for the row
  * and are reset to 0 at row start.  All arithmetic is IEEE-754 binary32, RNE, subnormal outputs
- * flushed to zero (FTZ) only where stated (LDEXP); FMA is fused.
+ * flushed to zero (FTZ) only where stated (LDEXP); FMA is fused.  NaN results of
+ * arithmetic uops are the canonical qNaN 0x7fc00000 (RISC-V rule); MOV, ABS, NEG,
+ * COPYSIGN and SEL are bitwise.  Same for GEMM outputs.
  * Chunk reductions use a pairwise tree over the 256 lanes in index order
  * (invalid lanes = identity), then combine into the scalar: s = op(s, tree).
  *

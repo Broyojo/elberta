@@ -90,7 +90,19 @@ inline float rnddt(float a, unsigned dt) {
   return a;
 }
 
+inline float canon(float x) { return std::isnan(x) ? fromb(QNAN) : x; }
+
+// Arithmetic results that are NaN are the canonical quiet NaN (RISC-V rule);
+// MOV/ABS/NEG/COPYSIGN/SEL are bitwise and keep payloads.
+inline float alu_raw(unsigned opc, float a, float b, float c, unsigned dt2);
 inline float alu(unsigned opc, float a, float b, float c, unsigned dt2) {
+  float r = alu_raw(opc, a, b, c, dt2);
+  switch (opc) {
+  case NPU_U_MOV: case NPU_U_ABS: case NPU_U_NEG: case NPU_U_COPYSIGN: case NPU_U_SEL: return r;
+  default: return canon(r);
+  }
+}
+inline float alu_raw(unsigned opc, float a, float b, float c, unsigned dt2) {
   switch (opc) {
   case NPU_U_ADD: return a + b;
   case NPU_U_SUB: return a - b;
@@ -128,12 +140,12 @@ inline float tree_reduce(unsigned opc, const float *a, int valid) {
   for (int s = 1; s < NPU_VCHUNK; s <<= 1)
     for (int i = 0; i < NPU_VCHUNK; i += 2 * s) {
       float x = t[i], y = t[i + s];
-      t[i] = opc == NPU_U_RSUM ? x + y : opc == NPU_U_RMUL ? x * y : opc == NPU_U_RMAX ? fmax_nan(x, y) : fmin_nan(x, y);
+      t[i] = canon(opc == NPU_U_RSUM ? x + y : opc == NPU_U_RMUL ? x * y : opc == NPU_U_RMAX ? fmax_nan(x, y) : fmin_nan(x, y));
     }
   return t[0];
 }
 inline float combine(unsigned opc, float s, float t) {
-  return opc == NPU_U_RSUM ? s + t : opc == NPU_U_RMUL ? s * t : opc == NPU_U_RMAX ? fmax_nan(s, t) : fmin_nan(s, t);
+  return canon(opc == NPU_U_RSUM ? s + t : opc == NPU_U_RMUL ? s * t : opc == NPU_U_RMAX ? fmax_nan(s, t) : fmin_nan(s, t));
 }
 // l (earlier indices) is kept on ties; NaN counts as the extreme value
 inline bool arg_better(bool mx, float l, float r) {

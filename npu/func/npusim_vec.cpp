@@ -171,7 +171,7 @@ void Sim::vec(const npu_desc_t &d, DescStats &st) {
         const float *A = opnd(aa);
         float &s = cx->s[(cc - NPU_SEL_S0) & 7];
         float acc = s, tmp[C];
-        for (int i = 0; i < C; i++) { if (i < valid) acc = acc + A[i]; tmp[i] = i < valid ? acc : 0.f; }
+        for (int i = 0; i < C; i++) { if (i < valid) acc = vxu::canon(acc + A[i]); tmp[i] = i < valid ? acc : 0.f; }
         s = acc;
         memcpy(D, tmp, sizeof(tmp));
         break;

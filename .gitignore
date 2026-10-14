@@ -25,3 +25,7 @@ __pycache__/
 .DS_Store
 work/
 scratch/
+npu/rtl/unit/vectors/
+npu/rtl/unit/out/
+npu/rtl/unit/target/
+npu/rtl/unit/project/target/
