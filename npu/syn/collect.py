@@ -79,6 +79,29 @@ def parse_power(path):
     return r
 
 
+def mem_bits(rtl_dir):
+    """Black-boxed memories (--repl-seq-mem): count instances of each wrapper that holds an *_ext macro."""
+    out = {}
+    if not os.path.isdir(rtl_dir):
+        return out
+    for f in os.listdir(rtl_dir):
+        if not f.endswith(".sv"):
+            continue
+        txt = open(os.path.join(rtl_dir, f)).read()
+        mods = re.findall(r"^module (\w+)\((.*?)^endmodule", txt, re.S | re.M)
+        for name, body in mods:
+            if not re.search(r"^\s+\w+_ext \w+", body, re.M):
+                continue
+            a = re.search(r"input\s+\[(\d+):0\]\s+R0_addr", body)
+            d = re.search(r"output\s+\[(\d+):0\]\s+R0_data", body)
+            if not (a and d):
+                continue
+            words, width = 2 ** (int(a.group(1)) + 1), int(d.group(1)) + 1
+            n = len(re.findall(r"^\s+%s \w+ \(" % re.escape(name), txt, re.M))
+            out[name] = {"words": words, "bits": width, "instances": n, "total_bits": words * width * n}
+    return out
+
+
 res = {}
 for tag in sorted(os.listdir(OUT)):
     d = os.path.join(OUT, tag, "dc")
@@ -90,8 +113,9 @@ for tag in sorted(os.listdir(OUT)):
     e["power"] = {}
     for f in sorted(os.listdir(d)):
         m = re.match(r"power(?:_(\w+))?\.rpt$", f)
-        if m and m.group(1) != "hier":
+        if m and not (m.group(1) or "").startswith("hier"):
             e["power"][m.group(1) or "default"] = parse_power(os.path.join(d, f))
+    e["memories"] = mem_bits(os.path.join(OUT, tag, "rtl"))
     res[tag] = e
 json.dump(res, sys.stdout, indent=1, sort_keys=True)
 print()

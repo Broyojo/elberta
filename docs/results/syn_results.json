@@ -1,0 +1,363 @@
+{
+ "hls_mxu8": {
+  "area": {
+   "blackboxes": 0.0,
+   "bufinv": 3322.368048,
+   "cells": 82977.0,
+   "children": {
+    "mxu_lanes_core_inst": {
+     "area": 61065.6478,
+     "module": "mxu_lanes_core"
+    }
+   },
+   "comb": 54485.675818,
+   "macro": 0.0,
+   "seq": 6581.861953,
+   "seq_cells": 3477.0,
+   "top_local": 1.89,
+   "total": 61067.537771
+  },
+  "memories": {},
+  "power": {
+   "default": {
+    "black_box": {
+     "internal": 0.0,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 0.0
+    },
+    "clock_network": {
+     "internal": 10.563,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 10.563
+    },
+    "combinational": {
+     "internal": 19.6194,
+     "leakage": 0.21467,
+     "switching": 14.2121,
+     "total": 34.0462
+    },
+    "dynamic_total": 46.5501,
+    "leakage_total": 0.2464986,
+    "memory": {
+     "internal": 0.0,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 0.0
+    },
+    "register": {
+     "internal": 1.7448,
+     "leakage": 0.031832,
+     "switching": 0.4103,
+     "total": 2.1869
+    },
+    "sequential": {
+     "internal": 0.0,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 0.0
+    }
+   }
+  },
+  "timing": {
+   "met": true,
+   "period_ns": 1.0,
+   "slack_ns": 0.0
+  }
+ },
+ "vxu_l8_fast": {
+  "area": {
+   "blackboxes": 0.0,
+   "bufinv": 11439.036137,
+   "cells": 293375.0,
+   "children": {
+    "alu": {
+     "area": 43558.9561,
+     "module": "VxuAlu"
+    },
+    "conv_0": {
+     "area": 10277.4419,
+     "module": "VxuLoadConv_2"
+    },
+    "conv_1": {
+     "area": 10249.0919,
+     "module": "VxuLoadConv_1"
+    },
+    "conv_2": {
+     "area": 10270.2599,
+     "module": "VxuLoadConv_0"
+    },
+    "drain": {
+     "area": 13523.832,
+     "module": "VxuStoreDrain"
+    },
+    "recQ_0": {
+     "area": 298.746,
+     "module": "Queue8_VxuLdRec_2"
+    },
+    "recQ_1": {
+     "area": 299.376,
+     "module": "Queue8_VxuLdRec_1"
+    },
+    "recQ_2": {
+     "area": 298.746,
+     "module": "Queue8_VxuLdRec_0"
+    },
+    "red": {
+     "area": 20009.178,
+     "module": "VxuRed"
+    },
+    "spec": {
+     "area": 14990.598,
+     "module": "VxuSpec"
+    },
+    "stData": {
+     "area": 69.174,
+     "module": "Queue64_Vec8_UInt32_0"
+    },
+    "stRecQ": {
+     "area": 396.774,
+     "module": "Queue8_VxuStRec"
+    },
+    "stage_0": {
+     "area": 67.032,
+     "module": "Queue64_Vec8_UInt32_3"
+    },
+    "stage_1": {
+     "area": 67.032,
+     "module": "Queue64_Vec8_UInt32_2"
+    },
+    "stage_2": {
+     "area": 67.032,
+     "module": "Queue64_Vec8_UInt32_1"
+    },
+    "vrf_0": {
+     "area": 0.0,
+     "module": "vrf_0"
+    },
+    "vrf_1": {
+     "area": 0.0,
+     "module": "vrf_1"
+    },
+    "vrf_10": {
+     "area": 0.0,
+     "module": "vrf_10"
+    },
+    "vrf_11": {
+     "area": 0.0,
+     "module": "vrf_11"
+    },
+    "vrf_12": {
+     "area": 0.0,
+     "module": "vrf_12"
+    },
+    "vrf_13": {
+     "area": 0.0,
+     "module": "vrf_13"
+    },
+    "vrf_14": {
+     "area": 0.0,
+     "module": "vrf_14"
+    },
+    "vrf_15": {
+     "area": 0.0,
+     "module": "vrf_15"
+    },
+    "vrf_2": {
+     "area": 0.0,
+     "module": "vrf_2"
+    },
+    "vrf_3": {
+     "area": 0.0,
+     "module": "vrf_3"
+    },
+    "vrf_4": {
+     "area": 0.0,
+     "module": "vrf_4"
+    },
+    "vrf_5": {
+     "area": 0.0,
+     "module": "vrf_5"
+    },
+    "vrf_6": {
+     "area": 0.0,
+     "module": "vrf_6"
+    },
+    "vrf_7": {
+     "area": 0.0,
+     "module": "vrf_7"
+    },
+    "vrf_8": {
+     "area": 0.0,
+     "module": "vrf_8"
+    },
+    "vrf_9": {
+     "area": 0.0,
+     "module": "vrf_9"
+    },
+    "wrReqQ": {
+     "area": 1983.87,
+     "module": "Queue8_VxuWrReq"
+    }
+   },
+   "comb": 151296.641581,
+   "macro": 0.0,
+   "seq": 52957.043589,
+   "seq_cells": 27912.0,
+   "top_local": 77826.5453,
+   "total": 204253.68517
+  },
+  "memories": {
+   "ram": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 16384,
+    "words": 64
+   },
+   "vrf_0": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_1": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_10": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_11": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_12": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_13": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_14": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_15": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_2": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_3": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_4": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_5": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_6": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_7": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_8": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_9": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   }
+  },
+  "power": {
+   "default": {
+    "black_box": {
+     "internal": 0.0,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 0.0
+    },
+    "clock_network": {
+     "internal": 87.2879,
+     "leakage": 0.07842299999999999,
+     "switching": 396.4644,
+     "total": 483.8302
+    },
+    "combinational": {
+     "internal": 4.1146,
+     "leakage": 0.54002,
+     "switching": 3.6901,
+     "total": 8.3445
+    },
+    "dynamic_total": 886.9846,
+    "leakage_total": 0.850631,
+    "memory": {
+     "internal": 0.0,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 0.0
+    },
+    "register": {
+     "internal": 0.2549,
+     "leakage": 0.23218999999999998,
+     "switching": 0.052626,
+     "total": 0.5393
+    },
+    "sequential": {
+     "internal": 0.0,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 0.0
+    }
+   }
+  },
+  "timing": {
+   "met": true,
+   "period_ns": 1.0,
+   "slack_ns": 0.0
+  }
+ }
+}

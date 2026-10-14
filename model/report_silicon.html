@@ -1,0 +1,26 @@
+<h2 id="silicon">Silicon</h2>
+<p class="prose">Every NPU engine was synthesised from its Chisel RTL with Synopsys Design Compiler on TSMC 28HPC+ standard cells (typical corner, 0.9 V, 25 °C) at a 1 GHz clock. Power is computed by annotating switching activity from RTL simulations of real GEMV, prefill-GEMM and softmax traffic. An 8-lane MXU slice written in C++ and built with Catapult HLS is the independent reference for the MXU datapath.</p>
+<div class="tablewrap"><table><thead><tr><th>Block</th><th>Configuration</th><th class="n">Logic <span class="unit">µm²</span></th><th class="n">SRAM <span class="unit">kbit</span></th><th class="n">Total <span class="unit">µm²</span></th><th>Timing at 1 GHz</th><th>Compile</th></tr></thead><tbody><tr><th scope="row">MXU slice (Catapult HLS reference)</th><td>8 lanes</td><td class="n">61k</td><td class="n">0</td><td class="n">61k</td><td>met, +0.00 ns</td><td>single pass</td></tr><tr><th scope="row">Vector unit (Chisel)</th><td>8 lanes</td><td class="n">204k</td><td class="n">144</td><td class="n">279k</td><td>met, +0.00 ns</td><td>single pass</td></tr></tbody></table></div>
+<p class="note">Engine-local memories (A buffer and B slots of the GEMM engine; vector registers and the program cache of the VXU) are black boxes in synthesis and are costed as TSMC 28HPC+ SRAM macros at 0.51 µm²/bit.</p>
+<h3>Cost per lane</h3>
+<div class="tablewrap"><table><thead><tr><th>Unit</th><th class="n">Per lane</th><th class="n">Fixed</th><th>Note</th></tr></thead><tbody><tr><th scope="row">MXU lane, Catapult HLS reference</th><td class="n">7,633 µm²</td><td class="n">–</td><td>independent C++ implementation</td></tr></tbody></table></div>
+<h3>Die area of the chosen designs</h3>
+<p class="prose">The LPDDR5X PHY and I/O ring, not the NPU, set the die size: a 256-bit memory interface needs about 30 mm² of PHY at any node. The NPU logic is a small fraction of the die. That is why the cost-optimal designs spend their area on memory bandwidth and keep the MXU modest.</p>
+<div class="bars">
+<div class="barrow"><div class="barlab">One agent (Qwen3.5-9B): N12, 32x32x64 MXU, 512 VXU lanes <b>58 mm²</b></div><div class="bar" style="width:100.0%">
+<i class="seg c1" style="width:15.30%" data-tip="NPU compute and control: 8.9 mm² (15 %)|MXU 6.56 · VXU 2.03 · NPU control, engine SRAM, DMA buffers 0.30"></i>
+<i class="seg c2" style="width:5.58%" data-tip="On-chip SRAM: 3.2 mm² (6 %)|Scratchpad 1.08 · L2 2.16"></i>
+<i class="seg c3" style="width:2.60%" data-tip="CPU cores: 1.5 mm² (3 %)|CPU cores 1.51"></i>
+<i class="seg c4" style="width:58.48%" data-tip="LPDDR5X PHY: 34.0 mm² (58 %)|LPDDR5X PHY 34.00"></i>
+<i class="seg c5" style="width:18.04%" data-tip="I/O, PLLs, floorplan margin: 10.5 mm² (18 %)|I/O, PLLs 4.26 · Floorplan margin (12 %) 6.23"></i>
+</div></div>
+<div class="barrow"><div class="barlab">Many agents (Qwen3.5-9B): N6, 32x64x64 MXU, 512 VXU lanes <b>46 mm²</b></div><div class="bar" style="width:78.9%">
+<i class="seg c1" style="width:12.42%" data-tip="NPU compute and control: 5.7 mm² (12 %)|MXU 4.84 · VXU 0.75 · NPU control, engine SRAM, DMA buffers 0.11"></i>
+<i class="seg c2" style="width:2.73%" data-tip="On-chip SRAM: 1.3 mm² (3 %)|Scratchpad 0.42 · L2 0.84"></i>
+<i class="seg c3" style="width:1.22%" data-tip="CPU cores: 0.6 mm² (1 %)|CPU cores 0.56"></i>
+<i class="seg c4" style="width:65.36%" data-tip="LPDDR5X PHY: 30.0 mm² (65 %)|LPDDR5X PHY 30.00"></i>
+<i class="seg c5" style="width:18.26%" data-tip="I/O, PLLs, floorplan margin: 8.4 mm² (18 %)|I/O, PLLs 3.46 · Floorplan margin (12 %) 4.92"></i>
+</div></div>
+</div>
+<div class="legend"><span class="key"><i class="sw seg c1"></i>NPU compute and control</span><span class="key"><i class="sw seg c2"></i>On-chip SRAM</span><span class="key"><i class="sw seg c3"></i>CPU cores</span><span class="key"><i class="sw seg c4"></i>LPDDR5X PHY</span><span class="key"><i class="sw seg c5"></i>I/O, PLLs, floorplan margin</span></div>
+<details class="tv"><summary>Area table (mm²)</summary><div class="tablewrap"><table><thead><tr><th>Block, <span class="unit">mm²</span></th><th class="n">One agent (Qwen3.5-9B)</th><th class="n">Many agents (Qwen3.5-9B)</th></tr></thead><tbody><tr><th scope="row">MXU</th><td class="n">6.56</td><td class="n">4.84</td></tr><tr><th scope="row">VXU</th><td class="n">2.03</td><td class="n">0.75</td></tr><tr><th scope="row">NPU control, engine SRAM, DMA buffers</th><td class="n">0.30</td><td class="n">0.11</td></tr><tr><th scope="row">Scratchpad</th><td class="n">1.08</td><td class="n">0.42</td></tr><tr><th scope="row">L2</th><td class="n">2.16</td><td class="n">0.84</td></tr><tr><th scope="row">CPU cores</th><td class="n">1.51</td><td class="n">0.56</td></tr><tr><th scope="row">LPDDR5X PHY</th><td class="n">34.00</td><td class="n">30.00</td></tr><tr><th scope="row">I/O, PLLs</th><td class="n">4.26</td><td class="n">3.46</td></tr><tr><th scope="row">Floorplan margin (12 %)</th><td class="n">6.23</td><td class="n">4.92</td></tr><tr><th scope="row"><b>Total</b></th><td class="n"><b>58.1</b></td><td class="n"><b>45.9</b></td></tr></tbody></table></div></details>

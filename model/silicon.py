@@ -1,0 +1,306 @@
+"""Silicon results: synthesis of the NPU engines (Design Compiler, TSMC 28HPC+), the
+per-unit constants the cost model uses, and the die-area breakdown of the chosen designs.
+
+    silicon.py            # print the fit and write model/report_silicon.html
+    silicon.py --calib    # also rewrite model/calib.json from the fit
+
+Inputs: docs/results/syn_results.json (npu/syn/collect.py on the server),
+npu/syn/activity.json (SAIF windows), npu/syn/sram/sram_tn28.json (macro data).
+"""
+import html
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "..")
+SYN = json.load(open(os.path.join(ROOT, "docs", "results", "syn_results.json")))
+ACT = json.load(open(os.path.join(ROOT, "npu", "syn", "activity.json")))
+
+# Engine-local memories (A buffer, B slots, vector registers, program store) are black boxes in
+# synthesis.  They are costed as small TSMC 28HPC+ SRAM macros: 0.51 um2/bit (512x32 high-speed
+# macro, npu/syn/sram) and 6.0 pJ per 32-bit access.
+MACRO_UM2_PER_BIT = 0.51
+CLK_TREE_FACTOR = 1.3  # clock tree on top of flop clock-pin power (pre-CTS; see note)
+LEAK_HOT = 4.0         # TT 25C leakage -> ~70C junction
+
+
+def esc(x):
+    return html.escape(str(x))
+
+
+def get(tag):
+    return SYN.get(tag)
+
+
+def mem_bits(tag):
+    return sum(m["total_bits"] for m in get(tag)["memories"].values())
+
+
+def logic_um2(tag):
+    return get(tag)["area"]["total"]
+
+
+def total_um2(tag):
+    return logic_um2(tag) + mem_bits(tag) * MACRO_UM2_PER_BIT
+
+
+def power_mw(tag, case):
+    """Dynamic power for a SAIF case, with the pre-CTS clock net replaced by flop clock-pin power x tree factor.
+    DC's wire-load model gives the unbuffered clock net of tens of thousands of sinks a large switching
+    power that a real clock tree does not have; the flop clock-pin (internal) power is kept."""
+    p = get(tag)["power"].get(case)
+    if not p:
+        return None
+    clk = p.get("clock_network", {}).get("internal", 0.0) * CLK_TREE_FACTOR
+    reg = p["register"]["internal"] + p["register"]["switching"]
+    comb = p["combinational"]["internal"] + p["combinational"]["switching"]
+    return dict(clock=clk, register=reg, comb=comb, total=clk + reg + comb, leak=p.get("leakage_total", 0.0),
+                dc_dynamic=p.get("dynamic_total"))
+
+
+def fit(tag_small, n_small, tag_big, n_big):
+    """Linear fit area = fixed + per_unit * n over two configurations (logic only)."""
+    a, b = logic_um2(tag_small), logic_um2(tag_big)
+    per = (b - a) / (n_big - n_small)
+    return dict(per=per, fixed=a - per * n_small)
+
+
+def pick(*tags):
+    for t in tags:
+        if get(t):
+            return t
+    return None
+
+
+def analyse():
+    r = {"blocks": [], "notes": []}
+    g_small = pick("gemm_m2n4_pwr", "gemm_m2n4_1g")
+    g_big = pick("gemm_m8n8_1g")
+    v_small = pick("vxu_l8_pwr", "vxu_l8_fast")
+    v_big = pick("vxu_l32_1g")
+    # ---- table of synthesized blocks
+    rows = [("hls_mxu8", "MXU slice (Catapult HLS reference)", "8 lanes", None),
+            (g_small, "GEMM engine (Chisel)", "MXU 2×4 = 8 lanes", "gemm"),
+            (g_big, "GEMM engine (Chisel)", "MXU 8×8 = 64 lanes", "gemm"),
+            (v_small, "Vector unit (Chisel)", "8 lanes", "vxu"),
+            (v_big, "Vector unit (Chisel)", "32 lanes", "vxu")]
+    for tag, name, cfg, kind in rows:
+        if not tag or not get(tag):
+            continue
+        s = get(tag)
+        r["blocks"].append(dict(tag=tag, name=name, cfg=cfg, kind=kind, logic=logic_um2(tag), seq=s["area"].get("seq", 0),
+                                mem_kbit=mem_bits(tag) / 1024, total=total_um2(tag), slack=s.get("timing", {}).get("slack_ns"),
+                                period=s.get("timing", {}).get("period_ns", 1.0), cells=s["area"].get("cells"),
+                                leak=(s["power"].get("default") or {}).get("leakage_total"),
+                                retimed="fast" not in tag and "pwr" not in tag and tag != "hls_mxu8"))
+    u = {}
+    if g_small and g_big:
+        f = fit(g_small, 8, g_big, 64)
+        r["gemm_fit"] = f
+        u["lane_um2"] = f["per"]
+    if v_small and v_big:
+        f = fit(v_small, 8, v_big, 32)
+        r["vxu_fit"] = f
+        u["vxu_lane_um2"] = f["per"]
+    # ---- energy from SAIF-annotated power
+    e = {}
+    if g_small:
+        for case in ("gemv", "prefill"):
+            p = power_mw(g_small, case)
+            if p:
+                a = ACT[case]
+                e[case] = dict(p, pj=p["total"] * a["cycles"],  # mW x ns = pJ at 1 GHz
+                               per_slot=p["total"] * a["cycles"] / a["mac_slots"],
+                               per_useful=p["total"] * a["cycles"] / a["useful_macs"],
+                               util=a["mac_slots"] / (a["cycles"] * 8 * 32))
+    if v_small:
+        p = power_mw(v_small, "softmax")
+        if p:
+            a = ACT["softmax"]
+            e["softmax"] = dict(p, pj=p["total"] * a["cycles"], per_op=p["total"] * a["cycles"] / a["lane_ops"],
+                                util=a["lane_ops"] / (a["cycles"] * 8))
+    r["energy"] = e
+    r["units"] = u
+    r["tags"] = dict(g_small=g_small, g_big=g_big, v_small=v_small, v_big=v_big)
+    return r
+
+
+def calib(r, old):
+    """New unit28 constants for model/hw.py."""
+    u = dict(old.get("unit28", {}))
+    src = []
+    if "lane_um2" in r["units"]:
+        lane = r["units"]["lane_um2"]
+        fma = u.get("fma_area_um2", 4270.0)
+        u["mac_area_um2"] = round((lane - fma) / 32, 1)
+        src.append(f"MXU lane (32 INT8xINT4 MACs + block FMA) {lane:.0f} um2 from GEMM engine fit 8->64 lanes")
+    if "vxu_lane_um2" in r["units"]:
+        u["vxu_lane_um2"] = round(r["units"]["vxu_lane_um2"], 0)
+        u["sfu_lane_um2"] = 0.0  # transcendentals are microprograms on the FP32 lanes
+        src.append(f"VXU lane {u['vxu_lane_um2']:.0f} um2 from fit 8->32 lanes")
+    fixed = 0.0
+    for k in ("gemm_fit", "vxu_fit"):
+        if k in r:
+            fixed += r[k]["fixed"]
+    # engine-local SRAM does not grow with lanes (A block, B slots, 16 x 8 kbit vregs, program cache)
+    mem = sum(b["mem_kbit"] * 1024 * MACRO_UM2_PER_BIT for b in r["blocks"] if b["tag"] in (r["tags"]["g_big"], r["tags"]["v_big"]))
+    if fixed:
+        # engine fixed logic + engine-local SRAM + frontend/DMA/TLB (not synthesized standalone: 0.25 mm2 at 28 nm)
+        u["ctrl_mm2"] = round((fixed + mem) * 1e-6 + 0.25, 3)
+        src.append(f"NPU control {u['ctrl_mm2']} mm2 = engine fixed logic (fit) + engine SRAM + 0.25 mm2 frontend/DMA/TLB")
+    e = r["energy"]
+    if "softmax" in e:
+        u["vxu_pj_elem"] = round(e["softmax"]["per_op"], 2)
+        u["fma_pj"] = round(e["softmax"]["per_op"], 2)
+        src.append(f"VXU {u['vxu_pj_elem']} pJ per lane-op (softmax SAIF)")
+    if "prefill" in e:
+        fma = u.get("fma_pj", 1.0)
+        u["mac_pj"] = round(e["prefill"]["per_slot"] - fma / 32, 3)
+        src.append(f"MXU {e['prefill']['per_slot']:.3f} pJ per MAC incl. block FMA (prefill SAIF)")
+    leaks = [b["leak"] / (b["logic"] * 1e-6) for b in r["blocks"] if b.get("leak")]
+    if leaks:
+        u["leak_mw_mm2"] = round(sum(leaks) / len(leaks) * LEAK_HOT, 2)
+        src.append(f"leakage {sum(leaks) / len(leaks):.1f} mW/mm2 at TT 25C x{LEAK_HOT:g} for a hot die")
+    return dict(_source="Synopsys DC T-2022.03, TSMC 28HPC+ tcbn28hpcplusbwp30p140 TT 0.9V 25C, 1 GHz; power from SAIF of RTL "
+                        "simulations (npu/syn/activity.json). " + "; ".join(src), unit28=u)
+
+
+# ------------------------------------------------------------------ html ---
+def table(rows, head, numcols):
+    th = "".join(f'<th{" class=\"n\"" if i in numcols else ""}>{h}</th>' for i, h in enumerate(head))
+    body = "".join("<tr>" + "".join((f'<th scope="row">{c}</th>' if i == 0 else f'<td{" class=\"n\"" if i in numcols else ""}>{c}</td>')
+                                    for i, c in enumerate(row)) + "</tr>" for row in rows)
+    return f'<div class="tablewrap"><table><thead><tr>{th}</tr></thead><tbody>{body}</tbody></table></div>'
+
+
+GROUPS = [("NPU compute and control", ("mxu", "vxu", "npu_ctrl")), ("On-chip SRAM", ("spm", "l2")), ("CPU cores", ("cpu",)),
+          ("LPDDR5X PHY", ("dram_phy",)), ("I/O, PLLs, floorplan margin", ("misc_io", "overhead"))]
+NAMES = dict(mxu="MXU", vxu="VXU", npu_ctrl="NPU control, engine SRAM, DMA buffers", spm="Scratchpad", l2="L2",
+             cpu="CPU cores", dram_phy="LPDDR5X PHY", misc_io="I/O, PLLs", overhead="Floorplan margin (12 %)")
+
+
+def area_bars(designs):
+    """Horizontal stacked bars of die area (five groups, fixed slot order) plus the exact table."""
+    mx = max(sum(d["area"].values()) for d in designs)
+    out = ['<div class="bars">']
+    for d in designs:
+        tot = sum(d["area"].values())
+        out.append(f'<div class="barrow"><div class="barlab">{esc(d["label"])} <b>{tot:.0f} mm²</b></div>'
+                   f'<div class="bar" style="width:{100 * tot / mx:.1f}%">')
+        for i, (gname, keys) in enumerate(GROUPS):
+            v = sum(d["area"].get(k, 0) for k in keys)
+            parts = " · ".join(f"{NAMES[k]} {d['area'].get(k, 0):.2f}" for k in keys)
+            out.append(f'<i class="seg c{i + 1}" style="width:{100 * v / tot:.2f}%" data-tip="{esc(gname)}: {v:.1f} mm² ({100 * v / tot:.0f} %)|{esc(parts)}"></i>')
+        out.append("</div></div>")
+    out.append("</div>")
+    out.append('<div class="legend">' + "".join(f'<span class="key"><i class="sw seg c{i + 1}"></i>{esc(g)}</span>' for i, (g, _) in enumerate(GROUPS)) + "</div>")
+    rows = []
+    for gname, keys in GROUPS:
+        for k in keys:
+            rows.append([esc(NAMES[k])] + [f'{d["area"].get(k, 0):.2f}' for d in designs])
+    rows.append(["<b>Total</b>"] + [f'<b>{sum(d["area"].values()):.1f}</b>' for d in designs])
+    out.append('<details class="tv"><summary>Area table (mm²)</summary>' +
+               table(rows, ["Block, <span class=\"unit\">mm²</span>"] + [esc(d["short"]) for d in designs], set(range(1, len(designs) + 1))) + "</details>")
+    return "\n".join(out)
+
+
+def designs_from_studies():
+    sys.path.insert(0, HERE)
+    from study import hw_from_row  # noqa
+    st = json.load(open(os.path.join(ROOT, "docs", "results", "study_qwen3.5-9b.json")))
+    out = []
+    for k, label in (("single_stream_fast", "One agent (Qwen3.5-9B)"), ("multi_agent_30", "Many agents (Qwen3.5-9B)")):
+        v = st["picks"].get(k)
+        if not v:
+            continue
+        hw = hw_from_row(v["design"])
+        a = hw.area_breakdown()
+        a["overhead"] = sum(a.values()) * 0.12
+        d = v["design"]
+        out.append(dict(label=f'{label}: {d["node"]}, {d["mxu"]} MXU, {d["vxu"]} VXU lanes', short=label, area=a))
+    return out
+
+
+def render(r):
+    p = []
+    p.append('<h2 id="silicon">Silicon</h2>')
+    p.append('<p class="prose">Every NPU engine was synthesised from its Chisel RTL with Synopsys Design Compiler on TSMC 28HPC+ '
+             'standard cells (typical corner, 0.9 V, 25 °C) at a 1 GHz clock. Power is computed by annotating switching activity '
+             'from RTL simulations of real GEMV, prefill-GEMM and softmax traffic. An 8-lane MXU slice written in C++ and built with '
+             'Catapult HLS is the independent reference for the MXU datapath.</p>')
+    rows = []
+    for b in r["blocks"]:
+        slack = "–" if b["slack"] is None else (f'met, {b["slack"]:+.2f} ns' if b["slack"] >= 0 else f'{b["slack"]:+.2f} ns')
+        rows.append([esc(b["name"]), esc(b["cfg"]), f'{b["logic"] / 1e3:,.0f}k', f'{b["mem_kbit"]:.0f}',
+                     f'{b["total"] / 1e3:,.0f}k', esc(slack), "retimed" if b["retimed"] else "single pass"])
+    U = '<span class="unit">µm²</span>'
+    p.append(table(rows, ["Block", "Configuration", f"Logic {U}", 'SRAM <span class="unit">kbit</span>', f"Total {U}", "Timing at 1 GHz", "Compile"], {2, 3, 4}))
+    p.append('<p class="note">Engine-local memories (A buffer and B slots of the GEMM engine; vector registers and the program '
+             f'cache of the VXU) are black boxes in synthesis and are costed as TSMC 28HPC+ SRAM macros at {MACRO_UM2_PER_BIT} µm²/bit.</p>')
+    # fits
+    fr = []
+    if "gemm_fit" in r:
+        f = r["gemm_fit"]
+        fr.append(["MXU lane: 32 INT8×INT4 MACs + FP32 block FMA", f'{f["per"]:,.0f} µm²', f'{f["fixed"] / 1e3:,.0f}k µm²',
+                   f'{f["per"] / 32:.0f} µm² per MAC'])
+    hls = next((b for b in r["blocks"] if b["tag"] == "hls_mxu8"), None)
+    if hls:
+        fr.append(["MXU lane, Catapult HLS reference", f'{hls["logic"] / 8:,.0f} µm²', "–", "independent C++ implementation"])
+    if "vxu_fit" in r:
+        f = r["vxu_fit"]
+        fr.append(["VXU lane: FP32 FMA, converters, reduction, special functions", f'{f["per"]:,.0f} µm²', f'{f["fixed"] / 1e3:,.0f}k µm²',
+                   "program store, sequencer, DMA streams in the fixed part"])
+    if fr:
+        p.append("<h3>Cost per lane</h3>")
+        p.append(table(fr, ["Unit", "Per lane", "Fixed", "Note"], {1, 2}))
+    # energy
+    e = r["energy"]
+    er = []
+    if "prefill" in e:
+        x = e["prefill"]
+        er.append(["Prefill GEMM 16×512×2048", f'{x["util"] * 100:.0f} %', f'{x["total"]:.1f}', f'{x["per_slot"]:.3f} pJ / MAC'])
+    if "gemv" in e:
+        x = e["gemv"]
+        er.append(["Decode GEMV 1×512×2048 (memory-bound)", f'{x["util"] * 100:.0f} %', f'{x["total"]:.1f}',
+                   f'{x["per_useful"]:.3f} pJ / useful MAC'])
+    if "softmax" in e:
+        x = e["softmax"]
+        er.append(["Causal softmax", f'{x["util"] * 100:.0f} %', f'{x["total"]:.1f}', f'{x["per_op"]:.2f} pJ / lane-op'])
+    if er:
+        p.append("<h3>Energy under real traffic (8-lane engines, 28 nm, 1 GHz)</h3>")
+        p.append(table(er, ["Workload", "Unit utilisation", "Power mW", "Energy"], {1, 2, 3}))
+        p.append(f'<p class="note">Clock power is the flop clock-pin power × {CLK_TREE_FACTOR} for the tree: DC\'s wire-load model '
+                 'charges an unbuffered pre-CTS clock net with tens of thousands of sinks, which a real tree does not have. No clock '
+                 'gating was inserted, so idle-unit power is an upper bound. Model energy is scaled from 28 nm to N12/N6/N4 by published '
+                 'node ratios.</p>')
+    # die
+    try:
+        ds = designs_from_studies()
+    except Exception as ex:  # noqa
+        ds = []
+    if ds:
+        p.append("<h3>Die area of the chosen designs</h3>")
+        p.append('<p class="prose">The LPDDR5X PHY and I/O ring, not the NPU, set the die size: a 256-bit memory interface needs about '
+                 '30 mm² of PHY at any node. The NPU logic is a small fraction of the die. That is why the cost-optimal designs spend '
+                 'their area on memory bandwidth and keep the MXU modest.</p>')
+        p.append(area_bars(ds))
+    return "\n".join(p)
+
+
+def main():
+    r = analyse()
+    print(json.dumps({k: v for k, v in r.items() if k != "blocks"}, indent=1))
+    for b in r["blocks"]:
+        print(b)
+    if "--calib" in sys.argv:
+        path = os.path.join(HERE, "calib.json")
+        c = calib(r, json.load(open(path)))
+        json.dump(c, open(path, "w"), indent=1)
+        print("wrote", path, json.dumps(c, indent=1))
+    open(os.path.join(HERE, "report_silicon.html"), "w").write(render(r))
+    print("wrote model/report_silicon.html")
+
+
+if __name__ == "__main__":
+    main()

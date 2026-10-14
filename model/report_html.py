@@ -210,7 +210,7 @@ def tables(studies):
                         f'<td class="n">{v["die_mm2"]:.0f}</td><td class="n">${v["capex"]:.0f}</td><td class="n">{v["task"]["task_s"]:.1f} s</td></tr>')
         out.append('<div class="tablewrap"><table><thead><tr><th>Operating point (Qwen3.5-9B)</th><th>Node</th><th>MXU</th>' + N("VXU lanes") +
                    '<th>Memory</th>' + N("Batch") + N("Drafts") + N("tok/s per agent") + N("tok/s total") + N("$/Mtok") + N("J/token") +
-                   N("Die mm²") + N("BOM") + N("Agent task") + '</tr></thead><tbody>' + "".join(rows) + "</tbody></table></div>")
+                   N("Die <span class=\"unit\">mm²</span>") + N("BOM") + N("Agent task") + '</tr></thead><tbody>' + "".join(rows) + "</tbody></table></div>")
         out.append('<p class="note">Drafts: speculative tokens per step (multi-token prediction head or drafter). Agent task: one agentic episode at batch 1, '
                    'a cached 6k-token system and tool prompt, then 15 turns of 800 tool-output tokens in and 250 generated tokens out.</p>')
     # cross-model summary
