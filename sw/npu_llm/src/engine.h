@@ -223,7 +223,7 @@ class Qwen35 : public Engine {
   float *sc_ = nullptr, *up_ = nullptr, *do_ = nullptr, *gam_ = nullptr, *bet_ = nullptr, *cum_ = nullptr,
         *ecum_ = nullptr, *dm_ = nullptr, *qk_ = nullptr, *kb_ = nullptr, *kbe_ = nullptr, *qe_ = nullptr, *w_ = nullptr,
         *vb_ = nullptr, *u_ = nullptr, *och_ = nullptr, *kdT_ = nullptr, *big_ = nullptr, *xt_ = nullptr,
-        *ident_ = nullptr;
+        *ident_ = nullptr, *gtmp_ = nullptr;
   int64_t pack_stride() const { return o_.gdn_vxu ? 2 * (c.Dk + 1) : 2 * c.Dk + 8; }
   void emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg, float *pkb, bool defer);
   // deferred-verify buffers (per DeltaNet layer) and the post-acceptance fix-up graph

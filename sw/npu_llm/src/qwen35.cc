@@ -109,7 +109,9 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
     sc_ = arena_.alloc_t<float>((size_t)(M * Hv * 4 + 64));
     up_ = arena_.alloc_t<float>((size_t)(M * Hv * 2 * Dv));
     do_ = arena_.alloc_t<float>((size_t)(M * Hv * 2 * Dv));
-    gam_ = arena_.alloc_t<float>((size_t)(Hv * TM)); bet_ = arena_.alloc_t<float>((size_t)(Hv * TM));
+    gam_ = arena_.alloc_t<float>((size_t)(2 * Hv * TM)); bet_ = gam_ + Hv * TM;  // contiguous (gate transpose)
+    gtmp_ = arena_.alloc_t<float>((size_t)(M * 2 * Hv));
+    if (2 * Hv > Dk) throw std::runtime_error("gate transpose needs 2*Hv <= Dk");
     cum_ = arena_.alloc_t<float>((size_t)(Hv * TM)); ecum_ = arena_.alloc_t<float>((size_t)(Hv * TM));
     dm_ = arena_.alloc_t<float>((size_t)(Hv * TM * TM)); qk_ = arena_.alloc_t<float>((size_t)(Hv * TM * TM));
     kb_ = arena_.alloc_t<float>((size_t)(Hv * TM * Dk)); kbe_ = arena_.alloc_t<float>((size_t)(Hv * TM * Dk));
@@ -502,15 +504,25 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
     if (vx) {
       v.d = pack_; v.rsD = pk * 4; v.bsD = Hv * pk * 4;
       v.s2 = pack_ + Dk + 1; v.rs2 = pk * 4; v.bs2 = Hv * pk * 4;
-    } else if (chunked) {  // log-decay and beta, head-major [Hv][T]
-      v.fn = NPU_V_GDN_GATE_LOG;
-      v.d = gam_; v.rsD = Tmax_ * 4; v.bsD = 4;
-      v.s2 = bet_; v.rs2 = Tmax_ * 4; v.bs2 = 4;
+    } else if (chunked) {
+      // log-decay and beta token-major [T][gamma | beta] (all heads in one row), then an
+      // identity GEMM transposes them to head-major gam_ / bet_ [Hv][Tmax] (bet_ follows gam_)
+      v.fn = NPU_V_GDN_GATE_ROWS_LOG; v.rows = M; v.cols = 2 * Hv; v.batch = 1;
+      v.s0 = proj_ + C + vd; v.rs0 = Wdn * 4; v.bs0 = 0;
+      v.s1 = w.d.gate; v.rs1 = 0; v.bs1 = 0;
+      v.d = gtmp_; v.rsD = 2 * Hv * 4; v.bsD = 0;
+      g.vec(v);
+      GemmOp tr;
+      tr.M = 2 * Hv; tr.N = M; tr.K = 2 * Hv;
+      tr.A = ident_; tr.lda = Dk * 4;
+      tr.B = gtmp_; tr.ldb = 2 * Hv * 4;
+      tr.C = gam_; tr.ldc = Tmax_ * 4;
+      g.gemm(tr);
     } else {
       v.d = sc_; v.rsD = 16; v.bsD = Hv * 16;
       v.s2 = sc_ + 1; v.rs2 = 16; v.bs2 = Hv * 16;
     }
-    g.vec(v);
+    if (!chunked || vx) g.vec(v);
     if (!vx && !chunked) {  // k.q per (token, head)
       VecOp u;
       u.fn = NPU_V_RDOT; u.rows = M * Hv; u.cols = Dk;

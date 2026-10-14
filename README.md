@@ -58,7 +58,7 @@ These are updated as work completes; `docs/` has the details.
   space through virtual memory. OpenSBI boots on the RTL SoC; the kernel boot is in progress.
 * **Synthesis (TSMC 28HPC+, 1 GHz):** MXU lane 7,633 µm² (32 MACs + FP32 block accumulate),
   about 0.18 pJ/MAC.
-* **Design-space study:** about 110,000 design and operating points per model (node, MXU, VXU,
+* **Design-space study:** up to 112,000 design and operating points per model (node, MXU, VXU,
   scratchpad, 64–512-bit LPDDR5X, batch, draft length) under a 25 W budget. The headline SoC is
   N12, a 16×32×64 MXU, 1,024 VXU lanes and 12 GB of 256-bit LPDDR5X-9600, with a $259 BOM:
 

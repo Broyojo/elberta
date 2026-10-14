@@ -801,6 +801,29 @@ static const uint64_t npu_uprog_softmax_pq_dec[78] = {
   0x000000000000c62eull, 0x42fe00000050c626ull, 0xc2fe00000050c625ull, 0x000000000000c011ull,
   0x0000000000000002ull, 0x0000000000000000ull,
 };
+static const uint64_t npu_uprog_gdn_gate_rows_log[84] = {
+  0x0000000100000001ull, 0x0000000000000010ull, 0x0000000010000110ull, 0x0000000000002210ull,
+  0x0000000010002310ull, 0x0000000000080020ull, 0xc2d0000000500425ull, 0x42b2000000508426ull,
+  0x3fb8aa3b00508522ull, 0x000000000000a52eull, 0x3f3172000250a624ull, 0x35bfbe8e0350a624ull,
+  0x394f456300028735ull, 0x3ab6d2340a18e723ull, 0x3c0889900a18e723ull, 0x3d2aaa340a18e723ull,
+  0x3e2aaaaa0a18e723ull, 0x3f0000000a18e723ull, 0x3f8000000a18e723ull, 0x3f8000000a18e723ull,
+  0x000000000014e72full, 0x3f8000000050e620ull, 0x000000000000c530ull, 0x000000000000c431ull,
+  0x3fb504f300508827ull, 0x3f00000000508922ull, 0x0000000002250429ull, 0x000000000020a520ull,
+  0x3f80000000508a21ull, 0x3d86453500028b35ull, 0xbdedcaa50a296b23ull, 0x3df4b3230a296b23ull,
+  0xbdfe6b500a296b23ull, 0x3e11887b0a296b23ull, 0xbe2aaa030a296b23ull, 0x3e4cd3710a296b23ull,
+  0xbe8000160a296b23ull, 0x3eaaaaa00a296b23ull, 0xbf0000000a296b23ull, 0x3f8000000a296b23ull,
+  0x0000000000296b22ull, 0x35bfbe8e05d0ab23ull, 0x3f31720005d0ab23ull, 0x000000000050c828ull,
+  0xff80000005d10b29ull, 0x00000000001a8827ull, 0x7fc0000005d10b29ull, 0x7f8000000050c828ull,
+  0x0000000005990b29ull, 0x000000000000c836ull, 0x0000000005990b29ull, 0x41a0000000500a27ull,
+  0x0000000005814b29ull, 0xc170000000028a27ull, 0x00000000059d4b29ull, 0x00000000002c6b22ull,
+  0x0000000000016011ull, 0x0000000000002a2bull, 0xc2d0000000514625ull, 0x42b200000050c626ull,
+  0x3fb8aa3b0050c722ull, 0x000000000000e72eull, 0x3f3172000350e924ull, 0x35bfbe8e04d0e924ull,
+  0x394f456300028835ull, 0x3ab6d2340a250823ull, 0x3c0889900a250823ull, 0x3d2aaa340a250823ull,
+  0x3e2aaaaa0a250823ull, 0x3f0000000a250823ull, 0x3f8000000a250823ull, 0x3f8000000a250823ull,
+  0x00000000001d082full, 0x3f80000000510820ull, 0x0000000000010932ull, 0x3f8000000a250624ull,
+  0x0000000004992723ull, 0x3f8000000a1d0624ull, 0x000000000398e723ull, 0x000000000000e636ull,
+  0x0000000003a4c729ull, 0x000000001000e011ull, 0x0000000000000002ull, 0x0000000000000000ull,
+};
 
 typedef struct { unsigned fn; const char *name; const uint64_t *prog; unsigned len; } npu_uprog_entry_t;
 static const npu_uprog_entry_t npu_uprog_table[] = {
@@ -884,8 +907,9 @@ static const npu_uprog_entry_t npu_uprog_table[] = {
   {0x313, "gdn_gate_log", npu_uprog_gdn_gate_log, 84},
   {0x314, "softmax_dec", npu_uprog_softmax_dec, 57},
   {0x315, "softmax_pq_dec", npu_uprog_softmax_pq_dec, 78},
+  {0x316, "gdn_gate_rows_log", npu_uprog_gdn_gate_rows_log, 84},
 };
-#define NPU_UPROG_TABLE_LEN 80
+#define NPU_UPROG_TABLE_LEN 81
 #define NPU_V_QUANT_Q8_PRESCALE 0x264
 #define NPU_V_LNSTATS 0x100
 #define NPU_V_SOFTMAX_NANROW 0x101
@@ -911,4 +935,5 @@ static const npu_uprog_entry_t npu_uprog_table[] = {
 #define NPU_V_GDN_GATE_LOG 0x313
 #define NPU_V_SOFTMAX_DEC 0x314
 #define NPU_V_SOFTMAX_PQ_DEC 0x315
+#define NPU_V_GDN_GATE_ROWS_LOG 0x316
 #endif

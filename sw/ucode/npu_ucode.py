@@ -630,6 +630,7 @@ LLM_IDS = {
     "NPU_V_GDN_GATE_LOG": 0x313,   # as GDN_GATE but out0 = log-decay -A*softplus(a+dt_bias)
     "NPU_V_SOFTMAX_DEC": 0x314,    # decode attention: softmax(imm0*s0), no mask stream / causal logic
     "NPU_V_SOFTMAX_PQ_DEC": 0x315, # softmax_dec, * s1 (V scale per column), block-32 int8 quant -> out0, scales -> out1
+    "NPU_V_GDN_GATE_ROWS_LOG": 0x316,  # one row per token, cols = 2H: d = [log-decay (H) | beta (H)] (s0 = [a | b], s1 = [dt_bias | -A])
 }
 
 
@@ -1007,6 +1008,22 @@ def _llm_programs(L):
             P.st(0, y)
         P.endpass(); P.end()
         return P
+
+    # gates with all heads of a token in one row (same per-element arithmetic as gdn_gate_log)
+    P = Prog("gdn_gate_rows_log")
+    P.pass_(1)
+    a = P.tmp(); P.ld(a, 0)
+    b = P.tmp(); P.ld(b, 0, hi=True)
+    dtb = P.tmp(); P.ld(dtb, 1)
+    na = P.tmp(); P.ld(na, 1, hi=True)
+    P.op("ADD", a, a, dtb)
+    sp = P.softplus(a)
+    P.op("MUL", sp, na, sp)
+    P.st(0, sp)
+    beta = P.sigmoid(b)
+    P.st(0, beta, hi=True)
+    P.endpass(); P.end()
+    L[ID["NPU_V_GDN_GATE_ROWS_LOG"]] = P
 
     L[ID["NPU_V_SOFTMAX_DEC"]] = softmax_dec("softmax_dec", False)
     L[ID["NPU_V_SOFTMAX_PQ_DEC"]] = softmax_dec("softmax_pq_dec", True)
