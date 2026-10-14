@@ -104,6 +104,7 @@ void Sim::vec(const npu_desc_t &d, DescStats &st) {
         pc++;
         continue;
       }
+      if (opc == NPU_U_WFENCE) { pc++; continue; }  // ordering only: the model executes in program order
       if (opc == NPU_U_ENDPASS) {
         base += C;
         if (base < n) { valid = std::min<int64_t>(C, n - base); pc = pass_start; }

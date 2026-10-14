@@ -61,13 +61,14 @@ struct WrPort {
   QData *req_addr;
   IData *req_bytes;
   VlWide<16> *data_data;
+  CData *done;
 };
 #define RDP(i) {&top->io_rd_##i##_req_valid, &top->io_rd_##i##_req_ready, &top->io_rd_##i##_resp_valid, \
                 &top->io_rd_##i##_resp_ready, &top->io_rd_##i##_resp_bits_bytes, &top->io_rd_##i##_resp_bits_last, \
                 &top->io_rd_##i##_req_bits_addr, &top->io_rd_##i##_req_bits_bytes, &top->io_rd_##i##_resp_bits_data}
 #define WRP(i) {&top->io_wr_##i##_req_valid, &top->io_wr_##i##_req_ready, &top->io_wr_##i##_data_valid, \
                 &top->io_wr_##i##_data_ready, &top->io_wr_##i##_req_bits_addr, &top->io_wr_##i##_req_bits_bytes, \
-                &top->io_wr_##i##_data_bits_data}
+                &top->io_wr_##i##_data_bits_data, &top->io_wr_##i##_done}
 static std::vector<RdPort> rdp;
 static IData *cmd_slots[32];
 static std::vector<WrPort> wrp;
@@ -161,6 +162,7 @@ static void drive() {
     WrPort &P = wrp[p];
     *P.req_ready = (int)wrs[p].q.size() < DEPTH;
     *P.data_ready = !wrs[p].q.empty() && wrs[p].fifo.size() < 4 && !stall_now[NRD + p];
+    *P.done = wrs[p].q.empty() && wrs[p].fifo.empty();  // all accepted beats are in memory
   }
 }
 

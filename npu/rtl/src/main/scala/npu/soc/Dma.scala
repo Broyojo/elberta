@@ -314,7 +314,8 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
       robCount(c) := robCount(c) + alloc.asUInt - pops(c).asUInt
     }
 
-    io.writesIdle := (0 until nWrite).map(c => !wst(c).active && !wrQ(c).valid && wInUse(c) === 0.U).foldLeft(true.B)(_ && _)
+    for (c <- 0 until nWrite) io.wr(c).done := !wst(c).active && !wrQ(c).valid && wInUse(c) === 0.U
+    io.writesIdle := io.wr.map(_.done).foldLeft(true.B)(_ && _)
     for (c <- 0 until nRead) io.readIdle(c) := !rst(c).active && !rdQ(c).valid && !metaQ(c).io.deq.valid
     io.readsIdle := io.readIdle.asUInt.andR
   }

@@ -180,6 +180,9 @@ enum npu_uop_opc {
   NPU_U_END = 0x00,     /* end of row                                          */
   NPU_U_PASS = 0x01,    /* begin chunk loop. const: 0 = [0,cols), 1 = [0,cols/2), 2 = [0,ceil(cols/32)), 3 = [0,1) */
   NPU_U_ENDPASS = 0x02, /* next chunk, or fall through when the range is done   */
+  NPU_U_WFENCE = 0x03,  /* memory fence: LDs after it see every ST before it in this descriptor.
+                           Without it a descriptor must not read memory it writes (the VXU
+                           prefetches loads ahead of execution).                              */
   NPU_U_LD = 0x10,      /* vd = in-stream[a] chunk; flags bit0: +cols/2 offset   */
   NPU_U_ST = 0x11,      /* out-stream[d] chunk = va; flags bit0: +cols/2 offset   */
   NPU_U_ADD = 0x20,     /* d = a + b              */

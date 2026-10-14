@@ -64,6 +64,7 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
       if (i < e.nWr) {
         e.wr(i).req.ready := false.B
         e.wr(i).data.ready := false.B
+        e.wr(i).done := phys.done
         when(active === ei.U) {
           phys.req <> e.wr(i).req
           phys.data <> e.wr(i).data

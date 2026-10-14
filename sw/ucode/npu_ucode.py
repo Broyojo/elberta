@@ -1052,6 +1052,7 @@ def _llm_programs(L):
     P.endpass()
     inv = P.rcp(P.new("MOV", "s1"))
     P.emit(I.NPU_U_PASS, k=2)
+    P.emit(I.NPU_U_WFENCE)  # pass 3 reads back the block scales pass 2 stored through out1 (= stream 2)
     sc = P.tmp(); P.ld(sc, 2)
     P.op("MUL", sc, sc, inv)
     P.op("RNDDT", sc, sc)

@@ -96,6 +96,7 @@ object Isa {
   val NPU_U_TBLRCP = 50
   val NPU_U_TBLRSQ = 51
   val NPU_U_TRUNC = 45
+  val NPU_U_WFENCE = 3
   val NPU_VCHUNK = 256
   val NPU_VREGS = 16
   val NPU_V_ABS = 20

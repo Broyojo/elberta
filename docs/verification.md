@@ -65,6 +65,11 @@ from the functional model.
 | `test_uart`: console throughput probe | NpuLinuxConfig | 1.25k cycles/char at 3.69 Mbaud |
 
 Bugs found at this level:
+* The engine's two-pass decode softmax read back, in a third pass, block scales it had stored in
+  its second pass. The VXU's prefetch walker had already issued that read, so it returned stale
+  data. The ISA gained a `WFENCE` uop: the walker waits until execution reaches the fence and the
+  DMA write ports report every earlier write done. Found by the new LLM-program conformance cases
+  (`vxu_llm_317`, the only failure at all four widths).
 * An illegal-instruction trap for funct3 = `{xd, xs2}`: Rocket only decodes forms where xs2
   implies xs1, so the ISA was changed and GETR/PERF now take their index in rs1.
 * A **TileLink A-channel source-ID reuse**, caught by the TileLink protocol monitor, when a write

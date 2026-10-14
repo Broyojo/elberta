@@ -824,7 +824,7 @@ static const uint64_t npu_uprog_gdn_gate_rows_log[84] = {
   0x0000000004992723ull, 0x3f8000000a1d0624ull, 0x000000000398e723ull, 0x000000000000e636ull,
   0x0000000003a4c729ull, 0x000000001000e011ull, 0x0000000000000002ull, 0x0000000000000000ull,
 };
-static const uint64_t npu_uprog_softmax_pq2_dec[64] = {
+static const uint64_t npu_uprog_softmax_pq2_dec[65] = {
   0xff80000000029850ull, 0x0000000000000001ull, 0x0000000000000010ull, 0x0000000000400022ull,
   0x0000000000001841ull, 0x0000000000000002ull, 0x000000000003002bull, 0x0000000000000001ull,
   0x0000000000000110ull, 0x0000000000402123ull, 0xc2d0000000502225ull, 0x42b2000000504226ull,
@@ -839,8 +839,9 @@ static const uint64_t npu_uprog_softmax_pq2_dec[64] = {
   0x000000000000a52eull, 0x42fe00000050a526ull, 0xc2fe00000050a525ull, 0x000000000000a011ull,
   0x0000000000000002ull, 0x0000000000032435ull, 0x0000000000008132ull, 0x3f8000000a048824ull,
   0x0000000000a02923ull, 0x3f8000000a248824ull, 0x0000000004a12923ull, 0x0000000000012836ull,
-  0x0000000004850929ull, 0x0000000200000001ull, 0x0000000000004810ull, 0x0000000000250822ull,
-  0x0000000000010838ull, 0x0000000000010111ull, 0x0000000000000002ull, 0x0000000000000000ull,
+  0x0000000004850929ull, 0x0000000200000001ull, 0x0000000000000003ull, 0x0000000000004810ull,
+  0x0000000000250822ull, 0x0000000000010838ull, 0x0000000000010111ull, 0x0000000000000002ull,
+  0x0000000000000000ull,
 };
 
 typedef struct { unsigned fn; const char *name; const uint64_t *prog; unsigned len; } npu_uprog_entry_t;
@@ -926,7 +927,7 @@ static const npu_uprog_entry_t npu_uprog_table[] = {
   {0x314, "softmax_dec", npu_uprog_softmax_dec, 57},
   {0x315, "softmax_pq_dec", npu_uprog_softmax_pq_dec, 78},
   {0x316, "gdn_gate_rows_log", npu_uprog_gdn_gate_rows_log, 84},
-  {0x317, "softmax_pq2_dec", npu_uprog_softmax_pq2_dec, 64},
+  {0x317, "softmax_pq2_dec", npu_uprog_softmax_pq2_dec, 65},
 };
 #define NPU_UPROG_TABLE_LEN 82
 #define NPU_V_QUANT_Q8_PRESCALE 0x264

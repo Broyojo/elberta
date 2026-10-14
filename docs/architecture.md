@@ -145,6 +145,12 @@ sequences. It is accurate to 0.5–6 ulp against float64 references
 * **Prefetch walker:** a shadow interpreter of the data-independent PASS/ENDPASS/LD control flow
   runs ahead of execution. It issues merged stream reads (up to 4 KB) into per-stream converters,
   which turn them into FP32 lane words in 2-chunk FIFOs.
+* **Memory ordering (`WFENCE`):** because the walker reads ahead, a descriptor may read memory it
+  writes only after a `WFENCE` uop. The walker stops at the fence until execution has executed
+  the same fence and every earlier store has been performed: store path empty and the DMA write
+  ports report `done`, i.e. all their writes are acknowledged. Programs without a fence keep full
+  prefetch. The two-pass decode softmax uses it to rescale, in a short third pass, the block
+  scales it stored in the second.
 * **Execution:**
   * 16 vreg banks, each `256/vlanes` words of `vlanes × 32` bits;
   * a 7-stage pipeline with a 4-stage HardFloat FMA and bypass;

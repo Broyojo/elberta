@@ -241,7 +241,12 @@ class VxuEngine(np: NpuParams) extends Module {
         .otherwise { progValid(progVictim) := false.B; progVictim := progVictim + 1.U }
     }
   }
+  // WFENCE counters (see the prefetch walker): fences executed / passed by the walker
+  val xFence = RegInit(0.U(16.W))
+  val wFence = RegInit(0.U(16.W))
   when(state === sFetch && fetchBeats === 16.U) {
+    xFence := 0.U
+    wFence := 0.U
     progValid(progCur) := true.B
     progTag(progCur) := progAddr
     state := sRun
@@ -265,6 +270,11 @@ class VxuEngine(np: NpuParams) extends Module {
   }
 
   // ---------------------------------------------------- prefetch walker ----
+  // WFENCE: the walker (which issues loads ahead of execution) stops at a fence
+  // until execution has executed the same fence and every store before it has
+  // been written (store path empty, write ports done).  The walker never passes
+  // a fence execution has not reached.
+  val storesDone = WireDefault(false.B)
   val recQ = Seq.fill(3)(Module(new Queue(new VxuLdRec, 8)))
   val wu = prog(Cat(progCur, wkF.pc(6, 0)))
   val wopc = wu(7, 0)
@@ -338,6 +348,11 @@ class VxuEngine(np: NpuParams) extends Module {
       }
     }.elsewhen(wIsLd) {
       when(!wDo || wAccept) { wkF.pc := wkF.pc + 1.U }
+    }.elsewhen(!wkF.skip && wopc === U8(Isa.NPU_U_WFENCE)) {
+      when(xFence =/= wFence && storesDone) {
+        wFence := wFence + 1.U
+        wkF.pc := wkF.pc + 1.U
+      }
     }.otherwise {
       wkF := VxuFlow.step(wkF, wu, cols)
     }
@@ -376,6 +391,8 @@ class VxuEngine(np: NpuParams) extends Module {
     io.wr(o).req.bits.bytes := wrReqQ.io.deq.bits.bytes
   }
   wrReqQ.io.deq.ready := Mux(wrReqQ.io.deq.bits.o === 0.U, io.wr(0).req.ready, io.wr(1).req.ready)
+  storesDone := stRecQ.io.count === 0.U && stData.io.count === 0.U && wrReqQ.io.count === 0.U && drain.io.idle &&
+    io.wr.map(_.done).reduce(_ && _)
   val stCredits = RegInit(ST_DEPTH.U(8.W))
 
   // --------------------------------------------------------- sequencer ----
@@ -399,7 +416,8 @@ class VxuEngine(np: NpuParams) extends Module {
   val isEnd = is(Isa.NPU_U_END)
   val isPass = is(Isa.NPU_U_PASS)
   val isEndPass = is(Isa.NPU_U_ENDPASS)
-  val isCtl = isEnd || isPass || isEndPass
+  val isFence = is(Isa.NPU_U_WFENCE)
+  val isCtl = isEnd || isPass || isEndPass || isFence
   val isLd = is(Isa.NPU_U_LD)
   val isSt = is(Isa.NPU_U_ST)
   val isArg = is(Isa.NPU_U_RARGMAX) || is(Isa.NPU_U_RARGMIN)
@@ -467,7 +485,7 @@ class VxuEngine(np: NpuParams) extends Module {
   val pipeEmpty = Wire(Bool())
   val ready = MuxCase(!srcBusy, Seq(
     isEnd -> (!sBusy.asUInt.orR && !red.io.busy),
-    (isPass || isEndPass) -> true.B,
+    (isPass || isEndPass || isFence) -> true.B,
     isLd -> (!ldDo || stage.map(_.io.count).zipWithIndex.map { case (c, i) => ldK === i.U && c >= nb }.reduce(_ || _)),
     isSt -> (!srcBusy && (!stDo || (stCredits >= stBeats && stRecQ.io.enq.ready && wrReqQ.io.enq.ready))),
     isRed -> (!srcBusy && !red.io.busy && !sBusy(dd(2, 0)) && (!isArg || !sBusy(dd(2, 0) + 1.U))),
@@ -633,6 +651,7 @@ class VxuEngine(np: NpuParams) extends Module {
       specWait := true.B
     }
     when(isEnd) { rowEnd := true.B }
+    when(isFence) { xFence := xFence + 1.U }
   }
   when(specWait && !spec.io.start && !spec.io.busy) { specWait := false.B }
 

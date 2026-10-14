@@ -35,5 +35,6 @@ class DmaWriteReq extends Bundle {
 class DmaWritePort extends Bundle {
   val req = Decoupled(new DmaWriteReq)
   val data = Decoupled(new DmaBeat) // stream-packed; `bytes`/`last` informational
+  val done = Input(Bool())          // every write accepted on this port is performed (visible to later reads)
 }
 
