@@ -1,0 +1,10 @@
+# Build environment for a static qemu-riscv64 with Xnpu (sw/qemu/build_static.sh).
+# QEMU 11 needs a newer glibc/kernel-header set than RHEL 8 provides; the static
+# binary built here runs on any x86-64 Linux host.
+FROM docker.io/library/debian:trixie
+RUN echo 'APT::Sandbox::User "root";' > /etc/apt/apt.conf.d/99nosandbox \
+ && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      build-essential ninja-build pkg-config python3 python3-venv python3-tomli \
+      libglib2.0-dev libpcre2-dev zlib1g-dev libffi-dev libmount-dev libselinux1-dev \
+      curl ca-certificates xz-utils patch git file \
+ && rm -rf /var/lib/apt/lists/*

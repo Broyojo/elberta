@@ -150,7 +150,10 @@ enum npu_gemm_flags {
  * elements (chunk i covers elements [i*C, i*C+C) of the pass range).  Vector
  * registers hold NPU_VCHUNK 32-bit values; lanes past the end of the range
  * are invalid: LD writes 0 there, ST does not write them, and reductions
- * ignore them.  LD from an absent stream (address 0) yields 0; ST to an absent
+ * ignore them.  Lanes of a vreg beyond the valid range of the chunk that wrote
+ * it are UNDEFINED when read in a later chunk (implementations may trap).  A
+ * descriptor must not read memory it writes itself (in2/out1 alias; prefetching
+ * implementations read ahead).  LD from an absent stream (address 0) yields 0; ST to an absent
  * stream is dropped.  ST flag bit0 adds cols/2 to the element offset (also LD);
  * ST flag bit1 (seg32) stores lanes [0, ceil(valid/32)) at element offset
  * chunk_base/32 (block-scale output).  Scalar registers persist for the row

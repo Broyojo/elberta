@@ -58,9 +58,12 @@ class VxuSpec(VL: Int) extends Module {
   val obuf = Reg(Vec(VL, UInt(32.W)))
   io.busy := st =/= sIdle
 
-  io.rdEn := st === sRd
+  // SEG32MAX streams one beat per cycle: in sProc it reads beat j+1 while reducing beat j
+  val segNext = st === sProc && op === 1.U && j + 1.U < nb
+  io.rdEn := st === sRd || segNext
   io.rdV := srcV
-  io.rdAddr := j(math.max(LNB, 1) - 1, 0)
+  io.rdAddr := Mux(segNext, j + 1.U, j)(math.max(LNB, 1) - 1, 0)
+  val segSrc = Mux(srcVec, io.rdData, VecInit(Seq.fill(VL)(srcScalar)))
   io.wrEn := false.B
   io.wrV := d
   io.wrAddr := j(math.max(LNB, 1) - 1, 0)
@@ -121,7 +124,7 @@ class VxuSpec(VL: Int) extends Module {
   val canMerge = sp >= 2.U && lvl(sp - 1.U) === lvl(sp - 2.U)
 
   switch(st) {
-    is(sRd) { st := sLatch }
+    is(sRd) { st := Mux(op === 1.U, sProc, sLatch) }
     is(sLatch) {
       buf := Mux(srcVec, io.rdData, VecInit(Seq.fill(VL)(srcScalar)))
       k := 0.U
@@ -143,7 +146,7 @@ class VxuSpec(VL: Int) extends Module {
           for (q <- 0 until VL / g) {
             val leaves = (0 until g).map { i =>
               val gix = Cat(j(math.max(LNB, 1) - 1, 0), (q * g + i).U(L1.W))(7, 0)
-              Mux(gix < valid, buf(q * g + i), NINF.U(32.W))
+              Mux(gix < valid, segSrc(q * g + i), NINF.U(32.W))
             }
             val cnt = PopCount((0 until g).map { i =>
               Cat(j(math.max(LNB, 1) - 1, 0), (q * g + i).U(L1.W))(7, 0) < valid
@@ -152,7 +155,7 @@ class VxuSpec(VL: Int) extends Module {
             val seg = (Cat(j(math.max(LNB, 1) - 1, 0), (q * g).U(L1.W))(7, 0) >> 5)(2, 0)
             when(segCnt(seg) === 0.U) {
               segVal(seg) := tree
-              segFirst(seg) := buf(q * g)
+              segFirst(seg) := segSrc(q * g)
             }.otherwise {
               segVal(seg) := fmax(segVal(seg), tree)
             }
@@ -162,8 +165,6 @@ class VxuSpec(VL: Int) extends Module {
           when(j + 1.U === nb) {
             j := 0.U
             st := sSegWr
-          }.otherwise {
-            st := sRd
           }
         }
         is(2.U) { // RMUL: merge equal levels, else push the next valid lane

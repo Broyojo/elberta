@@ -6,6 +6,10 @@
 #                             npu_rocc.h), no functional model
 #
 # Outputs build[-riscv]/libnpu.a (and libnpu.so on the host).
+#
+#   make CROSS=riscv64-linux-gnu- LDFLAGS=-static RUN=qemu-riscv64 test
+#                             cross-build test_libnpu and run it under the Xnpu-patched
+#                             qemu-riscv64 (sw/qemu), i.e. with the real instructions
 CROSS ?=
 CXX := $(CROSS)$(if $(CROSS),g++,c++)
 ROOT := ../..
@@ -41,8 +45,10 @@ clean:
 	rm -rf build build-riscv
 .PHONY: all clean
 
+LDFLAGS ?=
+RUN ?=
 $(BUILD)/test_libnpu: test_libnpu.cc $(BUILD)/libnpu.a
-	$(CXX) $(CXXFLAGS) $(INC) $< $(BUILD)/libnpu.a -o $@
+	$(CXX) $(CXXFLAGS) $(INC) $< $(BUILD)/libnpu.a $(LDFLAGS) -o $@
 test: $(BUILD)/test_libnpu
-	./$(BUILD)/test_libnpu
+	$(RUN) $(abspath $(BUILD))/test_libnpu
 .PHONY: test

@@ -1,0 +1,239 @@
+diff --git a/linux-user/exit.c b/linux-user/exit.c
+index 1ff8fe4..7ce5b99 100644
+--- a/linux-user/exit.c
++++ b/linux-user/exit.c
+@@ -27,8 +27,15 @@
+ extern void __gcov_dump(void);
+ #endif
+ 
++#ifdef TARGET_RISCV
++void riscv_xnpu_user_exit(void);
++#endif
++
+ void preexit_cleanup(CPUArchState *env, int code)
+ {
++#ifdef TARGET_RISCV
++        riscv_xnpu_user_exit();
++#endif
+ #ifdef CONFIG_GCOV
+         __gcov_dump();
+ #endif
+diff --git a/target/riscv/helper.h b/target/riscv/helper.h
+index 542b7c2..4cf91c5 100644
+--- a/target/riscv/helper.h
++++ b/target/riscv/helper.h
+@@ -87,6 +87,9 @@ DEF_HELPER_FLAGS_2(xperm8, TCG_CALL_NO_RWG_SE, tl, tl, tl)
+ DEF_HELPER_FLAGS_2(crc32, TCG_CALL_NO_RWG_SE, tl, tl, tl)
+ DEF_HELPER_FLAGS_2(crc32c, TCG_CALL_NO_RWG_SE, tl, tl, tl)
+ 
++/* Xnpu (edge-LLM NPU custom-0 instructions), linux-user */
++DEF_HELPER_4(xnpu, tl, env, i32, tl, tl)
++
+ /* Floating Point - Half Precision */
+ DEF_HELPER_FLAGS_3(fadd_h, TCG_CALL_NO_RWG, i64, env, i64, i64)
+ DEF_HELPER_FLAGS_3(fsub_h, TCG_CALL_NO_RWG, i64, env, i64, i64)
+diff --git a/target/riscv/meson.build b/target/riscv/meson.build
+index 42d0f6d..dcdd446 100644
+--- a/target/riscv/meson.build
++++ b/target/riscv/meson.build
+@@ -6,6 +6,7 @@ gen = [
+   decodetree.process('XVentanaCondOps.decode', extra_args: '--static-decode=decode_XVentanaCodeOps'),
+   decodetree.process('xmips.decode', extra_args: '--static-decode=decode_xmips'),
+   decodetree.process('xlrbr.decode', extra_args: '--static-decode=decode_xlrbr'),
++  decodetree.process('xnpu.decode', extra_args: '--static-decode=decode_xnpu'),
+ ]
+ 
+ riscv_ss = ss.source_set()
+@@ -20,6 +21,12 @@ riscv_ss.add(files(
+ ))
+ 
+ riscv_system_ss = ss.source_set()
++
++# Xnpu NPU model for linux-user: libxnpu.a (npu/func functional model + glue,
++# C++/OpenMP) is copied to target/riscv/xnpu/ by sw/qemu/build_qemu.sh
++riscv_user_ss = ss.source_set()
++riscv_user_ss.add(declare_dependency(
++  link_args: [meson.current_source_dir() / 'xnpu' / 'libxnpu.a', '-lstdc++', '-fopenmp']))
+ riscv_system_ss.add(files(
+   'arch_dump.c',
+   'monitor.c',
+@@ -33,3 +40,4 @@ subdir('kvm')
+ 
+ target_arch += {'riscv': riscv_ss}
+ target_system_arch += {'riscv': riscv_system_ss}
++target_user_arch += {'riscv': riscv_user_ss}
+diff --git a/target/riscv/tcg/insn_trans/trans_xnpu.c.inc b/target/riscv/tcg/insn_trans/trans_xnpu.c.inc
+new file mode 100644
+index 0000000..7fdcbb7
+--- /dev/null
++++ b/target/riscv/tcg/insn_trans/trans_xnpu.c.inc
+@@ -0,0 +1,31 @@
++/*
++ * RISC-V translation for Xnpu (edge-LLM NPU custom-0 instructions).
++ * linux-user only: the instructions are executed by helper_xnpu, which runs
++ * the NPU functional model on guest virtual memory (see tcg/xnpu_helper.c).
++ *
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++
++#define XNPU_NUM_FUNCT7 7   /* EXEC SETR GETR FENCE STATUS CFG PERF */
++
++static bool trans_xnpu(DisasContext *ctx, arg_xnpu *a)
++{
++#ifdef CONFIG_USER_ONLY
++    TCGv s1, s2, rd;
++
++    if (a->funct7 >= XNPU_NUM_FUNCT7) {
++        return false;
++    }
++    s1 = a->xs1 ? get_gpr(ctx, a->rs1, EXT_NONE) : tcg_constant_tl(0);
++    s2 = a->xs2 ? get_gpr(ctx, a->rs2, EXT_NONE) : tcg_constant_tl(0);
++    rd = a->xd ? dest_gpr(ctx, a->rd) : tcg_temp_new();
++    /* the NPU reads and writes guest memory: a full-side-effect helper */
++    gen_helper_xnpu(rd, tcg_env, tcg_constant_i32(a->funct7), s1, s2);
++    if (a->xd) {
++        gen_set_gpr(ctx, a->rd, rd);
++    }
++    return true;
++#else
++    return false;
++#endif
++}
+diff --git a/target/riscv/tcg/meson.build b/target/riscv/tcg/meson.build
+index a05ab64..84a594a 100644
+--- a/target/riscv/tcg/meson.build
++++ b/target/riscv/tcg/meson.build
+@@ -15,7 +15,8 @@ riscv_ss.add(files(
+   'vcrypto_helper.c',
+   'vector_helper.c',
+   'vector_internals.c',
+-  'zce_helper.c'))
++  'zce_helper.c',
++  'xnpu_helper.c'))
+ 
+ 
+ riscv_system_ss.add(files(
+diff --git a/target/riscv/tcg/translate.c b/target/riscv/tcg/translate.c
+index 9684dbe..55eb5b8 100644
+--- a/target/riscv/tcg/translate.c
++++ b/target/riscv/tcg/translate.c
+@@ -1220,6 +1220,8 @@ static uint32_t opcode_at(DisasContextBase *dcbase, target_ulong pc)
+ #include "insn_trans/trans_xventanacondops.c.inc"
+ #include "insn_trans/trans_xmips.c.inc"
+ #include "insn_trans/trans_xlrbr.c.inc"
++#include "decode-xnpu.c.inc"
++#include "insn_trans/trans_xnpu.c.inc"
+ 
+ /* Include the auto-generated decoder for 16 bit insn */
+ #include "decode-insn16.c.inc"
+@@ -1234,12 +1236,27 @@ static uint32_t opcode_at(DisasContextBase *dcbase, target_ulong pc)
+ /* The specification allows for longer insns, but not supported by qemu. */
+ #define MAX_INSN_LEN  4
+ 
++/*
++ * Xnpu (custom-0, edge-LLM NPU): linux-user only, on unless QEMU_XNPU=0/off.
++ * Last in the table, so vendor extensions that use custom-0 take precedence.
++ */
++static bool has_xnpu_p(const RISCVCPUConfig *cfg __attribute__((__unused__)))
++{
++#ifdef CONFIG_USER_ONLY
++    const char *e = getenv("QEMU_XNPU");
++    return !(e && (!strcmp(e, "0") || !strcmp(e, "off")));
++#else
++    return false;
++#endif
++}
++
+ const RISCVDecoder decoder_table[] = {
+     { always_true_p, decode_insn32 },
+     { has_xmips_p, decode_xmips},
+     { has_xthead_p, decode_xthead},
+     { has_XVentanaCondOps_p, decode_XVentanaCodeOps},
+     { has_xlrbr_p, decode_xlrbr},
++    { has_xnpu_p, decode_xnpu},
+ };
+ 
+ const size_t decoder_table_size = ARRAY_SIZE(decoder_table);
+diff --git a/target/riscv/tcg/xnpu_helper.c b/target/riscv/tcg/xnpu_helper.c
+new file mode 100644
+index 0000000..93318f9
+--- /dev/null
++++ b/target/riscv/tcg/xnpu_helper.c
+@@ -0,0 +1,62 @@
++/*
++ * Xnpu (edge-LLM NPU) instructions for riscv linux-user.
++ *
++ * The NPU works on the virtual addresses of the issuing process (unified
++ * memory).  In linux-user the guest address space is mapped linearly at
++ * guest_base, so a guest VA range is checked once against QEMU's page flags
++ * and then accessed through g2h by the functional model (libxnpu.a, built from
++ * the repository's npu/func + sw/qemu/xnpu).  NPU state (P registers, perf
++ * counters, error status) is per emulated process.
++ *
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++#include "qemu/osdep.h"
++#include "cpu.h"
++#include "exec/helper-proto.h"
++
++#ifdef CONFIG_USER_ONLY
++#include "exec/page-protection.h"
++#include "user/guest-host.h"
++#include "user/page-protection.h"
++
++/* libxnpu (sw/qemu/xnpu/xnpu.h) */
++typedef void *(*xnpu_xlate_fn)(uint64_t va, uint64_t len, int write);
++void xnpu_init(xnpu_xlate_fn xlate);
++uint64_t xnpu_insn(unsigned funct7, uint64_t rs1, uint64_t rs2);
++void xnpu_exit(void);
++
++static void *xnpu_xlate(uint64_t va, uint64_t len, int write)
++{
++    if (len == 0) {
++        len = 1;
++    }
++    if (!guest_range_valid_untagged(va, len)) {
++        return NULL;
++    }
++    if (!page_check_range(va, len, write ? PAGE_READ | PAGE_WRITE : PAGE_READ)) {
++        return NULL;
++    }
++    return g2h_untagged(va);
++}
++
++target_ulong helper_xnpu(CPURISCVState *env, uint32_t funct7,
++                         target_ulong rs1, target_ulong rs2)
++{
++    xnpu_init(xnpu_xlate);
++    return xnpu_insn(funct7, rs1, rs2);
++}
++
++void riscv_xnpu_user_exit(void)
++{
++    xnpu_exit();
++}
++
++#else
++
++target_ulong helper_xnpu(CPURISCVState *env, uint32_t funct7,
++                         target_ulong rs1, target_ulong rs2)
++{
++    g_assert_not_reached();
++}
++
++#endif
+diff --git a/target/riscv/xnpu.decode b/target/riscv/xnpu.decode
+new file mode 100644
+index 0000000..f9adf79
+--- /dev/null
++++ b/target/riscv/xnpu.decode
+@@ -0,0 +1,9 @@
++#
++# Xnpu: custom instructions of the edge-LLM SoC NPU (npu/include/npu_isa.h).
++# RISC-V custom-0 (opcode 0001011), RoCC R-type encoding:
++#   funct7 = operation (EXEC, SETR, GETR, FENCE, STATUS, CFG, PERF),
++#   funct3 = {xd, xs1, xs2}: write rd / read rs1 / read rs2.
++#
++# SPDX-License-Identifier: GPL-2.0-or-later
++
++xnpu   funct7:7 rs2:5 rs1:5 xd:1 xs1:1 xs2:1 rd:5 0001011

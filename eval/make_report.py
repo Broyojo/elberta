@@ -13,7 +13,8 @@ REP = os.path.join(HERE, "reports")
 
 ORDER = ["bf16", "fp32", "w16_a8_kv16", "w16_a16_kv8", "w16_a8_kv8", "w8_a16_kv16", "w8_a8_kv8",
          "w4-rtn_a16_kv16", "w4-rtn_a8_kv8", "w4-search_a16_kv16", "w4-search_a8_kv8",
-         "w4-gptq_a16_kv16", "w4-gptq_a8_kv16", "w4-gptq_a8_kv8", "w4-gptq_a8_kv8_lm4", "w4-gptq_a8_kv8_lm16"]
+         "w4-gptq_a16_kv16", "w4-gptq_a8_kv16", "w4-gptq_a8_kv8", "w4-gptq_a8_kv8_lm4", "w4-gptq_a8_kv8_lm16",
+         "w4-qat_a16_kv16_lm4", "w4-qat_a8_kv8_lm4", "w4-qat_a8_kv8"]
 
 DESC = {
     "bf16": "bf16 weights + bf16 compute (HF sdpa) -- reference only",
@@ -32,6 +33,9 @@ DESC = {
     "w4-gptq_a8_kv8": "W4 GPTQ A8 KV8",
     "w4-gptq_a8_kv8_lm4": "W4 GPTQ A8 KV8, lm_head/embedding Q4 (RTN)",
     "w4-gptq_a8_kv8_lm16": "W4 GPTQ A8 KV8, lm_head/embedding bf16",
+    "w4-qat_a16_kv16_lm4": "QAT ckpt on the Q4_0 grid (all linears + tied embedding/lm_head Q4)",
+    "w4-qat_a8_kv8_lm4": "QAT ckpt Q4 everywhere + A8 KV8",
+    "w4-qat_a8_kv8": "QAT ckpt Q4 linears, lm_head/embedding Q8, A8 KV8",
 }
 
 
@@ -53,12 +57,12 @@ def ppl_tables():
         if model.startswith("test"):
             continue
         r = json.load(open(f))
-        out[model] = {k: {kk: vv for kk, vv in v.items()} for k, v in r.items()}
+        out[model] = {k: {kk: vv for kk, vv in v.items() if kk not in ("kl_win", "agree_win")} for k, v in r.items()}
         base = r.get("fp32")
         keys = [k for k in ORDER if k in r] + sorted(k for k in r if k not in ORDER)
         md.append(f"\n#### {model}  ({base['tokens'] if base else '?'} scored tokens, {base['windows'] if base else '?'} x 2048 windows)\n")
-        md.append("| config | description | ppl | delta vs fp32 | ±2SE (paired) |")
-        md.append("|---|---|---:|---:|---:|")
+        md.append("| config | description | ppl | Δppl vs fp32 | ±2SE (paired) | KLD vs fp32 (nats/tok) | top-1 agree |")
+        md.append("|---|---|---:|---:|---:|---:|---:|")
         for k in keys:
             v = r[k]
             if base and k != "fp32" and v.get("windows") == base.get("windows"):
@@ -67,7 +71,9 @@ def ppl_tables():
                 s2 = f"±{200 * se:.2f}%"
             else:
                 dl, s2 = "--", ""
-            md.append(f"| `{k}` | {DESC.get(k, '')} | {v['ppl']:.4f} | {dl} | {s2} |")
+            kl = f"{v['kld']:.4f}" if "kld" in v else "--"
+            t1 = f"{100 * v['top1_agree']:.2f}%" if "top1_agree" in v else "--"
+            md.append(f"| `{k}` | {DESC.get(k, '')} | {v['ppl']:.4f} | {dl} | {s2} | {kl} | {t1} |")
     return out, "\n".join(md)
 
 

@@ -66,7 +66,7 @@ echo "DTS: $DTS"
 
 # ---- OpenSBI fw_payload
 cd $W/opensbi
-make CROSS_COMPILE=$CROSS PLATFORM=generic O=$OUT/opensbi FW_PAYLOAD_PATH=$OUT/kbuild/arch/riscv/boot/Image \
+make CROSS_COMPILE=$CROSS PLATFORM=generic FW_PIC=n FW_TEXT_START=0x80000000 O=$OUT/opensbi FW_PAYLOAD_PATH=$OUT/kbuild/arch/riscv/boot/Image \
      FW_FDT_PATH=$OUT/soc.dtb FW_PAYLOAD_OFFSET=0x200000 -j$J > $OUT/opensbi.log 2>&1 || (tail -20 $OUT/opensbi.log; false)
 cp $OUT/opensbi/platform/generic/firmware/fw_payload.elf $OUT/fw_payload.elf
 ls -la $OUT/fw_payload.elf

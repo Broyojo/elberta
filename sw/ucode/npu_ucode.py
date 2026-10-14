@@ -598,8 +598,257 @@ def build_library():
     P.st(0, x)
     P.endpass(); P.end()
     L[V.NPU_V_RANK1] = P
+    _llm_programs(L)
     return L
 
+
+
+# ------------------------------------------------------------------ npu-llm --
+# Programs of the native LLM engine (sw/npu_llm).  Runtime-extension ids
+# 0x300..0x3ff; the fn slot is informational.  Fused "*_Q8" variants end in
+# exactly the arithmetic of quant_q8 (int8 to out0, fp16/dt2 block scales to
+# out1 = the aux stream), so a fused op is bit-identical to op + QUANT_Q8.
+LLM_IDS = {
+    "NPU_V_RMSNORM_Q8": 0x300,     # rmsnorm (as NPU_V_RMSNORM) then quant_q8
+    "NPU_V_SWIGLU_Q8": 0x301,      # cols = 2I: silu(s0[0:I]) * s0[I:2I] (LD hi) then quant_q8
+    "NPU_V_SIGMUL": 0x302,         # d = s0 * sigmoid(s1)
+    "NPU_V_SIGMUL_Q8": 0x303,      # s0 * sigmoid(s1) then quant_q8
+    "NPU_V_QUANT_Q8_ROW": 0x304,   # one scale per row: s = rnd_dt2(amax_row/127) -> out1[r,0]
+    "NPU_V_GDN_GATE": 0x305,       # cols = 2H, rows = H: out0 = exp(s1hi*softplus(s0+s1)), out1 = sigmoid(s0hi)
+    "NPU_V_GDN_STEP": 0x306,       # fused gated-delta-rule step (see _gdn_step)
+    "NPU_V_RMSNORM_GATED": 0x307,  # d = rmsnorm(s0) * s2 * silu(s1)
+    "NPU_V_CONV2": 0x308,          # cols = 2C: d = s0*s1 + s0hi*s1hi
+    "NPU_V_CONV2_SILU": 0x309,     # cols = 2C: d = silu(s2 + s0*s1 + s0hi*s1hi)
+    "NPU_V_GEGLU_Q8": 0x30a,       # cols = 2I: gelu_tanh(s0[0:I]) * s0[I:2I] then quant_q8
+    "NPU_V_GEGLU2": 0x30b,         # cols = 2I: gelu_tanh(s0[0:I]) * s0[I:2I] (f32 out, cols/2 wide)
+    "NPU_V_SWIGLU2": 0x30c,        # cols = 2I: silu(s0[0:I]) * s0[I:2I]
+    "NPU_V_RMSNORM_ADD": 0x30d,    # d = s2 + rmsnorm(s0) * (s1 + imm1)   (post-norm residual add)
+    "NPU_V_SCALE_ADD": 0x30e,      # d = (s0 + s2) * imm0 ... see _llm_programs
+}
+
+
+def _quant_tail(P, x):
+    """Block-32 int8 quantisation of vreg x (identical uop sequence to quant_q8)."""
+    a = P.new("ABS", x)
+    mx = P.new("SEG32MAX", a)
+    P.op("MUL", mx, mx, 1.0 / 127.0)
+    P.op("RNDDT", mx, mx)
+    P.st(1, mx, seg32=True)
+    s = P.new("EXPAND32", mx)
+    r = P.rcp(s)
+    z = P.new("CMPEQ", s, 0.0)
+    P.op("SEL", r, z, 0.0, r)
+    P.op("MUL", x, x, r)
+    P.op("RNE", x, x)
+    P.op("MIN", x, x, 127.0)
+    P.op("MAX", x, x, -127.0)
+    P.st(0, x)
+    P.rel(a, mx, s, r, z)
+
+
+def _llm_programs(L):
+    ID = LLM_IDS
+
+    def rmsnorm_body(P, quant, add_res=False):
+        P.pass_(0)
+        x = P.tmp(); P.ld(x, 0); P.op("MUL", x, x, x); P.op("RSUM", "s0", x); P.rel(x)
+        P.endpass()
+        P.pass_(0)
+        x = P.tmp(); P.ld(x, 0)
+        ms = P.new("MOV", "s0")
+        P.op("FMA", ms, ms, "imm3", "imm0")
+        r = P.rsqrt(ms)
+        y = P.new("MUL", x, r)
+        w = P.tmp(); P.ld(w, 1); P.op("ADD", w, w, "imm1"); P.op("MUL", y, y, w)
+        if quant:
+            _quant_tail(P, y)
+        else:
+            if add_res:
+                rr = P.tmp(); P.ld(rr, 2); P.op("ADD", y, rr, y); P.rel(rr)
+            P.st(0, y)
+        P.rel(x, ms, r, y, w)
+        P.endpass(); P.end()
+        return P
+
+    L[ID["NPU_V_RMSNORM_Q8"]] = rmsnorm_body(Prog("rmsnorm_q8"), True)
+    L[ID["NPU_V_RMSNORM_ADD"]] = rmsnorm_body(Prog("rmsnorm_add"), False, add_res=True)
+
+    def glu(name, act, quant):
+        P = Prog(name)
+        P.pass_(1)
+        g = P.tmp(); P.ld(g, 0)
+        u = P.tmp(); P.ld(u, 0, hi=True)
+        if act == "silu":
+            y = P.new("MUL", P.new("MUL", g, P.sigmoid(g)), u)   # == library swiglu
+        else:
+            y = P.new("MUL", P.gelu_tanh(g), u)                   # == library geglu
+        if quant:
+            _quant_tail(P, y)
+        else:
+            P.st(0, y)
+        P.endpass(); P.end()
+        return P
+
+    L[ID["NPU_V_SWIGLU_Q8"]] = glu("swiglu_q8", "silu", True)
+    L[ID["NPU_V_SWIGLU2"]] = glu("swiglu2", "silu", False)
+    L[ID["NPU_V_GEGLU_Q8"]] = glu("geglu_q8", "gelu", True)
+    L[ID["NPU_V_GEGLU2"]] = glu("geglu2", "gelu", False)
+
+    def sigmul(name, quant):
+        P = Prog(name)
+        P.pass_(0)
+        x = P.tmp(); P.ld(x, 0)
+        g = P.tmp(); P.ld(g, 1)
+        y = P.new("MUL", x, P.sigmoid(g))
+        if quant:
+            _quant_tail(P, y)
+        else:
+            P.st(0, y)
+        P.endpass(); P.end()
+        return P
+
+    L[ID["NPU_V_SIGMUL"]] = sigmul("sigmul", False)
+    L[ID["NPU_V_SIGMUL_Q8"]] = sigmul("sigmul_q8", True)
+
+    # per-row int8 quantisation (V cache: one scale per token and head)
+    P = Prog("quant_q8_row")
+    P.op("SET", "s0", 0.0)
+    P.pass_(0)
+    x = P.tmp(); P.ld(x, 0); a = P.new("ABS", x); P.op("RMAX", "s0", a); P.rel(x, a)
+    P.endpass()
+    mx = P.new("MOV", "s0")
+    P.op("MUL", mx, mx, 1.0 / 127.0)
+    P.op("RNDDT", mx, mx)
+    r = P.rcp(mx)
+    z = P.new("CMPEQ", mx, 0.0)
+    P.op("SEL", r, z, 0.0, r)
+    P.emit(I.NPU_U_PASS, k=3)
+    P.st(1, mx)
+    P.endpass()
+    P.pass_(0)
+    x = P.tmp(); P.ld(x, 0)
+    P.op("MUL", x, x, r); P.op("RNE", x, x); P.op("MIN", x, x, 127.0); P.op("MAX", x, x, -127.0)
+    P.st(0, x)
+    P.endpass(); P.end()
+    L[ID["NPU_V_QUANT_Q8_ROW"]] = P
+
+    # Gated DeltaNet gates, one row per head, cols = 2*H (so LD hi reaches the
+    # second half): s0 = [a_0..a_{H-1} | b_0..b_{H-1}] (projection row, rs0 = 4),
+    # s1 = [dt_bias | -exp(A_log)] (rs1 = 4).  out0 = decay = exp(-A*softplus(a+dt_bias)),
+    # out1 (aux) = beta = sigmoid(b).
+    P = Prog("gdn_gate")
+    P.emit(I.NPU_U_PASS, k=3)
+    a = P.tmp(); P.ld(a, 0)
+    b = P.tmp(); P.ld(b, 0, hi=True)
+    dtb = P.tmp(); P.ld(dtb, 1)
+    na = P.tmp(); P.ld(na, 1, hi=True)
+    P.op("ADD", a, a, dtb)
+    sp = P.softplus(a)
+    P.op("MUL", sp, na, sp)
+    g = P.exp(sp)
+    P.st(0, g)
+    beta = P.sigmoid(b)
+    P.st(1, beta)
+    P.endpass(); P.end()
+    L[ID["NPU_V_GDN_GATE"]] = P
+
+    # Fused gated-delta-rule recurrence step for one token (Qwen3.5 / Qwen3-Next
+    # linear attention).  batch = heads, rows = v-dim index r, cols = 2*(Dk+1),
+    # single PASS-1 chunk (requires Dk+1 <= 256):
+    #   s0 (state, rs0=(Dk+1)*4):  lanes [0 | S_r[0..Dk)]   (lane 0 = pad, kept 0)
+    #   s1 (pack, rs1=0):          lanes [g | k[0..Dk)],  hi: [beta | q[0..Dk)]
+    #   s2 (cs2=0, rs2=4):         v_r (all lanes); out1 = same address <- o_r
+    #   m = S_r.k ; delta = beta*(v_r - g*m) ; S_r' = g*S_r + delta*k ; o_r = imm0 * S_r'.q
+    # dst (out0) = new state row (may alias s0).
+    P = Prog("gdn_step")
+    P.pass_(1)
+    x = P.tmp(); P.ld(x, 0)
+    kv = P.tmp(); P.ld(kv, 1)
+    qv = P.tmp(); P.ld(qv, 1, hi=True)
+    P.op("SET", "s3", kv)
+    P.op("SET", "s4", qv)
+    io = P.new("IOTA")
+    P.op("CMPGT", io, io, 0.5)
+    P.op("MUL", kv, kv, io)
+    P.op("MUL", qv, qv, io)
+    t = P.new("MUL", x, kv)
+    P.op("RSUM", "s0", t)
+    vr = P.tmp(); P.ld(vr, 2)
+    P.op("FNMA", vr, "s0", "s3", vr)
+    P.op("MUL", vr, vr, "s4")
+    P.op("MUL", x, x, "s3")
+    P.op("FMA", x, kv, vr, x)
+    P.st(0, x)
+    P.op("MUL", t, x, qv)
+    P.op("RSUM", "s1", t)
+    P.endpass()
+    o = P.new("MOV", "s1")
+    P.op("MUL", o, o, "imm0")
+    P.emit(I.NPU_U_PASS, k=3)
+    P.st(1, o)
+    P.endpass(); P.end()
+    L[ID["NPU_V_GDN_STEP"]] = P
+
+    # gated RMSNorm of the DeltaNet output: d = s0*rsqrt(mean(s0^2)+imm0) * s2 * silu(s1)
+    P = Prog("rmsnorm_gated")
+    P.pass_(0)
+    x = P.tmp(); P.ld(x, 0); P.op("MUL", x, x, x); P.op("RSUM", "s0", x); P.rel(x)
+    P.endpass()
+    P.pass_(0)
+    x = P.tmp(); P.ld(x, 0)
+    ms = P.new("MOV", "s0")
+    P.op("FMA", ms, ms, "imm3", "imm0")
+    r = P.rsqrt(ms)
+    y = P.new("MUL", x, r)
+    w = P.tmp(); P.ld(w, 2); P.op("MUL", y, w, y)
+    z = P.tmp(); P.ld(z, 1)
+    sz = P.new("MUL", z, P.sigmoid(z))
+    P.op("MUL", y, y, sz)
+    P.st(0, y)
+    P.endpass(); P.end()
+    L[ID["NPU_V_RMSNORM_GATED"]] = P
+
+    # depthwise causal conv (kernel 4) as two descriptors over a row window
+    # (cols = 2C so that LD hi reads the next row / next tap)
+    P = Prog("conv2")
+    P.pass_(1)
+    x0 = P.tmp(); P.ld(x0, 0)
+    x1 = P.tmp(); P.ld(x1, 0, hi=True)
+    w0 = P.tmp(); P.ld(w0, 1)
+    w1 = P.tmp(); P.ld(w1, 1, hi=True)
+    y = P.new("MUL", x0, w0)
+    P.op("FMA", y, x1, w1, y)
+    P.st(0, y)
+    P.endpass(); P.end()
+    L[ID["NPU_V_CONV2"]] = P
+
+    P = Prog("conv2_silu")
+    P.pass_(1)
+    x0 = P.tmp(); P.ld(x0, 0)
+    x1 = P.tmp(); P.ld(x1, 0, hi=True)
+    w0 = P.tmp(); P.ld(w0, 1)
+    w1 = P.tmp(); P.ld(w1, 1, hi=True)
+    y = P.tmp(); P.ld(y, 2)
+    P.op("FMA", y, x0, w0, y)
+    P.op("FMA", y, x1, w1, y)
+    s = P.sigmoid(y)
+    P.op("MUL", y, y, s)
+    P.st(0, y)
+    P.endpass(); P.end()
+    L[ID["NPU_V_CONV2_SILU"]] = P
+
+    # d = (s0 + s2) * imm0 + imm1 * s1   (Gemma: scaled residual / embedding scale helpers)
+    P = Prog("scale_add")
+    P.pass_(0)
+    x = P.tmp(); P.ld(x, 0)
+    y = P.tmp(); P.ld(y, 2)
+    P.op("ADD", x, x, y)
+    P.op("MUL", x, x, "imm0")
+    z = P.tmp(); P.ld(z, 1)
+    P.op("FMA", x, z, "imm1", x)
+    P.st(0, x)
+    P.endpass(); P.end()
+    L[ID["NPU_V_SCALE_ADD"]] = P
 
 def emit_header(L, path):
     lines = ["/* Generated by sw/ucode/npu_ucode.py -- do not edit. */",
@@ -622,6 +871,8 @@ def emit_header(L, path):
     lines.append(f"#define NPU_V_QUANT_Q8_PRESCALE 0x{0x200 | I.NPU_V_QUANT_Q8:x}")
     lines.append(f"#define NPU_V_LNSTATS 0x{NPU_V_LNSTATS:x}")
     lines.append(f"#define NPU_V_SOFTMAX_NANROW 0x{NPU_V_SOFTMAX_NANROW:x}")
+    for name, fid in LLM_IDS.items():
+        lines.append(f"#define {name} 0x{fid:x}")
     lines.append("#endif")
     open(path, "w").write("\n".join(lines) + "\n")
 

@@ -1,0 +1,50 @@
+#!/bin/bash
+# Run a riscv64 program from the Debian rootfs under the Xnpu-patched qemu-riscv64.
+#
+#   sw/qemu/rv [--proot] CMD [ARGS...]
+#
+# default   qemu-riscv64 -L WORK/rootfs WORK/rootfs/<CMD resolved in /usr/bin,/bin>
+#           (plain linux-user emulation; host paths such as the repository and
+#           ~/.cache/huggingface are visible unchanged; the riscv64 program cannot
+#           exec other riscv64 programs because there is no binfmt_misc)
+# --proot   proot -q qemu-riscv64 -r WORK/rootfs (fake root, child processes
+#           are emulated too: apt, pip builds, compilers).  $HOME, /tmp, /dev,
+#           /proc, /sys and the repository are bound at their host paths.
+#
+# Env: XNPU_WORK (default <repo>/build/qemu), XNPU_STATS / XNPU_THREADS /
+# XNPU_TRACE (see xnpu/xnpu_glue.cc), QEMU_XNPU=0 disables the instructions.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+WORK="${XNPU_WORK:-$ROOT/build/qemu}"
+QEMU="$WORK/bin/qemu-riscv64"
+RFS="$WORK/rootfs"
+mode=direct
+if [ "${1:-}" = --proot ]; then mode=proot; shift; fi
+[ $# -ge 1 ] || { echo "usage: $0 [--proot] CMD [ARGS...]" >&2; exit 2; }
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+if [ $mode = proot ]; then
+  binds=(-b /dev -b /proc -b /sys -b /tmp -b /etc/resolv.conf -b "$HOME")
+  case "$ROOT" in "$HOME"/*) ;; *) binds+=(-b "$ROOT") ;; esac
+  exec "$WORK/tools/proot" -q "$QEMU" -r "$RFS" -0 \
+    -w "$PWD" "${binds[@]}" "$@"
+fi
+
+cmd="$1"; shift
+if [[ "$cmd" != */* ]]; then
+  for d in /usr/local/bin /usr/bin /bin /usr/sbin /sbin; do
+    if [ -e "$RFS$d/$cmd" ]; then cmd="$d/$cmd"; break; fi
+  done
+fi
+if [[ "$cmd" == /* && -e "$RFS$cmd" ]]; then
+  n=0   # resolve symlinks inside the rootfs (absolute targets are rootfs paths)
+  while [ -L "$RFS$cmd" ] && [ $n -lt 16 ]; do
+    t="$(readlink "$RFS$cmd")"
+    if [[ "$t" == /* ]]; then cmd="$t"; else cmd="$(dirname "$cmd")/$t"; fi
+    n=$((n + 1))
+  done
+  cmd="$RFS$cmd"
+fi
+exec "$QEMU" -L "$RFS" "$cmd" "$@"
