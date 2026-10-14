@@ -48,11 +48,14 @@ fi
 # systemd's tools (pulled in via libibverbs1 -> systemd-sysusers) fail under
 # proot ("Protocol driver not attached"); maintainer scripts find these no-op
 # wrappers first in PATH.  Nothing in this userspace needs systemd.
+# apt runs dpkg with DPkg::Path (default without /usr/local), so set it explicitly.
+echo 'DPkg::Path "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";' > "$RFS/etc/apt/apt.conf.d/99localpath"
 for c in systemd-sysusers systemctl systemd-machine-id-setup systemd-tmpfiles; do
   printf '#!/bin/sh\n# sw/qemu/mkrootfs.sh: systemd tools do not work under proot\nexit 0\n' > "$RFS/usr/local/sbin/$c"
   chmod +x "$RFS/usr/local/sbin/$c"
 done
-"$HERE/rv" --proot sh -c "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $PKGS"
+"$HERE/rv" --proot sh -c "apt-get update && (dpkg --configure -a || true) &&
+  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $PKGS"
 "$HERE/rv" --proot sh -c 'rm -f /usr/bin/py3compile && dpkg-divert --local --rename --remove /usr/bin/py3compile'
 # absolute symlinks (alternatives, ...) -> relative, for qemu-riscv64 -L
 python3 "$HERE/relink_rootfs.py" "$RFS"

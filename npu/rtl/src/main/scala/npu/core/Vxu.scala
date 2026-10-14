@@ -160,6 +160,11 @@ class VxuEngine(np: NpuParams) extends Module {
 
   // ------------------------------------------------------- program fetch --
   val prog = Reg(Vec(128, UInt(64.W)))
+  // Resident-program cache: microprograms are immutable while resident (ISA rule),
+  // so a descriptor naming the program already loaded skips the 1 KB fetch.
+  val progValid = RegInit(false.B)
+  val progTag = Reg(UInt(64.W))
+  val progHits = RegInit(0.U(32.W))
   val fetchReqSent = RegInit(false.B)
   val fetchBeats = RegInit(0.U(5.W))
   io.rd(3).req.valid := state === sFetch && !fetchReqSent
@@ -222,11 +227,15 @@ class VxuEngine(np: NpuParams) extends Module {
       state := sDrain
     }.otherwise {
       state := sFetch
-      fetchReqSent := false.B
-      fetchBeats := 0.U
+      val hit = progValid && progTag === progAddr
+      fetchReqSent := hit
+      fetchBeats := Mux(hit, 16.U, 0.U)
+      when(hit) { progHits := progHits + 1.U }
     }
   }
   when(state === sFetch && fetchBeats === 16.U) {
+    progValid := true.B
+    progTag := progAddr
     state := sRun
     exActive := true.B
     wkActive := true.B

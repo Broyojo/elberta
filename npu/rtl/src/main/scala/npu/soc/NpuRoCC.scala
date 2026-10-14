@@ -14,10 +14,10 @@ import freechips.rocketchip.rocket.MStatus
   * with the CPU in place (unified memory, virtual addresses). */
 class NpuRoCC(opcodes: OpcodeSet)(implicit p: Parameters) extends LazyRoCC(opcodes, nPTWPorts = 1) {
   val np = p(NpuKey).getOrElse(NpuParams())
-  // physical DMA clients: rd0 = frontend, rd1..5 = engines; wr0 = frontend, wr1..2 = engines
+  // physical DMA clients: rd0 = descriptor stream, rd1 = LOADR, rd2..6 = engines; wr0 = frontend, wr1..2 = engines
   val nEngRd = 5
   val nEngWr = 2
-  val dma = LazyModule(new NpuDma(1 + nEngRd, 1 + nEngWr, np))
+  val dma = LazyModule(new NpuDma(2 + nEngRd, 1 + nEngWr, np))
   val idNode = TLIdentityNode()
   idNode := TLWidthWidget(Dma.lineBytes) := TLBuffer() := dma.node
   override val tlNode = idNode
@@ -38,7 +38,7 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
   val active = RegInit(0.U(2.W))
   // DMA port muxing: engine port i -> physical client 1+i
   for (i <- 0 until outer.nEngRd) {
-    val phys = dma.io.rd(1 + i)
+    val phys = dma.io.rd(2 + i)
     phys.req.valid := false.B
     phys.req.bits := DontCare
     phys.resp.ready := false.B
@@ -130,13 +130,13 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
   when(perfReset) { perfBusy := 0.U; perfDescs := 0.U }
 
   // ---------------------------------------------------------- sequencer --
-  val sIdle :: sFetch :: sFetchWait :: sDecode :: sLoadR :: sStoreR :: sEngine :: sEngineDrain :: sReply :: Nil = Enum(9)
+  val sIdle :: sFetch :: sDecode :: sLoadR :: sStoreR :: sEngine :: sEngineDrain :: sReply :: Nil = Enum(8)
   val state = RegInit(sIdle)
   val cur = Reg(new Cmd)
   val descPtr = Reg(UInt(64.W))
   val descLeft = Reg(UInt(64.W))
   val desc = Reg(Vec(32, UInt(32.W)))
-  val beatsGot = RegInit(0.U(2.W))
+  val dsPending = RegInit(false.B)
   seqBusy := state =/= sIdle || cmdQ.io.deq.valid
   io.busy := seqBusy || !dma.io.writesIdle
   io.interrupt := false.B
@@ -147,7 +147,11 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
   seqResp.bits.rd := cur.rd
   seqResp.bits.data := 0.U
 
-  val rd0 = dma.io.rd(0)
+  val rd0 = dma.io.rd(0)   // descriptor stream
+  val rdL = dma.io.rd(1)   // LOADR
+  rdL.req.valid := false.B
+  rdL.req.bits := DontCare
+  rdL.resp.ready := false.B
   val wr0 = dma.io.wr(0)
   rd0.req.valid := false.B
   rd0.req.bits := DontCare
@@ -157,7 +161,8 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
   wr0.data.valid := false.B
   wr0.data.bits := DontCare
 
-  val allIdle = dma.io.writesIdle && dma.io.readsIdle
+  // the descriptor stream (rd0) may legitimately run ahead; everything else must be quiet
+  val allIdle = dma.io.writesIdle && dma.io.readIdle.asUInt(dma.io.readIdle.length - 1, 1).andR
   when(cmdQ.io.deq.fire) {
     cur := cmdQ.io.deq.bits
     val c = cmdQ.io.deq.bits
@@ -165,6 +170,7 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
       is(Isa.NPU_F_EXEC.U) {
         descPtr := c.a
         descLeft := c.b
+        dsPending := c.b =/= 0.U
         state := Mux(c.b === 0.U, sIdle, sFetch)
       }
       is(Isa.NPU_F_SETR.U) { pregs(c.b(5, 0)) := c.a }
@@ -173,20 +179,26 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
     }
   }
   // fetch a 128-byte descriptor
-  rd0.req.valid := state === sFetch
+  // Descriptor stream: one DMA read covers all descriptors of the exec; the
+  // DMA's flow control makes it a prefetch that runs ahead of execution.
+  rd0.req.valid := dsPending
   rd0.req.bits.addr := descPtr
-  rd0.req.bits.bytes := Isa.NPU_DESC_BYTES.U
-  when(rd0.req.fire) { state := sFetchWait; beatsGot := 0.U }
-  when(state === sFetchWait) {
-    rd0.resp.ready := true.B
-    when(rd0.resp.fire) {
-      for (i <- 0 until 16) {
-        when(beatsGot === 0.U) { desc(i) := rd0.resp.bits.data(32 * i + 31, 32 * i) }
-          .otherwise { desc(16 + i) := rd0.resp.bits.data(32 * i + 31, 32 * i) }
-      }
-      beatsGot := beatsGot + 1.U
-      when(rd0.resp.bits.last) { state := sDecode }
-    }
+  rd0.req.bits.bytes := descLeft << log2Ceil(Isa.NPU_DESC_BYTES)
+  when(rd0.req.fire) { dsPending := false.B }
+  val dq = Module(new Queue(Vec(32, UInt(32.W)), 4))
+  val half = Reg(Vec(16, UInt(32.W)))
+  val dsBeat = RegInit(0.U(1.W))
+  dq.io.enq.valid := rd0.resp.valid && dsBeat === 1.U
+  dq.io.enq.bits := VecInit(half ++ (0 until 16).map(i => rd0.resp.bits.data(32 * i + 31, 32 * i)))
+  rd0.resp.ready := dsBeat === 0.U || dq.io.enq.ready
+  when(rd0.resp.fire) {
+    when(dsBeat === 0.U) { for (i <- 0 until 16) half(i) := rd0.resp.bits.data(32 * i + 31, 32 * i) }
+    dsBeat := ~dsBeat
+  }
+  dq.io.deq.ready := state === sFetch
+  when(dq.io.deq.fire) {
+    desc := dq.io.deq.bits
+    state := sDecode
   }
 
   // indirect resolution: address slots take all 64 bits of the P register
@@ -247,13 +259,13 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
   // LOADR: 8-byte read
   val lrSent = RegInit(false.B)
   when(state === sLoadR) {
-    rd0.req.valid := !lrSent
-    rd0.req.bits.addr := resolved.addr(6)
-    rd0.req.bits.bytes := 8.U
-    when(rd0.req.fire) { lrSent := true.B }
-    rd0.resp.ready := lrSent
-    when(rd0.resp.fire) {
-      pregs(pidx) := rd0.resp.bits.data(63, 0)
+    rdL.req.valid := !lrSent
+    rdL.req.bits.addr := resolved.addr(6)
+    rdL.req.bits.bytes := 8.U
+    when(rdL.req.fire) { lrSent := true.B }
+    rdL.resp.ready := lrSent
+    when(rdL.resp.fire) {
+      pregs(pidx) := rdL.resp.bits.data(63, 0)
       lrSent := false.B
       nextDesc()
     }

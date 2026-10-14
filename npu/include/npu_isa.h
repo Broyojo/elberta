@@ -143,7 +143,10 @@ enum npu_gemm_flags {
  *  22 imm0(f32) 23 imm1(f32) 24 imm2(f32) 29 imm3(f32)
  *  25 bs0 26 bs1 27 bsD 28 bs2      (batch strides, bytes)
  *  30,31 microprogram address: a 1 KB block of NPU_UPROG_MAX 64-bit uops (the
- *        VXU always fetches the whole block; unused uops may be anything)
+ *        VXU fetches the whole block; unused uops may be anything).  Programs are
+ *        immutable while in use: the VXU may keep the last program resident and
+ *        skip refetching it (software never rewrites a program in place; a new
+ *        program is placed at a new address).
  *
  * Execution model.  For each batch b and row r the program runs from uop 0.
  * PASS..ENDPASS brackets a loop over the row in chunks of NPU_VCHUNK

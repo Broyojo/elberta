@@ -25,6 +25,7 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
       val flushTlb = Input(Bool())
       val writesIdle = Output(Bool())
       val readsIdle = Output(Bool())
+      val readIdle = Output(Vec(nRead, Bool()))
       val fault = Output(Bool())
       val bytesRd = Output(UInt(64.W))
       val bytesWr = Output(UInt(64.W))
@@ -314,6 +315,7 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
     }
 
     io.writesIdle := (0 until nWrite).map(c => !wst(c).active && !wrQ(c).valid && wInUse(c) === 0.U).foldLeft(true.B)(_ && _)
-    io.readsIdle := (0 until nRead).map(c => !rst(c).active && !rdQ(c).valid && !metaQ(c).io.deq.valid).foldLeft(true.B)(_ && _)
+    for (c <- 0 until nRead) io.readIdle(c) := !rst(c).active && !rdQ(c).valid && !metaQ(c).io.deq.valid
+    io.readsIdle := io.readIdle.asUInt.andR
   }
 }
