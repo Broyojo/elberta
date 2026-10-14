@@ -360,6 +360,3344 @@
    "slack_ns": 0.0
   }
  },
+ "vxu_l8_gc": {
+  "area": {
+   "blackboxes": 0.0,
+   "bufinv": 10782.702118,
+   "cells": 317318.0,
+   "children": {
+    "alu": {
+     "area": 40899.726,
+     "module": "VxuAlu"
+    },
+    "clk_gate_aluIn_c_7_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_7"
+    },
+    "clk_gate_aluIn_c_7_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_199"
+    },
+    "clk_gate_aluIn_c_7_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_200"
+    },
+    "clk_gate_aluIn_c_7_reg_10": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_209"
+    },
+    "clk_gate_aluIn_c_7_reg_11": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_210"
+    },
+    "clk_gate_aluIn_c_7_reg_12": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_211"
+    },
+    "clk_gate_aluIn_c_7_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_201"
+    },
+    "clk_gate_aluIn_c_7_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_202"
+    },
+    "clk_gate_aluIn_c_7_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_203"
+    },
+    "clk_gate_aluIn_c_7_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_204"
+    },
+    "clk_gate_aluIn_c_7_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_205"
+    },
+    "clk_gate_aluIn_c_7_reg_7": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_206"
+    },
+    "clk_gate_aluIn_c_7_reg_8": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_207"
+    },
+    "clk_gate_aluIn_c_7_reg_9": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_208"
+    },
+    "clk_gate_batchF_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_83"
+    },
+    "clk_gate_batchF_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_283"
+    },
+    "clk_gate_batchF_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_284"
+    },
+    "clk_gate_cmd_s_31_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_170"
+    },
+    "clk_gate_cmd_s_31_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_734"
+    },
+    "clk_gate_cmd_s_31_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_735"
+    },
+    "clk_gate_cmd_s_31_reg_10": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_744"
+    },
+    "clk_gate_cmd_s_31_reg_11": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_745"
+    },
+    "clk_gate_cmd_s_31_reg_12": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_746"
+    },
+    "clk_gate_cmd_s_31_reg_13": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_747"
+    },
+    "clk_gate_cmd_s_31_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_736"
+    },
+    "clk_gate_cmd_s_31_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_737"
+    },
+    "clk_gate_cmd_s_31_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_738"
+    },
+    "clk_gate_cmd_s_31_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_739"
+    },
+    "clk_gate_cmd_s_31_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_740"
+    },
+    "clk_gate_cmd_s_31_reg_7": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_741"
+    },
+    "clk_gate_cmd_s_31_reg_8": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_742"
+    },
+    "clk_gate_cmd_s_31_reg_9": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_743"
+    },
+    "clk_gate_colsF_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_80"
+    },
+    "clk_gate_curLeft_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_8"
+    },
+    "clk_gate_cur_d_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_9"
+    },
+    "clk_gate_cur_d_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_212"
+    },
+    "clk_gate_exF_base_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_97"
+    },
+    "clk_gate_exF_pc_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_99"
+    },
+    "clk_gate_exF_ps_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_98"
+    },
+    "clk_gate_exF_valid_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_96"
+    },
+    "clk_gate_expLatch_7_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_1"
+    },
+    "clk_gate_expLatch_7_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_188"
+    },
+    "clk_gate_expLatch_7_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_189"
+    },
+    "clk_gate_expLatch_7_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_190"
+    },
+    "clk_gate_fetchBeats_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_187"
+    },
+    "clk_gate_memoT_0_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_47"
+    },
+    "clk_gate_memoT_0_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_275"
+    },
+    "clk_gate_memoT_0_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_276"
+    },
+    "clk_gate_memoT_10_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_37"
+    },
+    "clk_gate_memoT_10_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_255"
+    },
+    "clk_gate_memoT_10_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_256"
+    },
+    "clk_gate_memoT_11_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_36"
+    },
+    "clk_gate_memoT_11_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_253"
+    },
+    "clk_gate_memoT_11_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_254"
+    },
+    "clk_gate_memoT_12_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_35"
+    },
+    "clk_gate_memoT_12_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_251"
+    },
+    "clk_gate_memoT_12_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_252"
+    },
+    "clk_gate_memoT_13_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_34"
+    },
+    "clk_gate_memoT_13_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_249"
+    },
+    "clk_gate_memoT_13_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_250"
+    },
+    "clk_gate_memoT_14_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_33"
+    },
+    "clk_gate_memoT_14_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_247"
+    },
+    "clk_gate_memoT_14_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_248"
+    },
+    "clk_gate_memoT_15_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_32"
+    },
+    "clk_gate_memoT_15_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_245"
+    },
+    "clk_gate_memoT_15_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_246"
+    },
+    "clk_gate_memoT_16_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_31"
+    },
+    "clk_gate_memoT_16_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_243"
+    },
+    "clk_gate_memoT_16_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_244"
+    },
+    "clk_gate_memoT_17_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_30"
+    },
+    "clk_gate_memoT_17_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_241"
+    },
+    "clk_gate_memoT_17_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_242"
+    },
+    "clk_gate_memoT_18_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_29"
+    },
+    "clk_gate_memoT_18_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_239"
+    },
+    "clk_gate_memoT_18_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_240"
+    },
+    "clk_gate_memoT_19_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_28"
+    },
+    "clk_gate_memoT_19_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_237"
+    },
+    "clk_gate_memoT_19_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_238"
+    },
+    "clk_gate_memoT_1_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_46"
+    },
+    "clk_gate_memoT_1_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_273"
+    },
+    "clk_gate_memoT_1_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_274"
+    },
+    "clk_gate_memoT_20_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_27"
+    },
+    "clk_gate_memoT_20_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_235"
+    },
+    "clk_gate_memoT_20_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_236"
+    },
+    "clk_gate_memoT_21_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_26"
+    },
+    "clk_gate_memoT_21_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_233"
+    },
+    "clk_gate_memoT_21_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_234"
+    },
+    "clk_gate_memoT_22_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_25"
+    },
+    "clk_gate_memoT_22_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_231"
+    },
+    "clk_gate_memoT_22_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_232"
+    },
+    "clk_gate_memoT_23_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_24"
+    },
+    "clk_gate_memoT_23_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_229"
+    },
+    "clk_gate_memoT_23_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_230"
+    },
+    "clk_gate_memoT_24_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_23"
+    },
+    "clk_gate_memoT_24_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_227"
+    },
+    "clk_gate_memoT_24_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_228"
+    },
+    "clk_gate_memoT_25_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_22"
+    },
+    "clk_gate_memoT_25_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_225"
+    },
+    "clk_gate_memoT_25_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_226"
+    },
+    "clk_gate_memoT_26_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_21"
+    },
+    "clk_gate_memoT_26_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_223"
+    },
+    "clk_gate_memoT_26_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_224"
+    },
+    "clk_gate_memoT_27_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_20"
+    },
+    "clk_gate_memoT_27_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_221"
+    },
+    "clk_gate_memoT_27_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_222"
+    },
+    "clk_gate_memoT_28_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_19"
+    },
+    "clk_gate_memoT_28_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_219"
+    },
+    "clk_gate_memoT_28_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_220"
+    },
+    "clk_gate_memoT_29_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_18"
+    },
+    "clk_gate_memoT_29_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_217"
+    },
+    "clk_gate_memoT_29_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_218"
+    },
+    "clk_gate_memoT_2_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_45"
+    },
+    "clk_gate_memoT_2_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_271"
+    },
+    "clk_gate_memoT_2_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_272"
+    },
+    "clk_gate_memoT_30_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_17"
+    },
+    "clk_gate_memoT_30_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_215"
+    },
+    "clk_gate_memoT_30_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_216"
+    },
+    "clk_gate_memoT_31_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_16"
+    },
+    "clk_gate_memoT_31_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_213"
+    },
+    "clk_gate_memoT_31_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_214"
+    },
+    "clk_gate_memoT_3_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_44"
+    },
+    "clk_gate_memoT_3_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_269"
+    },
+    "clk_gate_memoT_3_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_270"
+    },
+    "clk_gate_memoT_4_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_43"
+    },
+    "clk_gate_memoT_4_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_267"
+    },
+    "clk_gate_memoT_4_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_268"
+    },
+    "clk_gate_memoT_5_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_42"
+    },
+    "clk_gate_memoT_5_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_265"
+    },
+    "clk_gate_memoT_5_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_266"
+    },
+    "clk_gate_memoT_6_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_41"
+    },
+    "clk_gate_memoT_6_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_263"
+    },
+    "clk_gate_memoT_6_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_264"
+    },
+    "clk_gate_memoT_7_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_40"
+    },
+    "clk_gate_memoT_7_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_261"
+    },
+    "clk_gate_memoT_7_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_262"
+    },
+    "clk_gate_memoT_8_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_39"
+    },
+    "clk_gate_memoT_8_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_259"
+    },
+    "clk_gate_memoT_8_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_260"
+    },
+    "clk_gate_memoT_9_res_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_38"
+    },
+    "clk_gate_memoT_9_res_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_257"
+    },
+    "clk_gate_memoT_9_res_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_258"
+    },
+    "clk_gate_memoV_9_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_0_1"
+    },
+    "clk_gate_opnAddr_0_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_15"
+    },
+    "clk_gate_opnAddr_1_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_14"
+    },
+    "clk_gate_opnAddr_2_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_13"
+    },
+    "clk_gate_opnAl_0_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_12"
+    },
+    "clk_gate_opnAl_1_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_11"
+    },
+    "clk_gate_opnAl_2_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_10"
+    },
+    "clk_gate_out7_7_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_2"
+    },
+    "clk_gate_out7_7_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_191"
+    },
+    "clk_gate_out7_7_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_192"
+    },
+    "clk_gate_out7_7_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_193"
+    },
+    "clk_gate_out7_7_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_194"
+    },
+    "clk_gate_outRow_1_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_95"
+    },
+    "clk_gate_outRow_1_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_285"
+    },
+    "clk_gate_outRow_1_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_286"
+    },
+    "clk_gate_progTag_0_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_104"
+    },
+    "clk_gate_progTag_1_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_103"
+    },
+    "clk_gate_progTag_2_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_102"
+    },
+    "clk_gate_progTag_3_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_101"
+    },
+    "clk_gate_prog_0_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_169"
+    },
+    "clk_gate_prog_0_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_728"
+    },
+    "clk_gate_prog_0_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_729"
+    },
+    "clk_gate_prog_0_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_730"
+    },
+    "clk_gate_prog_0_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_731"
+    },
+    "clk_gate_prog_0_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_732"
+    },
+    "clk_gate_prog_0_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_733"
+    },
+    "clk_gate_prog_103_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_156"
+    },
+    "clk_gate_prog_103_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_644"
+    },
+    "clk_gate_prog_103_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_645"
+    },
+    "clk_gate_prog_103_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_646"
+    },
+    "clk_gate_prog_103_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_647"
+    },
+    "clk_gate_prog_103_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_648"
+    },
+    "clk_gate_prog_103_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_649"
+    },
+    "clk_gate_prog_103_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_650"
+    },
+    "clk_gate_prog_111_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_155"
+    },
+    "clk_gate_prog_111_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_637"
+    },
+    "clk_gate_prog_111_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_638"
+    },
+    "clk_gate_prog_111_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_639"
+    },
+    "clk_gate_prog_111_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_640"
+    },
+    "clk_gate_prog_111_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_641"
+    },
+    "clk_gate_prog_111_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_642"
+    },
+    "clk_gate_prog_111_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_643"
+    },
+    "clk_gate_prog_119_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_154"
+    },
+    "clk_gate_prog_119_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_630"
+    },
+    "clk_gate_prog_119_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_631"
+    },
+    "clk_gate_prog_119_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_632"
+    },
+    "clk_gate_prog_119_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_633"
+    },
+    "clk_gate_prog_119_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_634"
+    },
+    "clk_gate_prog_119_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_635"
+    },
+    "clk_gate_prog_119_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_636"
+    },
+    "clk_gate_prog_127_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_153"
+    },
+    "clk_gate_prog_127_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_623"
+    },
+    "clk_gate_prog_127_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_624"
+    },
+    "clk_gate_prog_127_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_625"
+    },
+    "clk_gate_prog_127_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_626"
+    },
+    "clk_gate_prog_127_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_627"
+    },
+    "clk_gate_prog_127_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_628"
+    },
+    "clk_gate_prog_127_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_629"
+    },
+    "clk_gate_prog_135_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_152"
+    },
+    "clk_gate_prog_135_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_616"
+    },
+    "clk_gate_prog_135_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_617"
+    },
+    "clk_gate_prog_135_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_618"
+    },
+    "clk_gate_prog_135_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_619"
+    },
+    "clk_gate_prog_135_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_620"
+    },
+    "clk_gate_prog_135_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_621"
+    },
+    "clk_gate_prog_135_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_622"
+    },
+    "clk_gate_prog_143_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_151"
+    },
+    "clk_gate_prog_143_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_609"
+    },
+    "clk_gate_prog_143_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_610"
+    },
+    "clk_gate_prog_143_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_611"
+    },
+    "clk_gate_prog_143_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_612"
+    },
+    "clk_gate_prog_143_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_613"
+    },
+    "clk_gate_prog_143_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_614"
+    },
+    "clk_gate_prog_143_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_615"
+    },
+    "clk_gate_prog_151_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_150"
+    },
+    "clk_gate_prog_151_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_602"
+    },
+    "clk_gate_prog_151_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_603"
+    },
+    "clk_gate_prog_151_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_604"
+    },
+    "clk_gate_prog_151_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_605"
+    },
+    "clk_gate_prog_151_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_606"
+    },
+    "clk_gate_prog_151_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_607"
+    },
+    "clk_gate_prog_151_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_608"
+    },
+    "clk_gate_prog_159_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_149"
+    },
+    "clk_gate_prog_159_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_595"
+    },
+    "clk_gate_prog_159_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_596"
+    },
+    "clk_gate_prog_159_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_597"
+    },
+    "clk_gate_prog_159_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_598"
+    },
+    "clk_gate_prog_159_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_599"
+    },
+    "clk_gate_prog_159_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_600"
+    },
+    "clk_gate_prog_159_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_601"
+    },
+    "clk_gate_prog_15_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_167"
+    },
+    "clk_gate_prog_15_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_721"
+    },
+    "clk_gate_prog_15_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_722"
+    },
+    "clk_gate_prog_15_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_723"
+    },
+    "clk_gate_prog_15_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_724"
+    },
+    "clk_gate_prog_15_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_725"
+    },
+    "clk_gate_prog_15_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_726"
+    },
+    "clk_gate_prog_15_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_727"
+    },
+    "clk_gate_prog_167_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_148"
+    },
+    "clk_gate_prog_167_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_588"
+    },
+    "clk_gate_prog_167_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_589"
+    },
+    "clk_gate_prog_167_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_590"
+    },
+    "clk_gate_prog_167_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_591"
+    },
+    "clk_gate_prog_167_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_592"
+    },
+    "clk_gate_prog_167_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_593"
+    },
+    "clk_gate_prog_167_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_594"
+    },
+    "clk_gate_prog_175_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_147"
+    },
+    "clk_gate_prog_175_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_581"
+    },
+    "clk_gate_prog_175_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_582"
+    },
+    "clk_gate_prog_175_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_583"
+    },
+    "clk_gate_prog_175_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_584"
+    },
+    "clk_gate_prog_175_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_585"
+    },
+    "clk_gate_prog_175_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_586"
+    },
+    "clk_gate_prog_175_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_587"
+    },
+    "clk_gate_prog_183_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_146"
+    },
+    "clk_gate_prog_183_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_574"
+    },
+    "clk_gate_prog_183_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_575"
+    },
+    "clk_gate_prog_183_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_576"
+    },
+    "clk_gate_prog_183_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_577"
+    },
+    "clk_gate_prog_183_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_578"
+    },
+    "clk_gate_prog_183_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_579"
+    },
+    "clk_gate_prog_183_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_580"
+    },
+    "clk_gate_prog_191_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_145"
+    },
+    "clk_gate_prog_191_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_567"
+    },
+    "clk_gate_prog_191_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_568"
+    },
+    "clk_gate_prog_191_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_569"
+    },
+    "clk_gate_prog_191_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_570"
+    },
+    "clk_gate_prog_191_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_571"
+    },
+    "clk_gate_prog_191_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_572"
+    },
+    "clk_gate_prog_191_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_573"
+    },
+    "clk_gate_prog_199_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_144"
+    },
+    "clk_gate_prog_199_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_560"
+    },
+    "clk_gate_prog_199_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_561"
+    },
+    "clk_gate_prog_199_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_562"
+    },
+    "clk_gate_prog_199_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_563"
+    },
+    "clk_gate_prog_199_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_564"
+    },
+    "clk_gate_prog_199_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_565"
+    },
+    "clk_gate_prog_199_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_566"
+    },
+    "clk_gate_prog_207_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_143"
+    },
+    "clk_gate_prog_207_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_553"
+    },
+    "clk_gate_prog_207_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_554"
+    },
+    "clk_gate_prog_207_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_555"
+    },
+    "clk_gate_prog_207_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_556"
+    },
+    "clk_gate_prog_207_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_557"
+    },
+    "clk_gate_prog_207_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_558"
+    },
+    "clk_gate_prog_207_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_559"
+    },
+    "clk_gate_prog_215_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_142"
+    },
+    "clk_gate_prog_215_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_546"
+    },
+    "clk_gate_prog_215_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_547"
+    },
+    "clk_gate_prog_215_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_548"
+    },
+    "clk_gate_prog_215_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_549"
+    },
+    "clk_gate_prog_215_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_550"
+    },
+    "clk_gate_prog_215_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_551"
+    },
+    "clk_gate_prog_215_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_552"
+    },
+    "clk_gate_prog_223_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_141"
+    },
+    "clk_gate_prog_223_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_539"
+    },
+    "clk_gate_prog_223_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_540"
+    },
+    "clk_gate_prog_223_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_541"
+    },
+    "clk_gate_prog_223_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_542"
+    },
+    "clk_gate_prog_223_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_543"
+    },
+    "clk_gate_prog_223_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_544"
+    },
+    "clk_gate_prog_223_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_545"
+    },
+    "clk_gate_prog_231_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_140"
+    },
+    "clk_gate_prog_231_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_532"
+    },
+    "clk_gate_prog_231_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_533"
+    },
+    "clk_gate_prog_231_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_534"
+    },
+    "clk_gate_prog_231_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_535"
+    },
+    "clk_gate_prog_231_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_536"
+    },
+    "clk_gate_prog_231_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_537"
+    },
+    "clk_gate_prog_231_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_538"
+    },
+    "clk_gate_prog_239_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_139"
+    },
+    "clk_gate_prog_239_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_525"
+    },
+    "clk_gate_prog_239_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_526"
+    },
+    "clk_gate_prog_239_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_527"
+    },
+    "clk_gate_prog_239_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_528"
+    },
+    "clk_gate_prog_239_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_529"
+    },
+    "clk_gate_prog_239_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_530"
+    },
+    "clk_gate_prog_239_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_531"
+    },
+    "clk_gate_prog_23_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_166"
+    },
+    "clk_gate_prog_23_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_714"
+    },
+    "clk_gate_prog_23_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_715"
+    },
+    "clk_gate_prog_23_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_716"
+    },
+    "clk_gate_prog_23_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_717"
+    },
+    "clk_gate_prog_23_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_718"
+    },
+    "clk_gate_prog_23_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_719"
+    },
+    "clk_gate_prog_23_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_720"
+    },
+    "clk_gate_prog_247_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_138"
+    },
+    "clk_gate_prog_247_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_518"
+    },
+    "clk_gate_prog_247_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_519"
+    },
+    "clk_gate_prog_247_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_520"
+    },
+    "clk_gate_prog_247_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_521"
+    },
+    "clk_gate_prog_247_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_522"
+    },
+    "clk_gate_prog_247_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_523"
+    },
+    "clk_gate_prog_247_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_524"
+    },
+    "clk_gate_prog_255_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_137"
+    },
+    "clk_gate_prog_255_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_511"
+    },
+    "clk_gate_prog_255_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_512"
+    },
+    "clk_gate_prog_255_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_513"
+    },
+    "clk_gate_prog_255_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_514"
+    },
+    "clk_gate_prog_255_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_515"
+    },
+    "clk_gate_prog_255_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_516"
+    },
+    "clk_gate_prog_255_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_517"
+    },
+    "clk_gate_prog_263_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_136"
+    },
+    "clk_gate_prog_263_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_504"
+    },
+    "clk_gate_prog_263_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_505"
+    },
+    "clk_gate_prog_263_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_506"
+    },
+    "clk_gate_prog_263_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_507"
+    },
+    "clk_gate_prog_263_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_508"
+    },
+    "clk_gate_prog_263_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_509"
+    },
+    "clk_gate_prog_263_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_510"
+    },
+    "clk_gate_prog_271_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_135"
+    },
+    "clk_gate_prog_271_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_497"
+    },
+    "clk_gate_prog_271_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_498"
+    },
+    "clk_gate_prog_271_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_499"
+    },
+    "clk_gate_prog_271_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_500"
+    },
+    "clk_gate_prog_271_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_501"
+    },
+    "clk_gate_prog_271_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_502"
+    },
+    "clk_gate_prog_271_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_503"
+    },
+    "clk_gate_prog_279_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_134"
+    },
+    "clk_gate_prog_279_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_490"
+    },
+    "clk_gate_prog_279_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_491"
+    },
+    "clk_gate_prog_279_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_492"
+    },
+    "clk_gate_prog_279_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_493"
+    },
+    "clk_gate_prog_279_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_494"
+    },
+    "clk_gate_prog_279_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_495"
+    },
+    "clk_gate_prog_279_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_496"
+    },
+    "clk_gate_prog_287_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_133"
+    },
+    "clk_gate_prog_287_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_483"
+    },
+    "clk_gate_prog_287_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_484"
+    },
+    "clk_gate_prog_287_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_485"
+    },
+    "clk_gate_prog_287_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_486"
+    },
+    "clk_gate_prog_287_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_487"
+    },
+    "clk_gate_prog_287_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_488"
+    },
+    "clk_gate_prog_287_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_489"
+    },
+    "clk_gate_prog_295_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_132"
+    },
+    "clk_gate_prog_295_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_476"
+    },
+    "clk_gate_prog_295_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_477"
+    },
+    "clk_gate_prog_295_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_478"
+    },
+    "clk_gate_prog_295_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_479"
+    },
+    "clk_gate_prog_295_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_480"
+    },
+    "clk_gate_prog_295_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_481"
+    },
+    "clk_gate_prog_295_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_482"
+    },
+    "clk_gate_prog_303_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_131"
+    },
+    "clk_gate_prog_303_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_469"
+    },
+    "clk_gate_prog_303_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_470"
+    },
+    "clk_gate_prog_303_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_471"
+    },
+    "clk_gate_prog_303_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_472"
+    },
+    "clk_gate_prog_303_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_473"
+    },
+    "clk_gate_prog_303_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_474"
+    },
+    "clk_gate_prog_303_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_475"
+    },
+    "clk_gate_prog_311_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_130"
+    },
+    "clk_gate_prog_311_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_462"
+    },
+    "clk_gate_prog_311_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_463"
+    },
+    "clk_gate_prog_311_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_464"
+    },
+    "clk_gate_prog_311_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_465"
+    },
+    "clk_gate_prog_311_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_466"
+    },
+    "clk_gate_prog_311_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_467"
+    },
+    "clk_gate_prog_311_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_468"
+    },
+    "clk_gate_prog_319_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_129"
+    },
+    "clk_gate_prog_319_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_455"
+    },
+    "clk_gate_prog_319_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_456"
+    },
+    "clk_gate_prog_319_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_457"
+    },
+    "clk_gate_prog_319_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_458"
+    },
+    "clk_gate_prog_319_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_459"
+    },
+    "clk_gate_prog_319_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_460"
+    },
+    "clk_gate_prog_319_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_461"
+    },
+    "clk_gate_prog_31_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_165"
+    },
+    "clk_gate_prog_31_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_707"
+    },
+    "clk_gate_prog_31_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_708"
+    },
+    "clk_gate_prog_31_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_709"
+    },
+    "clk_gate_prog_31_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_710"
+    },
+    "clk_gate_prog_31_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_711"
+    },
+    "clk_gate_prog_31_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_712"
+    },
+    "clk_gate_prog_31_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_713"
+    },
+    "clk_gate_prog_327_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_128"
+    },
+    "clk_gate_prog_327_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_448"
+    },
+    "clk_gate_prog_327_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_449"
+    },
+    "clk_gate_prog_327_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_450"
+    },
+    "clk_gate_prog_327_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_451"
+    },
+    "clk_gate_prog_327_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_452"
+    },
+    "clk_gate_prog_327_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_453"
+    },
+    "clk_gate_prog_327_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_454"
+    },
+    "clk_gate_prog_335_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_127"
+    },
+    "clk_gate_prog_335_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_441"
+    },
+    "clk_gate_prog_335_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_442"
+    },
+    "clk_gate_prog_335_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_443"
+    },
+    "clk_gate_prog_335_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_444"
+    },
+    "clk_gate_prog_335_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_445"
+    },
+    "clk_gate_prog_335_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_446"
+    },
+    "clk_gate_prog_335_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_447"
+    },
+    "clk_gate_prog_343_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_126"
+    },
+    "clk_gate_prog_343_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_434"
+    },
+    "clk_gate_prog_343_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_435"
+    },
+    "clk_gate_prog_343_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_436"
+    },
+    "clk_gate_prog_343_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_437"
+    },
+    "clk_gate_prog_343_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_438"
+    },
+    "clk_gate_prog_343_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_439"
+    },
+    "clk_gate_prog_343_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_440"
+    },
+    "clk_gate_prog_351_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_125"
+    },
+    "clk_gate_prog_351_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_427"
+    },
+    "clk_gate_prog_351_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_428"
+    },
+    "clk_gate_prog_351_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_429"
+    },
+    "clk_gate_prog_351_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_430"
+    },
+    "clk_gate_prog_351_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_431"
+    },
+    "clk_gate_prog_351_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_432"
+    },
+    "clk_gate_prog_351_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_433"
+    },
+    "clk_gate_prog_359_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_124"
+    },
+    "clk_gate_prog_359_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_420"
+    },
+    "clk_gate_prog_359_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_421"
+    },
+    "clk_gate_prog_359_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_422"
+    },
+    "clk_gate_prog_359_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_423"
+    },
+    "clk_gate_prog_359_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_424"
+    },
+    "clk_gate_prog_359_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_425"
+    },
+    "clk_gate_prog_359_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_426"
+    },
+    "clk_gate_prog_367_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_123"
+    },
+    "clk_gate_prog_367_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_413"
+    },
+    "clk_gate_prog_367_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_414"
+    },
+    "clk_gate_prog_367_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_415"
+    },
+    "clk_gate_prog_367_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_416"
+    },
+    "clk_gate_prog_367_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_417"
+    },
+    "clk_gate_prog_367_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_418"
+    },
+    "clk_gate_prog_367_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_419"
+    },
+    "clk_gate_prog_375_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_122"
+    },
+    "clk_gate_prog_375_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_406"
+    },
+    "clk_gate_prog_375_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_407"
+    },
+    "clk_gate_prog_375_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_408"
+    },
+    "clk_gate_prog_375_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_409"
+    },
+    "clk_gate_prog_375_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_410"
+    },
+    "clk_gate_prog_375_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_411"
+    },
+    "clk_gate_prog_375_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_412"
+    },
+    "clk_gate_prog_383_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_121"
+    },
+    "clk_gate_prog_383_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_399"
+    },
+    "clk_gate_prog_383_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_400"
+    },
+    "clk_gate_prog_383_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_401"
+    },
+    "clk_gate_prog_383_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_402"
+    },
+    "clk_gate_prog_383_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_403"
+    },
+    "clk_gate_prog_383_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_404"
+    },
+    "clk_gate_prog_383_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_405"
+    },
+    "clk_gate_prog_391_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_120"
+    },
+    "clk_gate_prog_391_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_392"
+    },
+    "clk_gate_prog_391_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_393"
+    },
+    "clk_gate_prog_391_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_394"
+    },
+    "clk_gate_prog_391_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_395"
+    },
+    "clk_gate_prog_391_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_396"
+    },
+    "clk_gate_prog_391_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_397"
+    },
+    "clk_gate_prog_391_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_398"
+    },
+    "clk_gate_prog_399_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_119"
+    },
+    "clk_gate_prog_399_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_385"
+    },
+    "clk_gate_prog_399_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_386"
+    },
+    "clk_gate_prog_399_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_387"
+    },
+    "clk_gate_prog_399_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_388"
+    },
+    "clk_gate_prog_399_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_389"
+    },
+    "clk_gate_prog_399_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_390"
+    },
+    "clk_gate_prog_399_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_391"
+    },
+    "clk_gate_prog_39_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_164"
+    },
+    "clk_gate_prog_39_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_700"
+    },
+    "clk_gate_prog_39_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_701"
+    },
+    "clk_gate_prog_39_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_702"
+    },
+    "clk_gate_prog_39_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_703"
+    },
+    "clk_gate_prog_39_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_704"
+    },
+    "clk_gate_prog_39_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_705"
+    },
+    "clk_gate_prog_39_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_706"
+    },
+    "clk_gate_prog_407_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_118"
+    },
+    "clk_gate_prog_407_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_378"
+    },
+    "clk_gate_prog_407_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_379"
+    },
+    "clk_gate_prog_407_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_380"
+    },
+    "clk_gate_prog_407_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_381"
+    },
+    "clk_gate_prog_407_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_382"
+    },
+    "clk_gate_prog_407_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_383"
+    },
+    "clk_gate_prog_407_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_384"
+    },
+    "clk_gate_prog_415_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_117"
+    },
+    "clk_gate_prog_415_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_371"
+    },
+    "clk_gate_prog_415_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_372"
+    },
+    "clk_gate_prog_415_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_373"
+    },
+    "clk_gate_prog_415_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_374"
+    },
+    "clk_gate_prog_415_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_375"
+    },
+    "clk_gate_prog_415_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_376"
+    },
+    "clk_gate_prog_415_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_377"
+    },
+    "clk_gate_prog_423_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_116"
+    },
+    "clk_gate_prog_423_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_364"
+    },
+    "clk_gate_prog_423_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_365"
+    },
+    "clk_gate_prog_423_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_366"
+    },
+    "clk_gate_prog_423_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_367"
+    },
+    "clk_gate_prog_423_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_368"
+    },
+    "clk_gate_prog_423_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_369"
+    },
+    "clk_gate_prog_423_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_370"
+    },
+    "clk_gate_prog_431_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_115"
+    },
+    "clk_gate_prog_431_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_357"
+    },
+    "clk_gate_prog_431_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_358"
+    },
+    "clk_gate_prog_431_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_359"
+    },
+    "clk_gate_prog_431_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_360"
+    },
+    "clk_gate_prog_431_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_361"
+    },
+    "clk_gate_prog_431_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_362"
+    },
+    "clk_gate_prog_431_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_363"
+    },
+    "clk_gate_prog_439_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_114"
+    },
+    "clk_gate_prog_439_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_350"
+    },
+    "clk_gate_prog_439_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_351"
+    },
+    "clk_gate_prog_439_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_352"
+    },
+    "clk_gate_prog_439_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_353"
+    },
+    "clk_gate_prog_439_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_354"
+    },
+    "clk_gate_prog_439_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_355"
+    },
+    "clk_gate_prog_439_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_356"
+    },
+    "clk_gate_prog_447_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_113"
+    },
+    "clk_gate_prog_447_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_343"
+    },
+    "clk_gate_prog_447_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_344"
+    },
+    "clk_gate_prog_447_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_345"
+    },
+    "clk_gate_prog_447_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_346"
+    },
+    "clk_gate_prog_447_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_347"
+    },
+    "clk_gate_prog_447_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_348"
+    },
+    "clk_gate_prog_447_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_349"
+    },
+    "clk_gate_prog_455_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_112"
+    },
+    "clk_gate_prog_455_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_336"
+    },
+    "clk_gate_prog_455_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_337"
+    },
+    "clk_gate_prog_455_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_338"
+    },
+    "clk_gate_prog_455_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_339"
+    },
+    "clk_gate_prog_455_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_340"
+    },
+    "clk_gate_prog_455_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_341"
+    },
+    "clk_gate_prog_455_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_342"
+    },
+    "clk_gate_prog_463_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_111"
+    },
+    "clk_gate_prog_463_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_329"
+    },
+    "clk_gate_prog_463_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_330"
+    },
+    "clk_gate_prog_463_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_331"
+    },
+    "clk_gate_prog_463_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_332"
+    },
+    "clk_gate_prog_463_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_333"
+    },
+    "clk_gate_prog_463_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_334"
+    },
+    "clk_gate_prog_463_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_335"
+    },
+    "clk_gate_prog_471_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_110"
+    },
+    "clk_gate_prog_471_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_322"
+    },
+    "clk_gate_prog_471_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_323"
+    },
+    "clk_gate_prog_471_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_324"
+    },
+    "clk_gate_prog_471_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_325"
+    },
+    "clk_gate_prog_471_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_326"
+    },
+    "clk_gate_prog_471_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_327"
+    },
+    "clk_gate_prog_471_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_328"
+    },
+    "clk_gate_prog_479_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_109"
+    },
+    "clk_gate_prog_479_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_315"
+    },
+    "clk_gate_prog_479_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_316"
+    },
+    "clk_gate_prog_479_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_317"
+    },
+    "clk_gate_prog_479_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_318"
+    },
+    "clk_gate_prog_479_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_319"
+    },
+    "clk_gate_prog_479_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_320"
+    },
+    "clk_gate_prog_479_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_321"
+    },
+    "clk_gate_prog_47_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_163"
+    },
+    "clk_gate_prog_47_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_693"
+    },
+    "clk_gate_prog_47_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_694"
+    },
+    "clk_gate_prog_47_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_695"
+    },
+    "clk_gate_prog_47_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_696"
+    },
+    "clk_gate_prog_47_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_697"
+    },
+    "clk_gate_prog_47_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_698"
+    },
+    "clk_gate_prog_47_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_699"
+    },
+    "clk_gate_prog_487_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_108"
+    },
+    "clk_gate_prog_487_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_308"
+    },
+    "clk_gate_prog_487_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_309"
+    },
+    "clk_gate_prog_487_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_310"
+    },
+    "clk_gate_prog_487_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_311"
+    },
+    "clk_gate_prog_487_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_312"
+    },
+    "clk_gate_prog_487_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_313"
+    },
+    "clk_gate_prog_487_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_314"
+    },
+    "clk_gate_prog_495_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_107"
+    },
+    "clk_gate_prog_495_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_301"
+    },
+    "clk_gate_prog_495_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_302"
+    },
+    "clk_gate_prog_495_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_303"
+    },
+    "clk_gate_prog_495_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_304"
+    },
+    "clk_gate_prog_495_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_305"
+    },
+    "clk_gate_prog_495_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_306"
+    },
+    "clk_gate_prog_495_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_307"
+    },
+    "clk_gate_prog_503_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_106"
+    },
+    "clk_gate_prog_503_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_294"
+    },
+    "clk_gate_prog_503_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_295"
+    },
+    "clk_gate_prog_503_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_296"
+    },
+    "clk_gate_prog_503_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_297"
+    },
+    "clk_gate_prog_503_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_298"
+    },
+    "clk_gate_prog_503_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_299"
+    },
+    "clk_gate_prog_503_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_300"
+    },
+    "clk_gate_prog_510_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_105"
+    },
+    "clk_gate_prog_510_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_287"
+    },
+    "clk_gate_prog_510_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_288"
+    },
+    "clk_gate_prog_510_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_289"
+    },
+    "clk_gate_prog_510_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_290"
+    },
+    "clk_gate_prog_510_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_291"
+    },
+    "clk_gate_prog_510_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_292"
+    },
+    "clk_gate_prog_510_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_293"
+    },
+    "clk_gate_prog_55_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_162"
+    },
+    "clk_gate_prog_55_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_686"
+    },
+    "clk_gate_prog_55_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_687"
+    },
+    "clk_gate_prog_55_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_688"
+    },
+    "clk_gate_prog_55_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_689"
+    },
+    "clk_gate_prog_55_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_690"
+    },
+    "clk_gate_prog_55_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_691"
+    },
+    "clk_gate_prog_55_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_692"
+    },
+    "clk_gate_prog_63_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_161"
+    },
+    "clk_gate_prog_63_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_679"
+    },
+    "clk_gate_prog_63_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_680"
+    },
+    "clk_gate_prog_63_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_681"
+    },
+    "clk_gate_prog_63_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_682"
+    },
+    "clk_gate_prog_63_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_683"
+    },
+    "clk_gate_prog_63_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_684"
+    },
+    "clk_gate_prog_63_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_685"
+    },
+    "clk_gate_prog_71_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_160"
+    },
+    "clk_gate_prog_71_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_672"
+    },
+    "clk_gate_prog_71_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_673"
+    },
+    "clk_gate_prog_71_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_674"
+    },
+    "clk_gate_prog_71_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_675"
+    },
+    "clk_gate_prog_71_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_676"
+    },
+    "clk_gate_prog_71_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_677"
+    },
+    "clk_gate_prog_71_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_678"
+    },
+    "clk_gate_prog_79_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_159"
+    },
+    "clk_gate_prog_79_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_665"
+    },
+    "clk_gate_prog_79_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_666"
+    },
+    "clk_gate_prog_79_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_667"
+    },
+    "clk_gate_prog_79_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_668"
+    },
+    "clk_gate_prog_79_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_669"
+    },
+    "clk_gate_prog_79_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_670"
+    },
+    "clk_gate_prog_79_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_671"
+    },
+    "clk_gate_prog_7_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_168"
+    },
+    "clk_gate_prog_87_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_158"
+    },
+    "clk_gate_prog_87_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_658"
+    },
+    "clk_gate_prog_87_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_659"
+    },
+    "clk_gate_prog_87_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_660"
+    },
+    "clk_gate_prog_87_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_661"
+    },
+    "clk_gate_prog_87_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_662"
+    },
+    "clk_gate_prog_87_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_663"
+    },
+    "clk_gate_prog_87_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_664"
+    },
+    "clk_gate_prog_95_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_157"
+    },
+    "clk_gate_prog_95_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_651"
+    },
+    "clk_gate_prog_95_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_652"
+    },
+    "clk_gate_prog_95_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_653"
+    },
+    "clk_gate_prog_95_reg_3": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_654"
+    },
+    "clk_gate_prog_95_reg_4": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_655"
+    },
+    "clk_gate_prog_95_reg_5": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_656"
+    },
+    "clk_gate_prog_95_reg_6": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_657"
+    },
+    "clk_gate_rdyAll_0_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_186"
+    },
+    "clk_gate_rdyAll_10_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_176"
+    },
+    "clk_gate_rdyAll_11_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_175"
+    },
+    "clk_gate_rdyAll_12_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_174"
+    },
+    "clk_gate_rdyAll_13_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_173"
+    },
+    "clk_gate_rdyAll_14_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_172"
+    },
+    "clk_gate_rdyAll_15_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_171"
+    },
+    "clk_gate_rdyAll_1_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_185"
+    },
+    "clk_gate_rdyAll_2_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_184"
+    },
+    "clk_gate_rdyAll_3_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_183"
+    },
+    "clk_gate_rdyAll_4_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_182"
+    },
+    "clk_gate_rdyAll_5_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_181"
+    },
+    "clk_gate_rdyAll_6_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_180"
+    },
+    "clk_gate_rdyAll_7_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_179"
+    },
+    "clk_gate_rdyAll_8_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_178"
+    },
+    "clk_gate_rdyAll_9_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_177"
+    },
+    "clk_gate_sregs_0_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_94"
+    },
+    "clk_gate_sregs_1_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_93"
+    },
+    "clk_gate_sregs_2_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_92"
+    },
+    "clk_gate_sregs_3_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_91"
+    },
+    "clk_gate_sregs_4_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_90"
+    },
+    "clk_gate_sregs_5_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_89"
+    },
+    "clk_gate_sregs_6_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_88"
+    },
+    "clk_gate_sregs_7_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_100"
+    },
+    "clk_gate_uval_0_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_63"
+    },
+    "clk_gate_uval_10_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_53"
+    },
+    "clk_gate_uval_11_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_52"
+    },
+    "clk_gate_uval_12_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_51"
+    },
+    "clk_gate_uval_13_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_50"
+    },
+    "clk_gate_uval_14_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_49"
+    },
+    "clk_gate_uval_15_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_48"
+    },
+    "clk_gate_uval_1_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_62"
+    },
+    "clk_gate_uval_2_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_61"
+    },
+    "clk_gate_uval_3_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_60"
+    },
+    "clk_gate_uval_4_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_59"
+    },
+    "clk_gate_uval_5_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_58"
+    },
+    "clk_gate_uval_6_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_57"
+    },
+    "clk_gate_uval_7_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_56"
+    },
+    "clk_gate_uval_8_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_55"
+    },
+    "clk_gate_uval_9_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_54"
+    },
+    "clk_gate_vecElems_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_0"
+    },
+    "clk_gate_vecElems_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_748"
+    },
+    "clk_gate_vlen_0_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_77"
+    },
+    "clk_gate_vlen_10_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_67"
+    },
+    "clk_gate_vlen_11_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_66"
+    },
+    "clk_gate_vlen_12_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_65"
+    },
+    "clk_gate_vlen_13_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_64"
+    },
+    "clk_gate_vlen_14_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_79"
+    },
+    "clk_gate_vlen_15_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_78"
+    },
+    "clk_gate_vlen_1_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_76"
+    },
+    "clk_gate_vlen_2_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_75"
+    },
+    "clk_gate_vlen_3_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_74"
+    },
+    "clk_gate_vlen_4_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_73"
+    },
+    "clk_gate_vlen_5_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_72"
+    },
+    "clk_gate_vlen_6_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_71"
+    },
+    "clk_gate_vlen_7_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_70"
+    },
+    "clk_gate_vlen_8_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_69"
+    },
+    "clk_gate_vlen_9_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_68"
+    },
+    "clk_gate_wb3_src_2_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_6"
+    },
+    "clk_gate_wb3_src_2_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_198"
+    },
+    "clk_gate_wb4_src_2_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_5"
+    },
+    "clk_gate_wb4_src_2_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_197"
+    },
+    "clk_gate_wb5_src_2_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_4"
+    },
+    "clk_gate_wb5_src_2_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_196"
+    },
+    "clk_gate_wb6_src_2_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_3"
+    },
+    "clk_gate_wb6_src_2_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_195"
+    },
+    "clk_gate_wkB_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_81"
+    },
+    "clk_gate_wkB_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_277"
+    },
+    "clk_gate_wkB_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_278"
+    },
+    "clk_gate_wkB_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_279"
+    },
+    "clk_gate_wkF_base_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_84"
+    },
+    "clk_gate_wkF_pc_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_86"
+    },
+    "clk_gate_wkF_ps_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_85"
+    },
+    "clk_gate_wkF_valid_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_87"
+    },
+    "clk_gate_wkR_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_82"
+    },
+    "clk_gate_wkR_reg_0": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_280"
+    },
+    "clk_gate_wkR_reg_1": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_281"
+    },
+    "clk_gate_wkR_reg_2": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_282"
+    },
+    "clk_gate_written_9_reg": {
+     "area": 1.89,
+     "module": "SNPS_CLOCK_GATE_HIGH_VxuEngine_1_2"
+    },
+    "conv_0": {
+     "area": 10148.5439,
+     "module": "VxuLoadConv_2"
+    },
+    "conv_1": {
+     "area": 10144.1339,
+     "module": "VxuLoadConv_1"
+    },
+    "conv_2": {
+     "area": 10140.1019,
+     "module": "VxuLoadConv_0"
+    },
+    "drain": {
+     "area": 11201.148,
+     "module": "VxuStoreDrain"
+    },
+    "recQ_0": {
+     "area": 243.18,
+     "module": "Queue8_VxuLdRec_2"
+    },
+    "recQ_1": {
+     "area": 242.802,
+     "module": "Queue8_VxuLdRec_1"
+    },
+    "recQ_2": {
+     "area": 243.054,
+     "module": "Queue8_VxuLdRec_0"
+    },
+    "red": {
+     "area": 19379.43,
+     "module": "VxuRed"
+    },
+    "spec": {
+     "area": 13338.738,
+     "module": "VxuSpec"
+    },
+    "stData": {
+     "area": 67.158,
+     "module": "Queue64_Vec8_UInt32_0"
+    },
+    "stRecQ": {
+     "area": 324.072,
+     "module": "Queue8_VxuStRec"
+    },
+    "stage_0": {
+     "area": 66.906,
+     "module": "Queue64_Vec8_UInt32_3"
+    },
+    "stage_1": {
+     "area": 66.906,
+     "module": "Queue64_Vec8_UInt32_2"
+    },
+    "stage_2": {
+     "area": 66.906,
+     "module": "Queue64_Vec8_UInt32_1"
+    },
+    "vrf_0": {
+     "area": 0.0,
+     "module": "vrf_0"
+    },
+    "vrf_1": {
+     "area": 0.0,
+     "module": "vrf_1"
+    },
+    "vrf_10": {
+     "area": 0.0,
+     "module": "vrf_10"
+    },
+    "vrf_11": {
+     "area": 0.0,
+     "module": "vrf_11"
+    },
+    "vrf_12": {
+     "area": 0.0,
+     "module": "vrf_12"
+    },
+    "vrf_13": {
+     "area": 0.0,
+     "module": "vrf_13"
+    },
+    "vrf_14": {
+     "area": 0.0,
+     "module": "vrf_14"
+    },
+    "vrf_15": {
+     "area": 0.0,
+     "module": "vrf_15"
+    },
+    "vrf_2": {
+     "area": 0.0,
+     "module": "vrf_2"
+    },
+    "vrf_3": {
+     "area": 0.0,
+     "module": "vrf_3"
+    },
+    "vrf_4": {
+     "area": 0.0,
+     "module": "vrf_4"
+    },
+    "vrf_5": {
+     "area": 0.0,
+     "module": "vrf_5"
+    },
+    "vrf_6": {
+     "area": 0.0,
+     "module": "vrf_6"
+    },
+    "vrf_7": {
+     "area": 0.0,
+     "module": "vrf_7"
+    },
+    "vrf_8": {
+     "area": 0.0,
+     "module": "vrf_8"
+    },
+    "vrf_9": {
+     "area": 0.0,
+     "module": "vrf_9"
+    },
+    "wrReqQ": {
+     "area": 1481.508,
+     "module": "Queue8_VxuWrReq"
+    }
+   },
+   "comb": 148412.879469,
+   "macro": 0.0,
+   "seq": 100505.789219,
+   "seq_cells": 53147.0,
+   "top_local": 129444.965,
+   "total": 248918.668688
+  },
+  "memories": {
+   "ram": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 16384,
+    "words": 64
+   },
+   "vrf_0": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_1": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_10": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_11": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_12": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_13": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_14": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_15": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_2": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_3": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_4": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_5": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_6": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_7": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_8": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_9": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   }
+  },
+  "power": {
+   "default": {
+    "black_box": {
+     "internal": 0.0,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 0.0
+    },
+    "clock_network": {
+     "internal": 8.2864,
+     "leakage": 0.07579,
+     "switching": 396.7737,
+     "total": 405.144
+    },
+    "combinational": {
+     "internal": 4.1552,
+     "leakage": 0.49251,
+     "switching": 3.9325,
+     "total": 8.5801
+    },
+    "dynamic_total": 812.7119,
+    "leakage_total": 1.0609,
+    "memory": {
+     "internal": 0.0,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 0.0
+    },
+    "register": {
+     "internal": 4.3866,
+     "leakage": 0.49255,
+     "switching": 0.053175,
+     "total": 4.9323
+    },
+    "sequential": {
+     "internal": 0.0,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 0.0
+    }
+   },
+   "softmax": {
+    "black_box": {
+     "internal": 0.0,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 0.0
+    },
+    "clock_network": {
+     "internal": 20.1968,
+     "leakage": 0.076004,
+     "switching": 398.1602,
+     "total": 418.4393
+    },
+    "combinational": {
+     "internal": 8.6507,
+     "leakage": 0.49827,
+     "switching": 6.8856,
+     "total": 16.0351
+    },
+    "dynamic_total": 832.9548,
+    "leakage_total": 1.0291,
+    "memory": {
+     "internal": 0.0,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 0.0
+    },
+    "register": {
+     "internal": 3.079,
+     "leakage": 0.45483999999999997,
+     "switching": 0.8583,
+     "total": 4.3921
+    },
+    "sequential": {
+     "internal": 0.0,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 0.0
+    }
+   }
+  },
+  "timing": {
+   "met": true,
+   "period_ns": 1.0,
+   "slack_ns": 0.0
+  }
+ },
  "vxu_l8_pwr": {
   "area": {
    "blackboxes": 0.0,

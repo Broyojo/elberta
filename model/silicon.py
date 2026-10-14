@@ -118,13 +118,13 @@ def analyse():
                 e[case] = dict(p, pj=p["total"] * a["cycles"],  # mW x ns = pJ at 1 GHz
                                per_slot=p["total"] * a["cycles"] / a["mac_slots"],
                                per_useful=p["total"] * a["cycles"] / a["useful_macs"],
-                               util=a["mac_slots"] / (a["cycles"] * 8 * 32))
+                               rate=a["useful_macs"] / a["cycles"], rate_unit="MACs")
     if v_e:
         p = power_mw(v_e, "softmax")
         if p:
             a = ACT["softmax"]
             e["softmax"] = dict(p, pj=p["total"] * a["cycles"], per_op=p["total"] * a["cycles"] / a["lane_ops"],
-                                util=a["lane_ops"] / (a["cycles"] * 8))
+                                rate=a["lane_ops"] / a["cycles"], rate_unit="lane-ops")
     r["energy"] = e
     r["units"] = u
     r["tags"] = dict(g_small=g_small, g_big=g_big, v_small=v_small, v_big=v_big)
@@ -264,17 +264,17 @@ def render(r):
     er = []
     if "prefill" in e:
         x = e["prefill"]
-        er.append(["Prefill GEMM 16×512×2048", f'{x["util"] * 100:.0f} %', f'{x["total"]:.1f}', f'{x["per_slot"]:.3f} pJ / MAC'])
+        er.append(["Prefill GEMM 16×512×2048", f'{x["rate"]:.0f} {x["rate_unit"]}', f'{x["total"]:.1f}', f'{x["per_slot"]:.3f} pJ / MAC'])
     if "gemv" in e:
         x = e["gemv"]
-        er.append(["Decode GEMV 1×512×2048 (memory-bound)", f'{x["util"] * 100:.0f} %', f'{x["total"]:.1f}',
+        er.append(["Decode GEMV 1×512×2048 (memory-bound)", f'{x["rate"]:.0f} {x["rate_unit"]}', f'{x["total"]:.1f}',
                    f'{x["per_useful"]:.3f} pJ / useful MAC'])
     if "softmax" in e:
         x = e["softmax"]
-        er.append(["Causal softmax", f'{x["util"] * 100:.0f} %', f'{x["total"]:.1f}', f'{x["per_op"]:.2f} pJ / lane-op'])
+        er.append(["Causal softmax", f'{x["rate"]:.1f} {x["rate_unit"]}', f'{x["total"]:.1f}', f'{x["per_op"]:.2f} pJ / lane-op'])
     if er:
         p.append("<h3>Energy under real traffic (8-lane engines, 28 nm, 1 GHz)</h3>")
-        p.append(table(er, ["Workload", "Unit utilisation", "Power mW", "Energy"], {1, 2, 3}))
+        p.append(table(er, ["Workload", "Work per cycle", "Power mW", "Energy"], {1, 2, 3}))
         g = r.get("gated", {})
         gate = ("Both netlists use integrated clock gates inserted by DC." if g.get("gemm") and g.get("vxu") else
                 "Clock gates were inserted in the " + " and ".join(k.upper() if k == "vxu" else "GEMM" for k, v in g.items() if v) +
