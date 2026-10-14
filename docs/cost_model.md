@@ -1,0 +1,131 @@
+# Cost, energy and performance model
+
+Code: `model/` (`workloads.py`, `hw.py`, `dse.py`, `compare.py`, `plots.py`).
+Sourced inputs: `docs/research/cost_energy_inputs.md`.
+Calibration from our own RTL and physical design: `npu/syn/`, `npu/rtl/unit`, SoC tests.
+
+## 1. Metric
+
+For a device with capital cost `C`, lifetime `L` (3 years), utilisation `u` (default 50 %, i.e.
+an always-on agent appliance busy half the time), electricity price `p` ($0.182/kWh, EIA 2026),
+a decode step taking time `t` and energy `E` that yields `n` accepted tokens:
+
+```
+$/token = ( C / (L·u) · t  +  E · p ) / n
+J/token = E / n          (dynamic + static + DRAM, whole SoC + memory)
+```
+
+* **Latency axis.** Tokens/s seen by one agent stream, `n / (B·t)`.
+* **Throughput axis.** Aggregate tokens/s across all `B` streams, `n / t`.
+* **Per task.** `$/task` is the same expression integrated over an agentic episode: a 6k-token
+  cached system/tool prompt, then 15 turns of 800 tokens of tool output in (prefill) and 250
+  tokens of reasoning plus call out (decode).
+
+## 2. Workload model (`workloads.py`)
+
+The workload model is generated from the Hugging Face configs of the target models:
+
+| model | type | notes |
+|---|---|---|
+| Qwen3.5-9B / 4B / 2B | hybrid: 3 Gated-DeltaNet layers + 1 gated full-attention layer | MTP head, 248k vocab |
+| Gemma-4-12B / E4B | 5:1 sliding/global attention | k=v on global layers, per-layer embeddings |
+| Qwen3-8B | dense | baseline |
+| Qwen3.5-35B-A3B | MoE | – |
+
+For one forward step of `T` tokens × `B` sequences at context `L`, the model produces:
+
+| op | DRAM bytes | compute |
+|---|---|---|
+| linear layers | weights at 4.5 bits/weight (Q4, block 32, fp16 scale), streamed once per step | INT MACs; prefill re-streams once per resident activation block |
+| full / sliding attention | INT8 KV with per-32 fp16 scales (1.0625 B/elem); window-limited for sliding layers | QK and PV MACs; 120 VXU lane-ops per score (softmax 3-pass microcode + P quantisation) |
+| Gated DeltaNet | fp32 state read + write per step | 3·dk·dv FP32 MACs per head per token on the MXU FP mode; gating/conv/norm on the VXU |
+| elementwise | – | VXU lane-ops counted from the actual microprograms: RMSNorm 30, residual 7, Q8 quantise 24, SwiGLU 32 per element |
+| LM head | 248k × h at Q4 | truncated 32k-vocab head for MTP drafts |
+
+* **Speculative decoding.** The model runs `k` MTP drafts plus a `k+1`-token verify. Expected
+  accepted tokens are `(1−α^(k+1))/(1−α)`, with α measured on the NPU numerics (see `eval/`).
+* **Capacity constraint.** Weights + KV(8k ctx)·B + DeltaNet state + 2.5 GB OS/apps must fit.
+
+## 3. Hardware model (`hw.py`)
+
+### 3.1 Time per op
+
+| op | time |
+|---|---|
+| GEMM | `max(MXU cycles / (f · eff_mxu), bytes / (BW · eff_dram)) + descriptor overhead` |
+| VEC | `lane-ops / (vlanes · f) · 1.3` |
+| attention, DeltaNet | sum of the MXU and VXU parts, bounded below by their memory time |
+
+MXU cycles are the exact tiling of the RTL: one (mt × nt) sub-tile × one 32-element K block per
+cycle.
+
+| calibration constant | value | source |
+|---|---|---|
+| `eff_dram` | 0.88 | RTL: a GEMV weight stream reaches 88–91 % of the available bandwidth when not latency-bound (unit TB `+bw=0.5`) and 91 % of the system bus in the full SoC |
+| `eff_mxu` | 0.78 | RTL: 71–81 % MXU utilisation on prefill-shaped W4A8 GEMMs (16×512×2048, 32×256×2048, 64×256×1024) |
+| VXU overhead | 1.3 | RTL: VXU cycle counts against ideal lane throughput (silu, softmax, rmsnorm at vlanes 8–64) |
+| descriptor overhead | 250 ns | SoC: descriptor fetch + dispatch latency |
+
+### 3.2 Design rules learned from the RTL
+
+* **DMA in-flight buffering ≥ bandwidth × DRAM latency** for the weight stream. Otherwise the
+  GEMV is latency-bound: with 16 requests of 512 B and 100-cycle latency, the stream saturates
+  at about 80 B/cycle. The model adds `peak_BW/f × 150 cycles × 1.5` of SRAM to the NPU control
+  area.
+* **VXU width matters for batched / speculative decode.** Elementwise and softmax work scales
+  with T·B while weight streaming does not. 64 lanes made attention and elementwise ops 40–50 %
+  of a B=16 step; 256–512 lanes remove that.
+* **Gated-DeltaNet recurrences belong on the MXU FP32 mode.** Elementwise microcode costs about
+  6 ms/token for Qwen3.5-9B; the MXU costs about 0.06 ms.
+
+### 3.3 Area (28 nm, scaled to other nodes)
+
+* Per-MAC, per-FMA-lane and per-VXU-lane area and energy come from Design Compiler synthesis of
+  the Chisel engines on TSMC 28HPC+ (tcbn28hpcplusbwp30p140, TT 0.9 V, 1 GHz). See `npu/syn/out`
+  and `model/calib.json`.
+* SRAM uses TSMC 28HPC+ macro data (`npu/syn/sram/sram_tn28.json`): the 4K×64 dense macro is
+  0.241 µm²/bit (≈4.1 Mb/mm²) at 11.7 pJ per 64-bit read.
+* Node scaling (logic area / energy / SRAM density), from published TSMC claims and teardown
+  densities:
+
+| node | logic area | energy | SRAM density |
+|---|---|---|---|
+| N28 | 1.0 | 1.0 | 4.1 Mb/mm² |
+| N12 | 0.42 | 0.45 | 8.5 Mb/mm² |
+| N6 | 0.155 | 0.20 | 22 Mb/mm² |
+| N4 | 0.10 | 0.12 | 30 Mb/mm² |
+
+* LPDDR5X PHY + controller: 7.5 mm² per 64 bits at N6, 6.5 at N4, 9.5 at N28 (PHYs barely
+  shrink).
+
+### 3.4 Cost
+
+| item | value |
+|---|---|
+| die cost | wafer price / (gross dies × negative-binomial yield (α=3) × 0.97); wafers: N28 $3.0k, N12 $5.5k, N6 $9.5k, N4 $19.4k; D0 0.06–0.10 /cm² |
+| package + test | $8.5 |
+| board (PCB, PMIC, flash, Wi-Fi, connectors) | $40 |
+| DRAM | **$15/GB** (LPDDR5X Q4-2026 contract estimate; sensitivity $10–22) |
+| NRE | $15M (N28), $25M (N12), $50M (N6), $90M (N4), amortised over 1M units |
+| retail price for competitor comparisons | BOM × 1.5 |
+
+### 3.5 Energy
+
+| component | energy |
+|---|---|
+| DRAM | 5 pJ/bit total (LPDDR5X core + I/O + PHY + controller) |
+| on-chip SRAM | 0.18 pJ/bit (28 nm macro data), node-scaled |
+| MACs, FMAs, VXU lane-ops | from synthesis (`report_power` with SAIF activity of RTL simulation), node-scaled |
+| static | leakage from synthesis + DRAM self-refresh 12 mW/GB + 0.3 W always-on/PMIC losses; CPU cluster 0.5 × 120 mW per core while orchestrating |
+
+## 4. Validity and limits
+
+* The model is calibrated against our own RTL in the small simulation configurations (32 B/cycle
+  system bus). Extrapolating to the product configuration (≈270 GB/s) relies on the
+  "in-flight buffer ≥ BW×latency" rule being met. That is a parameter of the same RTL
+  (`dmaReadSlots`), not new hardware.
+* Competitor numbers are measured llama.cpp / vendor decode rates rescaled to 4.46 GB/token by
+  bandwidth (decode is bandwidth-bound). They are shown without speculative decoding, which
+  several of those stacks also support.
+* DRAM pricing in late 2026 is unusually volatile, and it dominates the BOM. The conclusions
+  (wide bus, minimum capacity) strengthen as DRAM gets more expensive.
