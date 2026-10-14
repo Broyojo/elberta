@@ -32,3 +32,17 @@ class NpuLinuxConfig extends Config(
   new chipyard.config.WithSystemBusWidth(256) ++
   new freechips.rocketchip.rocket.WithNHugeCores(1) ++
   new chipyard.config.AbstractConfig)
+
+// Out-of-order superscalar host: SonicBOOM (medium) + NPU
+class NpuBoomConfig extends Config(
+  new WithNpu(NpuParams(mt = 2, nt = 4, fmaLat = 4, vlanes = 8)) ++
+  new chipyard.config.WithSystemBusWidth(256) ++
+  new boom.v3.common.WithNMediumBooms(1) ++
+  new chipyard.config.AbstractConfig)
+
+// Dual-core Rocket, an NPU per hart (Linux may schedule NPU work on any hart)
+class NpuDualRocketConfig extends Config(
+  new WithNpu(NpuParams(mt = 1, nt = 4, fmaLat = 2, mres = 1, vlanes = 8, abufBytes = 4096)) ++
+  new chipyard.config.WithSystemBusWidth(256) ++
+  new freechips.rocketchip.rocket.WithNHugeCores(2) ++
+  new chipyard.config.AbstractConfig)

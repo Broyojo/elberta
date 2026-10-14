@@ -341,6 +341,13 @@ int main(int argc, char **argv) {
       oj.push(a);
     }
     res.set("outputs", oj);
+    Json pj = Json::array();
+    for (auto &pr : prompts) {
+      Json a = Json::array();
+      for (int32_t t : pr) a.push(Json(t));
+      pj.push(a);
+    }
+    res.set("prompt_ids", pj);
     if (tok) {
       Json ot = Json::array();
       for (auto &o : outs) ot.push(Json(tok->decode(o)));
