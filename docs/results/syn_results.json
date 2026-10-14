@@ -359,5 +359,339 @@
    "period_ns": 1.0,
    "slack_ns": 0.0
   }
+ },
+ "vxu_l8_pwr": {
+  "area": {
+   "blackboxes": 0.0,
+   "bufinv": 12760.524116,
+   "cells": 373221.0,
+   "children": {
+    "alu": {
+     "area": 43584.4081,
+     "module": "VxuAlu"
+    },
+    "conv_0": {
+     "area": 10268.4959,
+     "module": "VxuLoadConv_2"
+    },
+    "conv_1": {
+     "area": 10272.1499,
+     "module": "VxuLoadConv_1"
+    },
+    "conv_2": {
+     "area": 10266.4799,
+     "module": "VxuLoadConv_0"
+    },
+    "drain": {
+     "area": 13533.156,
+     "module": "VxuStoreDrain"
+    },
+    "recQ_0": {
+     "area": 302.526,
+     "module": "Queue8_VxuLdRec_2"
+    },
+    "recQ_1": {
+     "area": 301.518,
+     "module": "Queue8_VxuLdRec_1"
+    },
+    "recQ_2": {
+     "area": 302.652,
+     "module": "Queue8_VxuLdRec_0"
+    },
+    "red": {
+     "area": 19752.768,
+     "module": "VxuRed"
+    },
+    "spec": {
+     "area": 15148.98,
+     "module": "VxuSpec"
+    },
+    "stData": {
+     "area": 69.174,
+     "module": "Queue64_Vec8_UInt32_0"
+    },
+    "stRecQ": {
+     "area": 393.624,
+     "module": "Queue8_VxuStRec"
+    },
+    "stage_0": {
+     "area": 67.032,
+     "module": "Queue64_Vec8_UInt32_3"
+    },
+    "stage_1": {
+     "area": 67.032,
+     "module": "Queue64_Vec8_UInt32_2"
+    },
+    "stage_2": {
+     "area": 67.032,
+     "module": "Queue64_Vec8_UInt32_1"
+    },
+    "vrf_0": {
+     "area": 0.0,
+     "module": "vrf_0"
+    },
+    "vrf_1": {
+     "area": 0.0,
+     "module": "vrf_1"
+    },
+    "vrf_10": {
+     "area": 0.0,
+     "module": "vrf_10"
+    },
+    "vrf_11": {
+     "area": 0.0,
+     "module": "vrf_11"
+    },
+    "vrf_12": {
+     "area": 0.0,
+     "module": "vrf_12"
+    },
+    "vrf_13": {
+     "area": 0.0,
+     "module": "vrf_13"
+    },
+    "vrf_14": {
+     "area": 0.0,
+     "module": "vrf_14"
+    },
+    "vrf_15": {
+     "area": 0.0,
+     "module": "vrf_15"
+    },
+    "vrf_2": {
+     "area": 0.0,
+     "module": "vrf_2"
+    },
+    "vrf_3": {
+     "area": 0.0,
+     "module": "vrf_3"
+    },
+    "vrf_4": {
+     "area": 0.0,
+     "module": "vrf_4"
+    },
+    "vrf_5": {
+     "area": 0.0,
+     "module": "vrf_5"
+    },
+    "vrf_6": {
+     "area": 0.0,
+     "module": "vrf_6"
+    },
+    "vrf_7": {
+     "area": 0.0,
+     "module": "vrf_7"
+    },
+    "vrf_8": {
+     "area": 0.0,
+     "module": "vrf_8"
+    },
+    "vrf_9": {
+     "area": 0.0,
+     "module": "vrf_9"
+    },
+    "wrReqQ": {
+     "area": 1983.24,
+     "module": "Queue8_VxuWrReq"
+    }
+   },
+   "comb": 188549.800978,
+   "macro": 0.0,
+   "seq": 98637.461264,
+   "seq_cells": 51984.0,
+   "top_local": 160806.9944,
+   "total": 287187.262242
+  },
+  "memories": {
+   "ram": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 16384,
+    "words": 64
+   },
+   "vrf_0": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_1": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_10": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_11": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_12": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_13": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_14": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_15": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_2": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_3": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_4": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_5": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_6": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_7": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_8": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   },
+   "vrf_9": {
+    "bits": 256,
+    "instances": 1,
+    "total_bits": 8192,
+    "words": 32
+   }
+  },
+  "power": {
+   "default": {
+    "black_box": {
+     "internal": 0.0,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 0.0
+    },
+    "clock_network": {
+     "internal": 161.6786,
+     "leakage": 0.078473,
+     "switching": 396.4668,
+     "total": 558.2234
+    },
+    "combinational": {
+     "internal": 4.1392,
+     "leakage": 0.6935,
+     "switching": 4.2789,
+     "total": 9.1113
+    },
+    "dynamic_total": 962.0734,
+    "leakage_total": 1.2017,
+    "memory": {
+     "internal": 0.0,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 0.0
+    },
+    "register": {
+     "internal": 0.2603,
+     "leakage": 0.42971,
+     "switching": 0.055249,
+     "total": 0.7448
+    },
+    "sequential": {
+     "internal": 0.0,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 0.0
+    }
+   },
+   "softmax": {
+    "black_box": {
+     "internal": 0.0,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 0.0
+    },
+    "clock_network": {
+     "internal": 159.8231,
+     "leakage": 0.080658,
+     "switching": 395.9593,
+     "total": 555.8591
+    },
+    "combinational": {
+     "internal": 9.1613,
+     "leakage": 0.6995199999999999,
+     "switching": 7.1829,
+     "total": 17.0435
+    },
+    "dynamic_total": 970.6575,
+    "leakage_total": 1.2207,
+    "memory": {
+     "internal": 0.0,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 0.0
+    },
+    "register": {
+     "internal": 2.4829,
+     "leakage": 0.44050999999999996,
+     "switching": 0.9075,
+     "total": 3.8304
+    },
+    "sequential": {
+     "internal": 0.0,
+     "leakage": 0.0,
+     "switching": 0.0,
+     "total": 0.0
+    }
+   }
+  },
+  "timing": {
+   "met": true,
+   "period_ns": 1.0,
+   "slack_ns": 0.0
+  }
  }
 }

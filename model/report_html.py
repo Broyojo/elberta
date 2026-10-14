@@ -228,29 +228,43 @@ def tables(studies):
                    N("Die <span class=\"unit\">mm²</span>") + N("BOM") + N("Agent task") + '</tr></thead><tbody>' + "".join(rows) + "</tbody></table></div>")
         out.append('<p class="note">Drafts: speculative tokens per step (multi-token prediction head or drafter). Agent task: one agentic episode at batch 1, '
                    'a cached 6k-token system and tool prompt, then 15 turns of 800 tool-output tokens in and 250 generated tokens out.</p>')
-    # cross-model summary
+    # the headline SoC (cheapest multi-agent design for Qwen3.5-9B) evaluated on every model
+    head = (st or {}).get("picks", {}).get("multi_agent_30")
+    keys = ("node", "mxu", "vxu", "spm", "bus", "mtps", "gb")
     rows = []
-    for key, label, _ in MODELS:
+    for key, label, runs in MODELS:
         s_ = studies.get(key)
-        if not s_:
+        if not s_ or not head:
             continue
-        pk = s_.get("picks", {})
-        one, many = pk.get("single_stream_fast"), pk.get("multi_agent_30")
+        hd = head["design"]
+        same = [r for r in load(os.path.join(HERE, runs), []) if all(r[k] == hd[k] for k in keys)]
+        if not same:
+            rows.append(f'<tr><th scope="row">{esc(label)}</th><td colspan="10">does not fit in {hd["gb"]:g} GB</td></tr>')
+            continue
+        one = max((r for r in same if r["B"] == 1), key=lambda r: (r["tps_stream"], -r["usd_mtok"]))
+        ok = [r for r in same if r["tps_stream"] >= 30]
+        many = min(ok, key=lambda r: r["usd_mtok"]) if ok else None
         comm = sorted(s_.get("commercial", []), key=lambda c: c["usd_mtok"])
-        if not one or not many or not comm:
-            continue
-        o, m, c = one["design"], many["design"], comm[0]
-        o_ret = o["usd_mtok"] * RETAIL_MARKUP
-        rows.append(f'<tr><th scope="row">{esc(label)}</th><td class="n">{o["tps_stream"]:.0f}</td><td class="n">{fmt_usd(o["usd_mtok"])}</td>'
-                    f'<td class="n">{o["j_tok"]:.3f}</td><td class="n">{m["B"]} × {m["tps_stream"]:.0f}</td><td class="n">{fmt_usd(m["usd_mtok"])}</td>'
-                    f'<td class="n">{m["j_tok"]:.3f}</td><td>{esc(c["name"])}</td><td class="n">{c["tps"]:.0f}</td><td class="n">{fmt_usd(c["usd_mtok"])}</td>'
-                    f'<td class="n">{c["usd_mtok"] / o_ret:.0f}×</td></tr>')
+        c = comm[0] if comm else None
+        cells = [f'{one["tps_stream"]:.0f}', fmt_usd(one["usd_mtok"]), f'{one["j_tok"]:.3f}']
+        cells += [f'{many["B"]} × {many["tps_stream"]:.0f}', fmt_usd(many["usd_mtok"]), f'{many["j_tok"]:.3f}'] if many else ["–"] * 3
+        one0 = [r for r in same if r["B"] == 1 and r["k"] == 0]
+        one0 = one0[0] if one0 else one
+        cells += ([esc(c["name"]), fmt_usd(c["usd_mtok"]), f'{c["usd_mtok"] / (one["usd_mtok"] * RETAIL_MARKUP):.0f}×',
+                   f'{c["usd_mtok"] / (one0["usd_mtok"] * RETAIL_MARKUP):.1f}×'] if c else ["–"] * 4)
+        rows.append(f'<tr><th scope="row">{esc(label)}</th>' + "".join(
+            f'<td{"" if i == 6 else " class=\"n\""}>{v}</td>' for i, v in enumerate(cells)) + "</tr>")
     if rows:
-        out.append('<h3>Every model</h3><div class="tablewrap"><table><thead><tr><th>Model</th>' + N("One agent tok/s") + N("$/Mtok") + N("J/token") +
-                   N("Many agents tok/s") + N("$/Mtok") + N("J/token") + '<th>Cheapest commercial device</th>' + N("tok/s") + N("$/Mtok") +
-                   N("Advantage, one agent, retail-equivalent") + '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
-        out.append(f'<p class="note">Advantage compares the commercial device with our one-agent point priced at {RETAIL_MARKUP:g}× BOM, '
-                   'both at batch 1. Commercial devices could batch too; the many-agent column shows what batching buys on our design.</p>')
+        hd = head["design"]
+        out.append(f'<h3>The headline SoC on every model</h3><p class="prose">One chip has to serve whatever model the user picks. '
+                   f'This is the {hd["node"]}, {hd["mxu"]} MXU, {hd["vxu"]}-lane, {hd["bus"]}-bit / {hd["gb"]:g} GB design above, '
+                   'run on each model.</p>')
+        out.append('<div class="tablewrap"><table><thead><tr><th>Model</th>' + N("One agent tok/s") + N("$/Mtok") + N("J/token") +
+                   N("Many agents tok/s") + N("$/Mtok") + N("J/token") + '<th>Cheapest commercial device</th>' + N("its $/Mtok") +
+                   N("Our advantage, one agent") + N("…without drafts") + '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
+        out.append(f'<p class="note">Advantage: the commercial device\'s $/Mtok over ours at one agent, with our BOM marked up {RETAIL_MARKUP:g}× '
+                   'to a retail-equivalent price; both at batch 1. The last column turns speculative decoding off on our side, since the commercial rates are measured without it. Commercial devices could batch too; the many-agent columns show what '
+                   'batching buys on this design. Many agents: cheapest operating point that still gives each agent at least 30 tok/s.</p>')
     if st:
         srows = "".join(f'<tr><th scope="row">{esc(c["case"])}</th><td class="n">${c["capex"]:.0f}</td><td class="n">{fmt_usd(c["usd_mtok"])}</td>'
                         f'<td class="n">{c["tps"]:.0f}</td><td class="n">{c["B"]}</td><td class="n">{c["k"]}</td></tr>' for c in st.get("sensitivity", []))
