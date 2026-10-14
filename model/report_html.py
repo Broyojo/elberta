@@ -41,7 +41,7 @@ def fmt_usd(x):
 def pareto_svg(model_key, label, rows, commercial):
     """Log-y scatter of the design cloud + per-node frontiers + commercial devices."""
     W, H = 760, 420
-    L, R, T, B = 64, 18, 18, 52
+    L, R, T, B = 78, 18, 18, 52
     pts = [r for r in rows if r["usd_mtok"] > 0]
     cloud = pts[:: max(1, len(pts) // 900)]
     xs = [r["tps_stream"] for r in pts] + [c["tps"] for c in commercial]
@@ -63,7 +63,7 @@ def pareto_svg(model_key, label, rows, commercial):
             if ylo <= math.log10(v) <= yhi:
                 y = Y(v)
                 out.append(f'<line x1="{L}" x2="{W - R}" y1="{y:.1f}" y2="{y:.1f}" class="grid"/>')
-                out.append(f'<text x="{L - 8}" y="{y + 4:.1f}" class="tick" text-anchor="end">{esc(fmt_usd(v))}</text>')
+                out.append(f'<text x="{L - 8}" y="{y + 4:.1f}" class="tick" text-anchor="end">${v:g}</text>')
     step = 20 if xmax < 150 else 50 if xmax < 400 else 100
     v = 0
     while v <= xmax:
@@ -72,7 +72,7 @@ def pareto_svg(model_key, label, rows, commercial):
         out.append(f'<text x="{x:.1f}" y="{H - B + 18}" class="tick" text-anchor="middle">{v}</text>')
         v += step
     out.append(f'<text x="{(L + W - R) / 2:.0f}" y="{H - 10}" class="axis" text-anchor="middle">tokens/s seen by one agent</text>')
-    out.append(f'<text transform="translate(16,{(T + H - B) / 2:.0f}) rotate(-90)" class="axis" text-anchor="middle">$ per million tokens (log)</text>')
+    out.append(f'<text transform="translate(14,{(T + H - B) / 2:.0f}) rotate(-90)" class="axis" text-anchor="middle">$ per million tokens (log)</text>')
     # cloud
     for r in cloud:
         out.append(f'<circle cx="{X(r["tps_stream"]):.1f}" cy="{Y(r["usd_mtok"]):.1f}" r="1.6" class="cloud"/>')
@@ -89,11 +89,36 @@ def pareto_svg(model_key, label, rows, commercial):
                    f'|batch {r["B"]}, {r["k"]} draft tokens|{r["tps_stream"]:.0f} tok/s per agent, {r["tps_total"]:.0f} total'
                    f'|{fmt_usd(r["usd_mtok"])} /Mtok · {r["j_tok"]:.3f} J/token')
             out.append(f'<circle cx="{X(r["tps_stream"]):.1f}" cy="{Y(r["usd_mtok"]):.1f}" r="4.5" class="pt s{si + 1}" data-tip="{esc(tip)}"/>')
-    # commercial devices
-    for c in commercial:
+    # commercial devices, direct-labelled; each label takes the first candidate spot that clears
+    # every marker and every label placed so far
+    marks = [(X(c["tps"]), Y(c["usd_mtok"])) for c in commercial]
+    boxes = []
+
+    def hits(b):
+        x0, y0, x1, y1 = b
+        if x0 < L or x1 > W - R or y0 < T or y1 > H - B:
+            return True
+        if any(not (x1 < mx - 6 or x0 > mx + 6 or y1 < my - 6 or y0 > my + 6) for mx, my in marks):
+            return True
+        return any(not (x1 < a0 or x0 > a1 or y1 < b0 or y0 > b1) for a0, b0, a1, b1 in boxes)
+
+    for c in sorted(commercial, key=lambda c: Y(c["usd_mtok"])):
         x, y = X(c["tps"]), Y(c["usd_mtok"])
         tip = f'{c["name"]}|retail ${c["price"]:.0f}, batch 1|{c["tps"]:.1f} tok/s · {fmt_usd(c["usd_mtok"])} /Mtok · {c["j_tok"]:.2f} J/token'
         out.append(f'<rect x="{x - 4.5:.1f}" y="{y - 4.5:.1f}" width="9" height="9" transform="rotate(45 {x:.1f} {y:.1f})" class="dev" data-tip="{esc(tip)}"/>')
+        name = c["name"].replace("NVIDIA ", "").replace("Apple ", "").replace("AMD ", "").replace("Rockchip ", "")
+        w = 6.2 * len(name)
+        cands = [(x + 9, y + 4, "start"), (x - 9, y + 4, "end"), (x + 7, y + 18, "start"), (x + 7, y - 10, "start"),
+                 (x - 7, y + 18, "end"), (x - 7, y - 10, "end"), (x + 7, y + 31, "start"), (x + 7, y - 23, "start")]
+        for lx, ly, anchor in cands:
+            b = (lx, ly - 10, lx + w, ly + 2) if anchor == "start" else (lx - w, ly - 10, lx, ly + 2)
+            if not hits(b):
+                break
+        else:
+            lx, ly, anchor = cands[0]
+            b = (lx, ly - 10, lx + w, ly + 2)
+        boxes.append(b)
+        out.append(f'<text x="{lx:.1f}" y="{ly:.1f}" class="devlab" text-anchor="{anchor}">{esc(name)}</text>')
     out.append("</svg>")
     return "\n".join(out)
 
@@ -154,26 +179,68 @@ def build():
     print("wrote docs/report/index.html", len(page) // 1024, "KB")
 
 
+RETAIL_MARKUP = 1.5  # our BOM -> retail-equivalent price when set against devices bought at retail
+
+
 def tables(studies):
     out = []
+    N = lambda t: f'<th class="n">{t}</th>'
     st = studies.get("qwen3.5-9b")
     if st:
-        rows = []
-        names = {"single_stream_fast": "One agent, fastest", "single_stream_60": "One agent, cheapest at 60 tok/s",
-                 "multi_agent_60": "Many agents, 60 tok/s each", "multi_agent_30": "Many agents, 30 tok/s each"}
+        names = {"single_stream_fast": "One agent, fastest", "single_stream_60": "One agent, cheapest at ≥60 tok/s",
+                 "multi_agent_60": "Many agents, ≥60 tok/s each", "multi_agent_30": "Many agents, ≥30 tok/s each"}
+        merged = []  # identical designs chosen by several criteria share one row
         for k, v in st["picks"].items():
+            if not v:
+                continue
             d = v["design"]
-            rows.append(f'<tr><th scope="row">{esc(names.get(k, k))}</th><td>{d["node"]}</td><td>{d["mxu"]}</td><td>{d["vxu"]}</td>'
-                        f'<td>{d["bus"]}-bit · {d["gb"]:g} GB</td><td>{d["B"]}</td><td>{d["k"]}</td><td class="n">{d["tps_stream"]:.0f}</td>'
+            key = (d["node"], d["mxu"], d["vxu"], d["bus"], d["gb"], d["B"], d["k"])
+            for m in merged:
+                if m[0] == key:
+                    m[1].append(names.get(k, k))
+                    break
+            else:
+                merged.append((key, [names.get(k, k)], v))
+        rows = []
+        for _, labels, v in merged:
+            d = v["design"]
+            rows.append(f'<tr><th scope="row">{"<br>".join(esc(x) for x in labels)}</th><td>{d["node"]}</td><td>{d["mxu"]}</td><td class="n">{d["vxu"]}</td>'
+                        f'<td>{d["bus"]}-bit · {d["gb"]:g} GB</td><td class="n">{d["B"]}</td><td class="n">{d["k"]}</td><td class="n">{d["tps_stream"]:.0f}</td>'
                         f'<td class="n">{d["tps_total"]:.0f}</td><td class="n">{fmt_usd(d["usd_mtok"])}</td><td class="n">{d["j_tok"]:.3f}</td>'
                         f'<td class="n">{v["die_mm2"]:.0f}</td><td class="n">${v["capex"]:.0f}</td><td class="n">{v["task"]["task_s"]:.1f} s</td></tr>')
-        out.append('<div class="tablewrap"><table><thead><tr><th>Operating point (Qwen3.5-9B)</th><th>Node</th><th>MXU</th><th>VXU lanes</th>'
-                   '<th>Memory</th><th>Batch</th><th>Drafts</th><th>tok/s per agent</th><th>tok/s total</th><th>$/Mtok</th><th>J/token</th>'
-                   '<th>Die mm²</th><th>BOM</th><th>Agent task</th></tr></thead><tbody>' + "".join(rows) + "</tbody></table></div>")
+        out.append('<div class="tablewrap"><table><thead><tr><th>Operating point (Qwen3.5-9B)</th><th>Node</th><th>MXU</th>' + N("VXU lanes") +
+                   '<th>Memory</th>' + N("Batch") + N("Drafts") + N("tok/s per agent") + N("tok/s total") + N("$/Mtok") + N("J/token") +
+                   N("Die mm²") + N("BOM") + N("Agent task") + '</tr></thead><tbody>' + "".join(rows) + "</tbody></table></div>")
+        out.append('<p class="note">Drafts: speculative tokens per step (multi-token prediction head or drafter). Agent task: one agentic episode at batch 1, '
+                   'a cached 6k-token system and tool prompt, then 15 turns of 800 tool-output tokens in and 250 generated tokens out.</p>')
+    # cross-model summary
+    rows = []
+    for key, label, _ in MODELS:
+        s_ = studies.get(key)
+        if not s_:
+            continue
+        pk = s_.get("picks", {})
+        one, many = pk.get("single_stream_fast"), pk.get("multi_agent_30")
+        comm = sorted(s_.get("commercial", []), key=lambda c: c["usd_mtok"])
+        if not one or not many or not comm:
+            continue
+        o, m, c = one["design"], many["design"], comm[0]
+        o_ret = o["usd_mtok"] * RETAIL_MARKUP
+        rows.append(f'<tr><th scope="row">{esc(label)}</th><td class="n">{o["tps_stream"]:.0f}</td><td class="n">{fmt_usd(o["usd_mtok"])}</td>'
+                    f'<td class="n">{o["j_tok"]:.3f}</td><td class="n">{m["B"]} × {m["tps_stream"]:.0f}</td><td class="n">{fmt_usd(m["usd_mtok"])}</td>'
+                    f'<td class="n">{m["j_tok"]:.3f}</td><td>{esc(c["name"])}</td><td class="n">{c["tps"]:.0f}</td><td class="n">{fmt_usd(c["usd_mtok"])}</td>'
+                    f'<td class="n">{c["usd_mtok"] / o_ret:.0f}×</td></tr>')
+    if rows:
+        out.append('<h3>Every model</h3><div class="tablewrap"><table><thead><tr><th>Model</th>' + N("One agent tok/s") + N("$/Mtok") + N("J/token") +
+                   N("Many agents tok/s") + N("$/Mtok") + N("J/token") + '<th>Cheapest commercial device</th>' + N("tok/s") + N("$/Mtok") +
+                   N("Advantage, one agent, retail-equivalent") + '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
+        out.append(f'<p class="note">Advantage compares the commercial device with our one-agent point priced at {RETAIL_MARKUP:g}× BOM, '
+                   'both at batch 1. Commercial devices could batch too; the many-agent column shows what batching buys on our design.</p>')
+    if st:
         srows = "".join(f'<tr><th scope="row">{esc(c["case"])}</th><td class="n">${c["capex"]:.0f}</td><td class="n">{fmt_usd(c["usd_mtok"])}</td>'
-                        f'<td class="n">{c["tps"]:.0f}</td><td>{c["B"]}</td><td>{c["k"]}</td></tr>' for c in st.get("sensitivity", []))
-        out.append('<h3>Sensitivity of the multi-agent design point</h3><div class="tablewrap"><table><thead><tr><th>Assumption</th><th>BOM</th>'
-                   '<th>$/Mtok</th><th>tok/s per agent</th><th>Batch</th><th>Drafts</th></tr></thead><tbody>' + srows + "</tbody></table></div>")
+                        f'<td class="n">{c["tps"]:.0f}</td><td class="n">{c["B"]}</td><td class="n">{c["k"]}</td></tr>' for c in st.get("sensitivity", []))
+        out.append('<h3>Sensitivity of the multi-agent design point (Qwen3.5-9B)</h3><div class="tablewrap"><table><thead><tr><th>Assumption</th>' + N("BOM") +
+                   N("$/Mtok") + N("tok/s per agent") + N("Batch") + N("Drafts") + '</tr></thead><tbody>' + srows + "</tbody></table></div>")
     return "\n".join(out)
 
 

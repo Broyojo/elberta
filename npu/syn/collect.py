@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Collect DC results (area, timing, power groups) from npu/syn/out/*/dc into one JSON.
+
+    collect.py [out_dir] > results.json
+
+Only derived numbers leave the server; no library data is copied.
+"""
+import json, os, re, sys
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
+
+
+def num(s):
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def parse_area(path):
+    r, hier = {}, {}
+    keys = {"Combinational area": "comb", "Buf/Inv area": "bufinv", "Noncombinational area": "seq",
+            "Macro/Black Box area": "macro", "Total cell area": "total", "Number of cells": "cells",
+            "Number of sequential cells": "seq_cells", "Number of macros/black boxes": "blackboxes"}
+    in_hier = False
+    top = None
+    for line in open(path):
+        m = re.match(r"\s*([A-Za-z/ ]+?):\s+([\d.]+)", line)
+        if m and m.group(1).strip() in keys:
+            r[keys[m.group(1).strip()]] = num(m.group(2))
+        if line.startswith("Hierarchical cell"):
+            in_hier = True
+            continue
+        if in_hier:
+            f = line.split()
+            if len(f) >= 7 and num(f[1]) is not None:
+                if top is None:
+                    top = f[0]
+                    r["top_local"] = num(f[3]) + num(f[4])
+                elif "/" not in f[0]:
+                    hier[f[0]] = {"area": num(f[1]), "module": f[6]}
+    r["children"] = hier
+    return r
+
+
+def parse_timing(path):
+    r = {}
+    txt = open(path).read()
+    m = re.search(r"slack \((MET|VIOLATED)[^)]*\)\s+(-?[\d.]+)", txt)
+    if m:
+        r["slack_ns"] = num(m.group(2))
+        r["met"] = m.group(1) == "MET"
+    m = re.findall(r"clock \S+ \(rise edge\)\s+([\d.]+)\s+([\d.]+)", txt)
+    if m:
+        r["period_ns"] = max(num(a) for a, _ in m)
+    return r
+
+
+UNIT = {"W": 1e3, "mW": 1.0, "uW": 1e-3, "nW": 1e-6, "pW": 1e-9}
+
+
+def parse_power(path):
+    """Power groups (mW): internal, switching, leakage, total."""
+    r = {}
+    for line in open(path):
+        f = line.split()
+        if len(f) >= 5 and f[0] in ("clock_network", "register", "combinational", "sequential", "memory", "black_box"):
+            v = [num(x) for x in f[1:5]]
+            if None in v:
+                continue
+            # columns: internal(mW) switching(mW) leakage(nW) total(mW)
+            r[f[0]] = {"internal": v[0], "switching": v[1], "leakage": v[2] * 1e-6, "total": v[3]}
+        m = re.match(r"Total Dynamic Power\s+=\s+([\d.e+-]+)\s+(\w+)", line.strip())
+        if m:
+            r["dynamic_total"] = num(m.group(1)) * UNIT[m.group(2)]
+        m = re.match(r"Cell Leakage Power\s+=\s+([\d.e+-]+)\s+(\w+)", line.strip())
+        if m:
+            r["leakage_total"] = num(m.group(1)) * UNIT[m.group(2)]
+    return r
+
+
+res = {}
+for tag in sorted(os.listdir(OUT)):
+    d = os.path.join(OUT, tag, "dc")
+    if not os.path.isfile(os.path.join(d, "qor.rpt")) or not os.path.isfile(os.path.join(d, "area.rpt")):
+        continue
+    e = {"area": parse_area(os.path.join(d, "area.rpt"))}
+    if os.path.isfile(os.path.join(d, "timing.rpt")):
+        e["timing"] = parse_timing(os.path.join(d, "timing.rpt"))
+    e["power"] = {}
+    for f in sorted(os.listdir(d)):
+        m = re.match(r"power(?:_(\w+))?\.rpt$", f)
+        if m and m.group(1) != "hier":
+            e["power"][m.group(1) or "default"] = parse_power(os.path.join(d, f))
+    res[tag] = e
+json.dump(res, sys.stdout, indent=1, sort_keys=True)
+print()

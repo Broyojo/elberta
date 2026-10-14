@@ -51,7 +51,7 @@ K=$W/linux-6.12.48
 python3 $REPO/sw/linux/apply_xnpu.py $K
 cd $K
 make ARCH=riscv CROSS_COMPILE=$CROSS O=$OUT/kbuild tinyconfig >/dev/null
-cat $REPO/sw/linux/xnpu.config | sed "s|CONFIG_INITRAMFS_SOURCE=.*|CONFIG_INITRAMFS_SOURCE=\"$R $OUT/initramfs.list\"|" > $OUT/frag.config
+cat $REPO/sw/linux/xnpu.config | sed "s|CONFIG_INITRAMFS_SOURCE=.*|CONFIG_INITRAMFS_SOURCE=\"$R $OUT/initramfs.list\"|; s|loglevel=7|loglevel=${KLOGLEVEL:-7}|" > $OUT/frag.config
 scripts/kconfig/merge_config.sh -m -O $OUT/kbuild $OUT/kbuild/.config $OUT/frag.config >/dev/null
 make ARCH=riscv CROSS_COMPILE=$CROSS O=$OUT/kbuild olddefconfig >/dev/null
 make ARCH=riscv CROSS_COMPILE=$CROSS O=$OUT/kbuild -j$J Image > $OUT/kbuild.log 2>&1 || (tail -30 $OUT/kbuild.log; false)
@@ -63,7 +63,11 @@ if [ "$CONFIG" != "spike" ]; then
 DTS=$(ls $HOME/work/chipyard/sims/verilator/generated-src/chipyard.harness.TestHarness.$CONFIG/gen-collateral/*.dts 2>/dev/null | head -1)
 [ -z "$DTS" ] && DTS=$(ls $HOME/work/chipyard/sims/verilator/generated-src/chipyard.harness.TestHarness.$CONFIG/*.dts | head -1)
 DTC=$(command -v dtc || echo $HOME/work/chipyard/.conda-env/bin/dtc)
-$DTC -I dts -O dtb -o $OUT/soc.dtb $DTS
+# OpenSBI programs the UART divisor from current-speed (default 115200); match the config's initBaudRate
+BAUD=$(grep -o 'WithUARTInitBaudRate(BigInt([0-9]*' $REPO/npu/rtl/chipyard/NpuConfigs.scala | head -1 | grep -o '[0-9]*$')
+[ "$CONFIG" = NpuLinuxConfig ] && [ -n "$BAUD" ] || BAUD=115200
+sed "s|compatible = \"sifive,uart0\";|compatible = \"sifive,uart0\"; current-speed = <$BAUD>;|" $DTS > $OUT/soc.dts
+$DTC -I dts -O dtb -o $OUT/soc.dtb $OUT/soc.dts
 echo "DTS: $DTS"
 FDTARG="FW_FDT_PATH=$OUT/soc.dtb"
 fi

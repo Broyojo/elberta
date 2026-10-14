@@ -26,7 +26,8 @@
   <li><b>Command buffers:</b> P-registers and indirect descriptor slots let a whole decode step be recorded once and replayed.</li>
 </ul>
 </div>
-<figure>
+</div>
+<figure class="archfig">
 <div class="diagram">
 <svg viewBox="0 0 660 380" role="img" aria-label="SoC block diagram">
   <rect class="box" x="20" y="20" width="200" height="120" rx="6"/>
@@ -38,9 +39,9 @@
   <rect class="box npu" x="270" y="20" width="370" height="200" rx="6"/>
   <text x="286" y="44">NPU</text>
   <rect class="box" x="286" y="56" width="160" height="40" rx="4"/>
-  <text x="296" y="74">Frontend</text><text class="sub" x="296" y="88">cmd queue · P-regs · desc. stream</text>
+  <text x="296" y="74">Frontend</text><text class="sub" x="296" y="88">cmd queue · P-regs · prefetch</text>
   <rect class="box" x="464" y="56" width="160" height="40" rx="4"/>
-  <text x="474" y="74">DMA + TLB</text><text class="sub" x="474" y="88">virtual byte streams, 64 B beats</text>
+  <text x="474" y="74">DMA + TLB</text><text class="sub" x="474" y="88">VA streams · 64 B beats</text>
   <rect class="box" x="286" y="110" width="110" height="94" rx="4"/>
   <text x="296" y="130">MXU</text><text class="sub" x="296" y="146">INT8×INT4 dot32</text><text class="sub" x="296" y="160">FP32 block FMA</text><text class="sub" x="296" y="174">FP32/BF16 mode</text>
   <rect class="box" x="406" y="110" width="110" height="94" rx="4"/>
@@ -53,13 +54,12 @@
   <text x="34" y="340">LPDDR5X controllers + PHY</text><text class="sub" x="34" y="356">weights, KV cache, activations: one address space for CPU, NPU and PyTorch</text>
   <path class="wire" d="M120 140 V260"/>
   <path class="wire" d="M206 111 H270"/>
-  <path class="wire hot" d="M544 96 V240 H330 V260"/>
+  <path class="wire hot" d="M624 76 H632 V240 H330 V260"/>
   <path class="wire hot" d="M330 304 V320"/>
 </svg>
 </div>
 <figcaption>Every byte the NPU touches is a virtual address of the calling process, served coherently through the same L2 and DRAM the CPU uses. Copper lines carry the weight stream that dominates decode cost.</figcaption>
 </figure>
-</div>
 
 <h2 id="frontier">Cost and speed frontier</h2>
 <p class="prose">Each point is one SoC design (node, MXU and VXU size, memory width and speed, capacity) at one operating point (concurrent agents, speculative draft length). Cost is the bill of materials amortised over three years at 50 % utilisation, plus electricity, per million generated tokens. Commercial devices are costed the same way at their retail prices on the same model. Hover a point for its configuration.</p>

@@ -45,12 +45,18 @@ def main(rows_path, out_prefix, target_gb=4.46, model_name="Qwen3.5-9B"):
             ax.plot([p["tps_stream"] for p in fr], [p[ykey] for p in fr], "-o", color=col, lw=2, ms=4,
                     label=f"{node} Pareto frontier")
         if ykey == "usd_mtok":
-            for p in PLATFORMS:
+            placed = []
+            for p in sorted(PLATFORMS, key=lambda p: -usd_per_mtok(p.price_usd, scaled_tps(p, target_gb), p.power_w)):
                 t = scaled_tps(p, target_gb)
                 y = usd_per_mtok(p.price_usd, t, p.power_w)
                 ax.plot([t], [y], marker="D", color=INK2, ms=6, ls="none")
+                dy = 4  # push labels of nearby devices apart (offset points; log-y so compare ratios)
+                for pt, py, pdy in placed:
+                    if abs(pt - t) < 8 and abs(py / y - 1) < 0.25 and abs(pdy - dy) < 9:
+                        dy = pdy - 10
+                placed.append((t, y, dy))
                 ax.annotate(p.name.replace("NVIDIA ", "").replace("Apple ", ""), (t, y), textcoords="offset points",
-                            xytext=(6, 4), fontsize=7, color=INK2)
+                            xytext=(6, dy), fontsize=7, color=INK2)
         else:
             for p in PLATFORMS:
                 t = scaled_tps(p, target_gb)
