@@ -155,6 +155,24 @@ class GemmEngine(np: NpuParams) extends Module {
     (lastC, lastC && lastN && lastM && lastB)
   }
 
+  // ------------------------------------------------- address arithmetic --
+  // A DMA request address is base(loop indices) + row * stride.  The row term
+  // is accumulated with one add per request.  The base needs 32x32 products of
+  // loop indices and strides; it goes through BASE_LAT registers (which
+  // retiming spreads into the multipliers) and a request waits until its base
+  // has been stable that long: a few idle cycles after each loop step, never
+  // per request.  The descriptor epoch is part of every key.
+  val BASE_LAT = 3
+  val epoch = RegInit(false.B)
+  when(io.cmd.fire) { epoch := !epoch }
+  def slowBase(v: UInt, deps: UInt*): (UInt, Bool) = {
+    val key = Cat(deps :+ epoch.asUInt)
+    val changed = key =/= RegNext(key)
+    val cnt = RegInit(0.U(2.W))
+    cnt := Mux(changed, 0.U, Mux(cnt === (BASE_LAT - 1).U, cnt, cnt + 1.U))
+    (ShiftRegister(v, BASE_LAT), !changed && cnt === (BASE_LAT - 1).U)
+  }
+
   // ===================================================== B/SB prefetcher ==
   val pf = Reg(new Loop)
   val pfActive = RegInit(false.B)
@@ -182,13 +200,15 @@ class GemmEngine(np: NpuParams) extends Module {
   val gbB = pf.gb
   // B request
   val bReqBytesNK = Mux(rowBytesB - (pf.c << 9) > CHB.U, CHB.U, rowBytesB - (pf.c << 9))
-  val bReqAddrNK = aB + gbB * bsB + (pf.n + pfRow) * ldb + (pf.c << 9)
-  val bReqAddrKN = aB + gbB * bsB + (pfKlo + pfRow) * ldb + (pf.n << shB)
+  // NK: row pf.n + pfRow, byte offset of the chunk;  KN: row pfKlo + pfRow, column offset pf.n
+  val (bBase, bBaseOk) = slowBase(aB + gbB * bsB + Mux(kn, pfKlo, pf.n) * ldb + Mux(kn, pf.n << shB, pf.c << 9),
+    pf.gb, pf.n, pf.c)
+  val bRowOff = RegInit(0.U(64.W))  // pfRow * ldb
   val bReqBytesKN = pfNcols << shB
   val bRowsToIssue = Mux(kn, pfKcnt, pfNcols)
   val canPf = state === sRun && pfActive && !slotFull(pfSlot) && !slotIssued(pfSlot)
-  io.rd(2).req.valid := canPf && !pfIssuedB && bMetaQ.io.enq.ready
-  io.rd(2).req.bits.addr := Mux(kn, bReqAddrKN, bReqAddrNK)
+  io.rd(2).req.valid := canPf && !pfIssuedB && bMetaQ.io.enq.ready && bBaseOk
+  io.rd(2).req.bits.addr := bBase + bRowOff
   io.rd(2).req.bits.bytes := Mux(kn, bReqBytesKN, bReqBytesNK)
   val bBeats = (Mux(kn, bReqBytesKN, bReqBytesNK) + 63.U) >> 6
   when(io.rd(2).req.fire) {
@@ -197,15 +217,17 @@ class GemmEngine(np: NpuParams) extends Module {
     bMetaQ.io.enq.bits.beats := bBeats
     bMetaQ.io.enq.bits.slot := pfSlot
     pfRow := pfRow + 1.U
+    bRowOff := bRowOff + ldb
     when(pfRow === bRowsToIssue - 1.U) { pfIssuedB := true.B }
   }
   // SB request (one per column row)
-  val sbFirstBlk = pf.c * bpc
+  val sbFirstBlk = pf.c << (epcLog - 5.U)  // pf.c * bpc
   val sbNb = Mux(nBlk - sbFirstBlk > bpc, bpc, nBlk - sbFirstBlk)
   val sbBytes = Mux(sbRow, 1.U << shS, sbNb << shS)
-  val sbAddr = aSB + gbB * bsSB + (pf.n + pfSbRow) * ldsb + Mux(sbRow, 0.U, sbFirstBlk << shS)
-  io.rd(3).req.valid := canPf && needSB && !pfIssuedSB && sbMetaQ.io.enq.ready
-  io.rd(3).req.bits.addr := sbAddr
+  val (sbBase, sbBaseOk) = slowBase(aSB + gbB * bsSB + pf.n * ldsb + Mux(sbRow, 0.U, sbFirstBlk << shS), pf.gb, pf.n, pf.c)
+  val sbRowOff = RegInit(0.U(64.W))  // pfSbRow * ldsb
+  io.rd(3).req.valid := canPf && needSB && !pfIssuedSB && sbMetaQ.io.enq.ready && sbBaseOk
+  io.rd(3).req.bits.addr := sbBase + sbRowOff
   io.rd(3).req.bits.bytes := sbBytes
   when(io.rd(3).req.fire) {
     sbMetaQ.io.enq.valid := true.B
@@ -213,6 +235,7 @@ class GemmEngine(np: NpuParams) extends Module {
     sbMetaQ.io.enq.bits.beats := (sbBytes + 63.U) >> 6
     sbMetaQ.io.enq.bits.slot := pfSlot
     pfSbRow := pfSbRow + 1.U
+    sbRowOff := sbRowOff + ldsb
     when(pfSbRow === pfNcols - 1.U) { pfIssuedSB := true.B }
   }
   // beats arriving / leaving for the current prefetch slot
@@ -282,6 +305,8 @@ class GemmEngine(np: NpuParams) extends Module {
     pfIssuedSB := false.B
     pfRow := 0.U
     pfSbRow := 0.U
+    bRowOff := 0.U
+    sbRowOff := 0.U
     pfSlot := pfSlot + 1.U
     val (_, endAll) = loopNext(pf)
     when(endAll) { pfActive := false.B }
@@ -311,21 +336,27 @@ class GemmEngine(np: NpuParams) extends Module {
   aMetaQ.io.enq.bits := DontCare
   saMetaQ.io.enq.valid := false.B
   saMetaQ.io.enq.bits := DontCare
-  io.rd(0).req.valid := aLoading && aRowReq < aRowsRes && aMetaQ.io.enq.ready
-  io.rd(0).req.bits.addr := aA + cl.b * bsA + (cl.m + aRowReq) * lda
+  val (aBase, aBaseOk) = slowBase(aA + cl.b * bsA + cl.m * lda, cl.b, cl.m)
+  val (saBase, saBaseOk) = slowBase(aSA + cl.b * bsSA + cl.m * ldsa, cl.b, cl.m)
+  val aRowOff = RegInit(0.U(64.W))   // aRowReq * lda
+  val saRowOff = RegInit(0.U(64.W))  // saRowReq * ldsa
+  io.rd(0).req.valid := aLoading && aRowReq < aRowsRes && aMetaQ.io.enq.ready && aBaseOk
+  io.rd(0).req.bits.addr := aBase + aRowOff
   io.rd(0).req.bits.bytes := aRowBytes
   when(io.rd(0).req.fire) {
     aRowReq := aRowReq + 1.U
+    aRowOff := aRowOff + lda
     aMetaQ.io.enq.valid := true.B
     aMetaQ.io.enq.bits.row := aRowReq
     aMetaQ.io.enq.bits.beats := (aRowBytes + 63.U) >> 6
   }
   val saNeeded = intMode && hasSA
-  io.rd(1).req.valid := aLoading && saNeeded && saRowReq < aRowsRes && saMetaQ.io.enq.ready
-  io.rd(1).req.bits.addr := aSA + cl.b * bsSA + (cl.m + saRowReq) * ldsa
+  io.rd(1).req.valid := aLoading && saNeeded && saRowReq < aRowsRes && saMetaQ.io.enq.ready && saBaseOk
+  io.rd(1).req.bits.addr := saBase + saRowOff
   io.rd(1).req.bits.bytes := saBytes
   when(io.rd(1).req.fire) {
     saRowReq := saRowReq + 1.U
+    saRowOff := saRowOff + ldsa
     saMetaQ.io.enq.valid := true.B
     saMetaQ.io.enq.bits.row := saRowReq
     saMetaQ.io.enq.bits.beats := (saBytes + 63.U) >> 6
@@ -348,7 +379,8 @@ class GemmEngine(np: NpuParams) extends Module {
     saBeat := saBeat + 1.U
     when(saBeat === saMetaQ.io.deq.bits.beats - 1.U) { saBeat := 0.U; saMetaQ.io.deq.ready := true.B }
   }
-  val aBeatsAll = aRowsRes * ((aRowBytes + 63.U) >> 6) + Mux(saNeeded, aRowsRes * ((saBytes + 63.U) >> 6), 0.U)
+  val aRowsResN = aRowsRes(log2Ceil(MR + 1) - 1, 0)  // <= MR rows: keeps these products small
+  val aBeatsAll = aRowsResN * ((aRowBytes + 63.U) >> 6) + Mux(saNeeded, aRowsResN * ((saBytes + 63.U) >> 6), 0.U)
   when(io.rd(0).resp.fire || io.rd(1).resp.fire) {
     aBeatsGot := aBeatsGot + io.rd(0).resp.fire.asUInt + io.rd(1).resp.fire.asUInt
   }
@@ -381,7 +413,7 @@ class GemmEngine(np: NpuParams) extends Module {
     slotIssued.foreach(_ := false.B)
     slotBeatsReq.foreach(_ := 0.U)
     slotBeatsGot.foreach(_ := 0.U)
-    pfIssuedB := false.B; pfIssuedSB := false.B; pfRow := 0.U; pfSbRow := 0.U
+    pfIssuedB := false.B; pfIssuedSB := false.B; pfRow := 0.U; pfSbRow := 0.U; bRowOff := 0.U; sbRowOff := 0.U
     cstate := sNextA
     aLoaded := false.B
     cJ := 0.U; cT := 0.U; cS := 0.U
@@ -392,11 +424,13 @@ class GemmEngine(np: NpuParams) extends Module {
     aLoaded := false.B
     aRowReq := 0.U
     saRowReq := 0.U
+    aRowOff := 0.U
+    saRowOff := 0.U
     aBeatsGot := 0.U
     cstate := sCompute
   }
   val issue = state === sRun && cstate === sCompute && aLoaded && slotFull(cSlot)
-  val globalItem = Mux(intMode, (cl.c * bpc) + cJ, cKlo + cJ) // global block j or element k
+  val globalItem = Mux(intMode, (cl.c << (epcLog - 5.U)) + cJ, cKlo + cJ) // global block j (c * bpc + j) or element k
   val firstK = cl.c === 0.U && cJ === 0.U
   val lastStepOfChunk = cJ === cItems - 1.U && cT === cTiles - 1.U && cS === (P - 1).U
   when(issue) {
@@ -524,7 +558,9 @@ class GemmEngine(np: NpuParams) extends Module {
   val eBeat = RegInit(0.U(8.W))
   val eReqSent = RegInit(false.B)
   val eWrReqSent = RegInit(false.B)
-  val rowAddrC = aC + cl.b * bsC + (cl.m + eRow) * ldc + (cl.n << shC)
+  val (cBase, cBaseOk) = slowBase(aC + cl.b * bsC + cl.m * ldc + (cl.n << shC), cl.b, cl.m, cl.n)
+  val cRowOff = RegInit(0.U(64.W))  // eRow * ldc
+  val rowAddrC = cBase + cRowOff
   val rowBytesC = cNcols << shC
   // packer
   val pk = Reg(Vec(128, UInt(8.W)))
@@ -533,7 +569,7 @@ class GemmEngine(np: NpuParams) extends Module {
   when(cstate === sEpi) {
     switch(ePhase) {
       is(0.U) {
-        eRow := 0.U; eS := 0.U
+        eRow := 0.U; eS := 0.U; cRowOff := 0.U
         when(hasBias) {
           io.rd(4).req.valid := true.B
           io.rd(4).req.bits.addr := aBias + (cl.n << 2)
@@ -554,12 +590,12 @@ class GemmEngine(np: NpuParams) extends Module {
         }
       }
       is(2.U) { // start a row: write request (+ C read when accumulating)
-        io.wr(0).req.valid := !eWrReqSent
+        io.wr(0).req.valid := !eWrReqSent && cBaseOk
         io.wr(0).req.bits.addr := rowAddrC
         io.wr(0).req.bits.bytes := rowBytesC
         when(io.wr(0).req.fire) { eWrReqSent := true.B }
         val needCold = accum
-        io.rd(4).req.valid := needCold && !eReqSent
+        io.rd(4).req.valid := needCold && !eReqSent && cBaseOk
         io.rd(4).req.bits.addr := rowAddrC
         io.rd(4).req.bits.bytes := rowBytesC
         when(io.rd(4).req.fire) { eReqSent := true.B }
@@ -659,6 +695,7 @@ class GemmEngine(np: NpuParams) extends Module {
       // n-group finished: advance the compute loop
       ePhase := 0.U
       eRow := 0.U
+      cRowOff := 0.U
       val lastN = cl.n + NG.U >= N
       val lastM = cl.m + MR.U >= M
       val lastB = cl.b === BATCH - 1.U
@@ -680,6 +717,7 @@ class GemmEngine(np: NpuParams) extends Module {
       }
     }.otherwise {
       eRow := eRow + 1.U
+      cRowOff := cRowOff + ldc
       ePhase := 2.U
     }
   }

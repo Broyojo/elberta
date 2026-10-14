@@ -161,7 +161,7 @@ class Op:
 
 
 def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", kvfmt="q8",
-                    head_wfmt=None, lm_rows: Optional[int] = None, draft_vocab: Optional[int] = None) -> List[Op]:
+                    head_wfmt="q8", lm_rows: Optional[int] = None, draft_vocab: Optional[int] = None) -> List[Op]:
     """Ops for one forward step processing T tokens for each of B sequences
     with context length `ctx` (tokens already in the cache).
 
@@ -184,10 +184,10 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
                 continue
             ops.append(Op("gemm", f"L{li}.{name}", MT, n, k, w_bytes=n * k * bpw / 8, macs=MT * n * k,
                           io_bytes=MT * (k + n) * 2))
-        # per token, from the microcode library (lane-ops per element): 2x rmsnorm (30), 2x residual add (7),
-        # activation quantisation of h and inter (24 each), swiglu (32)
+        # per token, lane-ops per element measured in sw/npu_llm traces (sw/ucode library): 2x fused RMSNorm+Q8 (31.2),
+        # Q8 of the attention output (22.1), fused SwiGLU+Q8 (49.0); residual adds are fused into the GEMM epilogue
         inter_a = m.inter or (m.moe_inter * m.top_k + m.shared_inter)
-        ops.append(Op("vec", f"L{li}.elem", vec_elems=MT * (2 * 30 * h + 2 * 7 * h + 24 * h + 24 * inter_a + 32 * inter_a)))
+        ops.append(Op("vec", f"L{li}.elem", vec_elems=MT * (2 * 31.2 * h + 22.1 * h + 49.0 * inter_a)))
         if t in ("full", "sliding"):
             if t == "full" and m.g_heads:
                 nh, nkv, hd = m.g_heads, m.g_kv, m.g_head_dim
@@ -197,10 +197,11 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
             shared = m.kv_shared_layers and li >= m.layers - m.kv_shared_layers
             kv_planes = 1 if (t == "full" and m.k_eq_v) else 2
             kv_read = B * L * nkv * hd * kv_planes * kvb
-            # QK^T and PV on the MXU int8 path; per score: softmax (~92 lane-ops) + P quantisation (~26)
+            # QK^T and PV on the MXU int8 path; per score: two-pass decode softmax with P quantisation (45.6 lane-ops,
+            # sw/npu_llm traces at 8k scores)
             ops.append(Op("attn", f"L{li}.attn", M=MT, N=L, K=hd,
                           w_bytes=kv_read, macs=B * T * nh * L * hd * 2,
-                          vec_elems=B * T * nh * L * 120 + B * T * nh * hd * 60,
+                          vec_elems=B * T * nh * L * 45.6 + B * T * nh * hd * 60,
                           dram_bytes=kv_read + (0 if shared else B * T * nkv * hd * kv_planes * kvb)))
         elif t == "linear":
             st = B * m.la_v_heads * m.la_dk * m.la_dv * m.la_state_bytes
@@ -209,8 +210,10 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
             # gating, l2norm, short conv and output norm on the VXU
             nst = m.la_v_heads * m.la_dk * m.la_dv
             ops.append(Op("state", f"L{li}.deltanet", M=MT, N=m.la_v_heads, K=m.la_dk * m.la_dv,
-                          w_bytes=st, dram_bytes=2 * st, fmacs=MT * 3 * nst + B * nst,
-                          vec_elems=MT * (m.la_v_heads * (m.la_dk + m.la_dv) * 60 + 2 * m.la_k_heads * m.la_dk * 40)))
+                          w_bytes=st, dram_bytes=5 * st, fmacs=MT * 3 * nst + B * nst,
+                          # sw/npu_llm decode traces: state read 3x, written 2x; recurrence, gates, l2norm, short conv
+                          # and output norm = 615 lane-ops per head x (dk + dv) per token
+                          vec_elems=MT * m.la_v_heads * (m.la_dk + m.la_dv) * 615))
     rows = MT if lm_rows is None else lm_rows
     vocab = draft_vocab or m.vocab
     ops.append(Op("gemm", "lm_head", rows, vocab, h, w_bytes=vocab * h * hbpw / 8, macs=rows * vocab * h,
