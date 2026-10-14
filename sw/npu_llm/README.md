@@ -32,7 +32,8 @@ build/riscv/npu-llm ...                   # on the SoC, or: build/qemu/bin/qemu-
 # convert a Hugging Face checkpoint (directory with config.json + *.safetensors + tokenizer.json)
 build/npu-llm-convert <hf_dir> qwen3.5-4b-q4.npullm --wtype q4            # W4 (lm_head Q8 by default)
 build/npu-llm-convert <hf_dir> qwen3.5-4b-bf16.npullm --wtype bf16        # exact (HF checkpoints are bf16)
-#   --wtype q4|q8|bf16|f32  --lm-head q4|q8|bf16|f32  --embed bf16|f32  --q4-search  --no-mtp
+#   --wtype q4|q8|bf16|f32  --lm-head q4|q8|bf16|f32  --embed bf16|f32  --no-mtp
+#   --q4-search (scale grid search)  --q4-qat (recovers the grid of QAT q4_0 checkpoints, e.g. Gemma-4 *-qat-q4_0-unquantized)
 
 # generate
 build/npu-llm qwen3.5-4b-q4.npullm --prompt "Explain transistors." --chat -n 128
@@ -41,6 +42,9 @@ build/npu-llm m.npullm --prompt "..." --chat --spec ngram --k 4           # prom
 build/npu-llm m.npullm --prompts-file p.txt --chat --batch 4 -n 64        # 4 independent sequences
 build/npu-llm m.npullm --prompt-ids 760,3712,314 -n 32 --kv bf16          # token ids in, int8/bf16/f32 KV
 build/npu-llm m.npullm ... --trace-dir traces/ --json stats.json          # descriptor traces + stats
+build/npu-llm m.npullm --serve --spec mtp --k 3                           # multi-turn session: JSON lines on stdin
+#   {"append": [ids], "n": 256}  ->  {"gen": [...], "text": ..., stats}; KV caches / DeltaNet state persist
+python tools/agent_demo.py --model qwen3.5-9b-q4.npullm --repo Qwen/Qwen3.5-9B   # 2-turn tool-use episode
 #   --ctx N (KV capacity)  --chunk N (prefill chunk)  --threads N (host emulation)  --gdn mxu|vxu
 
 # validation against Hugging Face (server; Python env with torch/transformers)
@@ -64,17 +68,19 @@ build/test_ops                                                              # mi
  fileio.{h,cc}   mmap, safetensors reader, .npullm format, Q4/Q8 quantisers, bf16/f16
  tokenizer.{h,cc} byte-level BPE (Qwen) and SentencePiece-BPE (Gemma) from tokenizer.json
  json.{h,cc}     minimal JSON
- tools/          ref_hf.py (HF reference logits), compare.py, validate.py, mtp_ref.py
+ tools/          ref_hf.py (HF reference logits), compare.py, validate.py (validation matrix), mtp_ref.py,
+                 bench_spec.py (speculation benchmark), divergence.py, collect_traces.sh, trace_summary.py,
+                 agent_demo.py + agent_report.py, build_report.py (reports/validation.md)
 ```
 
 The engine links `sw/libnpu` (`npu_runtime.cc`: resident microprogram table,
 `alloc64`; `npu_host.cc` + `npu/func` under host emulation).  New VXU
-microprograms are appended to `sw/ucode/npu_ucode.py` (ids `0x300..0x315`,
+microprograms are appended to `sw/ucode/npu_ucode.py` (ids `0x300..0x317`,
 `NPU_V_*` defines in `npu/include/npu_ucode_lib.h`): fused `rmsnorm_q8`,
 `swiglu_q8`, `geglu_q8`, `sigmul(_q8)`, `quant_q8_row` (V cache), `gdn_gate(_log)`,
 `gdn_step` (fused VXU recurrence, optional), `gdn_delta_out`, `decay_mask`,
 `tri_unit`, `rmsnorm_gated`, `conv2(_silu)` (depthwise causal conv), `softmax_win`
-(sliding window), `softmax_dec` / `softmax_pq_dec` (decode attention), `rmsnorm_add` (post-norm residual), `scale_add`. Loop-invariant scalar math (rsqrt / 1/sum / max shift) of the library norm and softmax programs is computed once per row outside the chunk loops (bit-identical results).  Fused `*_q8`
+(sliding window), `softmax_dec` / `softmax_pq_dec` / `softmax_pq2_dec` (decode attention), `rmsnorm_add` (post-norm residual), `scale_add`. Loop-invariant scalar math (rsqrt / 1/sum / max shift) of the library norm and softmax programs is computed once per row outside the chunk loops (bit-identical results).  Fused `*_q8`
 programs end in exactly the `quant_q8` uop sequence, so they are bit-identical to
 op + `QUANT_Q8` (checked by `tests/test_ops.cc`).
 
@@ -107,9 +113,12 @@ scale per token and head (`quant_q8_row`).  Attention per sequence: Q quantised
 softmax (causal offset in a P-register) → `P' = P·v_scale[token]` quantised in
 blocks of 32 tokens (`QUANT_Q8_PRESCALE`, the per-token V scale folded into P) →
 `P'8·V8` INT8 GEMM (V in KN layout).  Decode steps (T = 1) use
-`softmax_pq_dec`: mask-free softmax with the V-scale prescale and P'
-quantisation fused into one descriptor (≈65 VXU lane-ops per score at long
-contexts instead of ≈111).
+`softmax_pq2_dec`: a two-pass mask-free softmax with the V-scale prescale and
+P' quantisation fused into one descriptor — the int8 values of a block of
+P' = (e/Σe)·v_scale do not depend on 1/Σe, so the second pass quantises e·v_scale
+while it accumulates Σe and a short pass over the len/32 block scales applies
+1/Σe (≈46 VXU lane-ops per score at long contexts instead of ≈111 for
+softmax + QUANT_Q8_PRESCALE).
 
 ### Gated DeltaNet on the MXU
 

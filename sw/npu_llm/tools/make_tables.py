@@ -15,7 +15,9 @@ def validation(paths):
     print("|---|---|---|---|---|---|---|")
     for p in paths:
         d = json.load(open(p))
-        for r in d["runs"]:
+        for r in sorted(d["runs"], key=lambda r: (r["run"].split("_")[0], ["prefill", "decode", "verify"].index(r["vmode"]) if r.get("vmode") in ("prefill", "decode", "verify") else 3, r["run"], r["ref"])):
+            if d["name"].endswith("-qat") and r["run"].startswith("exact"):
+                continue  # exact weights of the non-QAT checkpoint vs the QAT reference: not meaningful
             print(f"| {d['name']}{' (' + str(d['len']) + ' tok)' if d['len'] > 200 else ''} | {r['run']} | {r['ref']} | "
                   f"{r['top1_agree_n']}/{r['positions']} | {r['max_abs_diff']:.3g} | {r['min_cosine']:.6f} | {r['mean_kl']:.2g} |")
 

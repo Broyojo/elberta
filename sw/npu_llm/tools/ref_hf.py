@@ -33,6 +33,7 @@ def main():
     ap.add_argument("--dtype", default="float32")
     ap.add_argument("--npu-cfg", default=None, help="eval/ NPU fake-quant config, e.g. w4-rtn_a8_kv8_lm8")
     ap.add_argument("--threads", type=int, default=32)
+    ap.add_argument("--attn", default="eager", help="HF attention implementation for the plain reference")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
@@ -41,7 +42,7 @@ def main():
     tok = AutoTokenizer.from_pretrained(a.model)
     dt = getattr(torch, a.dtype)
     t0 = time.time()
-    attn = "eager"
+    attn = a.attn
     if a.npu_cfg:
         sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "eval"))
         import npu_numerics as N  # noqa

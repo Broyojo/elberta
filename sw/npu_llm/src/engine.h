@@ -246,7 +246,7 @@ class Qwen35 : public Engine {
   void emit_embed(Graph &g, int64_t M, const int32_t *tok, float *dst);
   Act norm_act(Graph &g, const float *src, int64_t ld_src, int64_t M, const float *w, bool want_int);
   void emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t M, int T, const std::vector<Seq *> &ss,
-                 const std::vector<std::array<int, 6>> &regs, bool causal);
+                 const std::vector<std::array<int, 6>> &regs, bool causal, bool rowwise = false);
   void emit_dn(Graph &g, const LayerW &w, int didx, int64_t M, int T, const std::vector<Seq *> &ss,
                const std::vector<int> &st_regs, bool inplace, bool bat = false);
   void emit_mlp(Graph &g, const LayerW &w, float *res, int64_t M);

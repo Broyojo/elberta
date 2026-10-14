@@ -403,7 +403,7 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
     const bool fused_pq = o_.kv8 && T == 1;  // decode: every cached key in range, P' quantisation fused
     if (fused_pq) {
       VecOp v;
-      v.fn = NPU_V_SOFTMAX_PQ_DEC; v.rows = G; v.cols = 1; v.batch = kvh;
+      v.fn = NPU_V_SOFTMAX_PQ2_DEC; v.rows = G; v.cols = 1; v.batch = kvh;
       v.s0 = S_; v.rs0 = L * 4; v.bs0 = G * L * 4;
       v.s1 = nullptr; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = L * 2;
       v.d = p8_; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = G * L;

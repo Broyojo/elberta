@@ -631,6 +631,7 @@ LLM_IDS = {
     "NPU_V_SOFTMAX_DEC": 0x314,    # decode attention: softmax(imm0*s0), no mask stream / causal logic
     "NPU_V_SOFTMAX_PQ_DEC": 0x315, # softmax_dec, * s1 (V scale per column), block-32 int8 quant -> out0, scales -> out1
     "NPU_V_GDN_GATE_ROWS_LOG": 0x316,  # one row per token, cols = 2H: d = [log-decay (H) | beta (H)] (s0 = [a | b], s1 = [dt_bias | -A])
+    "NPU_V_SOFTMAX_PQ2_DEC": 0x317,    # two-pass decode softmax + P' quant: q from e*s1 (unnormalised), block scales *= 1/sum
 }
 
 
@@ -1024,6 +1025,39 @@ def _llm_programs(L):
     P.st(0, beta, hi=True)
     P.endpass(); P.end()
     L[ID["NPU_V_GDN_GATE_ROWS_LOG"]] = P
+
+    # Two-pass decode softmax with fused P' quantisation.  The int8 values of a
+    # block of P' = (e/sum)*v_scale do not depend on 1/sum, so pass 2 quantises
+    # y = e*v_scale directly (quant_q8 arithmetic, fp16 block scales of y) while it
+    # accumulates sum(e); a short pass over the ceil(cols/32) scales then
+    # multiplies them by 1/sum (rounded to dt2).  No second exp pass.
+    P = Prog("softmax_pq2_dec")
+    P.op("SET", "s0", float("-inf"))
+    P.pass_(0)
+    x = P.tmp(); P.ld(x, 0)
+    P.op("MUL", x, x, "imm0")
+    P.op("RMAX", "s0", x)
+    P.rel(x)
+    P.endpass()
+    nm = P.new("NEG", "s0")
+    P.pass_(0)
+    x = P.tmp(); P.ld(x, 0)
+    P.op("FMA", x, x, "imm0", nm)
+    e = P.exp(x)
+    P.op("RSUM", "s1", e)
+    vs = P.tmp(); P.ld(vs, 1)
+    P.op("MUL", e, e, vs)
+    _quant_tail(P, e)
+    P.rel(x, vs)
+    P.endpass()
+    inv = P.rcp(P.new("MOV", "s1"))
+    P.emit(I.NPU_U_PASS, k=2)
+    sc = P.tmp(); P.ld(sc, 2)
+    P.op("MUL", sc, sc, inv)
+    P.op("RNDDT", sc, sc)
+    P.st(1, sc)
+    P.endpass(); P.end()
+    L[ID["NPU_V_SOFTMAX_PQ2_DEC"]] = P
 
     L[ID["NPU_V_SOFTMAX_DEC"]] = softmax_dec("softmax_dec", False)
     L[ID["NPU_V_SOFTMAX_PQ_DEC"]] = softmax_dec("softmax_pq_dec", True)

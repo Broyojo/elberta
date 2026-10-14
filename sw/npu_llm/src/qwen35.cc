@@ -259,7 +259,7 @@ Act Qwen35::norm_act(Graph &g, const float *src, int64_t ld_src, int64_t M, cons
 // regs[b] = {len, cofs, kw, ksw, vw, vsw}; cache bases come from ss[b] (+ aidx
 // layer offset), or the MTP cache when aidx < 0.
 void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t M, int T, const std::vector<Seq *> &ss,
-                       const std::vector<std::array<int, 6>> &regs, bool causal) {
+                       const std::vector<std::array<int, 6>> &regs, bool causal, bool rowwise) {
   const int64_t H = c.H, D = c.D, Hq = c.Hq, Hkv = c.Hkv, G = Hq / Hkv, L = Lmax_;
   const int64_t Wq = w.a.qkv.N;
   const bool qi = w.a.qkv.is_int();
@@ -362,54 +362,76 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       qk.ind = {{3, R[0]}};
       g.gemm(qk);
     }
-    g.label(P + "softmax", layer);
-    const bool fused_pq = o_.kv8 && T == 1;  // decode: mask-free softmax with the P' quantisation fused
-    if (fused_pq) {
-      VecOp v;
-      v.fn = NPU_V_SOFTMAX_PQ_DEC; v.rows = G; v.cols = 1; v.batch = Hkv;
-      v.s0 = S_; v.rs0 = L * 4; v.bs0 = G * L * 4;
-      v.s1 = vsc; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = L * 2;
-      v.d = p8_; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = G * L;
-      v.s2 = ps_; v.dt2 = NPU_DT_F16; v.rs2 = L / 32 * 2; v.bs2 = G * L / 32 * 2;
-      v.imm0 = 1.f;
-      v.ind = {{3, R[0]}};
-      g.vec(v);
+    // Attention tail.  KV8 decode (T = 1) and verify (rowwise, T <= 8): one
+    // two-pass fused softmax + P' quantisation and an M = 1 P.V GEMM per query
+    // row, with the KV length of row t (pos + t + 1) in P[LEN] (stepped by ADDR),
+    // so a verify row performs exactly the arithmetic of the decode step at that
+    // position (speculative output == greedy output).  Prefill / long T: causal
+    // softmax over all rows + QUANT_Q8_PRESCALE + one GEMM.
+    const bool per_row = o_.kv8 && (T == 1 || (rowwise && T <= 8));
+    if (per_row) {
+      if (T > 1) g.addr(R[0], -(T - 1));
+      for (int t = 0; t < T; t++) {
+        g.label(P + "softmax", layer);
+        VecOp v;
+        v.fn = NPU_V_SOFTMAX_PQ2_DEC; v.rows = G; v.cols = 1; v.batch = Hkv;
+        v.s0 = S_ + (int64_t)t * L; v.rs0 = T * L * 4; v.bs0 = G * T * L * 4;
+        v.s1 = vsc; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = L * 2;
+        v.d = p8_ + (int64_t)t * L; v.dtD = NPU_DT_I8; v.rsD = T * L; v.bsD = G * T * L;
+        v.s2 = ps_ + (int64_t)t * L / 32; v.dt2 = NPU_DT_F16; v.rs2 = T * L / 32 * 2; v.bs2 = G * T * L / 32 * 2;
+        v.imm0 = 1.f;
+        v.ind = {{3, R[0]}};
+        g.vec(v);
+        g.label(P + "pv", layer);
+        GemmOp pv;
+        pv.batch = Hq; pv.bdiv = G; pv.M = 1; pv.N = D; pv.K = 1;
+        pv.A = p8_ + (int64_t)t * L; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = T * L;
+        pv.SA = ps_ + (int64_t)t * L / 32; pv.ldsa = L / 32 * 2; pv.bsSA = T * L / 32 * 2; pv.dtS = NPU_DT_F16;
+        pv.B = vc; pv.dtB = NPU_DT_I8; pv.ldb = D; pv.bsB = L * D; pv.flags = NPU_GF_B_KN;
+        pv.C = ao_ + (r0 + t) * Hq * D; pv.dtC = NPU_DT_F32; pv.ldc = Hq * D * 4; pv.bsC = D * 4;
+        pv.ind = {{4, R[0]}};
+        g.gemm(pv);
+        if (T > 1 && t + 1 < T) g.addr(R[0], 1);
+      }
     } else {
-      VecOp v;
-      v.fn = T == 1 ? NPU_V_SOFTMAX_DEC : NPU_V_SOFTMAX; v.rows = T; v.cols = 1; v.batch = Hq;
-      v.s0 = S_; v.rs0 = L * 4; v.bs0 = T * L * 4;
-      v.d = S_; v.rsD = L * 4; v.bsD = T * L * 4;
-      v.imm0 = 1.f; v.imm2 = -1.f;
-      v.ind = {{3, R[0]}};
-      if (causal && T > 1) v.ind.push_back({24, R[1]});
-      g.vec(v);
-    }
-    g.label(P + "pv", layer);
-    if (o_.kv8) {
-      VecOp v;  // P' = P * v_scale[token], quantised in blocks of 32 tokens
-      v.fn = NPU_V_QUANT_Q8_PRESCALE; v.rows = G * T; v.cols = 1; v.batch = Hkv;
-      v.s0 = S_; v.rs0 = L * 4; v.bs0 = G * T * L * 4;
-      v.s1 = vsc; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = L * 2;
-      v.d = p8_; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = G * T * L;
-      v.s2 = ps_; v.dt2 = NPU_DT_F16; v.rs2 = L / 32 * 2; v.bs2 = G * T * L / 32 * 2;
-      v.ind = {{3, R[0]}};
-      if (!fused_pq) g.vec(v);
-      GemmOp pv;
-      pv.batch = Hq; pv.bdiv = G; pv.M = T; pv.N = D; pv.K = 1;
-      pv.A = p8_; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = T * L;
-      pv.SA = ps_; pv.ldsa = L / 32 * 2; pv.bsSA = T * L / 32 * 2; pv.dtS = NPU_DT_F16;
-      pv.B = vc; pv.dtB = NPU_DT_I8; pv.ldb = D; pv.bsB = L * D; pv.flags = NPU_GF_B_KN;
-      pv.C = ao_ + r0 * Hq * D; pv.dtC = NPU_DT_F32; pv.ldc = Hq * D * 4; pv.bsC = D * 4;
-      pv.ind = {{4, R[0]}};
-      g.gemm(pv);
-    } else {
-      GemmOp pv;
-      pv.batch = Hq; pv.bdiv = G; pv.M = T; pv.N = D; pv.K = 1;
-      pv.A = S_; pv.dtA = NPU_DT_F32; pv.lda = L * 4; pv.bsA = T * L * 4;
-      pv.B = vc; pv.dtB = kv_dt(); pv.ldb = D * kv_bytes(); pv.bsB = L * D * kv_bytes(); pv.flags = NPU_GF_B_KN;
-      pv.C = ao_ + r0 * Hq * D; pv.dtC = NPU_DT_F32; pv.ldc = Hq * D * 4; pv.bsC = D * 4;
-      pv.ind = {{4, R[0]}};
-      g.gemm(pv);
+      g.label(P + "softmax", layer);
+      {
+        VecOp v;
+        v.fn = T == 1 ? NPU_V_SOFTMAX_DEC : NPU_V_SOFTMAX; v.rows = T; v.cols = 1; v.batch = Hq;
+        v.s0 = S_; v.rs0 = L * 4; v.bs0 = T * L * 4;
+        v.d = S_; v.rsD = L * 4; v.bsD = T * L * 4;
+        v.imm0 = 1.f; v.imm2 = -1.f;
+        v.ind = {{3, R[0]}};
+        if (causal && T > 1) v.ind.push_back({24, R[1]});
+        g.vec(v);
+      }
+      g.label(P + "pv", layer);
+      if (o_.kv8) {
+        VecOp v;  // P' = P * v_scale[token], quantised in blocks of 32 tokens
+        v.fn = NPU_V_QUANT_Q8_PRESCALE; v.rows = G * T; v.cols = 1; v.batch = Hkv;
+        v.s0 = S_; v.rs0 = L * 4; v.bs0 = G * T * L * 4;
+        v.s1 = vsc; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = L * 2;
+        v.d = p8_; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = G * T * L;
+        v.s2 = ps_; v.dt2 = NPU_DT_F16; v.rs2 = L / 32 * 2; v.bs2 = G * T * L / 32 * 2;
+        v.ind = {{3, R[0]}};
+        g.vec(v);
+        GemmOp pv;
+        pv.batch = Hq; pv.bdiv = G; pv.M = T; pv.N = D; pv.K = 1;
+        pv.A = p8_; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = T * L;
+        pv.SA = ps_; pv.ldsa = L / 32 * 2; pv.bsSA = T * L / 32 * 2; pv.dtS = NPU_DT_F16;
+        pv.B = vc; pv.dtB = NPU_DT_I8; pv.ldb = D; pv.bsB = L * D; pv.flags = NPU_GF_B_KN;
+        pv.C = ao_ + r0 * Hq * D; pv.dtC = NPU_DT_F32; pv.ldc = Hq * D * 4; pv.bsC = D * 4;
+        pv.ind = {{4, R[0]}};
+        g.gemm(pv);
+      } else {
+        GemmOp pv;
+        pv.batch = Hq; pv.bdiv = G; pv.M = T; pv.N = D; pv.K = 1;
+        pv.A = S_; pv.dtA = NPU_DT_F32; pv.lda = L * 4; pv.bsA = T * L * 4;
+        pv.B = vc; pv.dtB = kv_dt(); pv.ldb = D * kv_bytes(); pv.bsB = L * D * kv_bytes(); pv.flags = NPU_GF_B_KN;
+        pv.C = ao_ + r0 * Hq * D; pv.dtC = NPU_DT_F32; pv.ldc = Hq * D * 4; pv.bsC = D * 4;
+        pv.ind = {{4, R[0]}};
+        g.gemm(pv);
+      }
     }
     if (aidx >= 0) {  // advance this sequence's cache write pointers to the next attention layer
       g.label(P + "regs", layer);
@@ -843,7 +865,7 @@ Graph &Qwen35::step_graph(const std::vector<int> &seq_ids, int T, int mode) {
   for (int64_t l = 0; l < c.L; l++) {
     const LayerW &w = lw_[(size_t)l];
     g->label("layer", (int)l);
-    if (c.is_full[(size_t)l]) emit_attn(*g, w, c.sub[(size_t)l], h_, M, T, ss, regs, true);
+    if (c.is_full[(size_t)l]) emit_attn(*g, w, c.sub[(size_t)l], h_, M, T, ss, regs, true, !inplace);
     else emit_dn(*g, w, c.sub[(size_t)l], M, T, ss, st, inplace, bat);
     emit_mlp(*g, w, h_, M);
   }

@@ -409,6 +409,47 @@ int main() {
     check("decay_mask", e2, 1e-6);
     check("tri_unit", e3, 1e-6);
   }
+  // ------------------------------------------------ softmax_pq2_dec vs exact softmax * vscale
+  {
+    for (int pass = 0; pass < 2; pass++) {
+    const int R = 4, C = pass ? 1000 : 96;   // pass 0: normal-range scales -> quantisation bound applies
+    float *x = A.alloc_t<float>(R * C);
+    uint16_t *vs = A.alloc_t<uint16_t>(C);
+    for (int i = 0; i < R * C; i++) x[i] = rnd(pass ? 6 : 1);
+    for (int c = 0; c < C; c++) vs[c] = f32_to_f16(pass ? 0.01f + 0.05f * std::fabs(rnd(1)) : 0.5f + std::fabs(rnd(1)));
+    int8_t *q1 = A.alloc_t<int8_t>(R * C), *q2 = A.alloc_t<int8_t>(R * C);
+    uint16_t *s1 = A.alloc_t<uint16_t>(R * 32 + 8), *s2 = A.alloc_t<uint16_t>(R * 32 + 8);
+    Graph g("t");
+    for (int which = 0; which < 2; which++) {
+      VecOp v;
+      v.fn = which ? NPU_V_SOFTMAX_PQ2_DEC : NPU_V_SOFTMAX_PQ_DEC; v.rows = R; v.cols = C;
+      v.s0 = x; v.rs0 = C * 4; v.s1 = vs; v.dt1 = NPU_DT_F16; v.rs1 = 0;
+      v.d = which ? q2 : q1; v.dtD = NPU_DT_I8; v.rsD = C;
+      v.s2 = which ? s2 : s1; v.dt2 = NPU_DT_F16; v.rs2 = 32 * 2;
+      v.imm0 = 0.5f;
+      g.vec(v);
+    }
+    g.run();
+    double e1 = 0, e2 = 0;
+    for (int r = 0; r < R; r++) {
+      double mx = -1e30, sum = 0;
+      for (int c = 0; c < C; c++) mx = std::max(mx, 0.5 * x[r * C + c]);
+      for (int c = 0; c < C; c++) sum += std::exp(0.5 * x[r * C + c] - mx);
+      for (int c = 0; c < C; c++) {
+        double ref = std::exp(0.5 * x[r * C + c] - mx) / sum * f16_to_f32(vs[c]);
+        double b = ref;  // per-block amax for the error bound
+        int b0 = c / 32 * 32;
+        for (int j = b0; j < std::min(C, b0 + 32); j++)
+          b = std::max(b, std::exp(0.5 * x[r * C + j] - mx) / sum * f16_to_f32(vs[j]));
+        e1 = std::max(e1, std::fabs(q1[r * C + c] * (double)f16_to_f32(s1[r * 32 + c / 32]) - ref) / b);
+        e2 = std::max(e2, std::fabs(q2[r * C + c] * (double)f16_to_f32(s2[r * 32 + c / 32]) - ref) / b);
+      }
+    }
+    printf("  (block-relative dequant error: pq_dec %.4f, pq2_dec %.4f; fp16 block scales of tiny P' are subnormal)\n", e1, e2);
+    check("softmax_pq2_dec ~ pq_dec err", e2 - e1, 2e-3);
+    if (!pass) check("softmax_pq2_dec rel blk err", e2, 0.0045);
+    }
+  }
   printf("%s\n", fails ? "SOME TESTS FAILED" : "all tests passed");
   return fails ? 1 : 0;
 }

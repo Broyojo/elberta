@@ -46,6 +46,7 @@ def main():
     ap.add_argument("--prompt-file", default=None, help="long prompt (exercises sliding windows / long KV)")
     ap.add_argument("--tag", default="", help="suffix for result / reference names")
     ap.add_argument("--quick", action="store_true", help="only exact-kvf32 prefill+decode and quant decode")
+    ap.add_argument("--runs", default=None, help="comma list of run labels to (re)run; merged into the existing JSON")
     a = ap.parse_args()
     os.chdir(ROOT)
     env = dict(os.environ, OMP_NUM_THREADS=str(a.threads), HF_HUB_OFFLINE="1")
@@ -65,7 +66,15 @@ def main():
     res = {"name": a.name, "repo": a.repo, "prompt": meta.get("prompt_text"), "ref_gen_text": meta["text"],
            "prompt_len": P, "len": meta["len"], "runs": []}
 
+    only = set(a.runs.split(",")) if a.runs else None
+    outj = f"runs/validation/{a.name}{a.tag}.json"
+    if only and os.path.exists(outj):
+        old = json.load(open(outj))
+        res["runs"] = [r for r in old["runs"] if r["run"] not in only]
+
     def run(model, kv, vmode, refs, label):
+        if only and label not in only:
+            return
         out = f"runs/validation/{a.name}{a.tag}_{label}.f32"
         sh(["./build/npu-llm", model, "--ids-file", ids, "--eval-logits", out, "--vmode", vmode, "--split", str(P),
             "--k", str(a.k), "--kv", kv, "--chunk", "64", "--ctx", str(max(4096, meta["len"] + 64)), "-q"], env)
