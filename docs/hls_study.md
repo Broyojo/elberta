@@ -34,8 +34,29 @@ subnormals. The C++ testbench checks 2000 random vectors × 8 lanes against `std
 * At N6 (logic area scale 0.155) a lane is about 1,180 µm². A 4,096-lane, 131k-MAC product MXU
   is about 4.8 mm² of logic.
 * **Energy:** about 0.18 pJ per MAC at default switching activity, including the FP32 block
-  accumulate amortised over 32 MACs. SAIF-annotated numbers from RTL simulation of real GEMV and
-  GEMM traffic are in `npu/syn/out/*/power` once the engine syntheses finish.
+  accumulate amortised over 32 MACs.
+
+## Against the Chisel GEMM engine
+
+The full Chisel GEMM engine (MXU 2×4 = 8 lanes, with the B prefetcher, A buffer control, DMA
+address generation and the pipelined epilogue) was synthesised with the same libraries, with
+clock gating, and annotated with switching activity from RTL simulation of a decode GEMV and a
+prefill GEMM (`model/silicon.py`, `docs/results/syn_results.json`):
+
+* Power goes from 84 mW in GEMV (50 MACs/cycle) to 131 mW in prefill (199 MACs/cycle). That is
+  **0.32 pJ per marginal MAC**, all-inclusive, against 0.18 for the bare HLS slice at default
+  activity, plus about 68 mW of fixed engine power at 8 lanes. A product MXU amortises the fixed
+  part over thousands of lanes.
+* Per lane, the FP path of the Chisel MXU (HardFloat FMA, int→float conversion, scale multiply)
+  draws about 5.9 mW in prefill; the FMA alone is about 4.6 mW. HardFloat's recoded FMA costs
+  more energy than Catapult's FP32 FMA (`ac_std_float`), which is a reason to keep the HLS lane
+  as the cost model's area reference.
+* Timing: the HLS slice meets 1 GHz with a 5-stage pipeline. The Chisel engine without
+  retiming reaches −0.21 ns (about 820 MHz). Its critical path runs from the dot-product register
+  into the first FMA stage, which retiming spreads across the `fmaLat` pipeline. Synthesis
+  first exposed two real long paths in the Chisel RTL: DMA address arithmetic with 32×32
+  multipliers, and a three-operation FP epilogue. Both are now pipelined; see
+  `docs/verification.md`.
 
 ## Takeaways
 
