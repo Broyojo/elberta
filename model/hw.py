@@ -75,7 +75,7 @@ class HWConfig:
     mxu_eff: float = 0.78   # CAL (RTL): 71-81 % MXU utilisation on prefill-shaped W4A8 GEMMs
     vxu_overhead: float = 1.3  # CAL (RTL): issue/dependency overhead over ideal lane throughput
     dram_lat_cycles: int = 150  # DRAM round trip seen by the NPU (sets DMA in-flight buffer)
-    desc_overhead_ns: float = 1125.0  # CAL (SoC RTL MLP block, 50.8k cycles for 6 descriptors after the GEMM address pipeline): fetch, uprog load, fill/drain
+    desc_overhead_ns: float = 1200.0  # CAL (SoC RTL MLP block, 51.4k cycles for 6 descriptors with the pipelined GEMM address/epilogue): fetch, uprog load, fill/drain
     usd_per_gb: float = 15.0
     volume: float = 1e6
 
