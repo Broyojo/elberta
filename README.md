@@ -56,17 +56,21 @@ These are updated as work completes; `docs/` has the details.
   bandwidth. In unit tests the MXU reaches 71–81 % utilisation on prefill GEMMs.
 * **Operating system:** Linux 6.12 boots on Spike with the NPU and runs NPU programs from user
   space through virtual memory. OpenSBI boots on the RTL SoC; the kernel boot is in progress.
-* **Synthesis (TSMC 28HPC+, 1 GHz, DC with SAIF activity):** HLS MXU lane slice 7,633 µm²; GEMM
-  engine 0.32 pJ per marginal MAC including FP32 block accumulation; VXU 11.1k µm² per lane and
-  3.7 pJ per lane-op (clock-gated).
+* **Silicon (TSMC 28HPC+ and N7):**
+  * DC with switching activity from RTL simulation, at 1 GHz: GEMM engine 14.4k µm² per lane and
+    0.32 pJ per marginal MAC (FP32 block accumulation included); VXU 11.1k µm² per lane and 3.7 pJ
+    per lane-op, clock-gated.
+  * Fusion Compiler + PrimeTime place and route of the MXU slice: timing met at 1 GHz, cells
+    +4.9 %, power +11 % over synthesis.
+  * The same RTL with N7 cells: 0.14× the area and 0.39× the energy of 28 nm.
 * **Design-space study:** up to 112,000 design and operating points per model (node, MXU, VXU,
   scratchpad, 64–512-bit LPDDR5X, batch, draft length) under a 25 W budget. The headline SoC is
-  N12, a 32×32×64 MXU, 1,024 VXU lanes and 12 GB of 256-bit LPDDR5X-9600, with a $259 BOM:
+  N12, a 16×32×64 MXU, 1,024 VXU lanes and 12 GB of 256-bit LPDDR5X-9600, with a $260 BOM (76 mm² die):
 
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
-  | one agent | 140 tok/s | $0.044 per million tokens | 0.086 J/token |
-  | 16 concurrent agents | 16 × 65 = 1,040 tok/s | $0.0060 per million tokens | 0.014 J/token |
+  | one agent | 138 tok/s | $0.044 per million tokens | 0.090 J/token |
+  | 16 concurrent agents | 16 × 61 = 974 tok/s | $0.0064 per million tokens | 0.015 J/token |
   | cheapest commercial device, same model and method | 7–44 tok/s | $0.48–2.8 per million tokens | – |
 
   Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 3× less
