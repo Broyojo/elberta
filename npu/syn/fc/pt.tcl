@@ -1,0 +1,25 @@
+# PrimeTime PX: post-route timing and power of an FC block with extracted parasitics.
+# env: PT_TOP, PT_NETLIST, PT_SPEF, PT_CLK_NS, PT_CLKPORT, PT_OUT, [PT_SAIF, PT_SAIF_INST]
+set top $env(PT_TOP)
+set out $env(PT_OUT)
+set clk $env(PT_CLK_NS)
+set clkp [expr {[info exists env(PT_CLKPORT)] ? $env(PT_CLKPORT) : "clock"}]
+set_host_options -max_cores 16
+set search_path ". /path/to/TN28HPCP/ORG/tsmc/Logic/tcbn28hpcplusbwp30p140_190a/TSMCHOME/digital/Front_End/timing_power_noise/CCS/tcbn28hpcplusbwp30p140_180a /path/to/TN28HPCP/ORG/tsmc/Logic/tcbn28hpcplusbwp30p140cg_150a/ccs"
+set link_library "* tcbn28hpcplusbwp30p140tt0p9v25c_ccs.db tcbn28hpcplusbwp30p140cgtt0p9v25c_ccs.db"
+set power_enable_analysis true
+read_verilog $env(PT_NETLIST)
+link_design $top
+read_parasitics $env(PT_SPEF)
+create_clock -name clk -period $clk [get_ports $clkp]
+set_propagated_clock [all_clocks]
+set_input_delay [expr 0.2*$clk] -clock clk [remove_from_collection [all_inputs] [get_ports $clkp]]
+set_output_delay [expr 0.2*$clk] -clock clk [all_outputs]
+report_timing -max_paths 5 -nosplit > $out/pt_timing.rpt
+if {[info exists env(PT_SAIF)]} {
+  read_saif $env(PT_SAIF) -strip_path $env(PT_SAIF_INST)
+}
+update_power
+report_power -nosplit > $out/pt_power.rpt
+report_power -hierarchy -levels 2 -nosplit > $out/pt_power_hier.rpt
+exit

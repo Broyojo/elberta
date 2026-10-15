@@ -1,0 +1,69 @@
+# Fusion Compiler RTL-to-route of one NPU block on TSMC 28HPC+ (9-track RVT, TT 0.9 V), adapted from the
+# lab flow (~/EICHW/S0_scripts/fc).  env: FC_TOP, FC_RTL (space separated), FC_CLK_NS, FC_CLKPORT, FC_OUT,
+# [FC_UTIL] (initial core utilisation, default 0.6)
+set top  $env(FC_TOP)
+set out  $env(FC_OUT)
+set clk  $env(FC_CLK_NS)
+set clkp [expr {[info exists env(FC_CLKPORT)] ? $env(FC_CLKPORT) : "clock"}]
+set util [expr {[info exists env(FC_UTIL)] ? $env(FC_UTIL) : 0.6}]
+set_host_options -max_cores 16
+
+set pd /path/to/TN28HPCP
+lappend search_path $pd/SYN
+file mkdir $out
+create_lib -technology $pd/ORG/tsmc/PDK_Complete_Package/APR_Tech/Synopsys/tn28clpr002s1_1_9_1a/PRTF_ICC_28nm_Syn_V19_1a/tsmcn28_9lm6X1Z1UUTRDL.tf \
+  -ref_libs {tcbn28hpcplusbwp30p140tt0p9v25c_ccs.ndm tcbn28hpcplusbwp30p140cgtt0p9v25c_ccs.ndm} $out/$top.dlib
+read_parasitic_tech -name para_tt \
+  -tlup $pd/ORG/tsmc/PDK_Complete_Package/RC_TLUplus/RC_TLUplus_crn28hpc+_1p09m+ut-alrdl_6x1z1u_typical/crn28hpc+_1p09m+ut-alrdl_6x1z1u_typical.tluplus \
+  -layermap $pd/ORG/tsmc/PDK_Complete_Package/RC_Star_RCXT/RC_Star-RCXT_crn28hpc+_1p09m+ut-alrdl_6x1z1u_typical/Reference/MAP/star.map_icc_crn28hpc+_1p9m_6x1z1u_ut-alrdl
+
+analyze -f sverilog [split $env(FC_RTL)]
+elaborate $top
+set_top_module $top
+
+create_power_domain pd_top -scope {/}
+create_supply_port VDDIn -domain pd_top
+create_supply_port VSSIn -domain pd_top
+create_supply_net VDDNet -domain pd_top
+create_supply_net VSSNet -domain pd_top
+connect_supply_net VDDNet -ports VDDIn
+connect_supply_net VSSNet -ports VSSIn
+set_domain_supply_net pd_top -primary_power_net VDDNet -primary_ground_net VSSNet
+
+create_corner corner_tt
+create_mode mode_tt
+create_scenario -name scenario_tt -mode mode_tt -corner corner_tt
+current_scenario scenario_tt
+set_scenario_status scenario_tt -setup true -hold true -leakage_power true -dynamic_power true \
+  -max_transition true -max_capacitance true -min_capacitance true -active true
+current_corner corner_tt
+set_voltage 0.9 -object_list {VDDNet}
+set_voltage 0 -object_list {VSSNet}
+set_scaling_lib_group -all
+set_parasitic_parameters -early_spec para_tt -late_spec para_tt
+current_mode mode_tt
+create_clock -name clk -period $clk [get_ports $clkp]
+set_clock_uncertainty 0.05 [get_clocks clk]
+set_input_delay [expr 0.2*$clk] -clock clk [remove_from_collection [all_inputs] [get_ports $clkp]]
+set_output_delay [expr 0.2*$clk] -clock clk [all_outputs]
+
+initialize_floorplan -core_utilization $util -side_ratio {1 1} -core_offset {2 2}
+place_pins -self
+set_placement_spacing_rule -labels {X Y} {0 1}
+save_block -as $out/$top.dlib:s0_setup
+
+compile_fusion
+report_qor > $out/qor.1.compile.rpt
+clock_opt
+report_qor > $out/qor.2.cts.rpt
+route_auto
+route_opt
+report_qor > $out/qor.3.route.rpt
+report_timing -max_paths 5 -nosplit > $out/timing.route.rpt
+report_area -nosplit > $out/area.route.rpt
+report_utilization > $out/util.route.rpt
+report_power -nosplit > $out/power.route.rpt
+write_verilog -exclude {pg_objects} $out/$top.route.v
+write_parasitics -output $out/$top
+save_block -as $out/$top.dlib:done
+exit
