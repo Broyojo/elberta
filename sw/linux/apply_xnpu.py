@@ -41,4 +41,19 @@ edit("arch/riscv/mm/context.c", "\tmembarrier_arch_switch_mm(prev, next, task);\
      "\t\tasm volatile(\".insn r CUSTOM_0, 3, 5, x0, %0, %1\" :: \"r\"(0UL), \"r\"(2UL) : \"memory\");\n"
      "\t\t(void)st;\n"
      "\t}\n#endif\n", "Xnpu: drain")
+# RTL simulation: the RISC-V timer's 100-tick minimum delta makes every idle wait cost ~100k cycles,
+# which dominates boot time in a 15k cycles/s simulator.  1 tick is still a valid programming.
+import os
+if os.environ.get("SIM_FAST_TIMER"):
+    p = f"{root}/drivers/clocksource/timer-riscv.c"
+    s = open(p).read()
+    s = s.replace("clockevents_config_and_register(ce, riscv_timebase, 100, ULONG_MAX);",
+                  "clockevents_config_and_register(ce, riscv_timebase, 1, ULONG_MAX);")
+    open(p, "w").write(s)
+else:
+    p = f"{root}/drivers/clocksource/timer-riscv.c"
+    s = open(p).read()
+    s = s.replace("clockevents_config_and_register(ce, riscv_timebase, 1, ULONG_MAX);",
+                  "clockevents_config_and_register(ce, riscv_timebase, 100, ULONG_MAX);")
+    open(p, "w").write(s)
 print("Xnpu kernel support applied")
