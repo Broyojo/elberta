@@ -56,16 +56,17 @@ These are updated as work completes; `docs/` has the details.
   bandwidth. In unit tests the MXU reaches 71–81 % utilisation on prefill GEMMs.
 * **Operating system:** Linux 6.12 boots on Spike with the NPU and runs NPU programs from user
   space through virtual memory. OpenSBI boots on the RTL SoC; the kernel boot is in progress.
-* **Synthesis (TSMC 28HPC+, 1 GHz):** MXU lane 7,633 µm² (32 MACs + FP32 block accumulate),
-  about 0.18 pJ/MAC.
+* **Synthesis (TSMC 28HPC+, 1 GHz, DC with SAIF activity):** HLS MXU lane slice 7,633 µm²; GEMM
+  engine 0.32 pJ per marginal MAC including FP32 block accumulation; VXU 11.1k µm² per lane and
+  3.7 pJ per lane-op (clock-gated).
 * **Design-space study:** up to 112,000 design and operating points per model (node, MXU, VXU,
   scratchpad, 64–512-bit LPDDR5X, batch, draft length) under a 25 W budget. The headline SoC is
-  N12, a 16×32×64 MXU, 1,024 VXU lanes and 12 GB of 256-bit LPDDR5X-9600, with a $259 BOM:
+  N12, a 32×32×64 MXU, 1,024 VXU lanes and 12 GB of 256-bit LPDDR5X-9600, with a $259 BOM:
 
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
-  | one agent | 139 tok/s | $0.044 per million tokens | 0.083 J/token |
-  | 16 concurrent agents | 16 × 69 = 1,105 tok/s | $0.0056 per million tokens | 0.012 J/token |
+  | one agent | 140 tok/s | $0.044 per million tokens | 0.086 J/token |
+  | 16 concurrent agents | 16 × 65 = 1,040 tok/s | $0.0060 per million tokens | 0.014 J/token |
   | cheapest commercial device, same model and method | 7–44 tok/s | $0.48–2.8 per million tokens | – |
 
   Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 3× less
