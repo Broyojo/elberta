@@ -18,15 +18,18 @@ from workloads import Op
 # ------------------------------------------------------------ technology ----
 # logic area scale (relative to 28nm) and energy scale, SRAM macro density,
 # wafer price, D0, mask+design NRE ($M).  docs/research/cost_energy_inputs.md
+# N6 logic: the same RTL synthesised with TSMC N7 SVT cells (TT 0.75 V) takes 0.144x the 28 nm area and
+# 0.385x the energy per operation under the same switching activity (npu/syn/out/vxu_l8_n7gc); N6 is
+# taken equal to N7 (conservative), N4/N3 energy from published ratios to N7 (~0.7x, ~0.57x).
 # N6 SRAM: TSMC N7 HD SP macros measure 0.046 um2/bit incl. periphery (21.5 Mb/mm2); 24.7 here because
 # area_breakdown() adds 15 % periphery on top.
 NODES = {
     #       logic_area  energy  sram_Mb_mm2  wafer$  D0     nre_M  phy_mm2_per_64b  fmax_GHz
     "N28": dict(la=1.00, en=1.00, spm_pj=0.18, sram=4.1, wafer=3000, d0=0.06, nre=15, phy=9.5, fmax=1.0),
     "N12": dict(la=0.42, en=0.45, spm_pj=0.11, sram=8.5, wafer=5500, d0=0.07, nre=25, phy=8.5, fmax=1.4),
-    "N6":  dict(la=0.155, en=0.20, spm_pj=0.05, sram=24.7, wafer=9500, d0=0.08, nre=50, phy=7.5, fmax=1.8),
-    "N4":  dict(la=0.10, en=0.12, spm_pj=0.045, sram=30.0, wafer=19400, d0=0.09, nre=90, phy=6.5, fmax=2.0),
-    "N3":  dict(la=0.075, en=0.09, spm_pj=0.04, sram=31.0, wafer=20000, d0=0.10, nre=150, phy=6.5, fmax=2.2),
+    "N6":  dict(la=0.144, en=0.385, spm_pj=0.05, sram=24.7, wafer=9500, d0=0.08, nre=50, phy=7.5, fmax=1.8),
+    "N4":  dict(la=0.10, en=0.27, spm_pj=0.045, sram=30.0, wafer=19400, d0=0.09, nre=90, phy=6.5, fmax=2.0),
+    "N3":  dict(la=0.075, en=0.22, spm_pj=0.04, sram=31.0, wafer=20000, d0=0.10, nre=150, phy=6.5, fmax=2.2),
 }
 
 # ------------------------------------------------- 28nm unit costs (CAL) ---
@@ -47,6 +50,11 @@ UNIT28 = {
     "leak_mw_mm2": 8.0,         # leakage per mm2 of logic+SRAM at 28nm TT 25C
     "cpu_active_mw": 120.0,     # per core while orchestrating
 }
+# Place and route (Fusion Compiler + PrimeTime, TSMC 28HPC+, HLS MXU slice at 1 GHz, npu/syn/fc): cells grow
+# 5 % over synthesis, the MAC datapath routes cleanly at ~45-50 % placement density, and post-route power is
+# 1.11x the synthesis estimate.  Logic blocks are charged their synthesised area x LOGIC_PNR.
+LOGIC_PNR = 2.2
+POWER_PNR = 1.11
 _cal = os.path.join(os.path.dirname(__file__), "calib.json")
 if os.path.exists(_cal):
     UNIT28.update(json.load(open(_cal)).get("unit28", {}))
@@ -133,10 +141,10 @@ class HWConfig:
             rows_spm = max(self.mt, int(self.spm_mb * 2**20 * 0.5 / max(op.K, 1)))
             dram = (op.w_bytes * math.ceil(op.M / rows_spm) + op.M * op.K + op.M * op.N * 2) * 8 * DRAM_PJ_BIT
         onchip_bits = (op.dram_bytes + op.io_bytes) * 8
-        mac = op.macs * u["mac_pj"] * e
+        mac = op.macs * u["mac_pj"] * e * POWER_PNR
         if op.kind == "gemm":
-            mac += op.macs / max(op.K, 1) * (op.K / 32) * u["fma_pj"] * e  # block-scale FMA per 32 MACs
-        vec = (op.vec_elems * u["vxu_pj_elem"] + op.fmacs * u["fma_pj"]) * e
+            mac += op.macs / max(op.K, 1) * (op.K / 32) * u["fma_pj"] * e * POWER_PNR  # block-scale FMA per 32 MACs
+        vec = (op.vec_elems * u["vxu_pj_elem"] + op.fmacs * u["fma_pj"]) * e * POWER_PNR
         # SRAM energy per bit is per node from macro data (N28: TSMC 28HPC+ 4Kx64; N6: TSMC N7 HD 1Kx128 m4,
         # 0.05 pJ/bit read at 0.75 V, npu/syn/sram/sram_n7.json); interconnect scales with logic energy
         sram = onchip_bits * (self.node_p["spm_pj"] * 2 + u["noc_pj_bit"] * e)
@@ -151,13 +159,13 @@ class HWConfig:
         n = self.node_p
         u = UNIT28
         la = n["la"]
-        mxu = (self.macs_per_cycle * u["mac_area_um2"] + self.mt * self.nt * (self.kt // 32) * u["fma_area_um2"]) * 1e-6 * la
-        vxu = (self.vxu_lanes * u["vxu_lane_um2"] + self.sfu_lanes * u["sfu_lane_um2"]) * 1e-6 * la
+        mxu = (self.macs_per_cycle * u["mac_area_um2"] + self.mt * self.nt * (self.kt // 32) * u["fma_area_um2"]) * 1e-6 * la * LOGIC_PNR
+        vxu = (self.vxu_lanes * u["vxu_lane_um2"] + self.sfu_lanes * u["sfu_lane_um2"]) * 1e-6 * la * LOGIC_PNR
         sram_mm2_per_mb = 8.0 / n["sram"] * 1.15  # MB -> Mb, plus periphery
         spm = self.spm_mb * sram_mm2_per_mb
         l2 = self.l2_mb * sram_mm2_per_mb
         cpu = self.cpu_cores * u["cpu_core_mm2"] * la
-        ctrl = u["ctrl_mm2"] * la
+        ctrl = u["ctrl_mm2"] * la * LOGIC_PNR
         # DMA reorder buffering must cover bandwidth x latency for the weight stream (+50 % for other streams)
         dma_buf_mb = self.peak_bw / (self.f_ghz * 1e9) * self.dram_lat_cycles * 1.5 / 2**20
         ctrl += dma_buf_mb * sram_mm2_per_mb
@@ -201,7 +209,7 @@ class HWConfig:
         mxu = self.macs_per_cycle * f * u["mac_pj"] * e * 1e-12 + self.mt * self.nt * (self.kt // 32) * f * u["fma_pj"] * e * 1e-12
         vxu = self.vxu_lanes * f * u["vxu_pj_elem"] * e * 1e-12 * 0.5
         dram = self.bw * 8 * DRAM_PJ_BIT * 1e-12
-        return mxu * self.mxu_eff + vxu + dram + self.static_w() + self.cpu_cores * u["cpu_active_mw"] * 1e-3
+        return (mxu * self.mxu_eff + vxu) * POWER_PNR + dram + self.static_w() + self.cpu_cores * u["cpu_active_mw"] * 1e-3
 
     def check(self):
         return self.f_ghz <= self.node_p["fmax"]

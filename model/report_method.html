@@ -15,11 +15,11 @@
 </div>
 <div class="prose">
 <h3>Energy of a token</h3>
-<p>LPDDR5X at 5 pJ/bit including PHY. On-chip SRAM at 0.18 pJ/bit, from the TSMC 28HPC+ macro data. MAC, FMA and VXU energy from Design Compiler power analysis of our synthesised RTL, annotated with switching activity from simulations of real GEMV, GEMM and softmax traffic, then scaled to N6/N4 by published node ratios. Static power: leakage, DRAM self-refresh and always-on rails.</p>
+<p>LPDDR5X at 5 pJ/bit including PHY. On-chip SRAM at 0.18 pJ/bit, from the TSMC 28HPC+ macro data. MAC, FMA and VXU energy from Design Compiler power analysis of our synthesised RTL, annotated with switching activity from simulations of real GEMV, GEMM and softmax traffic, times 1.11 for routed wires and the clock tree (from place-and-route). The same RTL synthesised with TSMC N7 cells takes 0.144× the area and 0.385× the energy per operation of 28 nm; N6 uses those factors, N4 published ratios to N7. Static power: leakage, DRAM self-refresh and always-on rails.</p>
 <h3>Limits</h3>
 <ul class="tight">
-<li>Our physical design stops at synthesis: Fusion Compiler and PrimeTime are not accessible to this account. Area includes a 12 % floorplan allowance.</li>
-<li>Product clocks (1.4 GHz at N12, 1.8 GHz at N6, 2.0 GHz at N4) are extrapolated from 1 GHz timing closure at 28 nm.</li>
+<li>Place and route covers the MXU lane slice (Fusion Compiler + PrimeTime, 1 GHz, clean DRC at about 45 % placement density); engine-level blocks are synthesised only and are charged 2.2× their cell area for layout.</li>
+<li>Product clocks (1.4 GHz at N12, 1.8 GHz at N6, 2.0 GHz at N4) assume deeper pipelining than the RTL has: our engines close 1 GHz at 28 nm and at N7 with SVT cells at 0.75 V.</li>
 <li>Speculative-decoding acceptance is replayed exactly from each model's own greedy outputs on four domains, including tool-call answers and coding-agent turns. Sampling and contexts above about 4k tokens were not measured.</li>
 <li>DRAM prices in late 2026 are volatile. The sensitivity table shows the conclusion holds from $10 to $22 per GB.</li>
 </ul>
