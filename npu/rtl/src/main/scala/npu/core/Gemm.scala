@@ -633,7 +633,9 @@ class GemmEngine(np: NpuParams) extends Module {
   //   -> unrecode and round to dtC -> epiQ -> packer.
   // A step is issued only when epiQ is sure to have room for it, so the stages never stall;
   // a row completes only after all its bytes were emitted, so the pipeline is empty between rows.
-  val EPI_STAGES = 5
+  val EPI_STAGES = 8
+  // each FP stage is registered twice so that retiming can split HardFloat's FMA/add across two cycles
+  def R2[T <: Data](x: T): T = RegNext(RegNext(x))
   val tE = eRow >> log2Ceil(MT)
   val rE = eRow(log2Ceil(MT max 2) - 1, 0)
   val eSub = if (G > 1) eS >> log2Ceil(G) else eS
@@ -645,7 +647,7 @@ class GemmEngine(np: NpuParams) extends Module {
   val totalRowBytes = rowBytesC
   class EpiStep extends Bundle { val data = Vec(E * 4, UInt(8.W)); val bytes = UInt(8.W) }
   val epiQ = Module(new Queue(new EpiStep, EPI_STAGES + 2))
-  val epiInflight = RegInit(0.U(4.W))
+  val epiInflight = RegInit(0.U(5.W))
   val epiIssue = cstate === sEpi && ePhase === 4.U && epiIssuedB < totalRowBytes &&
     (epiInflight +& epiQ.io.count) < (EPI_STAGES + 2).U
   when(epiIssue) {
@@ -662,20 +664,20 @@ class GemmEngine(np: NpuParams) extends Module {
   val ev1 = RegNext(epiIssue, false.B)
   val bytes1 = RegEnable(stepBytes, epiIssue)
   // stage 2: alpha*acc, beta*C
-  val o1_2 = RegNext(VecInit(av1.map(a => MxuFp.fma(MxuFp.rec(alpha), a, MxuFp.recNegZero))))
-  val bc_2 = RegNext(VecInit(cold1.map(cv => MxuFp.fma(MxuFp.rec(beta), MxuFp.rec(cv), MxuFp.recNegZero))))
-  val bias2 = RegNext(bias1)
-  val ev2 = RegNext(ev1, false.B)
-  val bytes2 = RegNext(bytes1)
+  val o1_2 = R2(VecInit(av1.map(a => MxuFp.fma(MxuFp.rec(alpha), a, MxuFp.recNegZero))))
+  val bc_2 = R2(VecInit(cold1.map(cv => MxuFp.fma(MxuFp.rec(beta), MxuFp.rec(cv), MxuFp.recNegZero))))
+  val bias2 = R2(bias1)
+  val ev2 = RegNext(RegNext(ev1, false.B), false.B)
+  val bytes2 = R2(bytes1)
   // stage 3: + beta*C
-  val o2_3 = RegNext(VecInit((0 until E).map(c => Mux(accum, MxuFp.add(o1_2(c), bc_2(c)), o1_2(c)))))
-  val bias3 = RegNext(bias2)
-  val ev3 = RegNext(ev2, false.B)
-  val bytes3 = RegNext(bytes2)
+  val o2_3 = R2(VecInit((0 until E).map(c => Mux(accum, MxuFp.add(o1_2(c), bc_2(c)), o1_2(c)))))
+  val bias3 = R2(bias2)
+  val ev3 = RegNext(RegNext(ev2, false.B), false.B)
+  val bytes3 = R2(bytes2)
   // stage 4: + bias
-  val o3_4 = RegNext(VecInit((0 until E).map(c => Mux(hasBias, MxuFp.add(o2_3(c), MxuFp.rec(bias3(c))), o2_3(c)))))
-  val ev4 = RegNext(ev3, false.B)
-  val bytes4 = RegNext(bytes3)
+  val o3_4 = R2(VecInit((0 until E).map(c => Mux(hasBias, MxuFp.add(o2_3(c), MxuFp.rec(bias3(c))), o2_3(c)))))
+  val ev4 = RegNext(RegNext(ev3, false.B), false.B)
+  val bytes4 = R2(bytes3)
   // stage 5: unrecode, round to the output type -> epiQ
   val outBytes = Wire(Vec(E * 4, UInt(8.W)))
   val out16 = Wire(Vec(E * 2, UInt(8.W)))
