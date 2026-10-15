@@ -127,6 +127,11 @@ def analyse():
             e["softmax"] = dict(p, pj=p["total"] * a["cycles"], per_op=p["total"] * a["cycles"] / a["lane_ops"],
                                 rate=a["lane_ops"] / a["cycles"], rate_unit="lane-ops")
     r["energy"] = e
+    if "gemv" in e and "prefill" in e:
+        # power = fixed + marginal * MAC rate: the marginal energy is what a large MXU pays per MAC
+        g, pf = e["gemv"], e["prefill"]
+        r["marginal_pj"] = (pf["total"] - g["total"]) / (pf["rate"] - g["rate"])
+        r["fixed_mw"] = g["total"] - r["marginal_pj"] * g["rate"]
     r["units"] = u
     r["tags"] = dict(g_small=g_small, g_big=g_big, v_small=v_small, v_big=v_big)
     return r
@@ -160,10 +165,11 @@ def calib(r, old):
         u["vxu_pj_elem"] = round(e["softmax"]["per_op"], 2)
         u["fma_pj"] = round(e["softmax"]["per_op"], 2)
         src.append(f"VXU {u['vxu_pj_elem']} pJ per lane-op (softmax SAIF)")
-    if "prefill" in e:
+    if "marginal_pj" in r:
         fma = u.get("fma_pj", 1.0)
-        u["mac_pj"] = round(e["prefill"]["per_slot"] - fma / 32, 3)
-        src.append(f"MXU {e['prefill']['per_slot']:.3f} pJ per MAC incl. block FMA (prefill SAIF)")
+        u["mac_pj"] = round(r["marginal_pj"] - fma / 32, 3)
+        src.append(f"MXU {r['marginal_pj']:.3f} pJ per MAC incl. block FMA (marginal between the GEMV and prefill SAIFs; "
+                   f"{r['fixed_mw']:.0f} mW fixed engine power at 8 lanes)")
     leaks = [b["leak"] / (b["logic"] * 1e-6) for b in r["blocks"] if b.get("leak")]
     if leaks:
         u["leak_mw_mm2"] = round(sum(leaks) / len(leaks) * LEAK_HOT, 2)
@@ -276,6 +282,11 @@ def render(r):
     if er:
         p.append("<h3>Energy under real traffic (8-lane engines, 28 nm, 1 GHz)</h3>")
         p.append(table(er, ["Workload", "Work per cycle", "Power mW", "Energy"], {1, 2, 3}))
+        if "marginal_pj" in r:
+            p.append(f'<p class="prose">Between the two GEMM workloads the engine\'s power rises by {r["marginal_pj"]:.2f} pJ per extra MAC, '
+                     f'on top of {r["fixed_mw"]:.0f} mW of fixed control, buffering and clocking. At 8 lanes the fixed part dominates; '
+                     f'in a product MXU with thousands of lanes it is amortised, so the cost model charges the marginal '
+                     f'{r["marginal_pj"]:.2f} pJ/MAC (FP32 block-scale accumulation included), against 0.18 pJ/MAC for the bare HLS lane slice.</p>')
         g = r.get("gated", {})
         gate = ("Both netlists use integrated clock gates inserted by DC." if g.get("gemm") and g.get("vxu") else
                 "Clock gates were inserted in the " + " and ".join(k.upper() if k == "vxu" else "GEMM" for k, v in g.items() if v) +
