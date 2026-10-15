@@ -89,6 +89,20 @@ Kernel findings:
   the matching `current-speed` to the device tree, which OpenSBI uses for the divisor.
 * OpenSBI spends most of its ~15M cycles before the banner walking the device tree
   (`fdt_next_tag`), so it is slow on a 15k cycles/s simulator, not stuck.
+* Kernel boot time on the RTL is dominated by work Spike makes free. Spike advances its timer one
+  tick per 100 instructions, so idle time costs nothing; the RTL pays real cycles while idle.
+  Fixes for simulation:
+  * advertise a 100× slower timebase to the kernel (`SIM_TIMEBASE`);
+  * set the RISC-V timer's minimum delta to 1 tick (`SIM_FAST_TIMER`; 100 ticks cost ~100k
+    cycles per idle wait);
+  * disable the boot-time crypto self-tests and the 512 legacy PTY nodes.
+  Measured with `initcall_debug`, the same initcalls take about 2× Spike's instruction count in
+  cycles, i.e. IPC near 0.5.
+* **Open issue: an SMP kernel hangs on the single-hart RTL SoC** in an initcall that wakes another
+  kernel thread and waits for it (`percpu_counter_startup` at 5 kHz advertised timebase,
+  `kswapd_init` at 50 kHz). The same kernel boots on Spike, and a uniprocessor kernel passes those
+  points on the RTL. The CLINT self-IPI that OpenSBI uses works on the RTL (`test_ipi`: taken in
+  under 60 cycles, wakes WFI). Investigation is under way with a PC sampler in the RTL testbench.
 * tinyconfig drops `RISCV_ISA_FALLBACK`, which the legacy `riscv,isa` device-tree property needs,
   causing a panic.
 * The NPU cannot demand-fault pages, so NPU-visible memory must be resident (`mlockall` /
