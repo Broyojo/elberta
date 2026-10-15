@@ -9,11 +9,14 @@ if {$tech eq "n7"} {
   set n7 /tools/pdk/tsmc/N7/SCLib
   set libs {}
   set dirs {}
+  # SYN_VT: svt (default) | lvt | ulvt;  SYN_VOLT: 0p75v (default) | 0p85v | 0p65v
+  set vt [expr {[info exists env(SYN_VT)] ? $env(SYN_VT) : "svt"}]
+  set volt [expr {[info exists env(SYN_VOLT)] ? $env(SYN_VOLT) : "0p75v"}]
   foreach kind {base mb pm} {
-    set d [glob -nocomplain $n7/tcbn07_bwph240l11p57pd_${kind}_svt_*/TSMCHOME/digital/Front_End/timing_power_noise/CCS/*]
+    set d [glob -nocomplain $n7/tcbn07_bwph240l11p57pd_${kind}_${vt}_*/TSMCHOME/digital/Front_End/timing_power_noise/CCS/*]
     set d [lindex $d 0]
     lappend dirs $d
-    lappend libs tcbn07_bwph240l11p57pd_${kind}_svttt_0p75v_25c_typical_ccs.db
+    lappend libs tcbn07_bwph240l11p57pd_${kind}_${vt}tt_${volt}_25c_typical_ccs.db
   }
   set_app_var search_path [concat . $dirs]
   set_app_var target_library $libs
