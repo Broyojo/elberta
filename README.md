@@ -70,7 +70,8 @@ These are updated as work completes; `docs/` has the details.
 
   Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 3× less
   per token than the cheapest commercial device. With multi-token prediction it is about 7× less.
-  Full tables and every model are in `docs/report/index.html`.
+  Full tables and every model are in `docs/report/index.html` (published privately at
+  https://claude.ai/artifact/MYWDJeu6ztLqmgiD6Cv8PY).
 
 ## Reproducing
 
