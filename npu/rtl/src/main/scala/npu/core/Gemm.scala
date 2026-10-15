@@ -565,6 +565,7 @@ class GemmEngine(np: NpuParams) extends Module {
   // packer
   val pk = Reg(Vec(128, UInt(8.W)))
   val pkCnt = RegInit(0.U(8.W))
+  val epiIssuedB = RegInit(0.U(32.W)) // bytes of this row's epilogue steps already issued
   val pkSent = RegInit(0.U(32.W))      // bytes already emitted for the row
   when(cstate === sEpi) {
     switch(ePhase) {
@@ -606,6 +607,7 @@ class GemmEngine(np: NpuParams) extends Module {
           eS := 0.U
           pkCnt := 0.U
           pkSent := 0.U
+          epiIssuedB := 0.U
           ePhase := Mux(needCold, 3.U, 4.U)
         }
       }
@@ -626,35 +628,69 @@ class GemmEngine(np: NpuParams) extends Module {
       }
     }
   }
-  // output lanes for (eRow, eS)
+  // Epilogue pipeline (one step = E output columns of row eRow):
+  //   issue: capture acc lanes, C and bias columns -> alpha*acc, beta*C -> (+ beta*C) -> (+ bias)
+  //   -> unrecode and round to dtC -> epiQ -> packer.
+  // A step is issued only when epiQ is sure to have room for it, so the stages never stall;
+  // a row completes only after all its bytes were emitted, so the pipeline is empty between rows.
+  val EPI_STAGES = 5
   val tE = eRow >> log2Ceil(MT)
   val rE = eRow(log2Ceil(MT max 2) - 1, 0)
   val eSub = if (G > 1) eS >> log2Ceil(G) else eS
   val eGrp = if (G > 1) eS(log2Ceil(G) - 1, 0) else 0.U
   val accSel = acc((tE * P.U + eSub)(log2Ceil(R * P max 2) - 1, 0))
+  val colsLeft = cNcols - eS * E.U
+  val stepCols = Mux(colsLeft > E.U, E.U, colsLeft)
+  val stepBytes = stepCols << shC
+  val totalRowBytes = rowBytesC
+  class EpiStep extends Bundle { val data = Vec(E * 4, UInt(8.W)); val bytes = UInt(8.W) }
+  val epiQ = Module(new Queue(new EpiStep, EPI_STAGES + 2))
+  val epiInflight = RegInit(0.U(4.W))
+  val epiIssue = cstate === sEpi && ePhase === 4.U && epiIssuedB < totalRowBytes &&
+    (epiInflight +& epiQ.io.count) < (EPI_STAGES + 2).U
+  when(epiIssue) {
+    eS := eS + 1.U
+    epiIssuedB := epiIssuedB + stepBytes
+  }
+  // stage 1: operands
+  val av1 = RegEnable(VecInit((0 until E).map { c =>
+    val lane = eGrp * E.U + c.U
+    VecInit((0 until MT).map(r => accSel(r)(lane)))(if (MT > 1) rE else 0.U)
+  }), epiIssue)
+  val cold1 = RegEnable(VecInit((0 until E).map(c => coldBuf(eS * E.U + c.U))), epiIssue)
+  val bias1 = RegEnable(VecInit((0 until E).map(c => biasBuf(eS * E.U + c.U))), epiIssue)
+  val ev1 = RegNext(epiIssue, false.B)
+  val bytes1 = RegEnable(stepBytes, epiIssue)
+  // stage 2: alpha*acc, beta*C
+  val o1_2 = RegNext(VecInit(av1.map(a => MxuFp.fma(MxuFp.rec(alpha), a, MxuFp.recNegZero))))
+  val bc_2 = RegNext(VecInit(cold1.map(cv => MxuFp.fma(MxuFp.rec(beta), MxuFp.rec(cv), MxuFp.recNegZero))))
+  val bias2 = RegNext(bias1)
+  val ev2 = RegNext(ev1, false.B)
+  val bytes2 = RegNext(bytes1)
+  // stage 3: + beta*C
+  val o2_3 = RegNext(VecInit((0 until E).map(c => Mux(accum, MxuFp.add(o1_2(c), bc_2(c)), o1_2(c)))))
+  val bias3 = RegNext(bias2)
+  val ev3 = RegNext(ev2, false.B)
+  val bytes3 = RegNext(bytes2)
+  // stage 4: + bias
+  val o3_4 = RegNext(VecInit((0 until E).map(c => Mux(hasBias, MxuFp.add(o2_3(c), MxuFp.rec(bias3(c))), o2_3(c)))))
+  val ev4 = RegNext(ev3, false.B)
+  val bytes4 = RegNext(bytes3)
+  // stage 5: unrecode, round to the output type -> epiQ
   val outBytes = Wire(Vec(E * 4, UInt(8.W)))
   val out16 = Wire(Vec(E * 2, UInt(8.W)))
   for (c <- 0 until E) {
-    val col = eS * E.U + c.U
-    val lane = eGrp * E.U + c.U
-    val av = VecInit((0 until MT).map(r => accSel(r)(lane)))(if (MT > 1) rE else 0.U)
-    val o1 = MxuFp.fma(MxuFp.rec(alpha), av, MxuFp.recNegZero)
-    val bc = MxuFp.fma(MxuFp.rec(beta), MxuFp.rec(coldBuf(col)), MxuFp.recNegZero)
-    val o2 = Mux(accum, MxuFp.add(o1, bc), o1)
-    val o3 = Mux(hasBias, MxuFp.add(o2, MxuFp.rec(biasBuf(col))), o2)
-    val f = MxuFp.unrec(o3)
+    val f = MxuFp.unrec(o3_4(c))
     val h = Mux(dtC === Isa.NPU_DT_BF16.U, MxuFp.f32ToBf16(f), MxuFp.f32ToF16(f))
     for (b <- 0 until 4) outBytes(c * 4 + b) := f(8 * b + 7, 8 * b)
     out16(c * 2) := h(7, 0)
     out16(c * 2 + 1) := h(15, 8)
   }
-  // number of valid output bytes this step
-  val colsLeft = cNcols - eS * E.U
-  val stepCols = Mux(colsLeft > E.U, E.U, colsLeft)
-  val stepBytes = stepCols << shC
-  val stepData = Mux(dtC === Isa.NPU_DT_F32.U, outBytes, VecInit(out16 ++ Seq.fill(E * 2)(0.U(8.W))))
-  val rowEnd = eS === (P * G - 1).U || (eS + 1.U) * E.U >= cNcols
-  val totalRowBytes = rowBytesC
+  epiQ.io.enq.valid := RegNext(ev4, false.B)
+  epiQ.io.enq.bits.data := RegNext(Mux(dtC === Isa.NPU_DT_F32.U, outBytes, VecInit(out16 ++ Seq.fill(E * 2)(0.U(8.W)))))
+  epiQ.io.enq.bits.bytes := RegNext(bytes4)
+  epiInflight := epiInflight + epiIssue.asUInt - epiQ.io.enq.fire.asUInt
+  val stepData = epiQ.io.deq.bits.data
   // emit a beat when >= 64 bytes buffered, or the row's tail
   val tailLeft = totalRowBytes - pkSent
   val emitFull = pkCnt >= 64.U
@@ -664,7 +700,8 @@ class GemmEngine(np: NpuParams) extends Module {
   io.wr(0).data.bits.bytes := Mux(emitFull, 64.U, pkCnt)
   io.wr(0).data.bits.last := pkSent + 64.U >= totalRowBytes
   val emitted = io.wr(0).data.fire
-  val canAccept = cstate === sEpi && ePhase === 4.U && !(emitFull || emitTail) && (pkSent + pkCnt < totalRowBytes)
+  val canAccept = cstate === sEpi && ePhase === 4.U && !(emitFull || emitTail) && epiQ.io.deq.valid
+  epiQ.io.deq.ready := canAccept
   when(emitted) {
     val n = Mux(emitFull, 64.U, pkCnt)
     for (i <- 0 until 64) { pk(i) := pk(i + 64) }
@@ -672,12 +709,12 @@ class GemmEngine(np: NpuParams) extends Module {
     pkSent := pkSent + n
   }
   when(canAccept) {
+    val nb = epiQ.io.deq.bits.bytes
     for (i <- 0 until 128) {
       val rel = i.U - pkCnt
-      when(i.U >= pkCnt && rel < stepBytes) { pk(i) := stepData(rel(log2Ceil(E * 4) - 1, 0)) }
+      when(i.U >= pkCnt && rel < nb) { pk(i) := stepData(rel(log2Ceil(E * 4) - 1, 0)) }
     }
-    pkCnt := pkCnt + stepBytes
-    eS := eS + 1.U
+    pkCnt := pkCnt + nb
   }
   if (sys.env.contains("NPU_GEMM_DEBUG")) {
     val cyc = RegInit(0.U(32.W)); cyc := cyc + 1.U
