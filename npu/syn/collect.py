@@ -102,8 +102,40 @@ def mem_bits(rtl_dir):
     return out
 
 
+def parse_fc(d):
+    """Fusion Compiler route + PrimeTime sign-off of one block."""
+    r = {}
+    q = os.path.join(d, "qor.3.route.rpt")
+    if os.path.isfile(q):
+        txt = open(q).read()
+        sl = re.findall(r"Critical Path Slack:\s+(-?[\d.]+)", txt)
+        r["fc_slack_ns"] = min(num(x) for x in sl) if sl else None
+        m = re.search(r"Cell Area \(netlist\):\s+([\d.]+)", txt)
+        r["cell_area"] = num(m.group(1)) if m else None
+    u = os.path.join(d, "util.route.rpt")
+    if os.path.isfile(u):
+        m = re.search(r"Utilization Ratio:\s+([\d.]+)", open(u).read())
+        r["utilization"] = num(m.group(1)) if m else None
+    t = os.path.join(d, "pt_timing.rpt")
+    if os.path.isfile(t):
+        m = re.search(r"slack \([^)]*\)\s+(-?[\d.]+)", open(t).read())
+        r["pt_slack_ns"] = num(m.group(1)) if m else None
+    pw = os.path.join(d, "pt_power.rpt")
+    if os.path.isfile(pw):
+        txt = open(pw).read()
+        for key, lab in (("internal", "Cell Internal Power"), ("switching", "Net Switching Power"),
+                         ("leakage", "Cell Leakage Power"), ("total", "Total Power")):
+            m = re.search(lab + r"\s+=\s+([\d.e+-]+)", txt)
+            if m:
+                r["pt_" + key + "_w"] = num(m.group(1))
+    return r
+
+
 res = {}
 for tag in sorted(os.listdir(OUT)):
+    fcd = os.path.join(OUT, tag, "fc")
+    if os.path.isfile(os.path.join(fcd, "qor.3.route.rpt")):
+        res.setdefault("_pnr", {})[tag] = parse_fc(fcd)
     d = os.path.join(OUT, tag, "dc")
     if not os.path.isfile(os.path.join(d, "qor.rpt")) or not os.path.isfile(os.path.join(d, "area.rpt")):
         continue

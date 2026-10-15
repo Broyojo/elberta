@@ -1,4 +1,16 @@
 {
+ "_pnr": {
+  "hls_mxu8": {
+   "cell_area": 64064.95,
+   "fc_slack_ns": -0.03,
+   "pt_internal_w": 0.0282,
+   "pt_leakage_w": 0.0002692,
+   "pt_slack_ns": -0.0,
+   "pt_switching_w": 0.0234,
+   "pt_total_w": 0.0518,
+   "utilization": 0.4503
+  }
+ },
  "gemm_m2n4_fast": {
   "area": {
    "blackboxes": 0.0,
