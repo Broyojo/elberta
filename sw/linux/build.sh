@@ -52,6 +52,8 @@ python3 $REPO/sw/linux/apply_xnpu.py $K
 cd $K
 make ARCH=riscv CROSS_COMPILE=$CROSS O=$OUT/kbuild tinyconfig >/dev/null
 cat $REPO/sw/linux/xnpu.config | sed "s|CONFIG_INITRAMFS_SOURCE=.*|CONFIG_INITRAMFS_SOURCE=\"$R $OUT/initramfs.list\"|; s|loglevel=7|loglevel=${KLOGLEVEL:-7}|" > $OUT/frag.config
+# KCONFIG_EXTRA: extra config lines for this build only (e.g. debugging options for RTL boots)
+[ -n "$KCONFIG_EXTRA" ] && printf "%s\n" "$KCONFIG_EXTRA" >> $OUT/frag.config
 scripts/kconfig/merge_config.sh -m -O $OUT/kbuild $OUT/kbuild/.config $OUT/frag.config >/dev/null
 make ARCH=riscv CROSS_COMPILE=$CROSS O=$OUT/kbuild olddefconfig >/dev/null
 make ARCH=riscv CROSS_COMPILE=$CROSS O=$OUT/kbuild -j$J Image > $OUT/kbuild.log 2>&1 || (tail -30 $OUT/kbuild.log; false)
