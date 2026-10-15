@@ -3,12 +3,30 @@
 set top $env(SYN_TOP)
 set out $env(SYN_OUT)
 set clk $env(SYN_CLK_NS)
-set libdir /path/to/TN28HPCP/ORG/tsmc/Logic/tcbn28hpcplusbwp30p140_190a/TSMCHOME/digital/Front_End/timing_power_noise/CCS/tcbn28hpcplusbwp30p140_180a
-set cglibdir /path/to/TN28HPCP/ORG/tsmc/Logic/tcbn28hpcplusbwp30p140cg_150a/ccs
-set_app_var search_path [list . $libdir $cglibdir]
-set_app_var target_library [list tcbn28hpcplusbwp30p140tt0p9v25c_ccs.db]
-set_app_var synthetic_library [list dw_foundation.sldb]
-set_app_var link_library [concat * $target_library tcbn28hpcplusbwp30p140cgtt0p9v25c_ccs.db $synthetic_library]
+# SYN_TECH: n28 (default, TSMC 28HPC+ 9T RVT, TT 0.9 V 25 C) or n7 (TSMC N7 240h SVT, TT 0.75 V 25 C)
+set tech [expr {[info exists env(SYN_TECH)] ? $env(SYN_TECH) : "n28"}]
+if {$tech eq "n7"} {
+  set n7 /tools/pdk/tsmc/N7/SCLib
+  set libs {}
+  set dirs {}
+  foreach kind {base mb pm} {
+    set d [glob -nocomplain $n7/tcbn07_bwph240l11p57pd_${kind}_svt_*/TSMCHOME/digital/Front_End/timing_power_noise/CCS/*]
+    set d [lindex $d 0]
+    lappend dirs $d
+    lappend libs tcbn07_bwph240l11p57pd_${kind}_svttt_0p75v_25c_typical_ccs.db
+  }
+  set_app_var search_path [concat . $dirs]
+  set_app_var target_library $libs
+  set_app_var synthetic_library [list dw_foundation.sldb]
+  set_app_var link_library [concat * $target_library $synthetic_library]
+} else {
+  set libdir /path/to/TN28HPCP/ORG/tsmc/Logic/tcbn28hpcplusbwp30p140_190a/TSMCHOME/digital/Front_End/timing_power_noise/CCS/tcbn28hpcplusbwp30p140_180a
+  set cglibdir /path/to/TN28HPCP/ORG/tsmc/Logic/tcbn28hpcplusbwp30p140cg_150a/ccs
+  set_app_var search_path [list . $libdir $cglibdir]
+  set_app_var target_library [list tcbn28hpcplusbwp30p140tt0p9v25c_ccs.db]
+  set_app_var synthetic_library [list dw_foundation.sldb]
+  set_app_var link_library [concat * $target_library tcbn28hpcplusbwp30p140cgtt0p9v25c_ccs.db $synthetic_library]
+}
 set_host_options -max_cores 8
 set_app_var hdlin_infer_multibit default_all
 file mkdir $out
