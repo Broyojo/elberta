@@ -154,8 +154,9 @@ def calib(r, old):
     for k in ("gemm_fit", "vxu_fit"):
         if k in r:
             fixed += r[k]["fixed"]
-    # engine-local SRAM does not grow with lanes (A block, B slots, 16 x 8 kbit vregs, program cache)
-    mem = sum(b["mem_kbit"] * 1024 * MACRO_UM2_PER_BIT for b in r["blocks"] if b["tag"] in (r["tags"]["g_big"], r["tags"]["v_big"]))
+    # VXU-local SRAM (16 x 8 kbit vregs, program buffer) is fixed.  The GEMM engine's memories are the
+    # resident A block and B slots: that is the NPU scratchpad, which the model sizes separately (spm_mb).
+    mem = sum(b["mem_kbit"] * 1024 * MACRO_UM2_PER_BIT for b in r["blocks"] if b["tag"] == r["tags"]["v_big"])
     if fixed:
         # engine fixed logic + engine-local SRAM + frontend/DMA/TLB (not synthesized standalone: 0.25 mm2 at 28 nm)
         u["ctrl_mm2"] = round((fixed + mem) * 1e-6 + 0.25, 3)
@@ -248,8 +249,9 @@ def render(r):
                      f'{b["total"] / 1e3:,.0f}k', esc(slack), "retimed" if b["retimed"] else "single pass"])
     U = '<span class="unit">µm²</span>'
     p.append(table(rows, ["Block", "Configuration", f"Logic {U}", 'SRAM <span class="unit">kbit</span>', f"Total {U}", "Timing at 1 GHz", "Compile"], {2, 3, 4}))
-    p.append('<p class="note">Engine-local memories (A buffer and B slots of the GEMM engine; vector registers and the program '
-             f'cache of the VXU) are black boxes in synthesis and are costed as TSMC 28HPC+ SRAM macros at {MACRO_UM2_PER_BIT} µm²/bit.</p>')
+    p.append(f'<p class="note">Engine-local memories are black boxes in synthesis and are costed as TSMC 28HPC+ SRAM macros at '
+             f'{MACRO_UM2_PER_BIT} µm²/bit. In the GEMM engine they are the resident A block and the B slots, which grow with the MXU '
+             'shape and are the NPU scratchpad of the cost model; in the VXU they are the vector registers and program buffer.</p>')
     # fits
     fr = []
     if "gemm_fit" in r:
