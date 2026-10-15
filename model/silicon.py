@@ -303,7 +303,46 @@ def render(r):
                 "No clock gating was inserted, so idle-unit power is an upper bound.")
         p.append(f'<p class="note">Clock power is the flop clock-pin power × {CLK_TREE_FACTOR} for the tree: DC\'s wire-load model '
                  'charges an unbuffered pre-CTS clock net with tens of thousands of sinks, which a real tree does not have. '
-                 f'{gate} Model energy is scaled from 28 nm to N12/N6/N4 by published node ratios.</p>')
+                 f'{gate} The model scales these 28 nm energies to N6 with the measured N7 ratios below.</p>')
+    # place and route
+    pnr = SYN.get("_pnr", {}).get("hls_mxu8")
+    if pnr and get("hls_mxu8"):
+        syn_area = get("hls_mxu8")["area"]["total"]
+        syn_mw = (get("hls_mxu8")["power"].get("default") or {}).get("dynamic_total", 0) + \
+            (get("hls_mxu8")["power"].get("default") or {}).get("leakage_total", 0)
+        p.append("<h3>Place and route</h3>")
+        p.append('<p class="prose">The MXU lane slice was taken through Fusion Compiler (floorplan, placement, clock tree, routing) '
+                 'and signed off in PrimeTime with extracted parasitics, on the same TSMC 28HPC+ libraries at 1 GHz.</p>')
+        rows = [["Cell area", f'{syn_area:,.0f} µm²', f'{pnr["cell_area"]:,.0f} µm²', f'{100 * (pnr["cell_area"] / syn_area - 1):+.1f} %'],
+                ["Worst slack at 1 GHz", "0.00 ns", f'{pnr["pt_slack_ns"]:+.2f} ns (PrimeTime)', "met"],
+                ["Power, default activity", f'{syn_mw:.1f} mW', f'{pnr["pt_total_w"] * 1e3:.1f} mW', f'{100 * (pnr["pt_total_w"] * 1e3 / syn_mw - 1):+.0f} %'],
+                ["Placement density", "–", f'{pnr["utilization"] * 100:.0f} %', "clean DRC; 56 % left 142 violations"]]
+        p.append(table(rows, ["", "Synthesis (DC)", "Routed (FC + PT)", "Change"], set()))
+        p.append('<p class="note">The cost model charges logic blocks 2.2× their synthesised cell area (5 % cell growth at '
+                 '~48 % density) and 1.11× their synthesised power.</p>')
+    # the same RTL at N7
+    pairs = [("VXU, 8 lanes", "vxu_l8_gc", "vxu_l8_n7gc", "softmax", 21928, 272384, "lane-op"),
+             ("GEMM engine, 8 lanes", "gemm_m2n4_gc", "gemm_m2n4_n7gc", "prefill", 84467, 16777216, "MAC")]
+    rows = []
+    for name, a, b, case, cyc, ops, unit in pairs:
+        if get(a) and get(b) and power_mw(a, case) and power_mw(b, case):
+            ea, eb = power_mw(a, case)["total"] * cyc / ops, power_mw(b, case)["total"] * cyc / ops
+            rows.append([esc(name), f'{logic_um2(a) / 1e3:,.0f}k → {logic_um2(b) / 1e3:,.1f}k µm²', f'{logic_um2(b) / logic_um2(a):.3f}',
+                         f'{ea:.2f} → {eb:.2f} pJ/{unit}', f'{eb / ea:.3f}'])
+    if rows:
+        p.append("<h3>The same RTL at 7 nm</h3>")
+        p.append('<p class="prose">With access to the TSMC N7 libraries, the engines were also synthesised with N7 standard cells '
+                 '(SVT, typical corner, 0.75 V) and annotated with the same switching activity. This replaces published node '
+                 'ratios with measured ones for the product node.</p>')
+        p.append(table(rows, ["Block", "Logic area, 28 nm → N7", "Ratio", "Energy, 28 nm → N7", "Ratio"], {2, 4}))
+        lv = get("vxu_l8_n7lvt15")
+        extra = ""
+        if lv:
+            extra = (f' With LVT cells at 0.85 V the VXU reaches {lv["timing"]["slack_ns"]:+.2f} ns at 1.5 GHz before retiming, '
+                     'for 1.41× the energy; the model takes N6 at 1.5 GHz and 0.54× the 28 nm energy.')
+        p.append('<p class="note">At 1 GHz with SVT cells the N7 netlists miss by 0.07–0.36 ns before retiming, the same '
+                 f'HardFloat paths as at 28 nm.{extra} N7 high-density SRAM macros measure 0.046 µm²/bit and 0.05 pJ per bit '
+                 'read (1K×128, 0.75 V).</p>')
     # die
     try:
         ds = designs_from_studies()
