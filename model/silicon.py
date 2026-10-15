@@ -87,7 +87,9 @@ def analyse():
             (g_small, "GEMM engine (Chisel)", "MXU 2×4 = 8 lanes", "gemm"),
             (g_big, "GEMM engine (Chisel)", "MXU 8×8 = 64 lanes", "gemm"),
             (v_small, "Vector unit (Chisel)", "8 lanes", "vxu"),
-            (v_big, "Vector unit (Chisel)", "32 lanes", "vxu")]
+            (v_big, "Vector unit (Chisel)", "32 lanes", "vxu"),
+            ("vxu_l32_1g", "Vector unit, retimed", "32 lanes", None),
+            ("gemm_m2n4_1g", "GEMM engine, retimed", "MXU 2×4 = 8 lanes", None)]
     for tag, name, cfg, kind in rows:
         if not tag or not get(tag):
             continue
@@ -248,10 +250,15 @@ def render(r):
         rows.append([esc(b["name"]), esc(b["cfg"]), f'{b["logic"] / 1e3:,.0f}k', f'{b["mem_kbit"]:.0f}',
                      f'{b["total"] / 1e3:,.0f}k', esc(slack), "retimed" if b["retimed"] else "single pass"])
     U = '<span class="unit">µm²</span>'
+    seen = set()
+    rows = [r_ for r_ in rows if not (r_[0], r_[1], r_[2]) in seen and not seen.add((r_[0], r_[1], r_[2]))]
     p.append(table(rows, ["Block", "Configuration", f"Logic {U}", 'SRAM <span class="unit">kbit</span>', f"Total {U}", "Timing at 1 GHz", "Compile"], {2, 3, 4}))
     p.append(f'<p class="note">Engine-local memories are black boxes in synthesis and are costed as TSMC 28HPC+ SRAM macros at '
              f'{MACRO_UM2_PER_BIT} µm²/bit. In the GEMM engine they are the resident A block and the B slots, which grow with the MXU '
-             'shape and are the NPU scratchpad of the cost model; in the VXU they are the vector registers and program buffer.</p>')
+             'shape and are the NPU scratchpad of the cost model; in the VXU they are the vector registers and program buffer. '
+             'Single-pass compiles keep registers where the RTL puts them; the remaining negative slack there is inside '
+             'HardFloat FMAs whose pipeline registers follow them, which retiming (<code>compile_ultra -retime</code>) spreads '
+             'across the stages.</p>')
     # fits
     fr = []
     if "gemm_fit" in r:
