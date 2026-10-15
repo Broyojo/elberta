@@ -18,13 +18,15 @@ from workloads import Op
 # ------------------------------------------------------------ technology ----
 # logic area scale (relative to 28nm) and energy scale, SRAM macro density,
 # wafer price, D0, mask+design NRE ($M).  docs/research/cost_energy_inputs.md
+# N6 SRAM: TSMC N7 HD SP macros measure 0.046 um2/bit incl. periphery (21.5 Mb/mm2); 24.7 here because
+# area_breakdown() adds 15 % periphery on top.
 NODES = {
     #       logic_area  energy  sram_Mb_mm2  wafer$  D0     nre_M  phy_mm2_per_64b  fmax_GHz
-    "N28": dict(la=1.00, en=1.00, sram=4.1, wafer=3000, d0=0.06, nre=15, phy=9.5, fmax=1.0),
-    "N12": dict(la=0.42, en=0.45, sram=8.5, wafer=5500, d0=0.07, nre=25, phy=8.5, fmax=1.4),
-    "N6":  dict(la=0.155, en=0.20, sram=22.0, wafer=9500, d0=0.08, nre=50, phy=7.5, fmax=1.8),
-    "N4":  dict(la=0.10, en=0.12, sram=30.0, wafer=19400, d0=0.09, nre=90, phy=6.5, fmax=2.0),
-    "N3":  dict(la=0.075, en=0.09, sram=31.0, wafer=20000, d0=0.10, nre=150, phy=6.5, fmax=2.2),
+    "N28": dict(la=1.00, en=1.00, spm_pj=0.18, sram=4.1, wafer=3000, d0=0.06, nre=15, phy=9.5, fmax=1.0),
+    "N12": dict(la=0.42, en=0.45, spm_pj=0.11, sram=8.5, wafer=5500, d0=0.07, nre=25, phy=8.5, fmax=1.4),
+    "N6":  dict(la=0.155, en=0.20, spm_pj=0.05, sram=24.7, wafer=9500, d0=0.08, nre=50, phy=7.5, fmax=1.8),
+    "N4":  dict(la=0.10, en=0.12, spm_pj=0.045, sram=30.0, wafer=19400, d0=0.09, nre=90, phy=6.5, fmax=2.0),
+    "N3":  dict(la=0.075, en=0.09, spm_pj=0.04, sram=31.0, wafer=20000, d0=0.10, nre=150, phy=6.5, fmax=2.2),
 }
 
 # ------------------------------------------------- 28nm unit costs (CAL) ---
@@ -135,7 +137,9 @@ class HWConfig:
         if op.kind == "gemm":
             mac += op.macs / max(op.K, 1) * (op.K / 32) * u["fma_pj"] * e  # block-scale FMA per 32 MACs
         vec = (op.vec_elems * u["vxu_pj_elem"] + op.fmacs * u["fma_pj"]) * e
-        sram = onchip_bits * (u["spm_pj_bit"] * 2 + u["noc_pj_bit"]) * e
+        # SRAM energy per bit is per node from macro data (N28: TSMC 28HPC+ 4Kx64; N6: TSMC N7 HD 1Kx128 m4,
+        # 0.05 pJ/bit read at 0.75 V, npu/syn/sram/sram_n7.json); interconnect scales with logic energy
+        sram = onchip_bits * (self.node_p["spm_pj"] * 2 + u["noc_pj_bit"] * e)
         return (dram + mac + vec + sram) * 1e-12
 
     @property
