@@ -9,8 +9,11 @@ OUT=$REPO/npu/syn/out/$TAG/fc
 mkdir -p $OUT
 export SNPSLMD_LICENSE_FILE="${SNPSLMD_LICENSE_FILE:?set SNPSLMD_LICENSE_FILE to your Synopsys license server}"
 export LM_LICENSE_FILE=$SNPSLMD_LICENSE_FILE
-FC=$(ls -d /tools/software/synopsys/fusioncompiler/*/bin/fc_shell 2>/dev/null | tail -1)
-PT=$(ls -d /tools/software/synopsys/prime*/*/bin/pt_shell 2>/dev/null | tail -1)
+# The 2023.12 tools bundle an older libk5crypto/libcrypto (RPATH) that no longer matches the
+# system libkrb5 after an OS update; force the system pair.
+export LD_PRELOAD="/lib64/libcrypto.so.1.1 /lib64/libk5crypto.so.3"
+FC=/tools/software/synopsys/fusioncompiler/latest/bin/fc_shell
+PT=/tools/software/synopsys/prime/latest/bin/pt_shell
 [ -x "$FC" ] || { echo "fc_shell not found under /tools/software"; ls /tools/software; exit 1; }
 cd $OUT
 FC_TOP=$TOP FC_RTL="$RTL" FC_CLK_NS=$CLK FC_CLKPORT=$CLKP FC_OUT=$OUT $FC -f $REPO/npu/syn/fc/fc.tcl > fc.log 2>&1
