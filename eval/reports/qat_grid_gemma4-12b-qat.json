@@ -1,0 +1,65 @@
+{
+ "q_proj": {
+  "tensors": 48,
+  "frac_blocks_exact": 0.12181992323270865,
+  "frac_blocks_within_1pct": 1.0,
+  "max_rel_err": 0.005794702097773552,
+  "mean_rel_err": 0.002027415926152441
+ },
+ "k_proj": {
+  "tensors": 48,
+  "frac_blocks_exact": 0.12317650179777827,
+  "frac_blocks_within_1pct": 1.0,
+  "max_rel_err": 0.005794702097773552,
+  "mean_rel_err": 0.0020129117564508868
+ },
+ "v_proj": {
+  "tensors": 40,
+  "frac_blocks_exact": 0.12489827480167151,
+  "frac_blocks_within_1pct": 1.0,
+  "max_rel_err": 0.005794702097773552,
+  "mean_rel_err": 0.0019933502771891654
+ },
+ "o_proj": {
+  "tensors": 48,
+  "frac_blocks_exact": 0.12185309321752616,
+  "frac_blocks_within_1pct": 1.0,
+  "max_rel_err": 0.005794702097773552,
+  "mean_rel_err": 0.0020317548665583934
+ },
+ "gate_proj": {
+  "tensors": 48,
+  "frac_blocks_exact": 0.1235048648280402,
+  "frac_blocks_within_1pct": 1.0,
+  "max_rel_err": 0.005794702097773552,
+  "mean_rel_err": 0.002012142746631677
+ },
+ "up_proj": {
+  "tensors": 48,
+  "frac_blocks_exact": 0.12308345083147287,
+  "frac_blocks_within_1pct": 1.0,
+  "max_rel_err": 0.005794702097773552,
+  "mean_rel_err": 0.0020167659919631356
+ },
+ "down_proj": {
+  "tensors": 48,
+  "frac_blocks_exact": 0.1237830719910562,
+  "frac_blocks_within_1pct": 1.0,
+  "max_rel_err": 0.005794702097773552,
+  "mean_rel_err": 0.0020065882490598597
+ },
+ "lm_head": {
+  "tensors": 1,
+  "frac_blocks_exact": 0.12306461483240128,
+  "frac_blocks_within_1pct": 1.0,
+  "max_rel_err": 0.005794702097773552,
+  "mean_rel_err": 0.002026693895459175
+ },
+ "embed_tokens": {
+  "tensors": 1,
+  "frac_blocks_exact": 0.12306461483240128,
+  "frac_blocks_within_1pct": 1.0,
+  "max_rel_err": 0.005794702097773552,
+  "mean_rel_err": 0.002026693895459175
+ }
+}

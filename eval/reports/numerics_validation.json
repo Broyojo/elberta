@@ -1,0 +1,68 @@
+{
+ "rcp_fp16_table": {
+  "values": 63486,
+  "mismatches": 0
+ },
+ "quant_q8": {
+  "elements": 56288,
+  "q_mismatches": 0,
+  "scale_mismatches": 0
+ },
+ "gemm": [
+  {
+   "M": 1,
+   "N": 64,
+   "K": 256,
+   "wbits": 4,
+   "exact_bitexact_frac": 1.0,
+   "exact_max_ulp": 0,
+   "fast_max_rel_err_vs_sim": 2.028004928433802e-07,
+   "fast_max_ulp": 21
+  },
+  {
+   "M": 7,
+   "N": 96,
+   "K": 1024,
+   "wbits": 4,
+   "exact_bitexact_frac": 1.0,
+   "exact_max_ulp": 0,
+   "fast_max_rel_err_vs_sim": 1.7012978048569494e-07,
+   "fast_max_ulp": 512
+  },
+  {
+   "M": 16,
+   "N": 128,
+   "K": 4096,
+   "wbits": 4,
+   "exact_bitexact_frac": 1.0,
+   "exact_max_ulp": 0,
+   "fast_max_rel_err_vs_sim": 5.397534437179274e-07,
+   "fast_max_ulp": 2244
+  },
+  {
+   "M": 5,
+   "N": 80,
+   "K": 2048,
+   "wbits": 8,
+   "exact_bitexact_frac": 1.0,
+   "exact_max_ulp": 0,
+   "fast_max_rel_err_vs_sim": 5.281358994579932e-07,
+   "fast_max_ulp": 281
+  },
+  {
+   "M": 32,
+   "N": 64,
+   "K": 512,
+   "wbits": 8,
+   "exact_bitexact_frac": 1.0,
+   "exact_max_ulp": 0,
+   "fast_max_rel_err_vs_sim": 5.286016175887198e-07,
+   "fast_max_ulp": 1316
+  }
+ ],
+ "attention": {
+  "emul_vs_sim_max_abs": 0.0,
+  "sim_vs_fp32_ref_max_abs": 0.009981904178857803,
+  "ref_max_abs": 0.6163218021392822
+ }
+}

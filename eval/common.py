@@ -19,6 +19,7 @@ os.makedirs(CACHE, exist_ok=True)
 
 MODELS = {
     "qwen3.5-0.8b": "Qwen/Qwen3.5-0.8B",
+    "qwen3.5-2b": "Qwen/Qwen3.5-2B",
     "qwen3.5-4b": "Qwen/Qwen3.5-4B",
     "qwen3.5-9b": "Qwen/Qwen3.5-9B",
     "gemma4-12b": "google/gemma-4-12B-it",

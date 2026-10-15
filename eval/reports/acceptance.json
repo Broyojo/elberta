@@ -1,0 +1,212 @@
+{
+ "qwen3.5-9b": {
+  "alpha": 0.875,
+  "alpha1": 0.9224,
+  "alpha_eff_by_k": {
+   "1": 0.919,
+   "2": 0.8961,
+   "3": 0.875,
+   "4": 0.8601
+  },
+  "tokens_per_step": {
+   "1": 1.919,
+   "2": 2.6992,
+   "3": 3.3108,
+   "4": 3.7831
+  },
+  "per_domain": {
+   "math": {
+    "alpha1": 0.9375312343828086,
+    "tokens_per_step_k3": 3.3976311336717426,
+    "ngram_tokens_per_step_k4": 1.2943078913324708
+   },
+   "glaive": {
+    "alpha1": 0.9329376854599406,
+    "tokens_per_step_k3": 3.392079207920792,
+    "ngram_tokens_per_step_k4": 1.3501602564102564
+   },
+   "sum": {
+    "alpha1": 0.8797385620915033,
+    "tokens_per_step_k3": 3.054780876494024,
+    "ngram_tokens_per_step_k4": 1.2418831168831168
+   },
+   "swe": {
+    "alpha1": 0.9394261424017003,
+    "tokens_per_step_k3": 3.398576512455516,
+    "ngram_tokens_per_step_k4": 1.665486725663717
+   }
+  },
+  "eval_model": "qwen3.5-9b",
+  "numerics": "w4-gptq_a8_kv8",
+  "draft": "qwen_mtp",
+  "method": "greedy speculative decoding replayed by teacher forcing on the model's own greedy outputs (domains: math, glaive, sum, swe, equal weight); alpha = i.i.d. acceptance that reproduces the measured tokens/verify-step at k=3 via (1-a^4)/(1-a); draft = native 1-layer MTP head; target numerics = w4-gptq_a8_kv8"
+ },
+ "qwen3.5-4b": {
+  "alpha": 0.8683,
+  "alpha1": 0.915,
+  "alpha_eff_by_k": {
+   "1": 0.9088,
+   "2": 0.8818,
+   "3": 0.8683,
+   "4": 0.8553
+  },
+  "tokens_per_step": {
+   "1": 1.9088,
+   "2": 2.6593,
+   "3": 3.2768,
+   "4": 3.7476
+  },
+  "per_domain": {
+   "math": {
+    "alpha1": 0.9392635102821616,
+    "tokens_per_step_k3": 3.435351882160393,
+    "ngram_tokens_per_step_k4": 1.3225806451612903
+   },
+   "glaive": {
+    "alpha1": 0.9134199134199135,
+    "tokens_per_step_k3": 3.201022146507666,
+    "ngram_tokens_per_step_k4": 1.305084745762712
+   },
+   "sum": {
+    "alpha1": 0.869281045751634,
+    "tokens_per_step_k3": 3.0236686390532546,
+    "ngram_tokens_per_step_k4": 1.2819438625890238
+   },
+   "swe": {
+    "alpha1": 0.9379014989293362,
+    "tokens_per_step_k3": 3.4472727272727273,
+    "ngram_tokens_per_step_k4": 1.720073664825046
+   }
+  },
+  "eval_model": "qwen3.5-4b",
+  "numerics": "w4-gptq_a8_kv8",
+  "draft": "qwen_mtp",
+  "method": "greedy speculative decoding replayed by teacher forcing on the model's own greedy outputs (domains: math, glaive, sum, swe, equal weight); alpha = i.i.d. acceptance that reproduces the measured tokens/verify-step at k=3 via (1-a^4)/(1-a); draft = native 1-layer MTP head; target numerics = w4-gptq_a8_kv8"
+ },
+ "qwen3.5-2b": {
+  "alpha": 0.8247,
+  "alpha1": 0.8802,
+  "alpha_eff_by_k": {
+   "1": 0.8748,
+   "2": 0.8476,
+   "3": 0.8247,
+   "4": 0.8121
+  },
+  "tokens_per_step": {
+   "1": 1.8748,
+   "2": 2.5661,
+   "3": 3.0658,
+   "4": 3.442
+  },
+  "per_domain": {
+   "math": {
+    "alpha1": 0.904397705544933,
+    "tokens_per_step_k3": 3.2078239608801957,
+    "ngram_tokens_per_step_k4": 1.346549948506694
+   },
+   "glaive": {
+    "alpha1": 0.8852664576802508,
+    "tokens_per_step_k3": 3.0602636534839927,
+    "ngram_tokens_per_step_k4": 1.314921681780709
+   },
+   "sum": {
+    "alpha1": 0.819281045751634,
+    "tokens_per_step_k3": 2.740840035746202,
+    "ngram_tokens_per_step_k4": 1.36
+   },
+   "swe": {
+    "alpha1": 0.9120521172638436,
+    "tokens_per_step_k3": 3.254355400696864,
+    "ngram_tokens_per_step_k4": 1.734463276836158
+   }
+  },
+  "eval_model": "qwen3.5-2b",
+  "numerics": "w4-gptq_a8_kv8_gen-fp32",
+  "draft": "qwen_mtp",
+  "method": "greedy speculative decoding replayed by teacher forcing on the model's own greedy outputs (domains: math, glaive, sum, swe, equal weight); alpha = i.i.d. acceptance that reproduces the measured tokens/verify-step at k=3 via (1-a^4)/(1-a); draft = native 1-layer MTP head; target numerics = w4-gptq_a8_kv8_gen-fp32"
+ },
+ "qwen3.5-0.8b": {
+  "alpha": 0.7688,
+  "alpha1": 0.8431,
+  "alpha_eff_by_k": {
+   "1": 0.8284,
+   "2": 0.7919,
+   "3": 0.7688,
+   "4": 0.7513
+  },
+  "tokens_per_step": {
+   "1": 1.8284,
+   "2": 2.419,
+   "3": 2.8143,
+   "4": 3.0585
+  },
+  "per_domain": {
+   "math": {
+    "alpha1": 0.8747474747474747,
+    "tokens_per_step_k3": 2.9453681710213777,
+    "ngram_tokens_per_step_k4": 1.3765294771968855
+   },
+   "glaive": {
+    "alpha1": 0.8374193548387097,
+    "tokens_per_step_k3": 2.7236614853195165,
+    "ngram_tokens_per_step_k4": 1.3373597929249352
+   },
+   "sum": {
+    "alpha1": 0.7761437908496732,
+    "tokens_per_step_k3": 2.548628428927681,
+    "ngram_tokens_per_step_k4": 1.346830985915493
+   },
+   "swe": {
+    "alpha1": 0.8841530054644808,
+    "tokens_per_step_k3": 3.039344262295082,
+    "ngram_tokens_per_step_k4": 1.963519313304721
+   }
+  },
+  "eval_model": "qwen3.5-0.8b",
+  "numerics": "w4-gptq_a8_kv8",
+  "draft": "qwen_mtp",
+  "method": "greedy speculative decoding replayed by teacher forcing on the model's own greedy outputs (domains: math, glaive, sum, swe, equal weight); alpha = i.i.d. acceptance that reproduces the measured tokens/verify-step at k=3 via (1-a^4)/(1-a); draft = native 1-layer MTP head; target numerics = w4-gptq_a8_kv8"
+ },
+ "gemma-4-12b": {
+  "alpha": 0.8169,
+  "alpha1": 0.8418,
+  "alpha_eff_by_k": {
+   "1": 0.8356,
+   "2": 0.8223,
+   "3": 0.8169,
+   "4": 0.8088
+  },
+  "tokens_per_step": {
+   "1": 1.8356,
+   "2": 2.4985,
+   "3": 3.0292,
+   "4": 3.42
+  },
+  "per_domain": {
+   "math": {
+    "alpha1": 0.9279484262419416,
+    "tokens_per_step_k3": 3.4953764861294583,
+    "ngram_tokens_per_step_k4": 1.348849104859335
+   },
+   "glaive": {
+    "alpha1": 0.7783595113438045,
+    "tokens_per_step_k3": 2.660633484162896,
+    "ngram_tokens_per_step_k4": 1.1949947862356622
+   },
+   "sum": {
+    "alpha1": 0.7895424836601307,
+    "tokens_per_step_k3": 2.789090909090909,
+    "ngram_tokens_per_step_k4": 1.2014134275618376
+   },
+   "swe": {
+    "alpha1": 0.8714395688991532,
+    "tokens_per_step_k3": 3.1715328467153285,
+    "ngram_tokens_per_step_k4": 1.9711684370257967
+   }
+  },
+  "eval_model": "gemma4-12b-qat",
+  "numerics": "w4-qat_a8_kv8_lm4_gen-fp32-orig",
+  "draft": "gemma_assistant:post",
+  "method": "greedy speculative decoding replayed by teacher forcing on the model's own greedy outputs (domains: math, glaive, sum, swe, equal weight); alpha = i.i.d. acceptance that reproduces the measured tokens/verify-step at k=3 via (1-a^4)/(1-a); draft = official Gemma-4 assistant drafter; target numerics = w4-qat_a8_kv8_lm4_gen-fp32-orig"
+ }
+}

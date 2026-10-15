@@ -21,6 +21,7 @@ for step in "$@"; do
     spec)  run spec_accept.py eval --model $a --config $b ${c:+--gen-config $c} ${d:+$d} --threads $T ;;
     gsm)   run gsm8k.py --model $a --config $b --n ${c:-200} --threads $T ;;
     qat)   run probe_qat.py $a ;;
+    link)  ln -sf "$a" "runs/$b" ;;
     dbgchat) NPU_DATA=chat run debug_cfg.py $a $b $c $T ${d//,/ } ;;
     *) echo "unknown step $step" ;;
   esac
