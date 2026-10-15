@@ -63,7 +63,7 @@ from the functional model.
 | `test_hello`, `test_copy` (COPY2D unaligned and strided, GATHER, command buffer with SETR / indirect / ADDR / STORER, FENCE, PERF) | NpuRocketConfig | PASS |
 | `test_gemm`: W4A8 GEMV 1×256×1024 and GEMM 8×64×512 | NpuRocketConfig, NpuPerfConfig, NpuLinuxConfig | PASS (bit-exact) |
 | `test_vec`: VEC ADD with broadcast | NpuRocketConfig | PASS |
-| `test_mlp`: one `npu.exec` of 6 descriptors (RMSNorm → Q8 → W4A8 GEMM → SwiGLU → Q8 → W4A8 GEMM + residual) | NpuRocketConfig | PASS (bit-exact, 49k cycles) |
+| `test_mlp`: one `npu.exec` of 6 descriptors (RMSNorm → Q8 → W4A8 GEMM → SwiGLU → Q8 → W4A8 GEMM + residual) | NpuRocketConfig | PASS (bit-exact; 49.0k cycles, 51.4k after the GEMM timing fixes) |
 | whole regression after adding streaming descriptor prefetch and the 4-entry VXU program cache | NpuRocketConfig | PASS; VXU unit tests 185/185 (now 209/209) |
 | `test_copy`, `test_gemm`, `test_mlp` on an out-of-order host | NpuBoomConfig (SonicBOOM) | PASS (bit-exact; MLP 49,056 cycles) |
 | `test_mc`: both harts each drive their own NPU concurrently (W4A8 GEMV, bit-exact check per hart) | NpuDualRocketConfig | PASS (21.7k cycles per hart, running at the same time) |
