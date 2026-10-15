@@ -48,9 +48,9 @@ prefill GEMM (`model/silicon.py`, `docs/results/syn_results.json`):
   activity, plus about 68 mW of fixed engine power at 8 lanes. A product MXU amortises the fixed
   part over thousands of lanes.
 * Per lane, the FP path of the Chisel MXU (HardFloat FMA, int→float conversion, scale multiply)
-  draws about 5.9 mW in prefill; the FMA alone is about 4.6 mW. HardFloat's recoded FMA costs
-  more energy than Catapult's FP32 FMA (`ac_std_float`), which is a reason to keep the HLS lane
-  as the cost model's area reference.
+  draws about 5.9 mW in prefill; the FMA alone is about 4.6 mW. The HLS figure uses default
+  switching activity and the Chisel one uses recorded traffic, so they bracket the lane energy
+  rather than compare FMA designs; the cost model uses the marginal 0.32 pJ/MAC.
 * Timing: the HLS slice meets 1 GHz with a 5-stage pipeline. The Chisel engine without
   retiming reaches −0.21 ns (about 820 MHz). Its critical path runs from the dot-product register
   into the first FMA stage, which retiming spreads across the `fmaLat` pipeline. Synthesis
