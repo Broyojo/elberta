@@ -1,0 +1,20 @@
+<h3>Model quality under NPU numerics</h3>
+<p class="prose">An emulation of the NPU's arithmetic matches the functional model bit for bit: the reciprocal seed and Newton steps, the int8 activation quantiser, block-scaled W4A8/W8A8 GEMMs, and the int8 KV and P·V attention path. The cost of each numeric choice was then measured as perplexity, KL divergence and top-1 agreement against fp32, on Wikitext-2 and on tool-use chat transcripts.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Wikitext-2 perplexity change vs fp32</th><th class="n">0.8B</th><th class="n">2B</th><th class="n">4B</th><th class="n">9B</th></tr></thead>
+<tbody>
+<tr><th scope="row">Int8 activations + int8 KV only</th><td class="n">−0.06 %</td><td class="n">–</td><td class="n">+0.12 %</td><td class="n">+0.32 %</td></tr>
+<tr><th scope="row">W8A8, KV8</th><td class="n">−0.15 %</td><td class="n">−0.10 %</td><td class="n">+0.41 %</td><td class="n">+0.30 %</td></tr>
+<tr><th scope="row">W4 round-to-nearest, A8, KV8</th><td class="n">+17.3 %</td><td class="n">–</td><td class="n">+2.5 %</td><td class="n">+8.3 %</td></tr>
+<tr><th scope="row">W4 GPTQ (same Q4_0 format), A8, KV8 — deployed</th><td class="n">+4.1 %</td><td class="n">+3.2 %</td><td class="n">+1.56 %</td><td class="n">+2.46 %</td></tr>
+</tbody></table></div>
+<p class="note">The int8 activation and KV-cache numerics are essentially free; the loss comes from 4-bit weights, and an in-format GPTQ recipe recovers most of it at no hardware cost. GSM8K (100 problems, greedy): 4B 93 % at both fp32 and W4A8; 9B 91 % fp32, 94 % quantised. Gemma-4-12B ships an official QAT checkpoint that sits exactly on the Q4_0 grid, and under full NPU numerics it scores chat-transcript perplexity 13.69 vs 14.51 for the original bf16 model. Q8 LM head and embedding cost nothing, so they are used.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Speculative-decoding acceptance (W4A8 KV8)</th><th>Draft model</th><th class="n">First draft accepted</th><th class="n">Tokens per verify step, k = 1 / 2 / 3 / 4</th></tr></thead>
+<tbody>
+<tr><th scope="row">Qwen3.5-9B</th><td>native 1-layer MTP head</td><td class="n">92.2 %</td><td class="n">1.92 / 2.70 / 3.31 / 3.78</td></tr>
+<tr><th scope="row">Qwen3.5-4B</th><td>native MTP head</td><td class="n">91.5 %</td><td class="n">1.91 / 2.66 / 3.28 / 3.75</td></tr>
+<tr><th scope="row">Qwen3.5-2B</th><td>native MTP head</td><td class="n">88.0 %</td><td class="n">1.87 / 2.57 / 3.07 / 3.44</td></tr>
+<tr><th scope="row">Gemma-4-12B</th><td>official 4-layer assistant drafter</td><td class="n">84.2 %</td><td class="n">1.84 / 2.50 / 3.03 / 3.42</td></tr>
+</tbody></table></div>
+<p class="note">Greedy speculative decoding replayed exactly on each model's own outputs across summarisation, math, tool-call answers and coding-agent turns. The design study uses these per-k rates directly, extrapolated beyond k = 4, and keeps 89 % of the gain when drafting with the truncated 32k-row head the engine uses. Prompt-lookup (n-gram) drafting reaches only 1.2–2.0 tokens per step and serves as a fallback.</p>
