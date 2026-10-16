@@ -531,13 +531,12 @@ class GemmEngine(np: NpuParams) extends Module {
   // stage 3: fp32 FMA into the interleaved accumulators (fmaLat deep)
   val acc = Reg(Vec(R * P, Vec(MT, Vec(NT, UInt(33.W)))))
   val accIdx2 = t2 * P.U + s2
-  val fmaOut = Wire(Vec(MT, Vec(NT, UInt(33.W))))
+  val fmaPipe = Wire(Vec(MT, Vec(NT, UInt(33.W))))
   for (r <- 0 until MT; c <- 0 until NT) {
     val a = Mux(intMode, MxuFp.intToRec(dot2(r)(c), 24), x2(r)(c))
     val old = Mux(first2, 0.U(33.W), acc(accIdx2)(r)(c))
-    fmaOut(r)(c) := MxuFp.fma(a, y2(r)(c), old)
+    fmaPipe(r)(c) := MxuFp.fmaP(a, y2(r)(c), old, P - 1)
   }
-  val fmaPipe = ShiftRegister(fmaOut, P - 1)
   val vW = ShiftRegister(v2, P - 1, false.B, true.B)
   val idxW = ShiftRegister(accIdx2, P - 1)
   when(vW) { acc(idxW) := fmaPipe }
@@ -634,7 +633,7 @@ class GemmEngine(np: NpuParams) extends Module {
   // A step is issued only when epiQ is sure to have room for it, so the stages never stall;
   // a row completes only after all its bytes were emitted, so the pipeline is empty between rows.
   val EPI_STAGES = 8
-  // each FP stage is registered twice so that retiming can split HardFloat's FMA/add across two cycles
+  // each FP stage takes two cycles: HardFloat's FMA/add is cut after preMul and after the multiply
   def R2[T <: Data](x: T): T = RegNext(RegNext(x))
   val tE = eRow >> log2Ceil(MT)
   val rE = eRow(log2Ceil(MT max 2) - 1, 0)
@@ -664,18 +663,18 @@ class GemmEngine(np: NpuParams) extends Module {
   val ev1 = RegNext(epiIssue, false.B)
   val bytes1 = RegEnable(stepBytes, epiIssue)
   // stage 2: alpha*acc, beta*C
-  val o1_2 = R2(VecInit(av1.map(a => MxuFp.fma(MxuFp.rec(alpha), a, MxuFp.recNegZero))))
-  val bc_2 = R2(VecInit(cold1.map(cv => MxuFp.fma(MxuFp.rec(beta), MxuFp.rec(cv), MxuFp.recNegZero))))
+  val o1_2 = VecInit(av1.map(a => MxuFp.fmaP(MxuFp.rec(alpha), a, MxuFp.recNegZero, 2)))
+  val bc_2 = VecInit(cold1.map(cv => MxuFp.fmaP(MxuFp.rec(beta), MxuFp.rec(cv), MxuFp.recNegZero, 2)))
   val bias2 = R2(bias1)
   val ev2 = RegNext(RegNext(ev1, false.B), false.B)
   val bytes2 = R2(bytes1)
   // stage 3: + beta*C
-  val o2_3 = R2(VecInit((0 until E).map(c => Mux(accum, MxuFp.add(o1_2(c), bc_2(c)), o1_2(c)))))
+  val o2_3 = VecInit((0 until E).map(c => Mux(R2(accum), MxuFp.addP(o1_2(c), bc_2(c), 2), R2(o1_2(c)))))
   val bias3 = R2(bias2)
   val ev3 = RegNext(RegNext(ev2, false.B), false.B)
   val bytes3 = R2(bytes2)
   // stage 4: + bias
-  val o3_4 = R2(VecInit((0 until E).map(c => Mux(hasBias, MxuFp.add(o2_3(c), MxuFp.rec(bias3(c))), o2_3(c)))))
+  val o3_4 = VecInit((0 until E).map(c => Mux(R2(hasBias), MxuFp.addP(o2_3(c), MxuFp.rec(bias3(c)), 2), R2(o2_3(c)))))
   val ev4 = RegNext(RegNext(ev3, false.B), false.B)
   val bytes4 = R2(bytes3)
   // stage 5: unrecode, round to the output type -> epiQ
