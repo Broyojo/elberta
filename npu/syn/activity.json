@@ -1,6 +1,6 @@
 {
  "_note": "Switching-activity windows used for SAIF-annotated DC power (engine TB, params mt=2 nt=4 fmaLat=4 vlanes=8, DMA +bw=0.5 +lat=100). One VCD per case = one SAIF window.",
- "gemv":    {"engine": "gemm", "case": "perf_1x512x2048",  "cycles": 21052, "mac_slots": 2097152, "useful_macs": 1048576, "rd_bytes": 592000,  "wr_bytes": 2048},
- "prefill": {"engine": "gemm", "case": "perf_16x512x2048", "cycles": 84467, "mac_slots": 16777216, "useful_macs": 16777216, "rd_bytes": 2394112, "wr_bytes": 32768},
+ "gemv":    {"engine": "gemm", "case": "perf_1x512x2048",  "cycles": 21056, "mac_slots": 2097152, "useful_macs": 1048576, "rd_bytes": 592000,  "wr_bytes": 2048},
+ "prefill": {"engine": "gemm", "case": "perf_16x512x2048", "cycles": 84506, "mac_slots": 16777216, "useful_macs": 16777216, "rd_bytes": 2394112, "wr_bytes": 32768},
  "softmax": {"engine": "vxu",  "case": "vxu_softmax_causal", "cycles": 21928, "lane_ops": 272384, "rd_bytes": 34624, "wr_bytes": 11200}
 }

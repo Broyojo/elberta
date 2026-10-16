@@ -50,10 +50,15 @@ prefill GEMM (`model/silicon.py`, `docs/results/syn_results.json`):
 * Per lane, the FP path of the Chisel MXU (HardFloat FMA, int→float conversion, scale multiply)
   draws about 5.9 mW in prefill; the FMA alone is about 4.6 mW. The HLS figure uses default
   switching activity and the Chisel one uses recorded traffic, so they bracket the lane energy
-  rather than compare FMA designs; the cost model uses the marginal 0.32 pJ/MAC.
-* Timing: the HLS slice meets 1 GHz with a 5-stage pipeline. The Chisel engine without
-  retiming reaches −0.21 ns (about 820 MHz). Its critical path runs from the dot-product register
-  into the first FMA stage, which retiming spreads across the `fmaLat` pipeline. Synthesis
+  rather than compare FMA designs. The cost model uses the marginal energy per MAC (0.32 pJ for
+  the earlier netlist, 0.27 pJ for the current one).
+* Timing: the HLS slice meets 1 GHz with a 5-stage pipeline. The earlier Chisel engine reached
+  −0.21 ns without retiming (about 820 MHz): its FMA registers trailed the logic, so the whole FMA
+  sat in one cycle. The current engine cuts each FMA at HardFloat's internal boundaries
+  (pre-multiply | multiply-add | post-multiply | round, `MxuFp.fmaP`) and gives the block-scale
+  product its own stage. It meets 1 GHz in a single pass (0.93 ns critical path, clock-gated,
+  265k µm² against 274k), and the pipeline registers load only on valid data, which cuts the
+  marginal energy by 14 %. Synthesis
   first exposed two real long paths in the Chisel RTL: DMA address arithmetic with 32×32
   multipliers, and a three-operation FP epilogue. Both are now pipelined; see
   `docs/verification.md`.

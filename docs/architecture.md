@@ -128,7 +128,9 @@ sequences. It is accurate to 0.5–6 ulp against float64 references
 * **Per cycle**, one (m-tile, n-subtile, k-block) triple issues to `mt × nt` lanes. Each lane:
   1. an exact 32-element INT8×INT4/INT8 dot product (adder tree);
   2. the scale product `sa·sb` (HardFloat FP32 multiply);
-  3. a fused FP32 multiply-add into its accumulator, pipelined `fmaLat` deep.
+  3. a fused FP32 multiply-add into its accumulator, pipelined `fmaLat` deep. The pipeline registers
+     sit at HardFloat's internal boundaries (pre-multiply | multiply-add | post-multiply | round;
+     `MxuFp.fmaP`), so a single-pass compile meets timing without register retiming.
 
   Interleaving m-tiles and n-subtiles guarantees each accumulator is updated at most once per
   `fmaLat` cycles. This reproduces the ISA's *sequential* fused accumulation order exactly, so the
@@ -189,6 +191,11 @@ sequences. It is accurate to 0.5–6 ulp against float64 references
 * Chisel elaborates to SystemVerilog through firtool. In synthesis mode, memories become black
   boxes (`--repl-seq-mem`) and their area is costed from TSMC 28HPC+ SRAM compiler data.
 * Logic is synthesised with Synopsys Design Compiler T-2022.03 on TSMC 28HPC+
-  (`tcbn28hpcplusbwp30p140`, TT 0.9 V 25 °C) at a 1 GHz target with retiming.
-* Switching activity flows Verilator VCD → `vcd2saif` → DC `report_power`.
-* Results scale to N6/N4 using published density and energy ratios (`model/hw.py`).
+  (`tcbn28hpcplusbwp30p140`, TT 0.9 V 25 °C) at a 1 GHz target, optionally clock-gated
+  (`SYN_GATE_CLOCK`) or retimed.
+* Switching activity flows Verilator VCD → `vcd2saif` → DC `report_power`
+  (`npu/syn/run_gemm_activity.sh` regenerates the GEMM windows).
+* The same RTL is also synthesised with TSMC N7 cells (`SYN_TECH=n7`, `SYN_VT`, `SYN_VOLT`), which gives the
+  measured N6 area and energy factors in `model/hw.py`. N4/N3 use published ratios to N7.
+* Fusion Compiler and PrimeTime (`npu/syn/fc`) place, route and sign off a block. This calibrates the
+  synthesis-to-layout area and power factors in `model/silicon.py`.

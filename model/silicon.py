@@ -83,6 +83,7 @@ def analyse():
     # ---- table of synthesized blocks
     rows = [("hls_mxu8", "MXU slice (Catapult HLS reference)", "8 lanes", None),
             ("gemm_m2n4_gc", "GEMM engine, clock-gated", "MXU 2×4 = 8 lanes", None),
+            ("gemm_m2n4_pp", "GEMM engine, explicit FP pipeline, clock-gated", "MXU 2×4 = 8 lanes", None),
             ("vxu_l8_gc", "Vector unit, clock-gated", "8 lanes", None),
             (g_small, "GEMM engine (Chisel)", "MXU 2×4 = 8 lanes", "gemm"),
             (g_big, "GEMM engine (Chisel)", "MXU 8×8 = 64 lanes", "gemm"),
@@ -110,9 +111,10 @@ def analyse():
         u["vxu_lane_um2"] = f["per"]
     # ---- energy from SAIF-annotated power; clock-gated netlists when available (production designs gate clocks)
     e = {}
-    g_e = pick("gemm_m2n4_gc")
+    g_e = pick("gemm_m2n4_pp", "gemm_m2n4_gc")
     v_e = pick("vxu_l8_gc", v_small or "")
-    r["gated"] = dict(gemm=g_e == "gemm_m2n4_gc", vxu=v_e == "vxu_l8_gc")
+    r["gated"] = dict(gemm=g_e in ("gemm_m2n4_pp", "gemm_m2n4_gc"), vxu=v_e == "vxu_l8_gc")
+    r["tags_energy"] = dict(gemm=g_e, vxu=v_e)
     if g_e:
         for case in ("gemv", "prefill"):
             p = power_mw(g_e, case)
@@ -256,9 +258,12 @@ def render(r):
     p.append(f'<p class="note">Engine-local memories are black boxes in synthesis and are costed as TSMC 28HPC+ SRAM macros at '
              f'{MACRO_UM2_PER_BIT} µm²/bit. In the GEMM engine they are the resident A block and the B slots, which grow with the MXU '
              'shape and are the NPU scratchpad of the cost model; in the VXU they are the vector registers and program buffer. '
-             'Single-pass compiles keep registers where the RTL puts them; the remaining negative slack there is inside '
-             'HardFloat FMAs whose pipeline registers follow them, which retiming (<code>compile_ultra -retime</code>) spreads '
-             'across the stages.</p>')
+             'Single-pass compiles keep registers where the RTL puts them. The GEMM engine now cuts its FP32 FMAs at '
+             'HardFloat\'s internal boundaries (pre-multiply | multiply-add | post-multiply | round) and computes the '
+             'block-scale product in its own stage, so it meets 1 GHz in a single pass, 3 % smaller and with 14 % less energy '
+             'per MAC than the earlier netlist whose FMA registers trailed the logic. The older rows keep that structure; there '
+             'the negative slack is inside the FMAs, which retiming (<code>compile_ultra -retime</code>) spreads across the '
+             'stages.</p>')
     # fits
     fr = []
     if "gemm_fit" in r:
