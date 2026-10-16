@@ -98,11 +98,14 @@ Kernel findings:
   * disable the boot-time crypto self-tests and the 512 legacy PTY nodes.
   Measured with `initcall_debug`, the same initcalls take about 2× Spike's instruction count in
   cycles, i.e. IPC near 0.5.
-* **Open issue: an SMP kernel hangs on the single-hart RTL SoC** in an initcall that wakes another
-  kernel thread and waits for it (`percpu_counter_startup` at 5 kHz advertised timebase,
-  `kswapd_init` at 50 kHz). The same kernel boots on Spike, and a uniprocessor kernel passes those
-  points on the RTL. The CLINT self-IPI that OpenSBI uses works on the RTL (`test_ipi`: taken in
-  under 60 cycles, wakes WFI). Investigation is under way with a PC sampler in the RTL testbench.
+* **An apparent SMP hang was not a hardware bug.** On the RTL, SMP kernels stopped in initcalls
+  that wake another kernel thread and wait for it (`percpu_counter_startup`, `kswapd_init`; the
+  stall point varied between runs). A PC sampler added to the testbench showed the hart busy in
+  `get_next_block`, the bzip2 decompressor. With gzip disabled, Kconfig had picked bzip2 for the
+  initramfs. Unpacking 5 MB of bzip2 on Rocket takes hours of simulation, and in a
+  non-preemptible SMP kernel the asynchronous unpack starves the threads the initcalls wait for.
+  The initramfs is now uncompressed. Along the way the CLINT self-IPI path was verified on the
+  RTL (`test_ipi`: taken in under 60 cycles, wakes WFI).
 * tinyconfig drops `RISCV_ISA_FALLBACK`, which the legacy `riscv,isa` device-tree property needs,
   causing a panic.
 * The NPU cannot demand-fault pages, so NPU-visible memory must be resident (`mlockall` /
