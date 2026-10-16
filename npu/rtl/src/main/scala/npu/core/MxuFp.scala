@@ -81,35 +81,47 @@ object MxuFp {
   /** fma(a, b, c) with `regs` pipeline registers placed at HardFloat's internal boundaries
     * (preMul | multiply-add | postMul | round; the same composition as MulAddRecFN, so bit-identical),
     * so that single-pass synthesis closes timing without register retiming.  One register cuts after
-    * the multiply, two also after preMul, three also after postMul; further ones trail the result. */
-  def fmaP(a: UInt, b: UInt, c: UInt, regs: Int): UInt = {
+    * the multiply, two also after preMul, three also after postMul; further ones trail the result.
+    * Each stage loads only when its operation is valid (`en` travels with the data), which lets
+    * synthesis clock-gate the pipeline while the engine idles. */
+  def fmaP(a: UInt, b: UInt, c: UInt, regs: Int, en: Bool = true.B): UInt = {
     require(regs >= 1)
-    def cut[T <: Data](x: T, on: Boolean): T = if (on) RegNext(x) else x
-    val cPre = regs >= 2
-    val cPost = regs >= 3
+    var e = en
+    def stage[T <: Data](xs: Seq[T]): Seq[T] = { val r = xs.map(x => RegEnable(x, e)); e = RegNext(e, false.B); r }
     val pre = Module(new hardfloat.MulAddRecFNToRaw_preMul(8, 24))
     pre.io.op := 0.U
     pre.io.a := a
     pre.io.b := b
     pre.io.c := c
-    val mA = cut(pre.io.mulAddA, cPre)
-    val mB = cut(pre.io.mulAddB, cPre)
-    val mC = cut(pre.io.mulAddC, cPre)
-    val tp = cut(cut(pre.io.toPostMul, cPre), true)
-    val prod = RegNext((mA * mB) +& mC)
+    val Seq(mA, mB, mC) = if (regs >= 2) stage(Seq(pre.io.mulAddA, pre.io.mulAddB, pre.io.mulAddC))
+                          else Seq(pre.io.mulAddA, pre.io.mulAddB, pre.io.mulAddC)
+    val tp0 = if (regs >= 2) RegEnable(pre.io.toPostMul, en) else pre.io.toPostMul
+    val tp = RegEnable(tp0, e)
+    val prod = RegEnable((mA * mB) +& mC, e)
+    e = RegNext(e, false.B)
     val post = Module(new hardfloat.MulAddRecFNToRaw_postMul(8, 24))
     post.io.fromPreMul := tp
     post.io.mulAddResult := prod
     post.io.roundingMode := RNE
     val rnd = Module(new hardfloat.RoundRawFNToRecFN(8, 24, 0))
-    rnd.io.invalidExc := cut(post.io.invalidExc, cPost)
+    if (regs >= 3) {
+      val inv = RegEnable(post.io.invalidExc, e)
+      val raw = RegEnable(post.io.rawOut, e)
+      e = RegNext(e, false.B)
+      rnd.io.invalidExc := inv
+      rnd.io.in := raw
+    } else {
+      rnd.io.invalidExc := post.io.invalidExc
+      rnd.io.in := post.io.rawOut
+    }
     rnd.io.infiniteExc := false.B
-    rnd.io.in := cut(post.io.rawOut, cPost)
     rnd.io.roundingMode := RNE
     rnd.io.detectTininess := TININESS
-    ShiftRegister(rnd.io.out, regs - 1 - (if (cPre) 1 else 0) - (if (cPost) 1 else 0))
+    var out = rnd.io.out
+    for (_ <- 0 until regs - 1 - (if (regs >= 2) 1 else 0) - (if (regs >= 3) 1 else 0)) out = stage(Seq(out)).head
+    out
   }
-  def addP(a: UInt, b: UInt, regs: Int): UInt = fmaP(recOne, a, b, regs)
+  def addP(a: UInt, b: UInt, regs: Int, en: Bool = true.B): UInt = fmaP(recOne, a, b, regs, en)
   def mul(a: UInt, b: UInt): UInt = {
     val u = Module(new hardfloat.MulRecFN(8, 24))
     u.io.a := a

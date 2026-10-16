@@ -519,28 +519,39 @@ class GemmEngine(np: NpuParams) extends Module {
   val first2 = RegNext(first1)
   val dot2 = Reg(Vec(MT, Vec(NT, SInt(24.W))))
   val x2 = Reg(Vec(MT, Vec(NT, UInt(33.W))))
-  val y2 = Reg(Vec(MT, Vec(NT, UInt(33.W))))
-  val saR = laneSA.map(MxuFp.rec)
-  val sbR = laneSB.map(MxuFp.rec)
+  val saR2 = RegEnable(VecInit(laneSA.map(MxuFp.rec)), v1)
+  val sbR2 = RegEnable(VecInit(laneSB.map(MxuFp.rec)), v1)
+  val bfR2 = RegEnable(VecInit(laneBf.map(MxuFp.rec)), v1)
   for (r <- 0 until MT; c <- 0 until NT) {
     val prods = (0 until 32).map(e => laneA(r)(e) * laneB(c)(e))
-    dot2(r)(c) := VecInit(prods).reduceTree(_ +& _)
-    x2(r)(c) := MxuFp.rec(laneAf(r))
-    y2(r)(c) := Mux(intMode, MxuFp.mul(saR(r), sbR(c)), MxuFp.rec(laneBf(c)))
+    when(v1) {
+      dot2(r)(c) := VecInit(prods).reduceTree(_ +& _)
+      x2(r)(c) := MxuFp.rec(laneAf(r))
+    }
   }
-  // stage 3: fp32 FMA into the interleaved accumulators (fmaLat deep)
+  // stage 3: block-scale product sa*sb (FP32 multiply); the other operands wait a cycle
+  val v3 = RegNext(v2, false.B)
+  val t3 = RegNext(t2)
+  val s3 = RegNext(s2)
+  val first3 = RegNext(first2)
+  val dot3 = RegEnable(dot2, v2)
+  val x3 = RegEnable(x2, v2)
+  val y3 = Reg(Vec(MT, Vec(NT, UInt(33.W))))
+  for (r <- 0 until MT; c <- 0 until NT)
+    when(v2) { y3(r)(c) := Mux(intMode, MxuFp.mul(saR2(r), sbR2(c)), bfR2(c)) }
+  // stage 4: fp32 FMA into the interleaved accumulators (fmaLat deep)
   val acc = Reg(Vec(R * P, Vec(MT, Vec(NT, UInt(33.W)))))
-  val accIdx2 = t2 * P.U + s2
+  val accIdx3 = t3 * P.U + s3
   val fmaPipe = Wire(Vec(MT, Vec(NT, UInt(33.W))))
   for (r <- 0 until MT; c <- 0 until NT) {
-    val a = Mux(intMode, MxuFp.intToRec(dot2(r)(c), 24), x2(r)(c))
-    val old = Mux(first2, 0.U(33.W), acc(accIdx2)(r)(c))
-    fmaPipe(r)(c) := MxuFp.fmaP(a, y2(r)(c), old, P - 1)
+    val a = Mux(intMode, MxuFp.intToRec(dot3(r)(c), 24), x3(r)(c))
+    val old = Mux(first3, 0.U(33.W), acc(accIdx3)(r)(c))
+    fmaPipe(r)(c) := MxuFp.fmaP(a, y3(r)(c), old, P - 1, v3)
   }
-  val vW = ShiftRegister(v2, P - 1, false.B, true.B)
-  val idxW = ShiftRegister(accIdx2, P - 1)
+  val vW = ShiftRegister(v3, P - 1, false.B, true.B)
+  val idxW = ShiftRegister(accIdx3, P - 1)
   when(vW) { acc(idxW) := fmaPipe }
-  val pipeDepth = 3 + P
+  val pipeDepth = 4 + P
 
   // drain then epilogue
   when(cstate === sDrain) {
@@ -663,18 +674,18 @@ class GemmEngine(np: NpuParams) extends Module {
   val ev1 = RegNext(epiIssue, false.B)
   val bytes1 = RegEnable(stepBytes, epiIssue)
   // stage 2: alpha*acc, beta*C
-  val o1_2 = VecInit(av1.map(a => MxuFp.fmaP(MxuFp.rec(alpha), a, MxuFp.recNegZero, 2)))
-  val bc_2 = VecInit(cold1.map(cv => MxuFp.fmaP(MxuFp.rec(beta), MxuFp.rec(cv), MxuFp.recNegZero, 2)))
+  val o1_2 = VecInit(av1.map(a => MxuFp.fmaP(MxuFp.rec(alpha), a, MxuFp.recNegZero, 2, ev1)))
+  val bc_2 = VecInit(cold1.map(cv => MxuFp.fmaP(MxuFp.rec(beta), MxuFp.rec(cv), MxuFp.recNegZero, 2, ev1)))
   val bias2 = R2(bias1)
   val ev2 = RegNext(RegNext(ev1, false.B), false.B)
   val bytes2 = R2(bytes1)
   // stage 3: + beta*C
-  val o2_3 = VecInit((0 until E).map(c => Mux(R2(accum), MxuFp.addP(o1_2(c), bc_2(c), 2), R2(o1_2(c)))))
+  val o2_3 = VecInit((0 until E).map(c => Mux(R2(accum), MxuFp.addP(o1_2(c), bc_2(c), 2, ev2), R2(o1_2(c)))))
   val bias3 = R2(bias2)
   val ev3 = RegNext(RegNext(ev2, false.B), false.B)
   val bytes3 = R2(bytes2)
   // stage 4: + bias
-  val o3_4 = VecInit((0 until E).map(c => Mux(R2(hasBias), MxuFp.addP(o2_3(c), MxuFp.rec(bias3(c)), 2), R2(o2_3(c)))))
+  val o3_4 = VecInit((0 until E).map(c => Mux(R2(hasBias), MxuFp.addP(o2_3(c), MxuFp.rec(bias3(c)), 2, ev3), R2(o2_3(c)))))
   val ev4 = RegNext(RegNext(ev3, false.B), false.B)
   val bytes4 = R2(bytes3)
   // stage 5: unrecode, round to the output type -> epiQ
