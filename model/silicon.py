@@ -76,8 +76,9 @@ def pick(*tags):
 def analyse():
     r = {"blocks": [], "notes": []}
     # per-lane fits compare runs made the same way (single-pass compile_ultra, no clock gating)
-    g_small = pick("gemm_m2n4_fast")
-    g_big = pick("gemm_m8n8_fast")
+    # (the *_fast2 pair is the current GEMM RTL with explicit FP pipelining; use it once both exist)
+    g_small, g_big = (("gemm_m2n4_fast2", "gemm_m8n8_fast2") if get("gemm_m2n4_fast2") and get("gemm_m8n8_fast2")
+                      else (pick("gemm_m2n4_fast"), pick("gemm_m8n8_fast")))
     v_small = pick("vxu_l8_pwr")
     v_big = pick("vxu_l32_fast", "vxu_l32_1g")
     # ---- table of synthesized blocks
