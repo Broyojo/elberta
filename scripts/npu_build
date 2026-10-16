@@ -4,4 +4,4 @@
 CONFIG=${1:-NpuRocketConfig}; shift
 D=$(dirname "$0")
 $D/sync && $D/eic "bash ~/edge-llm-soc/npu/rtl/scripts/install_chipyard.sh ~/edge-llm-soc ~/work/chipyard >/dev/null" && \
-$D/cy "cd sims/verilator && make -j64 CONFIG=$CONFIG $* > ~/work/build_$CONFIG.log 2>&1; echo EXIT \$?; grep -E '\[error\]|%Error|error:' ~/work/build_$CONFIG.log | sed 's/\x1b\[[0-9;]*m//g' | head -40"
+$D/cy "cd sims/verilator && make -j${NPU_BUILD_J:-32} CONFIG=$CONFIG $* > ~/work/build_$CONFIG.log 2>&1; echo EXIT \$?; grep -E '\[error\]|%Error|error:' ~/work/build_$CONFIG.log | sed 's/\x1b\[[0-9;]*m//g' | head -40"
