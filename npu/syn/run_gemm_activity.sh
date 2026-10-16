@@ -14,5 +14,5 @@ for w in gemv:perf_1x512x2048 prefill:perf_16x512x2048; do
   rm -f $P/gemm_$n.vcd
 done
 cd ~/edge-llm-soc/npu/syn
-SYN_GATE_CLOCK=1 SYN_SAIFS="gemv:$P/gemm_gemv.saif prefill:$P/gemm_prefill.saif" bash run_syn.sh gemm "2 4 4 8" 1.0 ${1:-gemm_m2n4_pp}
+SYN_FAST=1 SYN_GATE_CLOCK=1 SYN_SAIFS="gemv:$P/gemm_gemv.saif prefill:$P/gemm_prefill.saif" bash run_syn.sh gemm "2 4 4 8" 1.0 ${1:-gemm_m2n4_pp}
 grep "Critical Path Slack" out/${1:-gemm_m2n4_pp}/dc/qor.rpt
