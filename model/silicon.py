@@ -339,7 +339,12 @@ def render(r):
         extra = ""
         if lv:
             extra = (f' With LVT cells at 0.85 V the VXU reaches {lv["timing"]["slack_ns"]:+.2f} ns at 1.5 GHz before retiming, '
-                     'for 1.41× the energy; the model takes N6 at 1.5 GHz and 0.54× the 28 nm energy.')
+                     f'a {lv["timing"].get("period_ns", 0.667) - lv["timing"]["slack_ns"]:.2f} ns critical path (about '
+                     f'{1 / (lv["timing"].get("period_ns", 0.667) - lv["timing"]["slack_ns"]):.2f} GHz), '
+                     'for 1.41× the energy. At 28 nm retiming took 0.11 ns off the same HardFloat paths (32-lane VXU), which puts '
+                     'N7 LVT near 1.45 GHz; the model takes N6 at 1.45 GHz and 0.54× the 28 nm energy. DC retiming run at N7 '
+                     'itself came out worse (−0.79 ns at 0.667 ns): register optimisation merged stages across the HardFloat '
+                     'submodule boundaries, so that figure is a 28 nm-calibrated estimate, not a closed N7 netlist.')
         p.append('<p class="note">At 1 GHz with SVT cells the N7 netlists miss by 0.07–0.36 ns before retiming, the same '
                  f'HardFloat paths as at 28 nm.{extra} N7 high-density SRAM macros measure 0.046 µm²/bit and 0.05 pJ per bit '
                  'read (1K×128, 0.75 V).</p>')

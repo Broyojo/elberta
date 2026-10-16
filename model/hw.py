@@ -21,8 +21,10 @@ from workloads import Op
 # N6 logic: the same RTL synthesised with TSMC N7 SVT cells (TT 0.75 V) takes 0.144x the 28 nm area and
 # 0.385x the energy per operation under the same switching activity (npu/syn/out/vxu_l8_n7gc, gemm_m2n4_n7gc
 # agree within 1 %).  That RTL closes ~1 GHz with SVT cells at 0.75 V and ~1.35 GHz unretimed with LVT at
-# 0.85 V for 1.41x the energy, so the product clock at N6 is 1.5 GHz (LVT, 0.85 V, retimed) at
-# 0.385 x 1.41 = 0.54.  N6 is taken equal to N7 (conservative); N4/N3 from published ratios to N7
+# 0.85 V for 1.41x the energy.  At 28 nm retiming removed 0.11 ns of 1 ns from the same HardFloat paths
+# (vxu_l32_fast -> vxu_l32_1g); applied to N7 LVT that gives ~1.45 GHz, the product clock at N6 (LVT,
+# 0.85 V, retimed) at 0.385 x 1.41 = 0.54.  (DC's own retiming at N7 merged stages across the HardFloat
+# submodules and did worse, -0.79 ns at 0.667 ns, so 1.45 is a 28 nm-calibrated estimate.)  N6 is taken equal to N7 (conservative); N4/N3 from published ratios to N7
 # (~0.7x, ~0.57x energy); N12 between 28 nm and N7 (estimate).
 # N6 SRAM: TSMC N7 HD SP macros measure 0.046 um2/bit incl. periphery (21.5 Mb/mm2); 24.7 here because
 # area_breakdown() adds 15 % periphery on top.
@@ -30,7 +32,7 @@ NODES = {
     #       logic_area  energy  sram_Mb_mm2  wafer$  D0     nre_M  phy_mm2_per_64b  fmax_GHz
     "N28": dict(la=1.00, en=1.00, spm_pj=0.18, sram=4.1, wafer=3000, d0=0.06, nre=15, phy=9.5, fmax=1.0),
     "N12": dict(la=0.42, en=0.60, spm_pj=0.11, sram=8.5, wafer=5500, d0=0.07, nre=25, phy=8.5, fmax=1.3),
-    "N6":  dict(la=0.144, en=0.54, spm_pj=0.05, sram=24.7, wafer=9500, d0=0.08, nre=50, phy=7.5, fmax=1.5),
+    "N6":  dict(la=0.144, en=0.54, spm_pj=0.05, sram=24.7, wafer=9500, d0=0.08, nre=50, phy=7.5, fmax=1.45),
     "N4":  dict(la=0.10, en=0.38, spm_pj=0.045, sram=30.0, wafer=19400, d0=0.09, nre=90, phy=6.5, fmax=1.7),
     "N3":  dict(la=0.075, en=0.31, spm_pj=0.04, sram=31.0, wafer=20000, d0=0.10, nre=150, phy=6.5, fmax=1.9),
 }
