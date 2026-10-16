@@ -26,7 +26,7 @@ fi
 R=$OUT/rootfs
 rm -rf $R && mkdir -p $R/{bin,sbin,etc,proc,sys,dev,tmp,root}
 cp $W/busybox-1.36.1/busybox $R/bin/
-for a in sh ls cat echo mount dmesg uname free top ps sleep poweroff; do ln -sf busybox $R/bin/$a; done
+for a in sh ls cat echo head tail grep wc mount dmesg uname free top ps sleep poweroff; do ln -sf busybox $R/bin/$a; done
 for f in "$@"; do cp $f $R/bin/; done
 cat > $R/init <<'INIT'
 #!/bin/sh
