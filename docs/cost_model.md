@@ -85,16 +85,24 @@ cycle.
   and `model/calib.json`.
 * SRAM uses TSMC 28HPC+ macro data (`npu/syn/sram/sram_tn28.json`): the 4K×64 dense macro is
   0.241 µm²/bit (≈4.1 Mb/mm²) at 11.7 pJ per 64-bit read.
-* Node scaling (logic area / energy / SRAM density), from published TSMC claims and teardown
-  densities:
+* Node scaling (`model/hw.py`). N6 logic and SRAM are measured: the same RTL synthesised with TSMC N7
+  cells (SVT, TT 0.75 V; energy at LVT 0.85 V for the 1.45 GHz clock) and N7 SRAM macro data. N12 sits between
+  28 nm and N7; N4/N3 use published ratios to N7.
 
-| node | logic area | energy | SRAM density |
-|---|---|---|---|
-| N28 | 1.0 | 1.0 | 4.1 Mb/mm² |
-| N12 | 0.42 | 0.45 | 8.5 Mb/mm² |
-| N6 | 0.155 | 0.20 | 22 Mb/mm² |
-| N4 | 0.10 | 0.12 | 30 Mb/mm² |
+| node | logic area | energy / op | SRAM density | clock |
+|---|---|---|---|---|
+| N28 | 1.0 | 1.0 | 4.1 Mb/mm² | 1.0 GHz |
+| N12 | 0.42 | 0.60 | 8.5 Mb/mm² | 1.3 GHz |
+| N6 | 0.144 (measured) | 0.54 (measured, LVT) | 24.7 Mb/mm² | 1.45 GHz |
+| N4 | 0.10 | 0.38 | 30 Mb/mm² | 1.7 GHz |
+| N3 | 0.075 | 0.31 | 31 Mb/mm² | 1.9 GHz |
 
+* Engine-local memories are costed at dense-macro density. About a third of the GEMM engine's bits are
+  in very small arrays (ByteBank lanes of 32 × 8 bits with two write ports, 8 × 512 scale buffers) that a
+  real design builds as register files or latch arrays, at several times the area per bit. In the headline
+  design all engine-local memory is the 1 MB scratchpad (1.1 mm² of 78 mm²), so even 5× the area for that
+  third adds about 1.6 mm² (2 % of the die, about $0.15 of the $261 BOM). The die is set by the
+  LPDDR5X PHY (34 mm²) and the MXU logic (15 mm²).
 * LPDDR5X PHY + controller: 7.5 mm² per 64 bits at N6, 6.5 at N4, 9.5 at N28 (PHYs barely
   shrink).
 
