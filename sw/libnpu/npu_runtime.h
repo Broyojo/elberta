@@ -24,6 +24,10 @@ void free64(void *p);
 // Returns nullptr for unknown ids.
 const uint64_t *uprog(unsigned fn);
 
+/** Pin the process (mlockall current+future) once before the NPU first walks its page tables; riscv Linux
+ *  only, no-op elsewhere or with NPU_NO_MLOCK set.  Cmd::submit calls it; direct npu_exec users must too. */
+void pin_process();
+
 // ------------------------------------------------------- perf counters ----
 struct Perf {
   uint64_t v[NPU_PERF_NUM] = {};

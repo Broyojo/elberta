@@ -157,6 +157,7 @@ void Graph::finalize() {
 
 void Graph::run() {
   if (!buf_) finalize();
+  npurt::pin_process();
   npu_exec(buf_, d_.size());
   uint64_t e = npu_fence();
   if (e) throw std::runtime_error("NPU error status " + std::to_string(e) + " in graph " + name_);

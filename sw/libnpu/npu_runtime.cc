@@ -118,7 +118,7 @@ void Cmd::barrier() {
 // The NPU walks the process page tables but cannot take page faults, so every page it touches must be
 // resident and writable-mapped when a command runs. Pin the whole process (current and future mappings)
 // before the first submit, as inference runtimes do with --mlock. NPU_NO_MLOCK=1 skips it.
-static void pin_process_once() {
+void pin_process() {
   static std::once_flag once;
   std::call_once(once, [] {
     if (getenv("NPU_NO_MLOCK")) return;
@@ -127,13 +127,13 @@ static void pin_process_once() {
   });
 }
 #else
-static void pin_process_once() {}
+void pin_process() {}
 #endif
 
 void Cmd::submit() {
   uint64_t err = 0;
   if (n_) {
-    pin_process_once();
+    pin_process();
     std::lock_guard<std::mutex> g(submit_mu());
     npu_exec(descs_, n_);
     err = npu_fence();
