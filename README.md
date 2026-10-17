@@ -62,7 +62,7 @@ These are updated as work completes; `docs/` has the details.
 * **Silicon (TSMC 28HPC+ and N7):**
   * GEMM engine with explicitly pipelined FMAs meets 1 GHz in a single-pass, clock-gated compile
     (265k µm² at 8 lanes, 0.27 pJ marginal per MAC).
-  * DC with switching activity from RTL simulation, at 1 GHz: GEMM engine 14.4k µm² per lane
+  * DC with switching activity from RTL simulation, at 1 GHz: GEMM engine 16.0k µm² per lane
     (FP32 block accumulation included); VXU 11.1k µm² per lane and 3.7 pJ per lane-op,
     clock-gated.
   * Fusion Compiler + PrimeTime place and route of the MXU slice: timing met at 1 GHz, cells
@@ -70,7 +70,7 @@ These are updated as work completes; `docs/` has the details.
   * The same RTL with N7 cells: 0.14× the area and 0.39× the energy of 28 nm.
 * **Design-space study:** up to 112,000 design and operating points per model (node, MXU, VXU,
   scratchpad, 64–512-bit LPDDR5X, batch, draft length) under a 25 W budget. The headline SoC is
-  N12, a 16×32×64 MXU, 1,024 VXU lanes and 12 GB of 256-bit LPDDR5X-9600, with a $260 BOM (76 mm² die):
+  N12, a 16×32×64 MXU, 1,024 VXU lanes and 12 GB of 256-bit LPDDR5X-9600, with a $261 BOM (78 mm² die):
 
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
