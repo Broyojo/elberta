@@ -54,12 +54,16 @@ These are updated as work completes; `docs/` has the details.
     (6 descriptors).
 * **Bandwidth:** in the SoC, a decode-style weight stream sustains 91 % of the system-bus
   bandwidth. In unit tests the MXU reaches 71–81 % utilisation on prefill GEMMs.
-* **Operating system:** Linux 6.12 boots on Spike with the NPU and runs NPU programs from user
-  space through virtual memory. OpenSBI boots on the RTL SoC; the kernel boot is in progress.
+* **Operating system:** Linux 6.12 boots on the RTL SoC (Rocket + NPU, Verilator) and on Spike.
+  On both, user-space programs run GEMV/GEMM, a whole MLP block and VEC on the NPU through
+  virtual memory, bit-exact. On the RTL, `init done` comes at 453M simulated cycles
+  (`docs/results/linux_rtl_boot.log`).
 * **Silicon (TSMC 28HPC+ and N7):**
-  * DC with switching activity from RTL simulation, at 1 GHz: GEMM engine 14.4k µm² per lane and
-    0.32 pJ per marginal MAC (FP32 block accumulation included); VXU 11.1k µm² per lane and 3.7 pJ
-    per lane-op, clock-gated.
+  * GEMM engine with explicitly pipelined FMAs meets 1 GHz in a single-pass, clock-gated compile
+    (265k µm² at 8 lanes, 0.27 pJ marginal per MAC).
+  * DC with switching activity from RTL simulation, at 1 GHz: GEMM engine 14.4k µm² per lane
+    (FP32 block accumulation included); VXU 11.1k µm² per lane and 3.7 pJ per lane-op,
+    clock-gated.
   * Fusion Compiler + PrimeTime place and route of the MXU slice: timing met at 1 GHz, cells
     +4.9 %, power +11 % over synthesis.
   * The same RTL with N7 cells: 0.14× the area and 0.39× the energy of 28 nm.
