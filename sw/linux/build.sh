@@ -67,7 +67,7 @@ DTS=$(ls $HOME/work/chipyard/sims/verilator/generated-src/chipyard.harness.TestH
 DTC=$(command -v dtc || echo $HOME/work/chipyard/.conda-env/bin/dtc)
 # OpenSBI programs the UART divisor from current-speed (default 115200); match the config's initBaudRate
 BAUD=$(grep -o 'WithUARTInitBaudRate(BigInt([0-9]*' $REPO/npu/rtl/chipyard/NpuConfigs.scala | head -1 | grep -o '[0-9]*$')
-[ "$CONFIG" = NpuLinuxConfig ] && [ -n "$BAUD" ] || BAUD=115200
+case "$CONFIG" in *LinuxConfig) ;; *) BAUD=;; esac; [ -n "$BAUD" ] || BAUD=115200
 sed "s|compatible = \"sifive,uart0\";|compatible = \"sifive,uart0\"; current-speed = <$BAUD>;|" $DTS > $OUT/soc.dts
 # SIM_TIMEBASE: advertise a slower timebase than mtime really ticks at, so kernel sleeps and
 # timer ticks cost proportionally fewer simulated cycles (RTL simulation only)

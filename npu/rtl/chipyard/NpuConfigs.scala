@@ -48,3 +48,11 @@ class NpuDualRocketConfig extends Config(
   new chipyard.config.WithSystemBusWidth(256) ++
   new freechips.rocketchip.rocket.WithNHugeCores(2) ++
   new chipyard.config.AbstractConfig)
+
+// Dual-core Rocket for SMP Linux boots in RTL simulation (fast UART as in NpuLinuxConfig)
+class NpuDualLinuxConfig extends Config(
+  new chipyard.config.WithUARTInitBaudRate(BigInt(3686400)) ++
+  new WithNpu(NpuParams(mt = 1, nt = 4, fmaLat = 2, mres = 1, vlanes = 8, abufBytes = 4096)) ++
+  new chipyard.config.WithSystemBusWidth(256) ++
+  new freechips.rocketchip.rocket.WithNHugeCores(2) ++
+  new chipyard.config.AbstractConfig)
