@@ -82,6 +82,7 @@ Bugs found at this level:
 |---|---|
 | Spike ISS + `xnpu` extension (`sw/spike`; functional model behind the hart MMU) | OpenSBI v1.6 → Linux 6.12.48 boots. **User-space programs run W4A8 GEMV/GEMM, the MLP block and VEC on the NPU through virtual addresses**: all PASS. |
 | RTL simulation (NpuLinuxConfig: Rocket + NPU, multithreaded Verilator, 5–15k cycles/s) | OpenSBI v1.6 → Linux 6.12.48 → BusyBox init on the RTL. **User-space programs run W4A8 GEMV/GEMM (27,862 / 18,982 cycles), the MLP block (98,512 cycles, 8 descriptors) and VEC on the NPU through virtual addresses: all PASS, bit-exact**, `init done` at about 453M simulated cycles (11 h of simulation). Console log: `docs/results/linux_rtl_boot.log`. |
+| RTL simulation, dual core (NpuDualLinuxConfig: 2 × Rocket + NPU) | SMP Linux brings up both harts (`smp: Brought up 1 node, 2 CPUs`; `/proc/cpuinfo` lists harts 0 and 1). The same user-space NPU programs all PASS, bit-exact. Log: `docs/results/linux_rtl_smp_boot.log`. |
 
 Kernel findings:
 * At 115200 baud the simulated UART turned every console line into millions of cycles. The

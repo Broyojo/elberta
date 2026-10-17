@@ -1,0 +1,163 @@
+# Console of the dual-core RTL SoC (NpuDualLinuxConfig: 2x Rocket + NPU, Verilator) booting OpenSBI + SMP Linux 6.12.48
+# and running the NPU user-space tests; testbench PC-sampler lines removed.
+[UART] UART0 is here (stdin/stdout).
+OpenSBI v1.6
+   ____                    _____ ____ _____
+  / __ \                  / ____|  _ \_   _|
+ | |  | |_ __   ___ _ __ | (___ | |_) || |
+ | |  | | '_ \ / _ \ '_ \ \___ \|  _ < | |
+ | |__| | |_) |  __/ | | |____) | |_) || |_
+  \____/| .__/ \___|_| |_|_____/|____/_____|
+        | |
+        |_|
+Platform Name               : ucb-bar,chipyard
+Platform Features           : medeleg
+Platform HART Count         : 2
+Platform IPI Device         : aclint-mswi
+Platform Timer Device       : aclint-mtimer @ 5000Hz
+Platform Console Device     : sifive_uart
+Platform HSM Device         : ---
+Platform PMU Device         : ---
+Platform Reboot Device      : htif
+Platform Shutdown Device    : htif
+Platform Suspend Device     : ---
+Platform CPPC Device        : ---
+Firmware Base               : 0x80000000
+Firmware Size               : 337 KB
+Firmware RW Offset          : 0x40000
+Firmware RW Size            : 81 KB
+Firmware Heap Offset        : 0x4a000
+Firmware Heap Size          : 41 KB (total), 2 KB (reserved), 13 KB (used), 25 KB (free)
+Firmware Scratch Size       : 4096 B (total), 440 B (used), 3656 B (free)
+Runtime SBI Version         : 2.0
+Standard SBI Extensions     : time,rfnc,ipi,base,hsm,srst,pmu,dbcn,legacy
+Experimental SBI Extensions : fwft,dbtr,sse
+Domain0 Name                : root
+Domain0 Boot HART           : 0
+Domain0 HARTs               : 0*,1*
+Domain0 Region00            : 0x0000000002000000-0x000000000200ffff M: (I,R,W) S/U: ()
+Domain0 Region01            : 0x0000000080040000-0x000000008005ffff M: (R,W) S/U: ()
+Domain0 Region02            : 0x0000000080000000-0x000000008003ffff M: (R,X) S/U: ()
+Domain0 Region03            : 0x000000000c000000-0x000000000fffffff M: (I,R,W) S/U: (R,W)
+Domain0 Region04            : 0x0000000000000000-0xffffffffffffffff M: () S/U: (R,W,X)
+Domain0 Next Address        : 0x0000000080200000
+Domain0 Next Arg1           : 0x0000000082200000
+Domain0 Next Mode           : S-mode
+Domain0 SysReset            : yes
+Domain0 SysSuspend          : yes
+Boot HART ID                : 0
+Boot HART Domain            : root
+Boot HART Priv Version      : v1.12
+Boot HART Base ISA          : rv64imafdcx
+Boot HART ISA Extensions    : zihpm,sdtrig
+Boot HART PMP Count         : 8
+Boot HART PMP Granularity   : 2 bits
+Boot HART PMP Address Bits  : 30
+Boot HART MHPM Info         : 0 (0x00000000)
+Boot HART Debug Triggers    : 1 triggers
+Boot HART MIDELEG           : 0x0000000000000222
+Boot HART MEDELEG           : 0x000000000000b109
+Linux version 6.12.48 (builder@build-server) (riscv64-buildroot-linux-gnu-gcc.br_real (Buildroot 2021.11-12449-g1bef613319) 13.3.0, GNU ld (GNU Binutils) 2.41) #1 SMP Fri Oct 16 22:22:13 EDT 2026
+Machine model: ucb-bar,chipyard
+Forcing kernel command line to: earlycon=sbi console=hvc0 loglevel=7
+SBI specification v2.0 detected
+SBI implementation ID=0x1 Version=0x10006
+SBI TIME extension detected
+SBI IPI extension detected
+SBI RFENCE extension detected
+SBI SRST extension detected
+SBI DBCN extension detected
+earlycon: sbi0 at I/O port 0x0 (options '')
+printk: legacy bootconsole [sbi0] enabled
+efi: UEFI not found.
+OF: reserved mem: 0x0000000080000000..0x000000008003ffff (256 KiB) nomap non-reusable mmode_resv1@80000000
+OF: reserved mem: 0x0000000080040000..0x000000008005ffff (128 KiB) nomap non-reusable mmode_resv0@80040000
+Zone ranges:
+  DMA32    [mem 0x0000000080000000-0x000000008fffffff]
+  Normal   empty
+Movable zone start for each node
+Early memory node ranges
+  node   0: [mem 0x0000000080000000-0x000000008005ffff]
+  node   0: [mem 0x0000000080060000-0x000000008fffffff]
+Initmem setup node 0 [mem 0x0000000080000000-0x000000008fffffff]
+SBI HSM extension detected
+Falling back to deprecated "riscv,isa"
+Vendor extensions are ignored in riscv,isa. Use riscv,isa-extensions instead.
+riscv: base ISA extensions acdfim
+riscv: ELF capabilities acdfim
+percpu: Embedded 13 pages/cpu s20768 r0 d32480 u53248
+Kernel command line: earlycon=sbi console=hvc0 loglevel=7
+Dentry cache hash table entries: 32768 (order: 6, 262144 bytes, linear)
+Inode-cache hash table entries: 16384 (order: 5, 131072 bytes, linear)
+Built 1 zonelists, mobility grouping on.  Total pages: 65536
+mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+SLUB: HWalign=64, Order=0-1, MinObjects=0, CPUs=2, Nodes=1
+rcu: Hierarchical RCU implementation.
+rcu: 	RCU restricting CPUs from NR_CPUS=8 to nr_cpu_ids=2.
+rcu: RCU calculated value of scheduler-enlistment delay is 25 jiffies.
+rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=2
+NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0
+riscv-intc: 64 local interrupts mapped
+riscv: providing IPIs using SBI IPI extension
+rcu: srcu_init: Setting srcu_struct sizes based on contention.
+clocksource: riscv_clocksource: mask: 0xffffffffffffffff max_cycles: 0x12e4acc51, max_idle_ns: 451374286889000 ns
+sched_clock: 64 bits at 5kHz, resolution 200000ns, wraps every 562949953400000ns
+Console: colour dummy device 80x25
+Calibrating delay loop (skipped), value calculated using timer frequency.. 0.01 BogoMIPS (lpj=20)
+pid_max: default: 32768 minimum: 301
+Mount-cache hash table entries: 512 (order: 0, 4096 bytes, linear)
+Mountpoint-cache hash table entries: 512 (order: 0, 4096 bytes, linear)
+ASID allocator disabled (0 bits)
+rcu: Hierarchical SRCU implementation.
+rcu: 	Max phase no-delay instances is 1000.
+EFI services will not be available.
+smp: Bringing up secondary CPUs ...
+smp: Brought up 1 node, 2 CPUs
+Memory: 248524K/262144K available (1365K kernel code, 573K rwdata, 287K rodata, 5435K init, 245K bss, 12428K reserved, 0K cma-reserved)
+devtmpfs: initialized
+clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645041785100000 ns
+futex hash table entries: 512 (order: 3, 32768 bytes, linear)
+cpu1: Ratio of byte access time to unaligned word access is 0.01, unaligned accesses are slow
+cpu0: Ratio of byte access time to unaligned word access is 0.01, unaligned accesses are slow
+clocksource: Switched to clocksource riscv_clocksource
+workingset: timestamp_bits=62 max_order=16 bucket_order=0
+riscv-plic: interrupt-controller@c000000: mapped 1 interrupts with 2 handlers for 4 contexts.
+printk: legacy console [hvc0] enabled
+printk: legacy console [hvc0] enabled
+printk: legacy bootconsole [sbi0] disabled
+printk: legacy bootconsole [sbi0] disabled
+clk: Disabling unused clocks
+Freeing unused kernel image (initmem) memory: 5432K
+Kernel memory protection not selected by kernel config.
+Run /init as init process
+=== edge-llm-soc Linux up: Linux (none) 6.12.48 #1 SMP Fri Oct 16 22:22:13 EDT 2026 riscv64 GNU/Linux
+processor	: 0
+hart		: 0
+isa		: rv64imafdc_zicntr_zicsr_zifencei_zihpm_zfh_zca_zcd_zba_zbb_zbs
+mmu		: sv39
+uarch		: sifive,rocket0
+mvendorid	: 0x0
+marchid		: 0x1
+mimpid		: 0x20181004
+hart isa	: rv64imafdc_zicntr_zicsr_zifencei_zihpm_zfh_zca_zcd_zba_zbb_zbs
+processor	: 1
+hart		: 1
+              total        used        free      shared  buff/cache   available
+Mem:         255148        2476      247444        5228        5228      244456
+Swap:             0           0           0
+=== running /bin/npu_gemm
+gemv M=1 N=256 K=1024: ok status=0 cycles=57229  weight-bytes/cycle=2.57  MACs/cycle=4
+gemm M=8 N=64 K=512: ok status=0 cycles=22144  weight-bytes/cycle=0.83  MACs/cycle=11
+TEST PASSED
+=== /bin/npu_gemm exit 0
+=== running /bin/npu_mlp
+mlp block T=4 H=256 I=512: ok status=0 cycles=95470 descs=6 macs=1572864 vec_lane_ops=165888
+TEST PASSED
+=== /bin/npu_mlp exit 0
+=== running /bin/npu_vec
+issuing VEC ADD
+vec add: ok status=0 cycles=947
+TEST PASSED
+=== /bin/npu_vec exit 0
+=== init done
+- <chipyard>/sims/verilator/generated-src/chipyard.harness.TestHarness.NpuDualLinuxConfig/gen-collateral/TestDriver.v:158: Verilog $finish

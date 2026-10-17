@@ -57,7 +57,8 @@ These are updated as work completes; `docs/` has the details.
 * **Operating system:** Linux 6.12 boots on the RTL SoC (Rocket + NPU, Verilator) and on Spike.
   On both, user-space programs run GEMV/GEMM, a whole MLP block and VEC on the NPU through
   virtual memory, bit-exact. On the RTL, `init done` comes at 453M simulated cycles
-  (`docs/results/linux_rtl_boot.log`).
+  (`docs/results/linux_rtl_boot.log`). SMP Linux on a dual-core Rocket SoC brings up both harts
+  and passes the same tests (`docs/results/linux_rtl_smp_boot.log`).
 * **Silicon (TSMC 28HPC+ and N7):**
   * GEMM engine with explicitly pipelined FMAs meets 1 GHz in a single-pass, clock-gated compile
     (265k µm² at 8 lanes, 0.27 pJ marginal per MAC).
