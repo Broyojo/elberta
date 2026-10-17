@@ -23,6 +23,8 @@ mode=direct
 if [ "${1:-}" = --proot ]; then mode=proot; shift; fi
 [ $# -ge 1 ] || { echo "usage: $0 [--proot] CMD [ARGS...]" >&2; exit 2; }
 export LANG=C.UTF-8 LC_ALL=C.UTF-8
+# linux-user has no NPU page walk to protect; mlockall would only pin host memory of qemu itself
+export NPU_NO_MLOCK=${NPU_NO_MLOCK:-1}
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 if [ $mode = proot ]; then
