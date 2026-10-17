@@ -5161,7 +5161,7 @@ details.tv { margin-top: 10px; } details.tv summary { cursor: pointer; color: va
 <tr><th scope="row">SoC RTL (Chipyard)</th><td>Copy/gather, command buffers with indirect slots, W4A8 GEMV/GEMM, a whole MLP block in one <code>npu.exec</code></td><td>Rocket, SonicBOOM, 1- and 2-core</td><td><span class="pill ok">pass</span> TileLink protocol monitors on</td></tr>
 <tr><th scope="row">Linux, ISS</th><td>OpenSBI + Linux 6.12 on Spike with an Xnpu extension behind the hart MMU; NPU programs from user space</td><td>–</td><td><span class="pill ok">boots, apps pass</span></td></tr>
 <tr><th scope="row">Linux, RTL</th><td>Same firmware and kernel on the RTL SoC (multithreaded Verilator); BusyBox init runs the NPU programs from user space</td><td>Rocket + NPU</td><td><span class="pill ok">boots, apps pass</span> GEMV/GEMM, MLP block, VEC bit-exact; <code>init done</code> at 453M simulated cycles. Also SMP on a dual-core Rocket SoC: both harts up, apps pass</td></tr>
-<tr><th scope="row">PyTorch</th><td>OpInfo sweep on device <code>npu</code>; end-to-end Qwen3.5-0.8B</td><td>host emulation; riscv64 Linux (QEMU, real instructions)</td><td><span class="pill ok">99.6 % ops</span> 32/32 tokens identical on the arm64 host and on riscv64 Linux</td></tr>
+<tr><th scope="row">PyTorch</th><td>OpInfo sweep on device <code>npu</code>; end-to-end Qwen3.5-0.8B</td><td>host emulation; riscv64 Linux (QEMU, real instructions)</td><td><span class="pill ok">100 % of tested ops</span> 32/32 tokens identical on the arm64 host and on riscv64 Linux</td></tr>
 <tr><th scope="row">PyTorch, full system</th><td>PyTorch 2.12 + <code>torch_npu</code> on our Linux kernel (Spike + Xnpu behind the MMU, Debian riscv64 userspace); 27 NPU kernels hashed</td><td>riscv64 ISS, Sv39, pinned process</td><td><span class="pill ok">27/27 identical</span> to host emulation and QEMU (outputs and descriptor counts)</td></tr>
 </tbody></table></div>
 <p class="note">Bugs found by this flow include: a TileLink source-ID reuse in the DMA (caught by the protocol monitor), a prefetch-slot reuse race in the GEMM engine, firtool silently dropping memory write masks, an encoding Rocket cannot decode (RoCC <code>funct3={xd,xs2}</code>), and a microprogram reading back its own output across passes while the VXU prefetched ahead (fixed with a new <code>WFENCE</code> uop). Synthesis exposed multiplier-deep DMA address arithmetic, a three-operation FP epilogue and single-cycle FMAs in the GEMM engine; all are now pipelined, and the engine meets 1 GHz in a single-pass compile. All are fixed and covered by regression tests.</p>
@@ -5179,10 +5179,10 @@ details.tv { margin-top: 10px; } details.tv summary { cursor: pointer; color: va
 <div class="tablewrap"><table>
 <thead><tr><th>dtype</th><th class="n">tested</th><th class="n">native</th><th class="n">mixed</th><th class="n">fallback</th><th class="n">fail</th><th class="n">pass</th></tr></thead>
 <tbody>
-<tr><th scope="row">float32</th><td class="n">678</td><td class="n">235</td><td class="n">118</td><td class="n">322</td><td class="n">3</td><td class="n">99.6 %</td></tr>
-<tr><th scope="row">bfloat16</th><td class="n">552</td><td class="n">224</td><td class="n">87</td><td class="n">239</td><td class="n">2</td><td class="n">99.6 %</td></tr>
+<tr><th scope="row">float32</th><td class="n">678</td><td class="n">235</td><td class="n">118</td><td class="n">325</td><td class="n">0</td><td class="n">100 %</td></tr>
+<tr><th scope="row">bfloat16</th><td class="n">552</td><td class="n">224</td><td class="n">87</td><td class="n">241</td><td class="n">0</td><td class="n">100 %</td></tr>
 </tbody></table></div>
-<p class="note">The failures are sparse-tensor layouts, which the backend does not represent. Mixed: some kernels on the NPU, the rest in the fallback.</p>
+<p class="note">Untested entries have no CPU kernel for that dtype. Sparse COO/CSR tensors live on <code>npu</code> as containers of npu index and value tensors and run through the fallback. Mixed: some kernels on the NPU, the rest in the fallback.</p>
 </div>
 </div>
 

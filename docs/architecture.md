@@ -170,7 +170,7 @@ sequences. It is accurate to 0.5–6 ulp against float64 references
 | Engine RTL | standalone Verilator TB with DMA model (latency, bandwidth, random stalls), vectors from the functional model, bit-exact | GEMM 12 + 8 debug cases; VXU 209 cases at vlanes 8/16/32/64; COPY 2 cases; all pass, including stress |
 | SoC RTL | Chipyard Verilator (Rocket + L2 + DRAMSim/AXI memory), bare-metal C tests using the real instructions | copy/gather/command buffers, W4A8 GEMV/GEMM bit-exact; MLP block as one command buffer bit-exact |
 | Linux | OpenSBI + Linux 6.12 + BusyBox on the RTL (and Spike) | boots; NPU apps pass from user space through virtual memory |
-| Software | PyTorch backend, OpInfo sweep, end-to-end LLM | 99.6 % OpInfo pass; Qwen3.5-0.8B on "npu" |
+| Software | PyTorch backend, OpInfo sweep, end-to-end LLM | 100 % of tested OpInfo entries pass; Qwen3.5-0.8B on "npu" |
 
 ## 5. Software stack
 

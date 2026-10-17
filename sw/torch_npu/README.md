@@ -153,13 +153,14 @@ are rounded once from fp32.
 
 | dtype | op_db entries | tested | native | mixed | fallback | fail | skip | pass rate |
 |---|---|---|---|---|---|---|---|---|
-| float32 | 703 | 678 | 235 | 118 | 322 | 3 | 25 | 99.6% |
-| bfloat16 | 703 | 552 | 224 | 87 | 239 | 2 | 151 | 99.6% |
+| float32 | 703 | 678 | 235 | 118 | 325 | 0 | 25 | 100.0% |
+| bfloat16 | 703 | 552 | 224 | 87 | 241 | 0 | 151 | 100.0% |
 
   *native*: all samples pass with NPU descriptors and no CPU fallback (includes
   pure view/metadata ops); *mixed*: NPU kernels plus fallback; *fallback*: only
-  the zero-copy CPU fallback.  The only failures are sparse layouts
-  (`to_sparse`, `sparse.mm.reduce`, `sparse.sampled_addmm`).  For bf16, one
+  the zero-copy CPU fallback.  Sparse COO and compressed (CSR/CSC/BSR/BSC) tensors live on `npu` as
+  containers of npu index/value tensors and run through the same fallback (`to_sparse`,
+  `sparse.mm.reduce`, `sparse.sampled_addmm`, which failed before that).  For bf16, one
   `addr` sample differs from the CPU result but is closer to the float64 value
   (the CPU kernel rounds to bf16 after each sub-operation); the harness accepts
   such low-precision mismatches only if the NPU is at least as accurate.
@@ -210,7 +211,7 @@ runtime and kernels build as a static library for C programs with
 
 ## Known gaps
 
-* Sparse layouts (`to_sparse`, sparse CSR ops) are not representable on `npu`.
+* Sparse layouts run only through the CPU fallback (no native sparse NPU kernels).
 * Integer arithmetic/reductions run in the CPU fallback (the VXU lanes are fp32).
 * SDPA backward (and dropout) use the math path; the fused path is inference only.
 * Fully masked softmax rows give NaN like PyTorch (`softmax_nanrow` program);

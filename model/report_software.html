@@ -10,10 +10,10 @@
 <div class="tablewrap"><table>
 <thead><tr><th>dtype</th><th class="n">tested</th><th class="n">native</th><th class="n">mixed</th><th class="n">fallback</th><th class="n">fail</th><th class="n">pass</th></tr></thead>
 <tbody>
-<tr><th scope="row">float32</th><td class="n">678</td><td class="n">235</td><td class="n">118</td><td class="n">322</td><td class="n">3</td><td class="n">99.6 %</td></tr>
-<tr><th scope="row">bfloat16</th><td class="n">552</td><td class="n">224</td><td class="n">87</td><td class="n">239</td><td class="n">2</td><td class="n">99.6 %</td></tr>
+<tr><th scope="row">float32</th><td class="n">678</td><td class="n">235</td><td class="n">118</td><td class="n">325</td><td class="n">0</td><td class="n">100 %</td></tr>
+<tr><th scope="row">bfloat16</th><td class="n">552</td><td class="n">224</td><td class="n">87</td><td class="n">241</td><td class="n">0</td><td class="n">100 %</td></tr>
 </tbody></table></div>
-<p class="note">The failures are sparse-tensor layouts, which the backend does not represent. Mixed: some kernels on the NPU, the rest in the fallback.</p>
+<p class="note">Untested entries have no CPU kernel for that dtype. Sparse COO/CSR tensors live on <code>npu</code> as containers of npu index and value tensors and run through the fallback. Mixed: some kernels on the NPU, the rest in the fallback.</p>
 </div>
 </div>
 

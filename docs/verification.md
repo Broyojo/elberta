@@ -128,9 +128,9 @@ Kernel findings:
 
 ## 5. Software stack
 
-* **PyTorch `npu` device** (`sw/torch_npu`, host emulation): 99.6 % of 703 OpInfo ops pass in
-  fp32 and bf16 (235 fully native, 118 mixed, the rest through the zero-copy CPU fallback; the only
-  failures are sparse layouts).
+* **PyTorch `npu` device** (`sw/torch_npu`, host emulation): all tested OpInfo entries pass in fp32
+  (678 of 703; the rest have no CPU float32 kernel) and bf16 (552): 235 fully native, 118 mixed, the
+  rest through the zero-copy CPU fallback, including sparse COO/CSR tensors on `npu`.
 * **PyTorch on riscv64 Linux with the real Xnpu instructions** (`sw/qemu`): QEMU 11.1.2 linux-user
   is patched to execute custom-0 through the functional model. It runs Debian riscv64 PyTorch 2.12 +
   transformers, with `libnpu` and `torch_npu` compiled natively for riscv64.

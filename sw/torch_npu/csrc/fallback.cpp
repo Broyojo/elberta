@@ -13,6 +13,11 @@
 //   * mutable (in-place / out=) arguments are returned as the original npu
 //     tensor objects; if the CPU kernel resized them (storage reallocation)
 //     the npu storage adopts the new memory and the metadata is synced.
+// Sparse COO and compressed (CSR/CSC/BSR/BSC) tensors are containers of strided tensors: they cross the
+// boundary by rebuilding the container around the aliased index/value tensors (no data copies), and the
+// sparse npu dispatch keys use the same fallback.
+#include <ATen/SparseCsrTensorImpl.h>
+#include <ATen/SparseTensorImpl.h>
 #include <ATen/core/dispatch/Dispatcher.h>
 
 #include <chrono>
@@ -120,6 +125,11 @@ std::vector<TraceRec> trace_stop() {
 // ------------------------------------------------------------- fallback --
 namespace {
 
+bool is_compressed(const at::Tensor &t) {
+  auto l = t.layout();
+  return l == at::kSparseCsr || l == at::kSparseCsc || l == at::kSparseBsr || l == at::kSparseBsc;
+}
+
 struct AliasMap {
   // npu StorageImpl -> CPU alias storage; and reverse
   std::unordered_map<c10::StorageImpl *, c10::Storage> fwd;
@@ -137,8 +147,31 @@ struct AliasMap {
     return cpu;
   }
 
+  // rebuild a sparse container around converted member tensors, without dispatching (a dispatched factory
+  // with an npu device would come back here)
+  at::Tensor sparse_like(const at::Tensor &t, c10::Device dev, bool to_npu_side) {
+    auto conv = [&](const at::Tensor &x) { return to_npu_side ? to_npu(x) : to_cpu(x); };
+    if (t.layout() == at::kSparse) {
+      auto *src = static_cast<at::SparseTensorImpl *>(t.unsafeGetTensorImpl());
+      auto key = to_npu_side ? c10::DispatchKey::SparsePrivateUse1 : c10::DispatchKey::SparseCPU;
+      auto r = at::detail::make_tensor<at::SparseTensorImpl>(c10::DispatchKeySet(key), t.dtype());
+      auto *dst = static_cast<at::SparseTensorImpl *>(r.unsafeGetTensorImpl());
+      dst->raw_resize_(src->sparse_dim(), src->dense_dim(), t.sizes());
+      dst->set_indices_and_values_unsafe(conv(src->indices()), conv(src->values()));
+      dst->set_coalesced(src->coalesced());
+      return r;
+    }
+    auto *src = static_cast<at::SparseCsrTensorImpl *>(t.unsafeGetTensorImpl());
+    auto key = to_npu_side ? c10::DispatchKey::SparseCsrPrivateUse1 : c10::DispatchKey::SparseCsrCPU;
+    auto r = at::detail::make_tensor<at::SparseCsrTensorImpl>(c10::DispatchKeySet(key), dev, t.layout(), t.dtype());
+    static_cast<at::SparseCsrTensorImpl *>(r.unsafeGetTensorImpl())
+        ->set_member_tensors(conv(src->compressed_indices()), conv(src->plain_indices()), conv(src->values()), t.sizes());
+    return r;
+  }
+
   at::Tensor to_cpu(const at::Tensor &t) {
     if (!t.defined() || t.device().type() != kNPU) return t;
+    if (t.is_sparse() || is_compressed(t)) return sparse_like(t, c10::Device(c10::kCPU), false);
     TORCH_CHECK(t.layout() == at::kStrided, "npu fallback: only strided npu tensors are supported");
     c10::Storage cpu = alias_of(t.storage());
     auto r = at::detail::make_tensor<c10::TensorImpl>(std::move(cpu), c10::DispatchKeySet(c10::DispatchKey::CPU), t.dtype());
@@ -150,6 +183,7 @@ struct AliasMap {
 
   at::Tensor to_npu(const at::Tensor &t) {
     if (!t.defined() || t.device().type() != c10::DeviceType::CPU) return t;
+    if (t.is_sparse() || is_compressed(t)) return sparse_like(t, c10::Device(kNPU, 0), true);
     if (t.layout() != at::kStrided || t.is_quantized()) {
       TORCH_CHECK(false, "npu fallback: CPU kernel returned a non-strided tensor (layout ", t.layout(),
                   "), which the npu backend cannot represent");
@@ -296,5 +330,22 @@ void npu_fallback(const c10::OperatorHandle &op, torch::jit::Stack *stack) {
 }
 
 TORCH_LIBRARY_IMPL(_, PrivateUse1, m) { m.fallback(torch::CppFunction::makeFromBoxedFunction<&npu_fallback>()); }
+TORCH_LIBRARY_IMPL(_, SparsePrivateUse1, m) { m.fallback(torch::CppFunction::makeFromBoxedFunction<&npu_fallback>()); }
+TORCH_LIBRARY_IMPL(_, SparseCsrPrivateUse1, m) { m.fallback(torch::CppFunction::makeFromBoxedFunction<&npu_fallback>()); }
+
+// Sparse accessors have CompositeExplicitAutograd defaults that reject non-CPU/CUDA sparse tensors and would
+// shadow the backend fallback; route them to it explicitly.
+#define TNPU_SPARSE_ROUTE(op) m.impl(op, torch::CppFunction::makeFromBoxedFunction<&npu_fallback>())
+TORCH_LIBRARY_IMPL(aten, SparsePrivateUse1, m) {
+  for (const char *op : {"is_coalesced", "_nnz", "sparse_dim", "dense_dim", "_dimI", "_dimV", "indices", "values",
+                         "_indices", "_values", "_coalesced_", "coalesce", "_coalesce"})
+    TNPU_SPARSE_ROUTE(op);
+}
+TORCH_LIBRARY_IMPL(aten, SparseCsrPrivateUse1, m) {
+  for (const char *op : {"crow_indices", "col_indices", "ccol_indices", "row_indices", "values", "_nnz", "sparse_dim",
+                         "dense_dim"})
+    TNPU_SPARSE_ROUTE(op);
+}
+#undef TNPU_SPARSE_ROUTE
 
 }  // namespace tnpu
