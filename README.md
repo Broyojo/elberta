@@ -16,7 +16,8 @@ agentic ones, on consumer edge devices.
   CPU's page tables and is coherent through the shared L2. A PyTorch tensor's pointer is directly
   an NPU operand.
 * **PyTorch:** an `npu` device with about 70 native kernels and a zero-copy CPU fallback; 99.6 %
-  of OpInfo ops pass.
+  of OpInfo ops pass. It also runs on our own Linux kernel with the NPU behind the MMU (Spike full
+  system, PyTorch 2.12): 27/27 NPU kernel outputs are bit-identical to host emulation.
 * **Native engine:** `npu-llm`, a C++ inference engine using command-buffer replay and MTP
   speculative decoding.
 

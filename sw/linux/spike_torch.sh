@@ -55,7 +55,7 @@ python3 -c 'import time; t=time.time(); import torch, torch_npu; print("torch", 
 echo "=== matmul"; python3 /opt/tests/matmul.py
 echo "=== bitexact"; python3 /opt/tests/bitexact.py
 echo "=== torch done"
-echo o > /proc/sysrq-trigger
+echo o > /proc/sysrq-trigger; sleep 60
 SH
   chmod +x $S/init
   cd $QW/rootfs
@@ -84,6 +84,10 @@ start = ((end - size) & ~0xffffffff) | lo
 if start > end - size: start -= 1 << 32
 s = re.sub(r"linux,initrd-start = <[^>]*>", f"linux,initrd-start = <0x{start >> 32:x} 0x{start & 0xffffffff:x}>", s)
 s = re.sub(r"linux,initrd-end = <[^>]*>", f"linux,initrd-end = <0x{(start + size) >> 32:x} 0x{(start + size) & 0xffffffff:x}>", s)
+# a bootloader-provided seed initialises the kernel CRNG at boot: Spike's instruction-driven timer gives
+# the jitter-entropy fallback nothing to work with, so getrandom() (os.urandom in CPython) would block forever
+seed = " ".join(f"0x{int.from_bytes(os.urandom(4), 'little'):08x}" for _ in range(16))
+s = re.sub(r"(chosen \{)", r"\1\n    rng-seed = <" + seed + ">;", s, count=1)
 open(dts, "w").write(s); print(f"initrd at 0x{start:x}..0x{start + size:x}")
 PY
   dtc -I dts -O dtb -o $OUT/spike.dtb $OUT/spike.dts 2>/dev/null || $HOME/work/chipyard/.conda-env/bin/dtc -I dts -O dtb -o $OUT/spike.dtb $OUT/spike.dts

@@ -83,6 +83,7 @@ Bugs found at this level:
 | Spike ISS + `xnpu` extension (`sw/spike`; functional model behind the hart MMU) | OpenSBI v1.6 → Linux 6.12.48 boots. **User-space programs run W4A8 GEMV/GEMM, the MLP block and VEC on the NPU through virtual addresses**: all PASS. |
 | RTL simulation (NpuLinuxConfig: Rocket + NPU, multithreaded Verilator, 5–15k cycles/s) | OpenSBI v1.6 → Linux 6.12.48 → BusyBox init on the RTL. **User-space programs run W4A8 GEMV/GEMM (27,862 / 18,982 cycles), the MLP block (98,512 cycles, 8 descriptors) and VEC on the NPU through virtual addresses: all PASS, bit-exact**, `init done` at about 453M simulated cycles (11 h of simulation). Console log: `docs/results/linux_rtl_boot.log`. |
 | RTL simulation, dual core (NpuDualLinuxConfig: 2 × Rocket + NPU) | SMP Linux brings up both harts (`smp: Brought up 1 node, 2 CPUs`; `/proc/cpuinfo` lists harts 0 and 1). The same user-space NPU programs all PASS, bit-exact. Log: `docs/results/linux_rtl_smp_boot.log`. |
+| Spike + Xnpu, full system with PyTorch (`sw/linux/spike_torch.sh`) | Our kernel boots a Debian riscv64 userspace (1.4 GB initrd, 16 GB RAM). `import torch, torch_npu` (PyTorch 2.12.1) works, an NPU matmul matches the CPU exactly, and the 27-kernel `bitexact.py` set gives **27/27 SHA-256 digests and descriptor counts identical** to host emulation and to QEMU linux-user. Here the NPU translates through the kernel's Sv39 page tables of a pinned (`mlockall`) Python process. Log: `docs/results/spike_pytorch.log`. |
 
 Kernel findings:
 * At 115200 baud the simulated UART turned every console line into millions of cycles. The
@@ -114,6 +115,12 @@ Kernel findings:
   the boot land in `sbi_emulate_csr_read` and the console `putc` loop about as often as in the
   kernel. That is correct behaviour but costs simulation time; silicon should implement `time`
   (a CLINT shadow, as other cores do).
+* CPython's `os.urandom` blocks in `getrandom()` until the kernel CRNG is seeded. On Spike the
+  instruction-driven timer gives the jitter-entropy fallback nothing, so `import torch` hung; the device tree
+  now carries an `rng-seed` in `/chosen`. Spike also writes `linux,initrd-start/end` as 32-bit cells,
+  truncating an initrd above 4 GB; the runner re-emits them as 64-bit values.
+* `libnpu` pins the process (`mlockall(MCL_CURRENT|MCL_FUTURE)`) before its first submit on riscv Linux,
+  because the NPU cannot take page faults (`NPU_NO_MLOCK=1` opts out; QEMU linux-user sets it).
 * tinyconfig drops `RISCV_ISA_FALLBACK`, which the legacy `riscv,isa` device-tree property needs,
   causing a panic.
 * The NPU cannot demand-fault pages, so NPU-visible memory must be resident (`mlockall` /
