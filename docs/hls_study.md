@@ -43,9 +43,10 @@ address generation and the pipelined epilogue) was synthesised with the same lib
 clock gating, and annotated with switching activity from RTL simulation of a decode GEMV and a
 prefill GEMM (`model/silicon.py`, `docs/results/syn_results.json`):
 
-* Power goes from 84 mW in GEMV (50 MACs/cycle) to 131 mW in prefill (199 MACs/cycle). That is
-  **0.32 pJ per marginal MAC**, all-inclusive, against 0.18 for the bare HLS slice at default
-  activity, plus about 68 mW of fixed engine power at 8 lanes. A product MXU amortises the fixed
+* Power goes from 85 mW in GEMV (50 MACs/cycle) to 126 mW in prefill (199 MACs/cycle). That is
+  **0.27 pJ per marginal MAC**, all-inclusive, against 0.18 for the bare HLS slice at default
+  activity, plus about 72 mW of fixed engine power at 8 lanes. (The earlier netlist, before the
+  explicit FP pipelining, measured 84 → 131 mW, i.e. 0.32 pJ/MAC and 68 mW.) A product MXU amortises the fixed
   part over thousands of lanes.
 * Per lane, the FP path of the Chisel MXU (HardFloat FMA, int→float conversion, scale multiply)
   draws about 5.9 mW in prefill; the FMA alone is about 4.6 mW. The HLS figure uses default
