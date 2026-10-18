@@ -1,0 +1,176 @@
+# Qwen3.5-0.8B (W4A8) greedy generation in PyTorch 2.12 + transformers 5.19 on the full SoC software stack:
+# OpenSBI + our Linux 6.12 on Spike with Xnpu behind the hart MMU (sw/linux/spike_torch.sh, TESTS=e2e).
+
+OpenSBI v1.6
+   ____                    _____ ____ _____
+  / __ \                  / ____|  _ \_   _|
+ | |  | |_ __   ___ _ __ | (___ | |_) || |
+ | |  | | '_ \ / _ \ '_ \ \___ \|  _ < | |
+ | |__| | |_) |  __/ | | |____) | |_) || |_
+  \____/| .__/ \___|_| |_|_____/|____/_____|
+        | |
+        |_|
+
+Platform Name               : ucbbar,spike-bare
+Platform Features           : medeleg
+Platform HART Count         : 1
+Platform IPI Device         : aclint-mswi
+Platform Timer Device       : aclint-mtimer @ 10000000Hz
+Platform Console Device     : uart8250
+Platform HSM Device         : ---
+Platform PMU Device         : ---
+Platform Reboot Device      : htif
+Platform Shutdown Device    : htif
+Platform Suspend Device     : ---
+Platform CPPC Device        : ---
+Firmware Base               : 0x80000000
+Firmware Size               : 325 KB
+Firmware RW Offset          : 0x40000
+Firmware RW Size            : 69 KB
+Firmware Heap Offset        : 0x48000
+Firmware Heap Size          : 37 KB (total), 2 KB (reserved), 13 KB (used), 21 KB (free)
+Firmware Scratch Size       : 4096 B (total), 440 B (used), 3656 B (free)
+Runtime SBI Version         : 2.0
+Standard SBI Extensions     : time,rfnc,ipi,base,hsm,srst,pmu,dbcn,legacy
+Experimental SBI Extensions : fwft,dbtr,sse
+
+Domain0 Name                : root
+Domain0 Boot HART           : 0
+Domain0 HARTs               : 0*
+Domain0 Region00            : 0x0000000010000000-0x0000000010000fff M: (I,R,W) S/U: (R,W)
+Domain0 Region01            : 0x0000000080040000-0x000000008005ffff M: (R,W) S/U: ()
+Domain0 Region02            : 0x0000000002080000-0x00000000020bffff M: (I,R,W) S/U: ()
+Domain0 Region03            : 0x0000000080000000-0x000000008003ffff M: (R,X) S/U: ()
+Domain0 Region04            : 0x0000000002000000-0x000000000207ffff M: (I,R,W) S/U: ()
+Domain0 Region05            : 0x000000000c000000-0x000000000cffffff M: (I,R,W) S/U: (R,W)
+Domain0 Region06            : 0x0000000000000000-0xffffffffffffffff M: () S/U: (R,W,X)
+Domain0 Next Address        : 0x0000000080200000
+Domain0 Next Arg1           : 0x0000000082200000
+Domain0 Next Mode           : S-mode
+Domain0 SysReset            : yes
+Domain0 SysSuspend          : yes
+
+Boot HART ID                : 0
+Boot HART Domain            : root
+Boot HART Priv Version      : v1.12
+Boot HART Base ISA          : rv64imafdc
+Boot HART ISA Extensions    : zicntr,zihpm,sdtrig
+Boot HART PMP Count         : 16
+Boot HART PMP Granularity   : 2 bits
+Boot HART PMP Address Bits  : 54
+Boot HART MHPM Info         : 0 (0x00000000)
+Boot HART Debug Triggers    : 4 triggers
+Boot HART MIDELEG           : 0x0000000000000222
+Boot HART MEDELEG           : 0x000000000004b109
+Linux version 6.12.48 (builder@build-server) (riscv64-buildroot-linux-gnu-gcc.br_real (Buildroot 2021.11-12449-g1bef613319) 13.3.0, GNU ld (GNU Binutils) 2.41) #4 SMP Sat Oct 17 19:20:36 EDT 2026
+random: crng init done
+Machine model: ucbbar,spike-bare
+Forcing kernel command line to: earlycon=sbi console=hvc0 loglevel=7
+SBI specification v2.0 detected
+SBI implementation ID=0x1 Version=0x10006
+SBI TIME extension detected
+SBI IPI extension detected
+SBI RFENCE extension detected
+SBI SRST extension detected
+SBI DBCN extension detected
+earlycon: sbi0 at I/O port 0x0 (options '')
+printk: legacy bootconsole [sbi0] enabled
+efi: UEFI not found.
+OF: reserved mem: 0x0000000080000000..0x000000008003ffff (256 KiB) nomap non-reusable mmode_resv1@80000000
+OF: reserved mem: 0x0000000080040000..0x000000008005ffff (128 KiB) nomap non-reusable mmode_resv0@80040000
+Zone ranges:
+  DMA32    [mem 0x0000000080000000-0x00000000ffffffff]
+  Normal   [mem 0x0000000100000000-0x000000067fffffff]
+Movable zone start for each node
+Early memory node ranges
+  node   0: [mem 0x0000000080000000-0x000000008005ffff]
+  node   0: [mem 0x0000000080060000-0x000000067fffffff]
+Initmem setup node 0 [mem 0x0000000080000000-0x000000067fffffff]
+SBI HSM extension detected
+Falling back to deprecated "riscv,isa"
+riscv: base ISA extensions acdfim
+riscv: ELF capabilities acdfim
+percpu: Embedded 13 pages/cpu s23128 r0 d30120 u53248
+Kernel command line: earlycon=sbi console=hvc0 loglevel=7
+Dentry cache hash table entries: 4194304 (order: 13, 33554432 bytes, linear)
+Inode-cache hash table entries: 2097152 (order: 12, 16777216 bytes, linear)
+Built 1 zonelists, mobility grouping on.  Total pages: 6291456
+mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+software IO TLB: area num 1.
+software IO TLB: mapped [mem 0x00000000fbfff000-0x00000000fffff000] (64MB)
+SLUB: HWalign=64, Order=0-1, MinObjects=0, CPUs=1, Nodes=1
+rcu: Hierarchical RCU implementation.
+rcu: 	RCU restricting CPUs from NR_CPUS=8 to nr_cpu_ids=1.
+rcu: RCU calculated value of scheduler-enlistment delay is 25 jiffies.
+rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=1
+NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0
+riscv-intc: 64 local interrupts mapped
+riscv: providing IPIs using SBI IPI extension
+rcu: srcu_init: Setting srcu_struct sizes based on contention.
+clocksource: riscv_clocksource: mask: 0xffffffffffffffff max_cycles: 0x24e6a1710, max_idle_ns: 440795202120 ns
+sched_clock: 64 bits at 10MHz, resolution 100ns, wraps every 4398046511100ns
+Console: colour dummy device 80x25
+Calibrating delay loop (skipped), value calculated using timer frequency.. 20.00 BogoMIPS (lpj=40000)
+pid_max: default: 32768 minimum: 301
+Mount-cache hash table entries: 65536 (order: 7, 524288 bytes, linear)
+Mountpoint-cache hash table entries: 65536 (order: 7, 524288 bytes, linear)
+ASID allocator using 16 bits (65536 entries)
+rcu: Hierarchical SRCU implementation.
+rcu: 	Max phase no-delay instances is 1000.
+EFI services will not be available.
+smp: Bringing up secondary CPUs ...
+smp: Brought up 1 node, 1 CPU
+Memory: 21515300K/25165824K available (2261K kernel code, 619K rwdata, 430K rodata, 246K init, 278K bss, 3648176K reserved, 0K cma-reserved)
+devtmpfs: initialized
+clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645041785100000 ns
+futex hash table entries: 256 (order: 2, 16384 bytes, linear)
+NET: Registered PF_NETLINK/PF_ROUTE protocol family
+cpu0: Ratio of byte access time to unaligned word access is 0.00, unaligned accesses are slow
+clocksource: Switched to clocksource riscv_clocksource
+NET: Registered PF_INET protocol family
+IP idents hash table entries: 262144 (order: 9, 2097152 bytes, linear)
+tcp_listen_portaddr_hash hash table entries: 16384 (order: 6, 262144 bytes, linear)
+Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+TCP established hash table entries: 262144 (order: 9, 2097152 bytes, linear)
+TCP bind hash table entries: 65536 (order: 9, 2097152 bytes, linear)
+TCP: Hash tables configured (established 262144 bind 65536)
+UDP hash table entries: 16384 (order: 7, 524288 bytes, linear)
+UDP-Lite hash table entries: 16384 (order: 7, 524288 bytes, linear)
+NET: Registered PF_UNIX/PF_LOCAL protocol family
+Unpacking initramfs...
+workingset: timestamp_bits=62 max_order=23 bucket_order=0
+riscv-plic: plic@c000000: mapped 31 interrupts with 1 handlers for 2 contexts.
+printk: legacy console [hvc0] enabled
+printk: legacy console [hvc0] enabled
+printk: legacy bootconsole [sbi0] disabled
+printk: legacy bootconsole [sbi0] disabled
+NET: Registered PF_INET6 protocol family
+Segment Routing with IPv6
+In-situ OAM (IOAM) with IPv6
+sit: IPv6, IPv4 and MPLS over IPv4 tunneling driver
+clk: Disabling unused clocks
+Freeing initrd memory: 3184316K
+Freeing unused kernel image (initmem) memory: 240K
+Kernel memory protection not selected by kernel config.
+Run /init as init process
+=== Linux (none) 6.12.48 #4 SMP Sat Oct 17 19:20:36 EDT 2026 riscv64 GNU/Linux
+1
+MemTotal:       24702204 kB
+MemFree:        19128536 kB
+MemAvailable:   18964328 kB
+=== import torch, torch_npu
+torch 2.12.1+debian torch_npu ok 24.9 s
+machine=riscv64 torch=2.12.1+debian transformers=5.19.0 import torch+torch_npu 24.2s
+
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+[transformers] `chunk_gated_delta_rule` is falling back to its reference PyTorch implementation because `flash-linear-attention` is not installed. This is correct but much slower; install `flash-linear-attention` for the optimized kernel.
+[transformers] `causal_conv1d_update` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+[transformers] `fused_recurrent_gated_delta_rule` is falling back to its reference PyTorch implementation because `flash-linear-attention` is not installed. This is correct but much slower; install `flash-linear-attention` for the optimized kernel.
+== w4a8 (npu): ' of its ability to run on a single'
+   load 7.8s, generate 29.4s; host npu W4A8: 8/8 equal; host CPU W4A8 reference: 8/8 equal
+wrote /tmp/e2e.json
+=== e2e json
+{"model": "/opt/model", "tokens": 8, "prompt": "The RISC-V instruction set architecture was designed at UC Berkeley because", "machine": "riscv64", "python": "3.14.8", "torch": "2.12.1+debian", "transformers": "5.19.0", "import_s": 24.218755, "runs": {"w4a8": {"tokens": [314, 1141, 5548, 310, 1542, 383, 264, 3074], "text": " of its ability to run on a single", "load_s": 7.774239999999992, "prep_s": 24.309749999999994, "wall_s": 29.359724999999997, "last_step_native_ops": {"aten::_scaled_dot_product_fused_attention_overrideable": {"calls": 6, "descs": 18, "bytes_rd": 285696, "bytes_wr": 32256, "macs": 0, "fmacs": 491520, "vec_elems": 1093632}, "aten::add": {"calls": 272, "descs": 272, "bytes_rd": 38396776, "bytes_wr": 19198388, "macs": 0, "fmacs": 0, "vec_elems": 24437504}, "aten::cat": {"calls": 56, "descs": 112, "bytes_rd": 1390592, "bytes_wr": 1390592, "macs": 0, "fmacs": 0, "vec_elems": 340992}, "aten::copy_": {"calls": 444, "descs": 444, "bytes_rd": 21244120, "bytes_wr": 21499532, "macs": 0, "fmacs": 0, "vec_elems": 1699584}, "aten::cos": {"calls": 1, "descs": 1, "bytes_rd": 384, "bytes_wr": 384, "macs": 0, "fmacs": 0, "vec_elems": 8960}, "aten::div": {"calls": 18, "descs": 18, "bytes_rd": 294912, "bytes_wr": 147456, "macs": 0, "fmacs": 0, "vec_elems": 451584}, "aten::embedding": {"calls": 1, "descs": 1, "bytes_rd": 2056, "bytes_wr": 2048, "macs": 0, "fmacs": 0, "vec_elems": 0}, "aten::exp": {"calls": 36, "descs": 36, "bytes_rd": 2304, "bytes_wr": 2304, "macs": 0, "fmacs": 0, "vec_elems": 184320}, "aten::fill_": {"calls": 18, "descs": 18, "bytes_rd": 147456, "bytes_wr": 147456, "macs": 0, "fmacs": 0, "vec_elems": 119808}, "aten::mean": {"calls": 79, "descs": 79, "bytes_rd": 409600, "bytes_wr": 1588, "macs": 0, "fmacs": 0, "vec_elems": 1434112}, "aten::mm": {"calls": 1, "descs": 1, "bytes_rd": 508561408, "bytes_wr": 496640, "macs": 0, "fmacs": 254279680, "vec_elems": 0}, "aten::mul": {"calls": 413, "descs": 413, "bytes_rd": 154536448, "bytes_wr": 77341952, "macs": 0, "fmacs": 0, "vec_elems": 226612480}, "aten::neg": {"calls": 30, "descs": 30, "bytes_rd": 4992, "bytes_wr": 4992, "macs": 0, "fmacs": 0, "vec_elems": 119808}, "aten::pow": {"calls": 79, "descs": 79, "bytes_rd": 819200, "bytes_wr": 409600, "macs": 0, "fmacs": 0, "vec_elems": 552448}, "aten::rsqrt": {"calls": 115, "descs": 115, "bytes_rd": 3892, "bytes_wr": 3892, "macs": 0, "fmacs": 0, "vec_elems": 559360}, "aten::sigmoid": {"calls": 24, "descs": 24, "bytes_rd": 25152, "bytes_wr": 25152, "macs": 0, "fmacs": 0, "vec_elems": 468480}, "aten::silu": {"calls": 60, "descs": 60, "bytes_rd": 540672, "bytes_wr": 540672, "macs": 0, "fmacs": 0, "vec_elems": 6567936}, "aten::sin": {"calls": 1, "descs": 1, "bytes_rd": 384, "bytes_wr": 384, "macs": 0, "fmacs": 0, "vec_elems": 8960}, "aten::softplus": {"calls": 18, "descs": 18, "bytes_rd": 1152, "bytes_wr": 1152, "macs": 0, "fmacs": 0, "vec_elems": 248832}, "aten::sub": {"calls": 18, "descs": 18, "bytes_rd": 294912, "bytes_wr": 147456, "macs": 0, "fmacs": 0, "vec_elems": 193536}, "aten::sum": {"calls": 72, "descs": 72, "bytes_rd": 38043648, "bytes_wr": 297216, "macs": 0, "fmacs": 0, "vec_elems": 247283712}, "npu::linear_w4a8": {"calls": 186, "descs": 372, "bytes_rd": 280755072, "bytes_wr": 1084992, "macs": 497614848, "fmacs": 0, "vec_elems": 6177792}}, "last_step_fallback_ops": {"aten::convolution": 18, "aten::copy_": 4}, "perf_counters_delta": {"cycles_busy": 0, "bytes_rd": 8761685072, "bytes_wr": 1291099088, "macs": 9952296960, "fmacs": 3400269824, "vec_elems": 5449606656, "descs": 18523, "tlb_misses": 0}, "vs": {"host npu W4A8": {"equal": 8, "n": 8, "first_divergence": null}, "host CPU W4A8 reference": {"equal": 8, "n": 8, "first_divergence": null}}}}}
+=== torch done
+sysrq: Power Off
+reboot: Power down

@@ -1,0 +1,254 @@
+{
+    "model": "/opt/model",
+    "tokens": 8,
+    "prompt": "The RISC-V instruction set architecture was designed at UC Berkeley because",
+    "machine": "riscv64",
+    "python": "3.14.8",
+    "torch": "2.12.1+debian",
+    "transformers": "5.19.0",
+    "import_s": 24.218755,
+    "runs": {
+        "w4a8": {
+            "tokens": [
+                314,
+                1141,
+                5548,
+                310,
+                1542,
+                383,
+                264,
+                3074
+            ],
+            "text": " of its ability to run on a single",
+            "load_s": 7.774239999999992,
+            "prep_s": 24.309749999999994,
+            "wall_s": 29.359724999999997,
+            "last_step_native_ops": {
+                "aten::_scaled_dot_product_fused_attention_overrideable": {
+                    "calls": 6,
+                    "descs": 18,
+                    "bytes_rd": 285696,
+                    "bytes_wr": 32256,
+                    "macs": 0,
+                    "fmacs": 491520,
+                    "vec_elems": 1093632
+                },
+                "aten::add": {
+                    "calls": 272,
+                    "descs": 272,
+                    "bytes_rd": 38396776,
+                    "bytes_wr": 19198388,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 24437504
+                },
+                "aten::cat": {
+                    "calls": 56,
+                    "descs": 112,
+                    "bytes_rd": 1390592,
+                    "bytes_wr": 1390592,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 340992
+                },
+                "aten::copy_": {
+                    "calls": 444,
+                    "descs": 444,
+                    "bytes_rd": 21244120,
+                    "bytes_wr": 21499532,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 1699584
+                },
+                "aten::cos": {
+                    "calls": 1,
+                    "descs": 1,
+                    "bytes_rd": 384,
+                    "bytes_wr": 384,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 8960
+                },
+                "aten::div": {
+                    "calls": 18,
+                    "descs": 18,
+                    "bytes_rd": 294912,
+                    "bytes_wr": 147456,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 451584
+                },
+                "aten::embedding": {
+                    "calls": 1,
+                    "descs": 1,
+                    "bytes_rd": 2056,
+                    "bytes_wr": 2048,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 0
+                },
+                "aten::exp": {
+                    "calls": 36,
+                    "descs": 36,
+                    "bytes_rd": 2304,
+                    "bytes_wr": 2304,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 184320
+                },
+                "aten::fill_": {
+                    "calls": 18,
+                    "descs": 18,
+                    "bytes_rd": 147456,
+                    "bytes_wr": 147456,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 119808
+                },
+                "aten::mean": {
+                    "calls": 79,
+                    "descs": 79,
+                    "bytes_rd": 409600,
+                    "bytes_wr": 1588,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 1434112
+                },
+                "aten::mm": {
+                    "calls": 1,
+                    "descs": 1,
+                    "bytes_rd": 508561408,
+                    "bytes_wr": 496640,
+                    "macs": 0,
+                    "fmacs": 254279680,
+                    "vec_elems": 0
+                },
+                "aten::mul": {
+                    "calls": 413,
+                    "descs": 413,
+                    "bytes_rd": 154536448,
+                    "bytes_wr": 77341952,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 226612480
+                },
+                "aten::neg": {
+                    "calls": 30,
+                    "descs": 30,
+                    "bytes_rd": 4992,
+                    "bytes_wr": 4992,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 119808
+                },
+                "aten::pow": {
+                    "calls": 79,
+                    "descs": 79,
+                    "bytes_rd": 819200,
+                    "bytes_wr": 409600,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 552448
+                },
+                "aten::rsqrt": {
+                    "calls": 115,
+                    "descs": 115,
+                    "bytes_rd": 3892,
+                    "bytes_wr": 3892,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 559360
+                },
+                "aten::sigmoid": {
+                    "calls": 24,
+                    "descs": 24,
+                    "bytes_rd": 25152,
+                    "bytes_wr": 25152,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 468480
+                },
+                "aten::silu": {
+                    "calls": 60,
+                    "descs": 60,
+                    "bytes_rd": 540672,
+                    "bytes_wr": 540672,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 6567936
+                },
+                "aten::sin": {
+                    "calls": 1,
+                    "descs": 1,
+                    "bytes_rd": 384,
+                    "bytes_wr": 384,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 8960
+                },
+                "aten::softplus": {
+                    "calls": 18,
+                    "descs": 18,
+                    "bytes_rd": 1152,
+                    "bytes_wr": 1152,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 248832
+                },
+                "aten::sub": {
+                    "calls": 18,
+                    "descs": 18,
+                    "bytes_rd": 294912,
+                    "bytes_wr": 147456,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 193536
+                },
+                "aten::sum": {
+                    "calls": 72,
+                    "descs": 72,
+                    "bytes_rd": 38043648,
+                    "bytes_wr": 297216,
+                    "macs": 0,
+                    "fmacs": 0,
+                    "vec_elems": 247283712
+                },
+                "npu::linear_w4a8": {
+                    "calls": 186,
+                    "descs": 372,
+                    "bytes_rd": 280755072,
+                    "bytes_wr": 1084992,
+                    "macs": 497614848,
+                    "fmacs": 0,
+                    "vec_elems": 6177792
+                }
+            },
+            "last_step_fallback_ops": {
+                "aten::convolution": 18,
+                "aten::copy_": 4
+            },
+            "perf_counters_delta": {
+                "cycles_busy": 0,
+                "bytes_rd": 8761685072,
+                "bytes_wr": 1291099088,
+                "macs": 9952296960,
+                "fmacs": 3400269824,
+                "vec_elems": 5449606656,
+                "descs": 18523,
+                "tlb_misses": 0
+            },
+            "vs": {
+                "host npu W4A8": {
+                    "equal": 8,
+                    "n": 8,
+                    "first_divergence": null
+                },
+                "host CPU W4A8 reference": {
+                    "equal": 8,
+                    "n": 8,
+                    "first_divergence": null
+                }
+            }
+        }
+    }
+}

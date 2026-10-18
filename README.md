@@ -17,7 +17,8 @@ agentic ones, on consumer edge devices.
   an NPU operand.
 * **PyTorch:** an `npu` device with about 70 native kernels and a zero-copy CPU fallback; every
   tested OpInfo entry passes (678 in fp32, 552 in bf16, sparse layouts included). It also runs on our own Linux kernel with the NPU behind the MMU (Spike full
-  system, PyTorch 2.12): 27/27 NPU kernel outputs are bit-identical to host emulation.
+  system, PyTorch 2.12): 27/27 NPU kernel outputs are bit-identical to host emulation, and
+  Qwen3.5-0.8B (W4A8) generates the same tokens as on the host.
 * **Native engine:** `npu-llm`, a C++ inference engine using command-buffer replay and MTP
   speculative decoding.
 
