@@ -1,5 +1,6 @@
 #include "npu_runtime.h"
 
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -119,12 +120,13 @@ void Cmd::barrier() {
 // resident and writable-mapped when a command runs. Pin the whole process (current and future mappings)
 // before the first submit, as inference runtimes do with --mlock. NPU_NO_MLOCK=1 skips it.
 void pin_process() {
-  static std::once_flag once;
-  std::call_once(once, [] {
-    if (getenv("NPU_NO_MLOCK")) return;
-    if (mlockall(MCL_CURRENT | MCL_FUTURE) != 0)
-      fprintf(stderr, "npu: warning: mlockall failed; unpinned pages will fault the NPU (raise RLIMIT_MEMLOCK)\n");
-  });
+  // an atomic flag, not std::call_once: pthread_once always issues a futex wake, which the RISC-V proxy
+  // kernel (pk) does not implement
+  static std::atomic<bool> done{false};
+  if (done.exchange(true)) return;
+  if (getenv("NPU_NO_MLOCK")) return;
+  if (mlockall(MCL_CURRENT | MCL_FUTURE) != 0)
+    fprintf(stderr, "npu: warning: mlockall failed; unpinned pages will fault the NPU (raise RLIMIT_MEMLOCK)\n");
 }
 #else
 void pin_process() {}
