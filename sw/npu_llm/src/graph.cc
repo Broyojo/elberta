@@ -26,7 +26,9 @@ void *Arena::alloc(size_t bytes, size_t align) {
   if (align < 64) align = 64;
   bytes = (bytes + 63) & ~(size_t)63;
   if (bytes == 0) bytes = 64;
-  const size_t chunk = 64ull << 20;
+  // 4 MB chunks, zeroed per allocation: only memory that is used gets touched (and, once the process is
+  // pinned for the NPU, locked); a 64 MB chunk cleared up front cost ~50 MB of resident memory per process
+  const size_t chunk = 4ull << 20;
   if (bytes >= chunk / 2) {  // big allocations get their own block
     auto *p = static_cast<uint8_t *>(npurt::alloc64(bytes));
     memset(p, 0, bytes);
@@ -39,11 +41,12 @@ void *Arena::alloc(size_t bytes, size_t align) {
     if (off + bytes <= b.cap) {
       b.off = off + bytes;
       used_ += bytes;
+      memset(b.p + off, 0, bytes);
       return b.p + off;
     }
   }
   auto *p = static_cast<uint8_t *>(npurt::alloc64(chunk));
-  memset(p, 0, chunk);
+  memset(p, 0, bytes);
   blks_.push_back(Blk{p, chunk, bytes});
   used_ += bytes;
   return p;
