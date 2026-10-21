@@ -66,6 +66,8 @@ class Gemma4 : public Engine {
   const float *final_norm_ = nullptr, *ple_pnorm_ = nullptr;
   int64_t Tmax_ = 0, Lmax_ = 0, Pmax_ = 0, Dmax_ = 0;
   float *h_, *proj_, *qn_, *kn_, *vn_, *ao_, *ot_, *hf_, *S_, *plp_, *pg_, *rope_s_, *rope_f_, *cs_s_, *cs_f_;
+  // kv_rot: Hadamard matrices for the local / global head dims and the rotated q / k / v / attention output
+  float *had_s_ = nullptr, *had_f_ = nullptr, *qr_ = nullptr, *kr_ = nullptr, *vr_ = nullptr, *ar_ = nullptr;
   uint16_t *emb_, *pe_, *qs_;
   float *ps_;  // P' block scales (f32: see engine.h)
   int8_t *q8_, *p8_;
@@ -154,6 +156,22 @@ Gemma4::Gemma4(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   q8_ = arena_.alloc_t<int8_t>((size_t)(M * c.Hq * Dmax_));
   qs_ = arena_.alloc_t<uint16_t>((size_t)(M * c.Hq * Dmax_ / 32));
   ao_ = arena_.alloc_t<float>((size_t)(M * c.Hq * Dmax_));
+  if (o_.kv_rot) {
+    auto had = [&](int64_t D) {
+      if (D & (D - 1)) throw std::runtime_error("--kv-rot needs power-of-two head dims");
+      float *h = arena_.alloc_t<float>((size_t)(D * D));
+      const float sc = 1.f / std::sqrt((float)D);
+      for (int64_t i = 0; i < D; i++)
+        for (int64_t j = 0; j < D; j++) h[i * D + j] = (__builtin_popcountll((uint64_t)(i & j)) & 1) ? -sc : sc;
+      return h;
+    };
+    had_s_ = had(c.D);
+    had_f_ = had(c.GD);
+    qr_ = arena_.alloc_t<float>((size_t)(M * c.Hq * Dmax_));
+    kr_ = arena_.alloc_t<float>((size_t)(M * c.Hq * Dmax_));
+    vr_ = arena_.alloc_t<float>((size_t)(M * c.Hq * Dmax_));
+    ar_ = arena_.alloc_t<float>((size_t)(M * c.Hq * Dmax_));
+  }
   ot_ = arena_.alloc_t<float>((size_t)(M * H));
   hf_ = arena_.alloc_t<float>((size_t)(M * H));
   S_ = arena_.alloc_t<float>((size_t)(c.Hq * Tmax_ * Lmax_));
@@ -341,11 +359,31 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
   g.label("attn.rope", l);
   rope(qn_, Hq);
   if (!w.shared) rope(kn_, kvh);
+  // kv_rot: q' = qH, k' = kH, v' = vH per head (see Qwen35); KV-shared layers rotate q only (their cache source
+  // layer stored rotated K/V)
+  const float *qsrc = qn_, *ksrc = kn_, *vsrc_n = vn_;
+  const float *hadm = full ? had_f_ : had_s_;
+  auto rot = [&](const float *A, int64_t rows, float *C) {
+    GemmOp r;
+    r.M = rows; r.N = D; r.K = D;
+    r.A = A; r.lda = D * 4; r.B = hadm; r.ldb = D * 4; r.C = C; r.ldc = D * 4;
+    g.gemm(r);
+  };
+  if (o_.kv_rot) {
+    g.label("attn.kv_rot", l);
+    rot(qn_, M * Hq, qr_);
+    qsrc = qr_;
+    if (!w.shared) {
+      rot(kn_, M * kvh, kr_);
+      rot(vn_, M * kvh, vr_);
+      ksrc = kr_; vsrc_n = vr_;
+    }
+  }
   if (o_.kv8) {
     g.label("attn.q_quant", l);
     VecOp v;
     v.fn = NPU_V_QUANT_Q8; v.rows = M * Hq; v.cols = D;
-    v.s0 = qn_; v.rs0 = D * 4;
+    v.s0 = qsrc; v.rs0 = D * 4;
     v.d = q8_; v.dtD = NPU_DT_I8; v.rsD = D;
     v.s2 = qs_; v.dt2 = NPU_DT_F16; v.rs2 = D / 32 * 2;
     g.vec(v);
@@ -361,10 +399,10 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
       if (o_.kv8) { g.loadr(P_KSW, tab + 1); g.loadr(P_VSW, tab + 3); }
       VecOp v;
       v.rows = T; v.cols = D; v.batch = kvh;
-      v.s0 = kn_ + r0 * kvh * D; v.rs0 = kvh * D * 4; v.bs0 = D * 4;
+      v.s0 = ksrc + r0 * kvh * D; v.rs0 = kvh * D * 4; v.bs0 = D * 4;
       v.d = nullptr; v.rsD = kv_row(D); v.bsD = L * kv_row(D);
       VecOp u = v;
-      u.s0 = vn_ + r0 * kvh * D;
+      u.s0 = vsrc_n + r0 * kvh * D;
       if (o_.kv8) {
         v.fn = kv_kquant(); v.dtD = kv_qdt();
         v.s2 = nullptr; v.dt2 = NPU_DT_F16; v.rs2 = D / 32 * 2; v.bs2 = L * D / 32 * 2;
@@ -469,8 +507,14 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
     pv.ind = {{4, rlen}, {10, P_VR}};
     g.gemm(pv);
   }
+  const float *osrc = ao_;
+  if (o_.kv_rot) {  // rotate the attention output back: o = o'H
+    g.label("attn.kv_rot", l);
+    rot(ao_, M * Hq, ar_);
+    osrc = ar_;
+  }
   g.label("attn.o_proj", l);
-  Act oa = act_of(ao_, Hq * D, Hq * D * 4);
+  Act oa = act_of(osrc, Hq * D, Hq * D * 4);
   linear(g, w.o, M, oa, ot_, H * 4, false);
   g.label("attn.post_norm", l);
   post_add(w.post_attn);
