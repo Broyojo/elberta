@@ -511,21 +511,33 @@ class GemmEngine(np: NpuParams) extends Module {
     val sbBytes = VecInit((0 until P).map(s => sbRd(s * NT + c)))(s1)
     laneSB(c) := Mux(hasSB1, MxuFp.toF32(le(pick(sbBytes, sbOff1, 4)), dtS), "h3f800000".U)
   }
+  // stage 1b: register the selected operands, so the SRAM macro access (+ bank select and byte pick) and the
+  // 32-term dot product are in different cycles (post-route, macro clock-to-Q into the adder tree missed 1 GHz)
+  val v1b = RegNext(v1, false.B)
+  val t1b = RegNext(t1)
+  val s1b = RegNext(s1)
+  val first1b = RegNext(first1)
+  val laneAr = RegEnable(laneA, v1)
+  val laneBr = RegEnable(laneB, v1)
+  val laneAfr = RegEnable(laneAf, v1)
+  val laneSAr = RegEnable(laneSA, v1)
+  val laneSBr = RegEnable(laneSB, v1)
+  val laneBfr = RegEnable(laneBf, v1)
   // stage 2: integer dot products and operand conversion
-  val v2 = RegNext(v1, false.B)
-  val t2 = RegNext(t1)
-  val s2 = RegNext(s1)
-  val first2 = RegNext(first1)
+  val v2 = RegNext(v1b, false.B)
+  val t2 = RegNext(t1b)
+  val s2 = RegNext(s1b)
+  val first2 = RegNext(first1b)
   val dot2 = Reg(Vec(MT, Vec(NT, SInt(24.W))))
   val x2 = Reg(Vec(MT, Vec(NT, UInt(33.W))))
-  val saR2 = RegEnable(VecInit(laneSA.map(MxuFp.rec)), v1)
-  val sbR2 = RegEnable(VecInit(laneSB.map(MxuFp.rec)), v1)
-  val bfR2 = RegEnable(VecInit(laneBf.map(MxuFp.rec)), v1)
+  val saR2 = RegEnable(VecInit(laneSAr.map(MxuFp.rec)), v1b)
+  val sbR2 = RegEnable(VecInit(laneSBr.map(MxuFp.rec)), v1b)
+  val bfR2 = RegEnable(VecInit(laneBfr.map(MxuFp.rec)), v1b)
   for (r <- 0 until MT; c <- 0 until NT) {
-    val prods = (0 until 32).map(e => laneA(r)(e) * laneB(c)(e))
-    when(v1) {
+    val prods = (0 until 32).map(e => laneAr(r)(e) * laneBr(c)(e))
+    when(v1b) {
       dot2(r)(c) := VecInit(prods).reduceTree(_ +& _)
-      x2(r)(c) := MxuFp.rec(laneAf(r))
+      x2(r)(c) := MxuFp.rec(laneAfr(r))
     }
   }
   // stage 3: block-scale product sa*sb (FP32 multiply); the other operands wait a cycle
@@ -550,7 +562,7 @@ class GemmEngine(np: NpuParams) extends Module {
   val vW = ShiftRegister(v3, P - 1, false.B, true.B)
   val idxW = ShiftRegister(accIdx3, P - 1)
   when(vW) { acc(idxW) := fmaPipe }
-  val pipeDepth = 4 + P
+  val pipeDepth = 5 + P
 
   // drain then epilogue
   when(cstate === sDrain) {

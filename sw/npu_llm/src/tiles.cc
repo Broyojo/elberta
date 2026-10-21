@@ -54,8 +54,7 @@ bool place(const npu_desc_t &d, const std::vector<Adj> &adj, std::vector<npu_des
   npu_desc_t x = d;
   std::vector<std::pair<unsigned, int64_t>> fix;
   for (auto &a : adj) {
-    if (!a.off) continue;
-    if (ind(d, a.slot)) {
+    if (ind(d, a.slot)) {  // every indirect address slot, also unshifted ones that may share the register
       unsigned r = d.s[a.slot] % NPU_NUM_PREGS;
       bool dup = false;
       for (auto &f : fix)
@@ -64,20 +63,24 @@ bool place(const npu_desc_t &d, const std::vector<Adj> &adj, std::vector<npu_des
           dup = true;
         }
       if (!dup) fix.push_back({r, a.off});
-    } else if (npu_desc_addr(&d, (unsigned)a.slot)) {
+    } else if (a.off && npu_desc_addr(&d, (unsigned)a.slot)) {
       npu_desc_set_addr(&x, (unsigned)a.slot, npu_desc_addr(&d, (unsigned)a.slot) + (uint64_t)a.off);
     }
   }
-  for (auto &f : fix) { npu_desc_t r; npu_d_reg(&r, NPU_OP_ADDR, f.first, (uint64_t)f.second); out.push_back(r); }
+  for (auto &f : fix)
+    if (f.second) { npu_desc_t r; npu_d_reg(&r, NPU_OP_ADDR, f.first, (uint64_t)f.second); out.push_back(r); }
   out.push_back(x);
-  for (auto &f : fix) { npu_desc_t r; npu_d_reg(&r, NPU_OP_ADDR, f.first, (uint64_t)-f.second); out.push_back(r); }
+  for (auto &f : fix)
+    if (f.second) { npu_desc_t r; npu_d_reg(&r, NPU_OP_ADDR, f.first, (uint64_t)-f.second); out.push_back(r); }
   return true;
 }
 
 // split a GEMM over T tiles: by output columns (NK weights), else by batch.  Returns 0 (not split), 1 (columns), 2 (batch).
+// M, N, K may come from P-registers (e.g. the KV length) for a batch split, which leaves them unchanged.
 int split_gemm(const npu_desc_t &d, int T, std::vector<std::vector<npu_desc_t>> &tiles) {
-  for (int i : {2, 3, 4, 5, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 30, 31})
+  for (int i : {5, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 30, 31})
     if (ind(d, i)) return 0;
+  const bool dyn = ind(d, 2) || ind(d, 3) || ind(d, 4);
   const unsigned x = NPU_D_X(d.s[0]), fl = NPU_D_FLAGS(d.s[0]);
   const unsigned dtB = (x >> 4) & 15, dtC = (x >> 8) & 15, dtS = (x >> 12) & 15;
   const int64_t N = d.s[3], K = d.s[4], batch = d.s[5] ? d.s[5] : 1, bdiv = d.s[30] ? d.s[30] : 1;
@@ -86,17 +89,16 @@ int split_gemm(const npu_desc_t &d, int T, std::vector<std::vector<npu_desc_t>> 
   const uint64_t wbytes = (uint64_t)N * K * bits(dtB) / 8 * (bsB ? (batch + bdiv - 1) / bdiv : 1);
   std::vector<std::vector<npu_desc_t>> out(T);
   const bool vecab = fl & (NPU_GF_ALPHA_VEC | NPU_GF_BETA_VEC);
-  if (!(fl & NPU_GF_B_KN) && wbytes >= kMinSplitBytes && N >= 32 * T) {
+  if (!dyn && !(fl & NPU_GF_B_KN) && wbytes >= kMinSplitBytes && N >= 32 * T) {
     const int64_t per = ((N + T - 1) / T + 31) / 32 * 32;
     for (int h = 0; h < T; h++) {
       int64_t n0 = h * per, n = std::min<int64_t>(per, N - n0);
       if (n <= 0) continue;
       npu_desc_t y = d;
       y.s[3] = (uint32_t)n;
-      std::vector<Adj> adj = {{10, n0 * (int64_t)d.s[17]},
+      std::vector<Adj> adj = {{6, 0}, {8, 0}, {10, n0 * (int64_t)d.s[17]},
                               {12, (fl & NPU_GF_SB_ROW) ? n0 * (int64_t)bits(dtS) / 8 : n0 * (int64_t)d.s[20]},
-                              {14, n0 * (int64_t)bits(dtC) / 8}};
-      if (!vecab) adj.push_back({26, n0 * 4});
+                              {14, n0 * (int64_t)bits(dtC) / 8}, {26, vecab ? 0 : n0 * 4}};
       if (!place(y, adj, out[h])) return 0;
     }
     tiles.swap(out);
@@ -111,8 +113,7 @@ int split_gemm(const npu_desc_t &d, int T, std::vector<std::vector<npu_desc_t>> 
       npu_desc_t y = d;
       y.s[5] = (uint32_t)nb;
       std::vector<Adj> adj = {{6, b0 * (int64_t)d.s[21]}, {10, b0 / bdiv * bsB}, {14, b0 * (int64_t)d.s[23]},
-                              {8, b0 * (int64_t)d.s[24]}, {12, b0 / bdiv * (int64_t)d.s[25]}};
-      if (vecab) adj.push_back({26, b0 * sstride});
+                              {8, b0 * (int64_t)d.s[24]}, {12, b0 / bdiv * (int64_t)d.s[25]}, {26, vecab ? b0 * sstride : 0}};
       if (!place(y, adj, out[h])) return 0;
     }
     tiles.swap(out);
@@ -139,13 +140,15 @@ bool prog_row_local(const npu_desc_t &d) {
   return true;
 }
 
+// rows / cols may come from P-registers for a batch split (unknown size: split whenever batch >= T).
 int split_vec(const npu_desc_t &d, int T, std::vector<std::vector<npu_desc_t>> &tiles) {
-  for (int i : {2, 3, 5, 14, 15, 16, 17, 25, 26, 27, 28, 30, 31})
+  for (int i : {5, 14, 15, 16, 17, 25, 26, 27, 28, 30, 31})
     if (ind(d, i)) return 0;
+  const bool dyn = ind(d, 2) || ind(d, 3);
   const int64_t rows = d.s[2], cols = d.s[3], batch = d.s[5] ? d.s[5] : 1;
-  if ((uint64_t)rows * cols * batch < kMinSplitElems || !prog_row_local(d)) return 0;
+  if ((!dyn && (uint64_t)rows * cols * batch < kMinSplitElems) || !prog_row_local(d)) return 0;
   std::vector<std::vector<npu_desc_t>> out(T);
-  const bool by_rows = rows >= 2 * T || batch < T;
+  const bool by_rows = !dyn && (rows >= 2 * T || batch < T);
   const int64_t n = by_rows ? rows : batch;
   if (n < T) return 0;
   const int64_t per = (n + T - 1) / T;
