@@ -167,6 +167,26 @@ Notes:
 | hf_sdpa_vs_hf_eager_2.5k | 9/9 | 0.00249 | 1.000000 | 4.1e-08 |
 
 
+### Q4 weights: round-to-nearest vs the evaluation's GPTQ (long context)
+
+`npu-llm-convert --q4-gptq` packs the GPTQ blocks of the quality evaluation
+(`eval/gptq.py`, same block-32 Q4 + fp16 scale format) instead of
+re-quantising with RTN (`tools/export_gptq.py`; MTP-head linears, not in the
+GPTQ cache, stay RTN).  `tools/kv_quality.py`: 2.4k-token documents, prefill to
+256 then every position a decode step with the int8 KV cache, against Hugging
+Face fp32 (`compare.py` now also reports the teacher-forced perplexity ratio).
+
+| model | weights | top-1 vs fp32 | mean KL | perplexity / fp32 |
+|---|---|---|---|---|
+| Qwen3.5-0.8B | RTN Q4 | 1726/2192 (78.7 %) | 0.174 | 1.155 |
+| Qwen3.5-0.8B | GPTQ Q4 | 1909/2192 (87.1 %) | 0.077 | 1.071 |
+| Qwen3.5-0.8B | GPTQ Q4, INT4 KV (rotated) | 1841/2192 (84.0 %) | 0.110 | 1.101 |
+| Qwen3.5-9B | RTN Q4 | 1860/2192 (84.9 %) | 0.120 | 1.102 |
+| Qwen3.5-9B | GPTQ Q4 | 1939/2192 (88.5 %) | 0.072 | 1.058 |
+
+Results: `reports/kvq/kvq_*.json`.  The 2B and 4B models are converted the same
+way (`qwen3.5-{2b,4b}-gptq.npullm`).
+
 ### MTP draft equivalence
 
 The MTP drafts of the engine (fp32 weights, f32 KV) were compared anchor by
