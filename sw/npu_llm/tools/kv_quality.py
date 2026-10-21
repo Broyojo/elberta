@@ -34,6 +34,7 @@ def main():
     ap.add_argument("--kv", default="int8,int4", help="comma list of kv formats, each optionally kv@binary@label")
     ap.add_argument("--split", type=int, default=256)
     ap.add_argument("--threads", type=int, default=32)
+    ap.add_argument("--tag", default="", help="suffix of the result file (kvq_<name><tag>.json)")
     a = ap.parse_args()
     os.chdir(ROOT)
     env = dict(os.environ, OMP_NUM_THREADS=str(a.threads))
@@ -54,11 +55,13 @@ def main():
         r["kv"] = kv
         r["label"] = label
         res["runs"].append(r)
-        print(f"  {label:12s}: top1 {r['top1_agree_n']}/{r['positions']}  mean KL {r['mean_kl']:.4g}  min cos {r['min_cosine']:.5f}",
+        print(f"  {label:12s}: top1 {r['top1_agree_n']}/{r['positions']}  mean KL {r['mean_kl']:.4g}  min cos {r['min_cosine']:.5f}"
+              + (f"  ppl x{r['ppl_ratio']:.4f}" if "ppl_ratio" in r else ""),
               flush=True)
         os.remove(out)
-    json.dump(res, open(f"runs/validation/kvq_{a.name}.json", "w"), indent=1)
-    print("wrote", f"runs/validation/kvq_{a.name}.json")
+    dst = f"runs/validation/kvq_{a.name}{a.tag}.json"
+    json.dump(res, open(dst, "w"), indent=1)
+    print("wrote", dst)
 
 
 if __name__ == "__main__":

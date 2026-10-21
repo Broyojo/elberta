@@ -112,6 +112,7 @@ float StTensor::at(int64_t i) const {
   if (dtype == "BF16") { uint16_t h; memcpy(&h, data + 2 * i, 2); return bf16_to_f32(h); }
   if (dtype == "F16") { uint16_t h; memcpy(&h, data + 2 * i, 2); return f16_to_f32(h); }
   if (dtype == "F32") { float f; memcpy(&f, data + 4 * i, 4); return f; }
+  if (dtype == "I8") return (float)(int8_t)data[i];
   throw std::runtime_error("safetensors: unsupported dtype " + dtype);
 }
 std::vector<float> StTensor::to_f32() const {

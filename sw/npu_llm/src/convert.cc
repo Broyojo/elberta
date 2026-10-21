@@ -3,8 +3,14 @@
 // Q4/Q8 with fp16 scales, transposed conv kernels, f32 norms).
 //
 //   npu-llm-convert <hf_dir> <out.npullm> [--wtype q4|q8|bf16|f32] [--lm-head q4|q8|bf16|f32]
-//                   [--embed bf16|f32] [--q4-search] [--no-mtp]
+//                   [--embed bf16|f32] [--q4-search] [--q4-gptq <q.safetensors>] [--no-mtp]
+//
+// --q4-gptq takes precomputed block-32 Q4 weights (tools/export_gptq.py:
+// "<hf linear name>.q" int8 [N,K] in [-8,7] and ".d" fp16 [N,K/32]) and packs
+// them as-is, so the deployed model carries exactly the GPTQ weights the
+// quality evaluation measures; linears missing from the file fall back to RTN.
 #include <cmath>
+#include <memory>
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
@@ -21,6 +27,7 @@ namespace {
 struct Opts {
   std::string wtype = "q4", lm_head, embed, gemma_ple = "bf16";
   int q4_mode = 0;  // 0 rtn, 1 search, 2 qat
+  std::string gptq;  // precomputed Q4 (q, d) safetensors
   bool mtp = true;
 };
 
@@ -35,6 +42,44 @@ struct Conv {
   NlWriter &w;
   Opts o;
   size_t params = 0;
+  const SafeTensors *gq = nullptr;
+  int gq_hit = 0, gq_miss = 0;
+
+  static std::string gq_key(std::string s) {
+    if (s.size() > 7 && s.compare(s.size() - 7, 7, ".weight") == 0) s.resize(s.size() - 7);
+    const std::string lm = "model.language_model.";
+    if (s.rfind(lm, 0) == 0) s = "model." + s.substr(lm.size());
+    return s;
+  }
+
+  // pack precomputed GPTQ blocks of `srcs` (row-concatenated); false if absent
+  bool put_gptq(const std::string &name, const std::vector<std::string> &srcs) {
+    if (!gq) return false;
+    for (auto &s : srcs)
+      if (!gq->has(gq_key(s) + ".q")) { gq_miss++; return false; }
+    int64_t N = 0, K = -1;
+    std::vector<uint8_t> q, sc;
+    for (auto &s : srcs) {
+      const StTensor &tq = gq->get(gq_key(s) + ".q"), &td = gq->get(gq_key(s) + ".d");
+      if (tq.dtype != "I8" || td.dtype != "F16") throw std::runtime_error(s + ": gptq dtypes");
+      int64_t n = tq.shape[0], k = tq.shape[1];
+      if (K >= 0 && k != K) throw std::runtime_error(s + ": gptq K mismatch");
+      if (k % 32 || td.shape[0] != n || td.shape[1] != k / 32) throw std::runtime_error(s + ": gptq shape");
+      K = k;
+      N += n;
+      const int8_t *qp = (const int8_t *)tq.data;
+      for (int64_t i = 0; i < n * k; i += 2) {
+        int a = qp[i], b = qp[i + 1];
+        if (a < -8 || a > 7 || b < -8 || b > 7) throw std::runtime_error(s + ": gptq q out of range");
+        q.push_back((uint8_t)((a & 15) | ((b & 15) << 4)));
+      }
+      sc.insert(sc.end(), td.data, td.data + td.nbytes);
+    }
+    params += (size_t)(N * K);
+    w.add(name, "q4", {N, K}, std::move(q), std::move(sc));
+    gq_hit++;
+    return true;
+  }
 
   std::vector<float> f32(const std::string &n) { return st.get(n).to_f32(); }
 
@@ -66,6 +111,7 @@ struct Conv {
 
   // concatenation of several HF linear weights along N
   void put_cat(const std::string &name, const std::vector<std::string> &srcs, const std::string &fmt) {
+    if (fmt == "q4" && put_gptq(name, srcs)) return;
     std::vector<float> W;
     int64_t N = 0, K = -1;
     for (auto &s : srcs) {
@@ -102,6 +148,8 @@ void convert_qwen35(const std::string &dir, const Json &hf, NlWriter &w, Opts &o
   const Json &tc = hf.has("text_config") ? hf["text_config"] : hf;
   SafeTensors st(dir);
   Conv c{st, w, o};
+  std::unique_ptr<SafeTensors> gq;
+  if (!o.gptq.empty()) { gq.reset(new SafeTensors(o.gptq)); c.gq = gq.get(); }
   std::string pre = st.has("model.language_model.embed_tokens.weight") ? "model.language_model." : "model.";
   const int64_t H = tc["hidden_size"].i64(), L = tc["num_hidden_layers"].i64(), V = tc["vocab_size"].i64();
   const int64_t Hq = tc["num_attention_heads"].i64(), Hkv = tc["num_key_value_heads"].i64();
@@ -146,7 +194,8 @@ void convert_qwen35(const std::string &dir, const Json &hf, NlWriter &w, Opts &o
   if (tie && o.lm_head == o.embed) w.alias("lm_head", "embed");
   else {
     const StTensor &t = st.get(head_src);
-    c.put_linear("lm_head", t.to_f32(), t.shape[0], t.shape[1], o.lm_head);
+    if (o.lm_head == "q4" && c.gq && c.gq->has("lm_head.q")) c.put_gptq("lm_head", {"lm_head"});
+    else c.put_linear("lm_head", t.to_f32(), t.shape[0], t.shape[1], o.lm_head);
   }
   c.put_f32("final_norm", c.f32(pre + "norm.weight"));
 
@@ -198,6 +247,10 @@ void convert_qwen35(const std::string &dir, const Json &hf, NlWriter &w, Opts &o
     c.put_f32("mtp.norm", c.f32("mtp.norm.weight"));
   }
   printf("\nlinear params: %.1f M\n", c.params / 1e6);
+  if (c.gq) {
+    printf("gptq: %d tensors packed from %s, %d fell back to rtn\n", c.gq_hit, o.gptq.c_str(), c.gq_miss);
+    w.config().set("q4_gptq", Json((int64_t)c.gq_hit));
+  }
 }
 
 }  // namespace
@@ -209,7 +262,7 @@ int main(int argc, char **argv) {
   if (argc < 3) {
     fprintf(stderr,
             "usage: %s <hf_dir> <out.npullm> [--wtype q4|q8|bf16|f32] [--lm-head q4|q8|bf16|f32] [--embed bf16|f32] "
-            "[--q4-search|--q4-qat] [--no-mtp]\n",
+            "[--q4-search|--q4-qat] [--q4-gptq q.safetensors] [--no-mtp]\n",
             argv[0]);
     return 1;
   }
@@ -226,6 +279,7 @@ int main(int argc, char **argv) {
     else if (a == "--embed") o.embed = next();
     else if (a == "--q4-search") o.q4_mode = 1;
     else if (a == "--q4-qat") o.q4_mode = 2;
+    else if (a == "--q4-gptq") o.gptq = next();
     else if (a == "--no-mtp") o.mtp = false;
     else { fprintf(stderr, "unknown option %s\n", a.c_str()); return 1; }
   }

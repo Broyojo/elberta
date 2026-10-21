@@ -34,6 +34,7 @@ build/npu-llm-convert <hf_dir> qwen3.5-4b-q4.npullm --wtype q4            # W4 (
 build/npu-llm-convert <hf_dir> qwen3.5-4b-bf16.npullm --wtype bf16        # exact (HF checkpoints are bf16)
 #   --wtype q4|q8|bf16|f32  --lm-head q4|q8|bf16|f32  --embed bf16|f32  --no-mtp
 #   --q4-search (scale grid search)  --q4-qat (recovers the grid of QAT q4_0 checkpoints, e.g. Gemma-4 *-qat-q4_0-unquantized)
+#   --q4-gptq q.safetensors (pack precomputed GPTQ blocks: tools/export_gptq.py eval/runs/cache/gptq_<model>.pt q.safetensors)
 
 # generate
 build/npu-llm qwen3.5-4b-q4.npullm --prompt "Explain transistors." --chat -n 128
@@ -90,7 +91,7 @@ op + `QUANT_Q8` (checked by `tests/test_ops.cc`).
 4 KiB aligned so the mmap'd file is used in place (unified, virtually addressed
 memory: file pages are NPU operands).  Linear weights are `q4` (int4 two's
 complement, element 2i in the low nibble, `[N, K/2]` + fp16 block-32 scales
-`[N, K/32]`, GGML Q4_0 RTN or `--q4-search`), `q8`, `bf16` or `f32`.  The
+`[N, K/32]`, GGML Q4_0 RTN, `--q4-search`, or GPTQ blocks from the evaluation via `--q4-gptq`), `q8`, `bf16` or `f32`.  The
 converter fuses projections that share an input (Qwen attention `q|gate,k,v`,
 DeltaNet `qkv|z|a|b`, MLP `gate|up`), transposes the depthwise conv kernel to
 `[4][C]`, folds `-exp(A_log)` next to `dt_bias`, keeps norms in f32 and stores
