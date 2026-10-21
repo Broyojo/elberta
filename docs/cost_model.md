@@ -176,8 +176,10 @@ per verify row.
   "in-flight buffer ≥ BW×latency" rule, a parameter of the same RTL (`dmaReadSlots`). Second, a memory path
   of that width: today's NPU DMA is one TileLink client with 64-byte beats behind the RoCC tile's port, so a
   single weight stream tops out at 64 B/cycle (≈85–95 GB/s at 1.3–1.45 GHz). The product needs about four
-  line-interleaved 64 B/cycle ports (or 256-byte beats) into an L2 with as many banks. That is a scaling of the
-  DMA's port count, but it is not yet implemented or measured in RTL.
+  line-interleaved 64 B/cycle ports (or 256-byte beats) into an L2 with as many banks. Measured per port
+  (`NpuPerf64Config`, 64-byte system bus): an L2-resident W4A8 GEMV streams 52.9 B/cycle including startup
+  (83 % of the port), so four ports would cover the product's bandwidth. The multi-port DMA itself is not yet
+  implemented in RTL.
 * Competitor numbers are measured llama.cpp / vendor decode rates rescaled to 4.46 GB/token by
   bandwidth (decode is bandwidth-bound). They are shown without speculative decoding, which
   several of those stacks also support.
