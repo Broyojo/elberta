@@ -185,9 +185,10 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
             ops.append(Op("gemm", f"L{li}.{name}", MT, n, k, w_bytes=n * k * bpw / 8, macs=MT * n * k,
                           io_bytes=MT * (k + n) * 2))
         # per token, lane-ops per element measured in sw/npu_llm traces (sw/ucode library): 2x fused RMSNorm+Q8 (31.2),
-        # Q8 of the attention output (22.1), fused SwiGLU+Q8 (49.0); residual adds are fused into the GEMM epilogue
+        # Q8 of the attention output (22.1), fused SwiGLU+Q8 (33.0 with the EXP2 uop; 49.0 before); residual adds are
+        # fused into the GEMM epilogue
         inter_a = m.inter or (m.moe_inter * m.top_k + m.shared_inter)
-        ops.append(Op("vec", f"L{li}.elem", vec_elems=MT * (2 * 31.2 * h + 22.1 * h + 49.0 * inter_a)))
+        ops.append(Op("vec", f"L{li}.elem", vec_elems=MT * (2 * 31.2 * h + 22.1 * h + 33.0 * inter_a)))
         if t in ("full", "sliding"):
             if t == "full" and m.g_heads:
                 nh, nkv, hd = m.g_heads, m.g_kv, m.g_head_dim
@@ -197,11 +198,16 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
             shared = m.kv_shared_layers and li >= m.layers - m.kv_shared_layers
             kv_planes = 1 if (t == "full" and m.k_eq_v) else 2
             kv_read = B * L * nkv * hd * kv_planes * kvb
-            # QK^T and PV on the MXU int8 path; per score: two-pass decode softmax with P quantisation (45.6 lane-ops,
-            # sw/npu_llm traces at 8k scores)
-            ops.append(Op("attn", f"L{li}.attn", M=MT, N=L, K=hd,
+            # QK^T and PV on the MXU int8 path; per score: two-pass decode softmax with P quantisation, 27.8 lane-ops
+            # with the EXP2 uop (45.6 before; sw/npu_llm traces, ratio measured at 1.1k scores applied to the 8k value)
+            # MXU rows per attention GEMM as sw/npu_llm issues them (one sequence at a time): decode groups the G
+            # query heads of a KV head (QK and PV); verify rows (T > 1) run QK with T rows per head and PV per row
+            # with G rows
+            G = max(1, nh // nkv)
+            rows = G if T == 1 else (T + G) / 2
+            ops.append(Op("attn", f"L{li}.attn", M=rows, N=L, K=hd,
                           w_bytes=kv_read, macs=B * T * nh * L * hd * 2,
-                          vec_elems=B * T * nh * L * 45.6 + B * T * nh * hd * 60,
+                          vec_elems=B * T * nh * L * 27.8 + B * T * nh * hd * 60,
                           dram_bytes=kv_read + (0 if shared else B * T * nkv * hd * kv_planes * kvb)))
         elif t == "linear":
             st = B * m.la_v_heads * m.la_dk * m.la_dv * m.la_state_bytes

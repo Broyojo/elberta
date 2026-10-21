@@ -337,6 +337,12 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       qk.B = kc; qk.dtB = kv_qdt(); qk.ldb = kv_row(D); qk.bsB = L * kv_row(D);
       qk.SB = ksc; qk.ldsb = D / 32 * 2; qk.bsSB = L * D / 32 * 2; qk.dtS = NPU_DT_F16;
       qk.C = S_; qk.dtC = NPU_DT_F32; qk.ldc = L * 4; qk.bsC = T * L * 4;
+      if (T == 1) {  // decode: the G query heads of a KV head are the M rows of one GEMM (K read once per KV head)
+        qk.batch = Hkv; qk.bdiv = 1; qk.M = G;
+        qk.lda = D; qk.bsA = G * D;
+        qk.ldsa = D / 32 * 2; qk.bsSA = G * D / 32 * 2;
+        qk.ldc = L * 4; qk.bsC = G * L * 4;
+      }
       qk.alpha = scale;
       qk.ind = {{3, R[0]}};
       g.gemm(qk);
@@ -388,6 +394,12 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
         pv.SA = ps_ + (int64_t)t * L / 32; pv.ldsa = L / 32 * 4; pv.bsSA = T * L / 32 * 4; pv.dtS = NPU_DT_F32;
         pv.B = vc; pv.dtB = kv_qdt(); pv.ldb = kv_row(D); pv.bsB = L * kv_row(D); pv.flags = NPU_GF_B_KN;
         pv.C = ao_ + (r0 + t) * Hq * D; pv.dtC = NPU_DT_F32; pv.ldc = Hq * D * 4; pv.bsC = D * 4;
+        // the G query heads of a KV head are the M rows of one GEMM (V read once per KV head); their P' rows are
+        // T*L apart, their output rows D apart (bit-identical to one GEMM per head)
+        pv.batch = Hkv; pv.bdiv = 1; pv.M = G;
+        pv.lda = T * L; pv.bsA = G * T * L;
+        pv.ldsa = T * L / 32 * 4; pv.bsSA = G * T * L / 32 * 4;
+        pv.ldc = D * 4; pv.bsC = G * D * 4;
         pv.ind = {{4, R[0]}};
         g.gemm(pv);
         if (T > 1 && t + 1 < T) g.addr(R[0], 1);

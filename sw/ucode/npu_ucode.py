@@ -686,7 +686,7 @@ def _quant_tail(P, x, nonneg=False):
     P.op("RNDDT", mx, mx)
     P.st(1, mx, seg32=True)
     s = P.new("EXPAND32", mx)
-    r = P.rcp(s)
+    r = P.rcp_fast(s) if nonneg else P.rcp(s)  # (P': 2^-14 reciprocal is far below the int8 step)
     z = P.new("CMPEQ", s, 0.0)
     P.op("SEL", r, z, 0.0, r)
     P.op("MUL", x, x, r)

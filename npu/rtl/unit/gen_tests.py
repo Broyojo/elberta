@@ -32,6 +32,7 @@ class Case:
 
     def out(self, *arrs):
         self.outputs += list(arrs)
+        self.snap = [a.tobytes() for a in self.outputs]  # expected values as produced by this case's run
         return self
 
     def write(self, f):
@@ -41,8 +42,10 @@ class Case:
             f.write(struct.pack("<IQQ", 2, a, len(b)) + b)
         for d in self.descs:
             f.write(struct.pack("<I", 3) + d.bytes())
-        for a in self.outputs:
-            f.write(struct.pack("<IQQ", 4, a.ctypes.data, a.nbytes) + a.tobytes())
+        for a, sb in zip(self.outputs, self.snap):
+            if a.tobytes() != sb:  # a later case wrote into this one's memory: the vectors would be wrong
+                raise SystemExit(f"{self.name}: expected output changed after its run (memory overlap)")
+            f.write(struct.pack("<IQQ", 4, a.ctypes.data, a.nbytes) + sb)
 
 
 KEEP = []  # keep arrays alive so addresses stay unique
