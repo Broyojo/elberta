@@ -180,8 +180,10 @@ per verify row.
   several of those stacks also support.
 * Two DRAM levers are left out of the headline because their quality cost is not yet acceptable or
   not yet measured at 9B. A Q4 LM head would cut about 0.5 of the 9B's 5.2 GB per decode token (−10 %), but
-  with round-to-nearest it costs the 0.8B model 2 points of perplexity and 3.4 points of top-1 (GPTQ for the
-  head is the next step). A bf16 Gated-DeltaNet state would halve the remaining state traffic (study
+  with round-to-nearest it costs the 0.8B model 2 points of perplexity and 3.4 points of top-1. With GPTQ for
+  the head (and the tied embedding) the 0.8B's perplexity matches the Q8 head (+3.97 % vs +4.08 % over fp32)
+  while KLD (0.036 vs 0.028) and top-1 (89.0 vs 90.6 %) stay a little worse; the 9B (untied head) is being
+  measured. A bf16 Gated-DeltaNet state would halve the remaining state traffic (study
   sensitivity: −3 % $/Mtok) but accumulates rounding over long contexts.
 * DRAM pricing in late 2026 is unusually volatile, and it dominates the BOM. The conclusions
   (wide bus, minimum capacity) strengthen as DRAM gets more expensive.
