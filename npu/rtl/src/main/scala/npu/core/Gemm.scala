@@ -561,11 +561,45 @@ class GemmEngine(np: NpuParams) extends Module {
   // ========================================================== epilogue ===
   val eRow = RegInit(0.U(16.W))       // resident row index
   val eS = RegInit(0.U(log2Ceil((P * G) max 2).W))  // epilogue step: (subtile, column group)
-  val ePhase = RegInit(0.U(3.W))      // 0 bias req, 1 bias wait, 2 row start, 3 cold wait, 4 out, 5 scale wait
-  val sVal = Reg(UInt(32.W))          // this batch's alpha or beta (NPU_GF_ALPHA_VEC / BETA_VEC)
+  val ePhase = RegInit(0.U(3.W))      // 0 bias req / scale check, 1 bias wait, 2 row start, 3 cold wait, 4 out
+  // per-batch alpha/beta (NPU_GF_ALPHA_VEC / BETA_VEC): fetched once per batch on the epilogue read client
+  // while it is otherwise idle (A load / compute of the batch's first block), so the epilogue rarely waits
+  val sVal = Reg(UInt(32.W))
+  val sValB = Reg(UInt(32.W))         // batch whose scale sVal holds
+  val sHave = RegInit(false.B)
+  val sReqOut = RegInit(false.B)
+  val sReqB = Reg(UInt(32.W))
   val (sAddr, sAddrOk) = slowBase(aBias + cl.b * sStride, cl.b)
+  when(io.cmd.fire) { sHave := false.B }
+  val sNeed = state === sRun && sVec && !sReqOut && !(sHave && sValB === cl.b)
+  when(cstate =/= sEpi && sNeed) {
+    io.rd(4).req.valid := sAddrOk
+    io.rd(4).req.bits.addr := sAddr
+    io.rd(4).req.bits.bytes := 4.U
+    when(io.rd(4).req.fire) { sReqOut := true.B; sReqB := cl.b }
+  }
+  when(sReqOut) {
+    io.rd(4).resp.ready := true.B
+    when(io.rd(4).resp.fire) { sVal := io.rd(4).resp.bits.data(31, 0); sValB := sReqB; sHave := true.B; sReqOut := false.B }
+  }
   val biasBuf = Reg(Vec(NG, UInt(32.W)))
-  val coldBuf = Reg(Vec(NG, UInt(32.W)))
+  // old C rows (accumulate) are double-buffered: while row r is computed and written, row r+1 is read into the
+  // other buffer, so a K-small accumulate GEMM (rank-1 state updates) is not bound by one read latency per row
+  val coldBufs = Reg(Vec(2, Vec(NG, UInt(32.W))))
+  val cb = RegInit(0.U(1.W))          // buffer of the row being computed
+  val pfReq = RegInit(false.B)        // next row's C read issued (into coldBufs(~cb))
+  val pfDone = RegInit(false.B)
+  val pfBeat = RegInit(0.U(8.W))
+  def coldWrite(buf: UInt, beat: UInt): Unit = {
+    val per = 64.U >> shC
+    for (i <- 0 until NG) {
+      val rel = i.U - beat * per
+      when(i.U >= beat * per && rel < per) {
+        val raw = (io.rd(4).resp.bits.data >> (rel << (shC +& 3.U)))(31, 0)
+        coldBufs(buf)(i) := MxuFp.toF32(raw, dtC)
+      }
+    }
+  }
   val eBeat = RegInit(0.U(8.W))
   val eReqSent = RegInit(false.B)
   val eWrReqSent = RegInit(false.B)
@@ -583,10 +617,8 @@ class GemmEngine(np: NpuParams) extends Module {
       is(0.U) {
         eRow := 0.U; eS := 0.U; cRowOff := 0.U
         when(sVec) {
-          io.rd(4).req.valid := sAddrOk
-          io.rd(4).req.bits.addr := sAddr
-          io.rd(4).req.bits.bytes := 4.U
-          when(io.rd(4).req.fire) { ePhase := 5.U }
+          // the batch's scale (prefetched); no other rd(4) traffic may be in flight when the epilogue starts
+          when(sHave && sValB === cl.b && !sReqOut) { ePhase := 2.U }
         }.elsewhen(hasBias) {
           io.rd(4).req.valid := true.B
           io.rd(4).req.bits.addr := aBias + (cl.n << 2)
@@ -612,41 +644,43 @@ class GemmEngine(np: NpuParams) extends Module {
         io.wr(0).req.bits.bytes := rowBytesC
         when(io.wr(0).req.fire) { eWrReqSent := true.B }
         val needCold = accum
-        io.rd(4).req.valid := needCold && !eReqSent && cBaseOk
+        val prefetched = pfReq             // this row's C read was issued during the previous row
+        io.rd(4).req.valid := needCold && !prefetched && !eReqSent && cBaseOk
         io.rd(4).req.bits.addr := rowAddrC
         io.rd(4).req.bits.bytes := rowBytesC
         when(io.rd(4).req.fire) { eReqSent := true.B }
-        when((eWrReqSent || io.wr(0).req.fire) && (!needCold || eReqSent || io.rd(4).req.fire)) {
+        when((eWrReqSent || io.wr(0).req.fire) && (!needCold || prefetched || eReqSent || io.rd(4).req.fire)) {
           eWrReqSent := false.B
           eReqSent := false.B
-          eBeat := 0.U
+          eBeat := Mux(prefetched, pfBeat, 0.U)
           eS := 0.U
           pkCnt := 0.U
           pkSent := 0.U
           epiIssuedB := 0.U
-          ePhase := Mux(needCold, 3.U, 4.U)
+          pfReq := false.B
+          pfDone := false.B
+          ePhase := Mux(needCold && !(prefetched && pfDone), 3.U, 4.U)
         }
       }
-      is(5.U) { // per-batch scale
+      is(3.U) { // C old row -> coldBufs(cb) (converted to f32 bits)
         io.rd(4).resp.ready := true.B
         when(io.rd(4).resp.fire) {
-          sVal := io.rd(4).resp.bits.data(31, 0)
-          ePhase := 2.U
-        }
-      }
-      is(3.U) { // C old row -> coldBuf (converted to f32 bits)
-        io.rd(4).resp.ready := true.B
-        when(io.rd(4).resp.fire) {
-          val per = 64.U >> shC
-          for (i <- 0 until NG) {
-            val rel = i.U - eBeat * per
-            when(i.U >= eBeat * per && rel < per) {
-              val raw = (io.rd(4).resp.bits.data >> (rel << (shC +& 3.U)))(31, 0)
-              coldBuf(i) := MxuFp.toF32(raw, dtC)
-            }
-          }
+          coldWrite(cb, eBeat)
           eBeat := eBeat + 1.U
           when(io.rd(4).resp.bits.last) { ePhase := 4.U }
+        }
+      }
+      is(4.U) { // compute + write this row; prefetch the next row's old C into the other buffer
+        val nextExists = eRow + 1.U < aRowsRes
+        io.rd(4).req.valid := accum && nextExists && !pfReq && cBaseOk
+        io.rd(4).req.bits.addr := rowAddrC + ldc
+        io.rd(4).req.bits.bytes := rowBytesC
+        when(io.rd(4).req.fire) { pfReq := true.B; pfDone := false.B; pfBeat := 0.U }
+        io.rd(4).resp.ready := pfReq && !pfDone
+        when(io.rd(4).resp.fire) {
+          coldWrite(~cb, pfBeat)
+          pfBeat := pfBeat + 1.U
+          when(io.rd(4).resp.bits.last) { pfDone := true.B }
         }
       }
     }
@@ -682,7 +716,7 @@ class GemmEngine(np: NpuParams) extends Module {
     val lane = eGrp * E.U + c.U
     VecInit((0 until MT).map(r => accSel(r)(lane)))(if (MT > 1) rE else 0.U)
   }), epiIssue)
-  val cold1 = RegEnable(VecInit((0 until E).map(c => coldBuf(eS * E.U + c.U))), epiIssue)
+  val cold1 = RegEnable(VecInit((0 until E).map(c => coldBufs(cb)(eS * E.U + c.U))), epiIssue)
   val bias1 = RegEnable(VecInit((0 until E).map(c => biasBuf(eS * E.U + c.U))), epiIssue)
   val ev1 = RegNext(epiIssue, false.B)
   val bytes1 = RegEnable(stepBytes, epiIssue)
@@ -783,6 +817,7 @@ class GemmEngine(np: NpuParams) extends Module {
       eRow := eRow + 1.U
       cRowOff := cRowOff + ldc
       ePhase := 2.U
+      when(pfReq) { cb := ~cb }  // the prefetched row becomes the current one
     }
   }
 }
