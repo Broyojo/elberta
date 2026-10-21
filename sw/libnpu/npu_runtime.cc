@@ -4,7 +4,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#if !defined(NPU_BAREMETAL)
 #include <mutex>
+#endif
 #include <unordered_map>
 
 #include "npu_rocc.h"
@@ -23,7 +25,11 @@ void *alloc64(size_t bytes) {
   if (posix_memalign(&p, 64, n) != 0) throw Error("npu: out of memory");
   return p;
 }
+#if defined(NPU_BAREMETAL)
+void free64(void *p) { if (p) free(((void **)p)[-1]); }  // bm/bm_main.cc posix_memalign keeps the raw pointer below
+#else
 void free64(void *p) { free(p); }
+#endif
 
 namespace {
 struct UprogLib {
@@ -44,8 +50,22 @@ UprogLib &lib() {
   static UprogLib *l = new UprogLib();  // never freed: resident for the process lifetime
   return *l;
 }
-std::mutex &submit_mu() {
-  static std::mutex m;
+#if defined(NPU_BAREMETAL)
+struct NoMutex {  // single hart, no threads (newlib has no std::mutex)
+  void lock() {}
+  void unlock() {}
+};
+using SubmitMutex = NoMutex;
+#else
+using SubmitMutex = std::mutex;
+#endif
+template <class M> struct Guard {  // std::lock_guard needs gthreads, which bare-metal newlib lacks
+  M &m;
+  explicit Guard(M &x) : m(x) { m.lock(); }
+  ~Guard() { m.unlock(); }
+};
+SubmitMutex &submit_mu() {
+  static SubmitMutex m;
   return m;
 }
 }  // namespace
@@ -136,7 +156,7 @@ void Cmd::submit() {
   uint64_t err = 0;
   if (n_) {
     pin_process();
-    std::lock_guard<std::mutex> g(submit_mu());
+    Guard<SubmitMutex> g(submit_mu());
     npu_exec(descs_, n_);
     err = npu_fence();
   }

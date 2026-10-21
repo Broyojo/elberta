@@ -1,15 +1,19 @@
 #include "fileio.h"
 
+#if !defined(NPU_BAREMETAL)
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#if !defined(NPU_BAREMETAL)
 #include <dirent.h>
+#endif
 #include <stdexcept>
 
 namespace nl {
@@ -63,6 +67,16 @@ uint16_t f32_to_f16(float f) {
 }
 
 // ------------------------------------------------------------------ mmap ----
+#if defined(NPU_BAREMETAL)
+// bare metal (no file system): the model is linked into the image (bm/embed.S) and opened as "embedded"
+extern "C" const uint8_t npullm_blob_start[], npullm_blob_end[];
+MMap::MMap(const std::string &path) {
+  if (path != "embedded") throw std::runtime_error("bare metal: only the embedded model is available");
+  base = const_cast<uint8_t *>(npullm_blob_start);
+  size = (size_t)(npullm_blob_end - npullm_blob_start);
+}
+MMap::~MMap() {}
+#else
 MMap::MMap(const std::string &path) {
   fd = open(path.c_str(), O_RDONLY);
   if (fd < 0) throw std::runtime_error("cannot open " + path);
@@ -82,6 +96,7 @@ MMap::~MMap() {
   if (base && base != MAP_FAILED) munmap(base, size);
   if (fd >= 0) close(fd);
 }
+#endif
 
 // --------------------------------------------------------- safetensors ------
 int64_t StTensor::numel() const {
@@ -108,6 +123,9 @@ static bool ends_with(const std::string &s, const std::string &e) {
 
 SafeTensors::SafeTensors(const std::string &path) {
   std::vector<std::string> files;
+#if defined(NPU_BAREMETAL)
+  files.push_back(path);
+#else
   struct stat st;
   if (stat(path.c_str(), &st) != 0) throw std::runtime_error("no such path " + path);
   if (S_ISDIR(st.st_mode)) {
@@ -119,6 +137,7 @@ SafeTensors::SafeTensors(const std::string &path) {
     closedir(d);
     std::sort(files.begin(), files.end());
   } else files.push_back(path);
+#endif
   if (files.empty()) throw std::runtime_error("no .safetensors in " + path);
   for (auto &f : files) {
     MMap *m = new MMap(f);
@@ -282,7 +301,7 @@ const NlTensor &NlModel::get(const std::string &n) const {
 size_t NlModel::file_bytes() const { return map_->size; }
 
 // ------------------------------------------------------------ quantisers ---
-static inline float rne(float x) { return std::nearbyint(x); }
+static inline float rne(float x) { return ::nearbyintf(x); }
 
 static void q4_block_rtn(const float *x, uint16_t *sd, int8_t *q) {
   int imax = 0;

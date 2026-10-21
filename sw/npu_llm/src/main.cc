@@ -47,7 +47,13 @@ static std::vector<int32_t> parse_ids(const std::string &s) {
 }
 
 static double now_s() {
+#if defined(NPU_BAREMETAL)
+  uint64_t c;  // bare metal: cycles at a nominal 1 GHz
+  asm volatile("rdcycle %0" : "=r"(c));
+  return (double)c * 1e-9;
+#else
   return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+#endif
 }
 
 static void write_traces(Engine &e, const std::string &dir, const std::string &prefix) {
