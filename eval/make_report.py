@@ -13,7 +13,7 @@ REP = os.path.join(HERE, "reports")
 
 ORDER = ["bf16", "fp32", "w16_a8_kv16", "w16_a16_kv8", "w16_a8_kv8", "w8_a16_kv16", "w8_a8_kv8",
          "w4-rtn_a16_kv16", "w4-rtn_a8_kv8", "w4-search_a16_kv16", "w4-search_a8_kv8",
-         "w4-gptq_a16_kv16", "w4-gptq_a8_kv16", "w4-gptq_a8_kv8", "w4-gptq-mix_a8_kv8", "w4-gptq_a8_kv8_lm4", "w4-gptq_a8_kv8_lm16",
+         "w4-gptq_a16_kv16", "w4-gptq_a8_kv16", "w4-gptq_a8_kv8", "w4-gptq-mix_a8_kv8", "w4-gptq_a8_kv8_lm4", "w4-gptq_a8_kv8_lm4g", "w4-gptq_a8_kv8_lm16",
          "w4-qat_a16_kv16_lm4", "w4-qat_a8_kv8_lm4", "w4-qat_a8_kv8"]
 
 DESC = {
@@ -32,6 +32,7 @@ DESC = {
     "w4-gptq_a8_kv16": "W4 GPTQ A8 (KV16)",
     "w4-gptq_a8_kv8": "W4 GPTQ A8 KV8",
     "w4-gptq_a8_kv8_lm4": "W4 GPTQ A8 KV8, lm_head/embedding Q4 (RTN)",
+    "w4-gptq_a8_kv8_lm4g": "W4 GPTQ A8 KV8, lm_head (and tied embedding) Q4 with GPTQ",
     "w4-gptq_a8_kv8_lm16": "W4 GPTQ A8 KV8, lm_head/embedding bf16",
     "w4-gptq-mix_a8_kv8": "MLP W4 GPTQ, attention/DeltaNet projections W8, A8 KV8",
     "w4-qat_a16_kv16_lm4": "QAT ckpt on the Q4_0 grid (all linears + tied embedding/lm_head Q4)",

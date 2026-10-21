@@ -74,6 +74,7 @@
 | `w4-gptq_a8_kv16` | W4 GPTQ A8 (KV16) | 16.8068 | +4.15% | ±0.31% | 0.0277 | 0.0276 | 90.55% |
 | `w4-gptq_a8_kv8` | W4 GPTQ A8 KV8 | 16.7969 | +4.08% | ±0.31% | 0.0277 | 0.0278 | 90.55% |
 | `w4-gptq_a8_kv8_lm4` | W4 GPTQ A8 KV8, lm_head/embedding Q4 (RTN) | 17.1260 | +6.12% | ±0.35% | 0.0432 | 0.0436 | 87.11% |
+| `w4-gptq_a8_kv8_lm4g` | W4 GPTQ A8 KV8, lm_head (and tied embedding) Q4 with GPTQ | 16.7780 | +3.97% | ±0.40% | 0.0356 | 0.0357 | 88.96% |
 | `w4-gptq_a8_kv8_lm16` | W4 GPTQ A8 KV8, lm_head/embedding bf16 | 16.7894 | +4.04% | ±0.31% | 0.0276 | 0.0275 | 90.56% |
 
 #### qwen3.5-2b  (147384 scored tokens, 72 x 2048 windows)
@@ -109,6 +110,8 @@
 | `w4-gptq_a16_kv16` | W4 GPTQ only | 8.1904 | +2.37% | ±0.49% | 0.0398 | 0.0293 | 93.11% |
 | `w4-gptq_a8_kv8` | W4 GPTQ A8 KV8 | 8.1975 | +2.46% | ±0.51% | 0.0419 | 0.0308 | 93.03% |
 | `w4-gptq-mix_a8_kv8` | MLP W4 GPTQ, attention/DeltaNet projections W8, A8 KV8 | 8.1164 | +1.45% | ±0.41% | 0.0271 | 0.0190 | 94.40% |
+| `w4-gptq_a8_kv8_lm4` | W4 GPTQ A8 KV8, lm_head/embedding Q4 (RTN) | 8.2481 | +3.09% | ±0.54% | 0.0482 | 0.0375 | 91.08% |
+| `w4-gptq_a8_kv8_lm4g` | W4 GPTQ A8 KV8, lm_head (and tied embedding) Q4 with GPTQ | 8.2060 | +2.57% | ±0.52% | 0.0438 | 0.0323 | 92.21% |
 
 ## Speculative decoding
 
