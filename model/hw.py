@@ -104,6 +104,10 @@ class HWConfig:
         return self.dram_mtps * 1e6 * self.bus_bits / 8
 
     @property
+    def npu_ports(self):
+        return max(1, math.ceil(self.peak_bw / (64 * self.f_ghz * 1e9 * 0.83)))
+
+    @property
     def macs_per_cycle(self):
         return self.mt * self.nt * self.kt
 
@@ -171,6 +175,9 @@ class HWConfig:
         l2 = self.l2_mb * sram_mm2_per_mb
         cpu = self.cpu_cores * u["cpu_core_mm2"] * la
         ctrl = u["ctrl_mm2"] * la * LOGIC_PNR
+        # NPU memory ports: one DMA port sustains 64 B/cycle x 0.83 (RTL, NpuPerf64Config); each further port
+        # (line-interleaved, or one NPU tile each) adds a frontend/DMA/TLB (0.25 mm2 at 28 nm of ctrl_mm2)
+        ctrl += (self.npu_ports - 1) * 0.25 * la * LOGIC_PNR
         # DMA reorder buffering must cover bandwidth x latency for the weight stream (+50 % for other streams)
         dma_buf_mb = self.peak_bw / (self.f_ghz * 1e9) * self.dram_lat_cycles * 1.5 / 2**20
         ctrl += dma_buf_mb * sram_mm2_per_mb
