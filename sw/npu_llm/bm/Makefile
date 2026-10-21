@@ -2,7 +2,7 @@
 #   make MODEL=/path/model.npullm [BM_ARGS="--prompt-ids 1,2,3 -n 8"]   (in the Chipyard env, RISCV set)
 #   simulator +permissive +loadmem=build/npu-llm-bm.riscv +permissive-off build/npu-llm-bm.riscv
 MODEL ?= model.npullm
-BM_ARGS ?= --prompt-ids 760,312,314,1000,7 -n 8
+BM_ARGS ?= --prompt-ids 760,312,314,1000,7 -n 8 --ctx 128
 CXX = riscv64-unknown-elf-g++
 CC = riscv64-unknown-elf-gcc
 FLAGS = -O2 -march=rv64gc -mabi=lp64d -mcmodel=medany -DNPU_BAREMETAL -DNPU_TARGET_RISCV \

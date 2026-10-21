@@ -27,7 +27,7 @@ int posix_memalign(void **p, size_t align, size_t size) {
 }
 
 #ifndef BM_ARGS
-#define BM_ARGS "--prompt-ids 760,312,314,1000,7 -n 8"
+#define BM_ARGS "--prompt-ids 760,312,314,1000,7 -n 8 --ctx 128"
 #endif
 
 int main() {
