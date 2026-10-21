@@ -7,6 +7,7 @@ set clkp [expr {[info exists env(PT_CLKPORT)] ? $env(PT_CLKPORT) : "clock"}]
 set_host_options -max_cores 16
 set search_path ". /path/to/TN28HPCP/ORG/tsmc/Logic/tcbn28hpcplusbwp30p140_190a/TSMCHOME/digital/Front_End/timing_power_noise/CCS/tcbn28hpcplusbwp30p140_180a /path/to/TN28HPCP/ORG/tsmc/Logic/tcbn28hpcplusbwp30p140cg_150a/ccs"
 set link_library "* tcbn28hpcplusbwp30p140tt0p9v25c_ccs.db tcbn28hpcplusbwp30p140cgtt0p9v25c_ccs.db"
+if {[info exists env(PT_EXTRA_DB)]} { set link_library [concat $link_library $env(PT_EXTRA_DB)] }
 set power_enable_analysis true
 read_verilog $env(PT_NETLIST)
 link_design $top

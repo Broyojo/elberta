@@ -1,6 +1,7 @@
 # Fusion Compiler RTL-to-route of one NPU block on TSMC 28HPC+ (9-track RVT, TT 0.9 V), adapted from the
 # lab flow (~/EICHW/S0_scripts/fc).  env: FC_TOP, FC_RTL (space separated), FC_CLK_NS, FC_CLKPORT, FC_OUT,
-# [FC_UTIL] (initial core utilisation, default 0.6)
+# [FC_UTIL] (initial core utilisation, default 0.6), [FC_MACRO_NDMS] (SRAM macro reference libraries from
+# mk_macro_ndm.sh; the macros are placed by create_placement -floorplan and then fixed)
 set top  $env(FC_TOP)
 set out  $env(FC_OUT)
 set clk  $env(FC_CLK_NS)
@@ -12,7 +13,8 @@ set pd /path/to/TN28HPCP
 lappend search_path $pd/SYN
 file mkdir $out
 create_lib -technology $pd/ORG/tsmc/PDK_Complete_Package/APR_Tech/Synopsys/tn28clpr002s1_1_9_1a/PRTF_ICC_28nm_Syn_V19_1a/tsmcn28_9lm6X1Z1UUTRDL.tf \
-  -ref_libs {tcbn28hpcplusbwp30p140tt0p9v25c_ccs.ndm tcbn28hpcplusbwp30p140cgtt0p9v25c_ccs.ndm} $out/$top.dlib
+  -ref_libs [concat {tcbn28hpcplusbwp30p140tt0p9v25c_ccs.ndm tcbn28hpcplusbwp30p140cgtt0p9v25c_ccs.ndm} \
+    [expr {[info exists env(FC_MACRO_NDMS)] ? $env(FC_MACRO_NDMS) : ""}]] $out/$top.dlib
 read_parasitic_tech -name para_tt \
   -tlup $pd/ORG/tsmc/PDK_Complete_Package/RC_TLUplus/RC_TLUplus_crn28hpc+_1p09m+ut-alrdl_6x1z1u_typical/crn28hpc+_1p09m+ut-alrdl_6x1z1u_typical.tluplus \
   -layermap $pd/ORG/tsmc/PDK_Complete_Package/RC_Star_RCXT/RC_Star-RCXT_crn28hpc+_1p09m+ut-alrdl_6x1z1u_typical/Reference/MAP/star.map_icc_crn28hpc+_1p9m_6x1z1u_ut-alrdl
@@ -52,7 +54,19 @@ place_pins -self
 set_placement_spacing_rule -labels {X Y} {0 1}
 save_block -as $out/$top.dlib:s0_setup
 
-compile_fusion
+set macros {}
+if {[info exists env(FC_MACRO_NDMS)]} {
+  compile_fusion -to logic_opto
+  set macros [get_cells -hierarchical -filter "is_hard_macro==true"]
+  puts "hard macros: [sizeof_collection $macros]"
+  create_keepout_margin -type hard -outer {1 1 1 1} $macros
+  create_placement -floorplan -effort high
+  set_attribute $macros physical_status fixed
+  report_utilization > $out/util.0.floorplan.rpt
+  compile_fusion -from initial_place
+} else {
+  compile_fusion
+}
 report_qor > $out/qor.1.compile.rpt
 clock_opt
 report_qor > $out/qor.2.cts.rpt
