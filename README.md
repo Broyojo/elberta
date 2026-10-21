@@ -77,16 +77,18 @@ These are updated as work completes; `docs/` has the details.
   * The same RTL with N7 cells: 0.14× the area and 0.39× the energy of 28 nm.
 * **Design-space study:** up to 112,000 design and operating points per model (node, MXU, VXU,
   scratchpad, 64–512-bit LPDDR5X, batch, draft length) under a 25 W budget. The headline SoC is
-  N12, a 16×32×64 MXU, 1,024 VXU lanes and 12 GB of 256-bit LPDDR5X-9600, with a $261 BOM (78 mm² die):
+  N12, a 16×32×64 MXU, 1,024 VXU lanes and 12 GB of 256-bit LPDDR5X-9600, with a $261 BOM (82 mm² die):
 
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
-  | one agent | 138 tok/s | $0.044 per million tokens | 0.090 J/token |
-  | 16 concurrent agents | 16 × 61 = 974 tok/s | $0.0064 per million tokens | 0.015 J/token |
+  | one agent | 140 tok/s | $0.044 per million tokens | 0.089 J/token |
+  | 16 concurrent agents | 16 × 68 = 1,090 tok/s | $0.0058 per million tokens | 0.014 J/token |
   | cheapest commercial device, same model and method | 7–44 tok/s | $0.48–2.8 per million tokens | – |
 
   Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 3× less
   per token than the cheapest commercial device. With multi-token prediction it is about 7× less.
+  The INT4 KV cache and a GPTQ Q4 LM head, both measured above but not in the headline, would cut the
+  multi-agent cost by a further 10 % ($0.0052 per million tokens).
   Full tables and every model are in `docs/report/index.html` (published privately at
   https://claude.ai/artifact/MYWDJeu6ztLqmgiD6Cv8PY).
 

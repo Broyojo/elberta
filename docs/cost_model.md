@@ -100,7 +100,7 @@ cycle.
 * Engine-local memories are costed at dense-macro density. About a third of the GEMM engine's bits are
   in very small arrays (ByteBank lanes of 32 × 8 bits with two write ports, 8 × 512 scale buffers) that a
   real design builds as register files or latch arrays, at several times the area per bit. In the headline
-  design all engine-local memory is the 1 MB scratchpad (1.1 mm² of 78 mm²), so even 5× the area for that
+  design all engine-local memory is the 1 MB scratchpad (1.1 mm² of 82 mm²), so even 5× the area for that
   third adds about 1.6 mm² (2 % of the die, about $0.15 of the $261 BOM). The die is set by the
   LPDDR5X PHY (34 mm²) and the MXU logic (15 mm²).
 * LPDDR5X PHY + controller: 7.5 mm² per 64 bits at N6, 6.5 at N4, 9.5 at N28 (PHYs barely

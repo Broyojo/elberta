@@ -1,14 +1,14 @@
 {
- "_source": "Synopsys DC T-2022.03, TSMC 28HPC+ tcbn28hpcplusbwp30p140 TT 0.9V 25C, 1 GHz; power from SAIF of RTL simulations (npu/syn/activity.json). MXU lane (32 INT8xINT4 MACs + block FMA) 15990 um2 from GEMM engine fit 8->64 lanes; VXU lane 11124 um2 from fit 8->32 lanes; NPU control 0.673 mm2 = engine fixed logic (fit) + engine SRAM + 0.25 mm2 frontend/DMA/TLB; VXU 3.68 pJ per lane-op (softmax SAIF); MXU 0.272 pJ per MAC incl. block FMA (marginal between the GEMV and prefill SAIFs; 72 mW fixed engine power at 8 lanes); leakage 4.2 mW/mm2 at TT 25C x4 for a hot die",
+ "_source": "Synopsys DC T-2022.03, TSMC 28HPC+ tcbn28hpcplusbwp30p140 TT 0.9V 25C, 1 GHz; power from SAIF of RTL simulations (npu/syn/activity.json). MXU lane (32 INT8xINT4 MACs + block FMA) 15990 um2 from GEMM engine fit 8->64 lanes; VXU lane 15358 um2 from fit 8->32 lanes; NPU control 0.673 mm2 = engine fixed logic (fit) + engine SRAM + 0.25 mm2 frontend/DMA/TLB; VXU 3.68 pJ per lane-op (softmax SAIF); MXU 0.272 pJ per MAC incl. block FMA (marginal between the GEMV and prefill SAIFs; 72 mW fixed engine power at 8 lanes); leakage 4.2 mW/mm2 at TT 25C x4 for a hot die",
  "unit28": {
   "mac_area_um2": 366.2,
   "fma_area_um2": 4270.0,
   "mac_pj": 0.157,
   "fma_pj": 3.68,
-  "vxu_lane_um2": 11124.0,
+  "vxu_lane_um2": 15358.0,
   "sfu_lane_um2": 0.0,
   "ctrl_mm2": 0.673,
   "vxu_pj_elem": 3.68,
-  "leak_mw_mm2": 16.86
+  "leak_mw_mm2": 16.87
  }
 }
