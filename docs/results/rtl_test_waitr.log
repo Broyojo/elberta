@@ -1,0 +1,3 @@
+test_waitr on NpuDualPerf64Config RTL (Verilator), 2026-10-21
+wait released by the CPU after 33408 cycles; 4-read timeout after 169 cycles
+TEST PASSED
