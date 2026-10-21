@@ -185,5 +185,9 @@ per verify row.
   while KLD (0.036 vs 0.028) and top-1 (89.0 vs 90.6 %) stay a little worse; the 9B (untied head) is being
   measured. A bf16 Gated-DeltaNet state would halve the remaining state traffic (study
   sensitivity: −3 % $/Mtok) but accumulates rounding over long contexts.
+* The Gated-DeltaNet rank-1 state update (S = g·S + kδᵀ, K = 1) is bound by the GEMM epilogue (16 FP32
+  columns per cycle, an old-C read per row) rather than by the MXU or DRAM. The model charges the state op
+  at DRAM/MXU rates, so it may underestimate it by up to about 2× (≈ 4 % of a 9B decode step). Widening the
+  epilogue to `nt` columns per cycle for the 32-column product MXU would remove the gap.
 * DRAM pricing in late 2026 is unusually volatile, and it dominates the BOM. The conclusions
   (wide bus, minimum capacity) strengthen as DRAM gets more expensive.
