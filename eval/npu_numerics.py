@@ -376,7 +376,9 @@ def apply_npu_numerics(model: nn.Module, cfg: NPUConfig, stats: dict | None = No
             bits = 8  # mixed precision: MLP Q4, attention / DeltaNet projections Q8
         a8 = (cfg.lm_head_a8 if is_head else True) and cfg.a8
         st = (stats or {}).get(name, {})
-        method = "rtn" if is_head and cfg.method in ("gptq",) else cfg.method
+        method = ("gptq" if cfg.extra.get("head_gptq") else "rtn") if is_head else cfg.method
+        if is_head and bits != 4:
+            method = "rtn"
         if bits == 4 and method in ("search", "gptq") and not st and not (qcache and name in qcache):
             log(f"[npu] no calibration stats for {name}; using unweighted search")
             method = "search"

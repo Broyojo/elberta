@@ -51,13 +51,23 @@ def build(model_name, cfg_str, calib=None):
         stats = None
         if cfg.method in ("search", "gptq") and cfg.w_bits == 4:
             stats = calib
+        head_gptq = cfg.extra.get("head_gptq")
+        if head_gptq:  # lm_head GPTQ: needs the head's input statistics (calib.py --head)
+            stats = dict(stats or {})
+            stats.update(torch.load(os.path.join(CACHE, f"{model_name}_calib_head.pt")))
         # untie lm_head from the embedding so that replacing it does not touch the embedding
-        quantize_embedding_if_tied(model, cfg.lm_head_bits)
+        if not head_gptq:
+            quantize_embedding_if_tied(model, cfg.lm_head_bits)
+        else:  # tied: the embedding lookup reads the same (GPTQ-quantised) table, set after the head is quantised
+            emb = model.get_input_embeddings()
+            emb.weight = torch.nn.Parameter(emb.weight.data.clone(), requires_grad=False)
         qc, qpath = None, None
         if cfg.w_bits == 4 and cfg.method == "gptq":
             qpath = os.path.join(CACHE, f"gptq_{model_name}.pt")
             qc = torch.load(qpath) if os.path.exists(qpath) else {}
         N.apply_npu_numerics(model, cfg, stats, log=log, qcache=qc)
+        if head_gptq and getattr(model.config.get_text_config(), "tie_word_embeddings", False):
+            model.get_input_embeddings().weight.data = model.lm_head.weight.data.to(model.get_input_embeddings().weight.dtype)
         if qc is not None and qc.pop("__dirty__", False):
             torch.save(qc, qpath)
             log("saved GPTQ weights", qpath)

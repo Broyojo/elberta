@@ -79,9 +79,22 @@ def collect(model, seqs, skip=("lm_head",)):
     return stats
 
 
+def collect_head(model, seqs):
+    """X^T X of the lm_head input (the final-norm hidden states), for GPTQ of the output projection."""
+    H, n = None, 0
+    with torch.no_grad():
+        for i, s in enumerate(seqs):
+            h = text_model(model)(s[None]).last_hidden_state[0].float()
+            H = h.T @ h if H is None else H.addmm_(h.T, h)
+            n += h.shape[0]
+            log(f"head calib seq {i + 1}/{len(seqs)}")
+    return {"lm_head": {"H": H, "n": n}}
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
+    ap.add_argument("--head", action="store_true", help="collect only the lm_head input statistics (-> <model>_calib_head.pt)")
     ap.add_argument("--nwiki", type=int, default=24)
     ap.add_argument("--nagent", type=int, default=8)
     ap.add_argument("--threads", type=int, default=40)
@@ -90,7 +103,7 @@ if __name__ == "__main__":
     tok = load_tokenizer(a.model)
     model = load_model(a.model)
     seqs = calib_sequences(tok, a.nwiki, a.nagent)
-    st = collect(model, seqs)
-    out = os.path.join(CACHE, f"{a.model}_calib.pt")
+    st = collect_head(model, seqs) if a.head else collect(model, seqs)
+    out = os.path.join(CACHE, f"{a.model}_calib{'_head' if a.head else ''}.pt")
     torch.save(st, out)
     log("saved", out, len(st), "linears")
