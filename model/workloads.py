@@ -158,6 +158,7 @@ class Op:
     sfu_elems: float = 0  # (unused; transcendentals are microcode on the FMA lanes)
     fmacs: float = 0      # FP32 MACs executed on the MXU FP mode
     dram_bytes: float = 0  # total bytes that must come from / go to DRAM
+    epi_elems: float = 0   # GEMM output elements through the epilogue (DeltaNet rank-1 state update: the whole state)
 
 
 def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", kvfmt="q8",
@@ -216,7 +217,7 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
             # (3 dk*dv FMAs/head/token); gating, l2norm, short conv and output norm on the VXU
             nst = m.la_v_heads * m.la_dk * m.la_dv
             ops.append(Op("state", f"L{li}.deltanet", M=MT, N=m.la_v_heads, K=m.la_dk * m.la_dv,
-                          w_bytes=st, dram_bytes=3 * st, fmacs=MT * 3 * nst + B * nst,
+                          w_bytes=st, dram_bytes=3 * st, fmacs=MT * 3 * nst + B * nst, epi_elems=B * nst,
                           # sw/npu_llm decode traces: gates, l2norm, short conv, delta/output and output norm = 309
                           # lane-ops per head x (dk + dv) per token (615 with the separate VXU decay pass; 0.8B trace:
                           # DeltaNet lane-ops 47.6M -> 23.9M per step, DRAM 650 -> 612 MB)

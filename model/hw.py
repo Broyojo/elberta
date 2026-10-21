@@ -97,6 +97,7 @@ class HWConfig:
     # CAL (RTL test_tpsync, NpuDualPerf64Config): two tiles run 4 two-layer GEMV steps with two full barriers per
     # step in 6,211 cycles/step against 11,476 on one tile, i.e. ~240 cycles per barrier beyond an even split.
     tp_barrier_cycles: float = 240.0
+    epi_cols: int = 16  # CAL (RTL): GEMM epilogue, FP32 output columns per cycle (old-C read and alpha/beta FMA)
     usd_per_gb: float = 15.0
     volume: float = 1e6
 
@@ -155,7 +156,10 @@ class HWConfig:
             return max(cyc_mxu / f / self.mxu_eff + vx, op.dram_bytes / self.bw) + 6 * ov
         if op.kind == "state":
             fm = op.fmacs / (self.mt * self.nt * f * self.mxu_eff)
-            return max(fm + vx, op.dram_bytes / self.bw) + 10 * ov
+            # the rank-1 update S = g*S + k d^T rewrites the whole state through the GEMM epilogue (epi_cols FP32
+            # columns per cycle per tile, old-C read included); tiles split the heads, each with its own epilogue
+            epi = op.epi_elems / (self.epi_cols * P) / f
+            return max(fm + vx, op.dram_bytes / self.bw, epi) + 10 * ov
         if op.kind == "vec":
             return vx + 6 * ov
         raise ValueError(op.kind)
