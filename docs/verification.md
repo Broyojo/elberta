@@ -26,6 +26,8 @@ device all execute the same code.
 | sin / cos | 1.3e-7 | 1.7–1.8 |
 | erf | 4.5e-7 | 6.3 |
 | gelu / gelu_tanh | ≤ 3e-5 (tail conditioning of the fp32 argument) | – |
+| `EXP2` uop (hardware, 4M samples over [−130, 130] incl. tiny/subnormal arguments) | – | 1.04; specials and the ±128 / −126 boundaries exact |
+| fast exp / sigmoid of the int8-quantised programs (EXP2 + one-step reciprocal) | ≤ 1 ulp + \|x\|·2⁻²⁴ / ~2⁻¹⁴ | consumers quantise to int8 (step 2⁻⁷) |
 
 ## 2. Engine RTL unit tests (`npu/rtl/unit`)
 
@@ -38,9 +40,9 @@ device all execute the same code.
 
 | engine | configurations | cases | default | stress `+lat=200 +bw=0.3 +stall=30` |
 |---|---|---|---|---|
-| GEMM / MXU | (mt, nt, fmaLat) = (2,4,4), (4,8,4), (2,32,4), (1,4,2); 4 prefetch slots | 12 regression + 9 directed debug + 6 performance | all bit-exact | all bit-exact |
-| VXU | vlanes 8, 16, 32, 64 | 209 (incl. the 24 LLM-engine programs) | all bit-exact | all bit-exact (also `+lat=7 +bw=2 +stall=60`) |
-| COPY / GATHER | – | 2 | pass | pass |
+| GEMM / MXU | (mt, nt, fmaLat) = (2,4,4), (1,4,2), (4,8,4), (8,8,4) for the current set; earlier sets also (2,32,4); 4 prefetch slots | 18 regression (incl. KN INT4 with odd N / padded stride / two K chunks / row scales, and per-batch α/β vectors) + 9 directed debug + 6 performance | all bit-exact | all bit-exact (earlier set) |
+| VXU | vlanes 8, 16, 64 for the current set (earlier sets also 32) | 219 (incl. the EXP2 uop over its full range and specials, packed INT4 stores, INT4 quantisers, and the npu-llm programs on their engine stream layouts) | all bit-exact | all bit-exact (earlier set; also `+lat=7 +bw=2 +stall=60`) |
+| COPY / GATHER | – | 5 (incl. back-to-back GATHERs that leave indices unused in a beat) | pass | pass |
 
 Bugs found and fixed at this level:
 * **GEMM:** prefetch-slot reuse while a fill was still in flight; Chisel width wrap-arounds in
