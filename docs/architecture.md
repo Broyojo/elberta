@@ -89,6 +89,7 @@ few `npu.setr` for position-dependent values (KV length, cache addresses).
 | GATHER | Row gather by I32/I64 index list (embeddings). |
 | COPY2D | Strided 2-D copy (KV-cache append, concat, layout changes). |
 | SETR / LOADR / ADDR / STORER / BARRIER | P-register control and completion flags inside command buffers. |
+| WAITR | Wait until a memory word reaches P[s2] (wrap-safe), re-reading it every s3 cycles, at most s4 reads (then error bit 8). With STORER it lets NPU tiles synchronise a tensor-parallel decode step among themselves, without the CPU. |
 
 **Numerics** follow the RISC-V rules: canonical NaN, IEEE RNE, fused FMA. Integer GEMM is
 bit-exact by construction. The transcendental microcode (exp, log, rcp, rsqrt, sqrt, tanh,

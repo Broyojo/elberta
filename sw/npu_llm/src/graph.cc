@@ -11,6 +11,7 @@
 #include "npu_rocc.h"
 #include "npu_runtime.h"
 #include "npu_ucode_lib.h"
+#include "tiles.h"
 #if !defined(__riscv)
 #include "npusim.h"
 #endif
@@ -55,6 +56,7 @@ void *Arena::alloc(size_t bytes, size_t align) {
 // -------------------------------------------------------------- graph -------
 Graph::~Graph() {
   if (buf_) npurt::free64(buf_);
+  for (auto *p : tbuf_) npurt::free64(p);
 }
 
 void Graph::label(const std::string &l, int layer) {
@@ -157,10 +159,31 @@ void Graph::finalize() {
   if (buf_) npurt::free64(buf_);
   buf_ = static_cast<npu_desc_t *>(npurt::alloc64(std::max<size_t>(1, d_.size()) * sizeof(npu_desc_t)));
   memcpy(buf_, d_.data(), d_.size() * sizeof(npu_desc_t));
+  for (auto *p : tbuf_) npurt::free64(p);
+  tbuf_.clear();
+  tn_.clear();
+  if (tiles() > 1) {
+    TileSplitStats st;
+    auto parts = split_tiles(d_, tiles(), tile_flags(), &st);
+    for (auto &v : parts) {
+      auto *p = static_cast<npu_desc_t *>(npurt::alloc64(std::max<size_t>(1, v.size()) * sizeof(npu_desc_t)));
+      memcpy(p, v.data(), v.size() * sizeof(npu_desc_t));
+      tbuf_.push_back(p);
+      tn_.push_back(v.size());
+    }
+    if (getenv("NL_TILES_VERBOSE"))
+      fprintf(stderr, "tiles: %s: %zu descs -> %d column-split + %d batch-split GEMMs, %d on tile 0, %d barriers\n",
+              name_.c_str(), d_.size(), st.split_n, st.split_batch, st.tile0, st.barriers);
+  }
 }
 
 void Graph::run() {
   if (!buf_) finalize();
+  if (!tbuf_.empty()) {
+    uint64_t e = tiles_run(tbuf_.data(), tn_.data());
+    if (e) throw std::runtime_error("NPU error status " + std::to_string(e) + " in graph " + name_ + " (tiles)");
+    return;
+  }
   npurt::pin_process();
   npu_exec(buf_, d_.size());
   uint64_t e = npu_fence();
@@ -388,7 +411,7 @@ void run_traced(Graph &g, RunTrace &out) {
     out.d.push_back(t);
   }
   sim->trace = nullptr;
-  for (int i = 0; i < NPU_NUM_PREGS; i++) npu_setr((unsigned)i, sim->preg[i]);
+  for (int i = 0; i < NPU_NUM_PREGS; i++) psetr((unsigned)i, sim->preg[i]);  // mirrored to the other tiles
   if (sim->error) throw std::runtime_error("NPU error in traced graph " + g.name());
 }
 #else

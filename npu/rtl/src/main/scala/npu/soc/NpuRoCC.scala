@@ -131,7 +131,7 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
   when(perfReset) { perfBusy := 0.U; perfDescs := 0.U }
 
   // ---------------------------------------------------------- sequencer --
-  val sIdle :: sFetch :: sDecode :: sLoadR :: sStoreR :: sEngine :: sEngineDrain :: sReply :: Nil = Enum(8)
+  val sIdle :: sFetch :: sDecode :: sLoadR :: sStoreR :: sWaitR :: sEngine :: sEngineDrain :: sReply :: Nil = Enum(9)
   val state = RegInit(sIdle)
   val cur = Reg(new Cmd)
   val descPtr = Reg(UInt(64.W))
@@ -214,6 +214,7 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
       is(Isa.NPU_OP_COPY2D.U) { m := bits(Seq(6, 10)) }
       is(Isa.NPU_OP_LOADR.U) { m := bits(Seq(6)) }
       is(Isa.NPU_OP_STORER.U) { m := bits(Seq(6)) }
+      is(Isa.NPU_OP_WAITR.U) { m := bits(Seq(6)) }
     }
     m
   }
@@ -244,6 +245,7 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
       is(Isa.NPU_OP_ADDR.U) { pregs(pidx) := pregs(pidx) + Cat(desc(7), desc(6)); nextDesc() }
       is(Isa.NPU_OP_LOADR.U) { state := sLoadR }
       is(Isa.NPU_OP_STORER.U) { state := sStoreR }
+      is(Isa.NPU_OP_WAITR.U) { state := sWaitR }
       is(Isa.NPU_OP_GEMM.U, Isa.NPU_OP_VEC.U, Isa.NPU_OP_GATHER.U, Isa.NPU_OP_COPY2D.U) {
         active := engIdx
         state := sEngine
@@ -251,7 +253,7 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
     }
     when(!(opc === Isa.NPU_OP_NOP.U || opc === Isa.NPU_OP_BARRIER.U || opc === Isa.NPU_OP_SETR.U ||
       opc === Isa.NPU_OP_ADDR.U || opc === Isa.NPU_OP_LOADR.U || opc === Isa.NPU_OP_STORER.U ||
-      opc === Isa.NPU_OP_GEMM.U || opc === Isa.NPU_OP_VEC.U || opc === Isa.NPU_OP_GATHER.U ||
+      opc === Isa.NPU_OP_WAITR.U || opc === Isa.NPU_OP_GEMM.U || opc === Isa.NPU_OP_VEC.U || opc === Isa.NPU_OP_GATHER.U ||
       opc === Isa.NPU_OP_COPY2D.U)) {
       err := err | 1.U
       nextDesc()
@@ -269,6 +271,33 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
       pregs(pidx) := rdL.resp.bits.data(63, 0)
       lrSent := false.B
       nextDesc()
+    }
+  }
+  // WAITR: re-read an 8-byte word every s3 cycles until it reaches P[s2] (wrap-safe), at most s4 reads.
+  // Everything earlier has drained (sEngineDrain) before the decode that enters here.
+  val wtSent = RegInit(false.B)
+  val wtGap = RegInit(0.U(32.W))
+  val wtPolls = RegInit(0.U(32.W))
+  when(state === sWaitR) {
+    when(wtGap =/= 0.U) { wtGap := wtGap - 1.U }
+    rdL.req.valid := !wtSent && wtGap === 0.U
+    rdL.req.bits.addr := resolved.addr(6)
+    rdL.req.bits.bytes := 8.U
+    when(rdL.req.fire) { wtSent := true.B }
+    rdL.resp.ready := wtSent
+    when(rdL.resp.fire) {
+      val polls = wtPolls + 1.U
+      val reached = !(rdL.resp.bits.data(63, 0) - pregs(pidx))(63)
+      val timeout = desc(4) =/= 0.U && polls >= desc(4)
+      wtSent := false.B
+      wtPolls := polls
+      wtGap := Mux(desc(3) === 0.U, 32.U, desc(3))
+      when(reached || timeout) {
+        when(!reached) { err := err | Isa.NPU_ERR_WAIT_TIMEOUT.U }
+        wtPolls := 0.U
+        wtGap := 0.U
+        nextDesc()
+      }
     }
   }
   // STORER: 8-byte write, then wait for the ack

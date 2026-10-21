@@ -10,6 +10,7 @@
 #include <stdexcept>
 
 #include "engine.h"
+#include "tiles.h"
 #include "npu_rocc.h"
 #include "npu_ucode_lib.h"
 
@@ -1048,38 +1049,38 @@ Graph &Qwen35::mtp_graph(int R, bool chain_verify, int k) {
 // ============================================================ execution ===
 void Qwen35::set_seq_regs(int b, Seq &s, int T) {
   const int64_t D = c.D, pos = s.pos;
-  npu_setr(preg::seq(b, preg::LEN), (uint64_t)(pos + T));
-  npu_setr(preg::seq(b, preg::COFS), (uint64_t)npu_f2u((float)pos));
-  npu_setr(preg::seq(b, preg::KW), (uint64_t)(uintptr_t)mp(s.k, pos * kv_row(D)));
-  npu_setr(preg::seq(b, preg::VW), (uint64_t)(uintptr_t)mp(s.v, pos * kv_row(D)));
+  psetr(preg::seq(b, preg::LEN), (uint64_t)(pos + T));
+  psetr(preg::seq(b, preg::COFS), (uint64_t)npu_f2u((float)pos));
+  psetr(preg::seq(b, preg::KW), (uint64_t)(uintptr_t)mp(s.k, pos * kv_row(D)));
+  psetr(preg::seq(b, preg::VW), (uint64_t)(uintptr_t)mp(s.v, pos * kv_row(D)));
   if (o_.kv8) {
-    npu_setr(preg::seq(b, preg::KSW), (uint64_t)(uintptr_t)mp(s.ks, pos * D / 32 * 2));
-    npu_setr(preg::seq(b, preg::VSW), (uint64_t)(uintptr_t)mp(s.vs, pos * 2));
+    psetr(preg::seq(b, preg::KSW), (uint64_t)(uintptr_t)mp(s.ks, pos * D / 32 * 2));
+    psetr(preg::seq(b, preg::VSW), (uint64_t)(uintptr_t)mp(s.vs, pos * 2));
   }
-  npu_setr(preg::seq(b, preg::ST), (uint64_t)(uintptr_t)dn_addr(s.idx, s.slot, 0));
-  npu_setr(preg::seq(b, preg::CV), (uint64_t)(uintptr_t)(s.win + s.shift * c.C));
+  psetr(preg::seq(b, preg::ST), (uint64_t)(uintptr_t)dn_addr(s.idx, s.slot, 0));
+  psetr(preg::seq(b, preg::CV), (uint64_t)(uintptr_t)(s.win + s.shift * c.C));
 }
 
 void Qwen35::set_mtp_batch_regs(Seq &s, int pos, int R) {
   const int64_t D = c.D;
-  npu_setr(preg::M_LEN, (uint64_t)(pos + R));
-  npu_setr(preg::M_COFS, (uint64_t)npu_f2u((float)pos));
-  npu_setr(preg::M_KW, (uint64_t)(uintptr_t)mp(s.mk, pos * kv_row(D)));
-  npu_setr(preg::M_VW, (uint64_t)(uintptr_t)mp(s.mv, pos * kv_row(D)));
+  psetr(preg::M_LEN, (uint64_t)(pos + R));
+  psetr(preg::M_COFS, (uint64_t)npu_f2u((float)pos));
+  psetr(preg::M_KW, (uint64_t)(uintptr_t)mp(s.mk, pos * kv_row(D)));
+  psetr(preg::M_VW, (uint64_t)(uintptr_t)mp(s.mv, pos * kv_row(D)));
   if (o_.kv8) {
-    npu_setr(preg::M_KSW, (uint64_t)(uintptr_t)mp(s.mks, pos * D / 32 * 2));
-    npu_setr(preg::M_VSW, (uint64_t)(uintptr_t)mp(s.mvs, pos * 2));
+    psetr(preg::M_KSW, (uint64_t)(uintptr_t)mp(s.mks, pos * D / 32 * 2));
+    psetr(preg::M_VSW, (uint64_t)(uintptr_t)mp(s.mvs, pos * 2));
   }
 }
 
 void Qwen35::set_mtp_chain_regs(Seq &s, int pos) {
   const int64_t D = c.D;
-  npu_setr(preg::C_LEN, (uint64_t)(pos + 1));
-  npu_setr(preg::C_KW, (uint64_t)(uintptr_t)mp(s.mk, pos * kv_row(D)));
-  npu_setr(preg::C_VW, (uint64_t)(uintptr_t)mp(s.mv, pos * kv_row(D)));
+  psetr(preg::C_LEN, (uint64_t)(pos + 1));
+  psetr(preg::C_KW, (uint64_t)(uintptr_t)mp(s.mk, pos * kv_row(D)));
+  psetr(preg::C_VW, (uint64_t)(uintptr_t)mp(s.mv, pos * kv_row(D)));
   if (o_.kv8) {
-    npu_setr(preg::C_KSW, (uint64_t)(uintptr_t)mp(s.mks, pos * D / 32 * 2));
-    npu_setr(preg::C_VSW, (uint64_t)(uintptr_t)mp(s.mvs, pos * 2));
+    psetr(preg::C_KSW, (uint64_t)(uintptr_t)mp(s.mks, pos * D / 32 * 2));
+    psetr(preg::C_VSW, (uint64_t)(uintptr_t)mp(s.mvs, pos * 2));
   }
 }
 
@@ -1230,10 +1231,10 @@ void Qwen35::commit(int si, int n, int T) {
   Seq &s = seqs_[(size_t)si];
   if (deferred(T) && c.n_dn > 0) {
     if (si != 0) throw std::runtime_error("deferred verify supports sequence 0 only");
-    npu_setr(FX_N, (uint64_t)n);
-    npu_setr(FX_S, (uint64_t)(uintptr_t)dn_addr(si, s.slot, 0));
-    npu_setr(FX_E, (uint64_t)(uintptr_t)(ecL_ + (n - 1)));
-    npu_setr(FX_D, (uint64_t)(uintptr_t)(dmL_ + (int64_t)(n - 1) * Tmax_));
+    psetr(FX_N, (uint64_t)n);
+    psetr(FX_S, (uint64_t)(uintptr_t)dn_addr(si, s.slot, 0));
+    psetr(FX_E, (uint64_t)(uintptr_t)(ecL_ + (n - 1)));
+    psetr(FX_D, (uint64_t)(uintptr_t)(dmL_ + (int64_t)(n - 1) * Tmax_));
     run(fixup_graph(T, s.slot == 0));
     s.slot = 0;
   } else {

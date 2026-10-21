@@ -15,6 +15,7 @@
 #include <stdexcept>
 
 #include "engine.h"
+#include "tiles.h"
 #include "npu_rocc.h"
 #include "npu_ucode_lib.h"
 
@@ -275,11 +276,11 @@ void Gemma4::fill_table(Seq &s, int T) {
 
 void Gemma4::set_regs(int b, Seq &s, int T) {
   const int64_t pos = s.pos, s0 = std::max<int64_t>(0, pos - c.W + 1);
-  npu_setr(sreg(b, R_LEN), (uint64_t)(pos + T));
-  npu_setr(sreg(b, R_COFS), (uint64_t)npu_f2u((float)pos));
-  npu_setr(sreg(b, R_WN), (uint64_t)(pos + T - s0));
-  npu_setr(sreg(b, R_WHI), (uint64_t)npu_f2u((float)(pos - s0)));
-  npu_setr(sreg(b, R_WLO), (uint64_t)npu_f2u((float)(pos - c.W + 1 - s0)));
+  psetr(sreg(b, R_LEN), (uint64_t)(pos + T));
+  psetr(sreg(b, R_COFS), (uint64_t)npu_f2u((float)pos));
+  psetr(sreg(b, R_WN), (uint64_t)(pos + T - s0));
+  psetr(sreg(b, R_WHI), (uint64_t)npu_f2u((float)(pos - s0)));
+  psetr(sreg(b, R_WLO), (uint64_t)npu_f2u((float)(pos - c.W + 1 - s0)));
   fill_table(s, T);
 }
 

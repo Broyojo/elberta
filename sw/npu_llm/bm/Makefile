@@ -8,7 +8,7 @@ CC = riscv64-unknown-elf-gcc
 FLAGS = -O2 -march=rv64gc -mabi=lp64d -mcmodel=medany -DNPU_BAREMETAL -DNPU_TARGET_RISCV \
         -I../src -I../../libnpu -I../../../npu/include
 CXXFLAGS = $(FLAGS) -std=gnu++17
-SRC = ../src/engine.cc ../src/qwen35.cc ../src/gemma4_engine.cc ../src/graph.cc ../src/generate.cc \
+SRC = ../src/engine.cc ../src/qwen35.cc ../src/gemma4_engine.cc ../src/graph.cc ../src/tiles.cc ../src/generate.cc \
       ../src/tokenizer.cc ../src/json.cc ../src/fileio.cc ../../libnpu/npu_runtime.cc ../../libnpu/npu_kernels.cc
 CY ?= $(HOME)/work/chipyard
 LDFLAGS = -static -specs=htif.specs -T htif_big.ld

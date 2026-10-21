@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <sched.h>
 #include <sstream>
 #include <vector>
 
@@ -143,9 +144,26 @@ void Sim::exec(const npu_desc_t &d) {
   }
   case NPU_OP_STORER: {
     uint64_t a = addr(d, 6), v = preg[d.s[2] % NPU_NUM_PREGS];
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);  // earlier results are visible before the flag (another tile may wait on it)
     memcpy(mem_->ptr(a, 8, true), &v, 8);
     mem_->done(a, 8, true);
     st.bytes_wr = 8;
+    break;
+  }
+  case NPU_OP_WAITR: {
+    // host emulation: another thread (CPU or another NPU context) bumps the word
+    uint64_t a = addr(d, 6), t = preg[d.s[2] % NPU_NUM_PREGS], polls = 0, v;
+    const volatile uint64_t *w = (const volatile uint64_t *)mem_->ptr(a, 8, false);
+    for (;;) {
+      __atomic_thread_fence(__ATOMIC_SEQ_CST);
+      v = *w;
+      polls++;
+      if ((int64_t)(v - t) >= 0) break;
+      if (d.s[4] && polls >= d.s[4]) { error |= NPU_ERR_WAIT_TIMEOUT; break; }
+      sched_yield();
+    }
+    mem_->done(a, 8, false);
+    st.bytes_rd = 8 * polls;
     break;
   }
   case NPU_OP_GEMM: gemm(d, st); break;

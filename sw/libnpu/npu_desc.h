@@ -35,6 +35,11 @@ static inline void npu_d_reg(npu_desc_t *d, unsigned op, unsigned preg, uint64_t
   d->s[2] = preg;
   npu_desc_set_addr(d, 6, imm_or_addr);
 }
+/* wait until *(uint64_t*)addr >= P[preg] (wrap-safe); re-read every `interval` cycles, at most `max_polls` reads (0 = no limit) */
+static inline void npu_d_waitr(npu_desc_t *d, unsigned preg, const volatile void *addr, uint32_t interval, uint32_t max_polls) {
+  npu_d_reg(d, NPU_OP_WAITR, preg, (uint64_t)(uintptr_t)addr);
+  d->s[3] = interval; d->s[4] = max_polls;
+}
 typedef struct {
   unsigned M, N, K, batch;
   const void *A, *SA, *B, *SB, *bias;

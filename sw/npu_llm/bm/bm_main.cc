@@ -10,6 +10,15 @@
 #include <sys/types.h>
 
 int npu_llm_main(int argc, char **argv);
+extern "C" void nl_tile_worker(int hart);
+
+// secondary harts (multi-tile SoCs): serve as NPU tiles 1.. once npu-llm --tiles T sets up the team
+extern "C" void __main(void) {
+  uint64_t h;
+  asm volatile("csrr %0, mhartid" : "=r"(h));
+  nl_tile_worker((int)h);
+  for (;;) asm volatile("wfi");
+}
 
 // pieces of a hosted C/C++ runtime that the htif_nano environment lacks
 extern "C" {

@@ -15,6 +15,7 @@
 #include "generate.h"
 #include "json.h"
 #include "npu_host.h"
+#include "tiles.h"
 #include "tokenizer.h"
 
 using namespace nl;
@@ -26,6 +27,7 @@ static void usage() {
           "  decode:  -n N  --spec none|mtp|ngram  --k K  --draft-vocab N  --batch B  --ngram N\n"
           "  memory:  --ctx N  --chunk N  --kv int8|int4|bf16|f32 [--kv-rot 0|1 (Hadamard rotation of q/k/v; default on for int4)]  --gdn mxu|mxu-slots|vxu (DeltaNet recurrence mapping)\n"
           "  host:    --threads N\n"
+          "  tiles:   --tiles T (tensor-parallel over T NPU tiles, one per hart; WAITR/STORER barriers)\n"
           "  output:  --json FILE (stats)  --trace-dir DIR (descriptor traces of selected steps)\n"
           "           --trace-skip-prefill  --trace-tokens N (default 6)  --trace-max N (traced graph runs)\n"
           "  validation: --eval-logits FILE (teacher-forced logits of --ids-file, raw f32 [n,V])\n"
@@ -81,7 +83,7 @@ int main(int argc, char **argv) {
   long long draft_vocab = 0;
   bool trace_skip_prefill = false, serve = false;
   int trace_tokens = 6, trace_max = 1000;
-  int n = 32, k = 3, batch = 1, ctx = 4096, chunk = 64, threads = 0, split = -1, ngram = 3;
+  int n = 32, k = 3, batch = 1, ctx = 4096, chunk = 64, threads = 0, split = -1, ngram = 3, ntiles = 1;
   for (int i = 2; i < argc; i++) {
     std::string a = argv[i];
     auto next = [&]() -> std::string {
@@ -104,6 +106,7 @@ int main(int argc, char **argv) {
     else if (a == "--kv") kv = next();
     else if (a == "--kv-rot") kv_rot = std::stoi(next()) != 0 ? 1 : 0;
     else if (a == "--threads") threads = atoi(next().c_str());
+    else if (a == "--tiles") ntiles = atoi(next().c_str());
     else if (a == "--json") json_out = next();
     else if (a == "--trace-dir") trace_dir = next();
     else if (a == "--trace-skip-prefill") trace_skip_prefill = true;
@@ -120,6 +123,7 @@ int main(int argc, char **argv) {
   }
   try {
     if (threads > 0) npu_host_set_threads(threads);
+    nl::set_tiles(ntiles);
     double t0 = now_s();
     NlModel model(model_path);
     std::unique_ptr<Tokenizer> tok;

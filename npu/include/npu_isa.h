@@ -85,10 +85,22 @@ enum npu_opcode {
   NPU_OP_ADDR    = 0x03, /* P[s2] = P[s2] + (int64)imm64(s6..s7)                    */
   NPU_OP_STORER  = 0x04, /* *(uint64_t*)addr(s6..s7) = P[s2]  (completion flags)    */
   NPU_OP_BARRIER = 0x05, /* all earlier descriptors complete before later start      */
+  NPU_OP_WAITR   = 0x06, /* wait until (int64)(*(uint64_t*)addr(s6..s7) - P[s2]) >= 0  */
   NPU_OP_GEMM    = 0x10,
   NPU_OP_VEC     = 0x20,
   NPU_OP_GATHER  = 0x30, /* dst[i,:] = src[idx[i],:]  (embedding lookup)            */
   NPU_OP_COPY2D  = 0x31, /* strided 2-D byte copy (KV-cache append, transposes)      */
+};
+
+/* WAITR: cross-NPU / CPU-to-NPU synchronisation inside a command buffer.  The
+ * word is re-read every s3 cycles (0 = 32) until it has reached the target
+ * P[s2] (wrap-safe signed difference), e.g. a counter that other NPU tiles bump
+ * with STORER after their part of a tensor-parallel layer.  s4 = maximum number
+ * of reads (0 = unbounded); when it runs out the wait ends with error bit
+ * NPU_ERR_WAIT_TIMEOUT and execution continues.  Earlier descriptors complete
+ * (and their writes are acknowledged) before the first read. */
+enum npu_err_bits {
+  NPU_ERR_OPCODE = 1, NPU_ERR_ENGINE = 2, NPU_ERR_FAULT = 4, NPU_ERR_WAIT_TIMEOUT = 8,
 };
 
 /* descriptor slot 0: [7:0] opcode, [15:8] flags, [31:16] op-specific */

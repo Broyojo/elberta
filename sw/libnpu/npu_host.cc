@@ -8,6 +8,9 @@
 // asynchronously); npu.fence therefore only has to report the sticky error
 // status.  Extra host-only entry points (npu_host_*) expose the model's
 // per-descriptor trace and thread count; they do not exist on the real chip.
+// Multi-tile SoCs have one NPU per hart; here a thread selects the NPU tile its
+// instructions go to with npu_host_set_tile (default tile 0), like a thread
+// pinned to a hart.  All tiles share the identity memory map.
 #if !defined(__riscv)
 #include <cstring>
 #include <mutex>
@@ -24,11 +27,21 @@ struct Host {
   npu_host_trace_fn trace_fn = nullptr;
   void *trace_ctx = nullptr;
 };
+constexpr unsigned kMaxTiles = 16;
+thread_local unsigned cur_tile = 0;
 Host &host() {
-  static Host *h = [] {
-    auto *x = new Host();
-    return x;
-  }();
+  static Host *tiles[kMaxTiles] = {};
+  static std::mutex mu;
+  Host *h = __atomic_load_n(&tiles[cur_tile], __ATOMIC_ACQUIRE);
+  if (!h) {
+    std::lock_guard<std::mutex> g(mu);
+    if (!tiles[cur_tile]) {
+      h = new Host();
+      if (cur_tile) h->sim.threads = tiles[0] ? tiles[0]->sim.threads : 0;
+      __atomic_store_n(&tiles[cur_tile], h, __ATOMIC_RELEASE);
+    }
+    h = tiles[cur_tile];
+  }
   return *h;
 }
 }  // namespace
@@ -82,6 +95,7 @@ uint64_t npu_perf(unsigned idx) {
 
 // ------------------------------------------------------------ host only --
 void npu_host_set_threads(int n) { host().sim.threads = n; }
+void npu_host_set_tile(unsigned t) { cur_tile = t % kMaxTiles; }
 
 void npu_host_set_trace(npu_host_trace_fn fn, void *ctx) {
   Host &h = host();

@@ -184,3 +184,29 @@ def test_gather_copy2d_pregs():
     d = P.copy2d(2, 32, table, 0, 32, 32).indirect(10, 5)
     sim.run(d)
     assert torch.equal(dst[1:3], table[0:2])
+
+
+def test_waitr_cross_context_and_timeout():
+    """Two NPU contexts in two threads: B bumps a counter with STORER, A's WAITR releases on it."""
+    import threading
+    import time
+    flag = torch.zeros(8, dtype=torch.int64)
+    out = torch.zeros(8)
+    src = torch.arange(8, dtype=torch.float32)
+    a, b = P.Sim(), P.Sim()
+    a.setr(1, 3)
+    th = threading.Thread(target=a.run, args=(P.waitr(1, flag, 16), P.copy2d(1, 32, src, out, 32, 32)))
+    th.start()
+    time.sleep(0.05)
+    assert th.is_alive() and not out.any()  # still waiting (flag 0 < 3)
+    b.run(P.setr(1, 2), P.storer(1, flag))
+    time.sleep(0.02)
+    assert th.is_alive()
+    b.run(P.addr_reg(1, 1), P.storer(1, flag))  # flag = 3: released
+    th.join(5)
+    assert not th.is_alive() and torch.equal(out, src) and int(flag[0]) == 3
+    # bounded wait on a word that never arrives: error bit, later descriptors still execute
+    a.setr(2, 100)
+    with pytest.raises(RuntimeError, match="0x8"):
+        a.run(P.waitr(2, flag, 4, 4))
+    assert a.perf(P.NPU_PERF_BYTES_RD) >= 4 * 8

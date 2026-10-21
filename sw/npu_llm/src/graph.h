@@ -103,6 +103,8 @@ class Graph {
   uint16_t cur_label_ = 0;
   int cur_layer_ = -1;
   npu_desc_t *buf_ = nullptr;
+  std::vector<npu_desc_t *> tbuf_;  // per-tile command buffers (tensor-parallel; tiles() > 1)
+  std::vector<size_t> tn_;
 };
 
 // ------------------------------------------------------------ tracing -------

@@ -109,6 +109,19 @@ def setr(idx, value):
     return Desc(I.NPU_OP_SETR).set(2, idx).addr(6, value)
 
 
+def addr_reg(idx, imm):
+    return Desc(I.NPU_OP_ADDR).set(2, idx).addr(6, imm)
+
+
+def storer(idx, dst):
+    return Desc(I.NPU_OP_STORER).set(2, idx).addr(6, _p(dst))
+
+
+def waitr(idx, word, interval=0, max_polls=0):
+    """wait until the uint64 at `word` has reached P[idx] (wrap-safe); at most max_polls reads (0 = unbounded)"""
+    return Desc(I.NPU_OP_WAITR).set(2, idx).set(3, interval).set(4, max_polls).addr(6, _p(word))
+
+
 def pack(descs):
     buf = np.frombuffer(b"".join(d.bytes() for d in descs), dtype=np.uint8).copy()
     return buf

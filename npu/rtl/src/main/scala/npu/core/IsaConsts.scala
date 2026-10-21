@@ -16,6 +16,10 @@ object Isa {
   val NPU_DT_I8 = 3
   val NPU_DT_NONE = 15
   val NPU_DT_U8 = 6
+  val NPU_ERR_ENGINE = 2
+  val NPU_ERR_FAULT = 4
+  val NPU_ERR_OPCODE = 1
+  val NPU_ERR_WAIT_TIMEOUT = 8
   val NPU_F_CFG = 5
   val NPU_F_EXEC = 0
   val NPU_F_FENCE = 3
@@ -24,6 +28,8 @@ object Isa {
   val NPU_F_SETR = 1
   val NPU_F_STATUS = 4
   val NPU_GF_ACCUM = 2
+  val NPU_GF_ALPHA_VEC = 16
+  val NPU_GF_BETA_VEC = 32
   val NPU_GF_B_KN = 1
   val NPU_GF_SA_ROW = 8
   val NPU_GF_SB_ROW = 4
@@ -38,6 +44,7 @@ object Isa {
   val NPU_OP_SETR = 1
   val NPU_OP_STORER = 4
   val NPU_OP_VEC = 32
+  val NPU_OP_WAITR = 6
   val NPU_PERF_BYTES_RD = 1
   val NPU_PERF_BYTES_WR = 2
   val NPU_PERF_CYCLES_BUSY = 0
