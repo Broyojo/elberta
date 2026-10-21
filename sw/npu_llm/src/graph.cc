@@ -167,7 +167,7 @@ void Graph::finalize() {
     auto parts = split_tiles(d_, tiles(), tile_flags(), &st);
     for (auto &v : parts) {
       auto *p = static_cast<npu_desc_t *>(npurt::alloc64(std::max<size_t>(1, v.size()) * sizeof(npu_desc_t)));
-      memcpy(p, v.data(), v.size() * sizeof(npu_desc_t));
+      if (!v.empty()) memcpy(p, v.data(), v.size() * sizeof(npu_desc_t));
       tbuf_.push_back(p);
       tn_.push_back(v.size());
     }

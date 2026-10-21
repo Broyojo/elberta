@@ -13,6 +13,7 @@
 #include "npu_ucode_lib.h"
 
 #if defined(__riscv) && defined(__linux__)
+#include <sched.h>
 #include <sys/mman.h>
 #endif
 
@@ -139,11 +140,22 @@ void Cmd::barrier() {
 // The NPU walks the process page tables but cannot take page faults, so every page it touches must be
 // resident and writable-mapped when a command runs. Pin the whole process (current and future mappings)
 // before the first submit, as inference runtimes do with --mlock. NPU_NO_MLOCK=1 skips it.
+// Every hart of a multi-tile SoC has its own NPU (P-registers, command queue), so the thread that drives one
+// must not migrate: it is bound to the hart it runs on (unless its affinity is already a single hart).
 void pin_process() {
   // an atomic flag, not std::call_once: pthread_once always issues a futex wake, which the RISC-V proxy
   // kernel (pk) does not implement
   static std::atomic<bool> done{false};
   if (done.exchange(true)) return;
+  cpu_set_t cs;
+  if (sched_getaffinity(0, sizeof(cs), &cs) == 0 && CPU_COUNT(&cs) > 1) {
+    int c = sched_getcpu();
+    if (c >= 0) {
+      CPU_ZERO(&cs);
+      CPU_SET(c, &cs);
+      sched_setaffinity(0, sizeof(cs), &cs);
+    }
+  }
   if (getenv("NPU_NO_MLOCK")) return;
   if (mlockall(MCL_CURRENT | MCL_FUTURE) != 0)
     fprintf(stderr, "npu: warning: mlockall failed; unpinned pages will fault the NPU (raise RLIMIT_MEMLOCK)\n");

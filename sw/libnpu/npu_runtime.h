@@ -24,8 +24,9 @@ void free64(void *p);
 // Returns nullptr for unknown ids.
 const uint64_t *uprog(unsigned fn);
 
-/** Pin the process (mlockall current+future) once before the NPU first walks its page tables; riscv Linux
- *  only, no-op elsewhere or with NPU_NO_MLOCK set.  Cmd::submit calls it; direct npu_exec users must too. */
+/** Pin the process (mlockall current+future; NPU_NO_MLOCK skips it) once before the NPU first walks its page
+ *  tables, and bind the calling thread to its hart (each hart has its own NPU and P-registers).  riscv Linux
+ *  only, no-op elsewhere.  Cmd::submit calls it; direct npu_exec / npu_setr users must call it first. */
 void pin_process();
 
 // ------------------------------------------------------- perf counters ----

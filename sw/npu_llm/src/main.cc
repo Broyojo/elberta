@@ -15,6 +15,7 @@
 #include "generate.h"
 #include "json.h"
 #include "npu_host.h"
+#include "npu_runtime.h"
 #include "tiles.h"
 #include "tokenizer.h"
 
@@ -124,6 +125,7 @@ int main(int argc, char **argv) {
   try {
     if (threads > 0) npu_host_set_threads(threads);
     nl::set_tiles(ntiles);
+    npurt::pin_process();  // before the first npu.setr: this thread stays on its hart's NPU
     double t0 = now_s();
     NlModel model(model_path);
     std::unique_ptr<Tokenizer> tok;
