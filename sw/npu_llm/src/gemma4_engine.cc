@@ -393,6 +393,12 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
       qk.dtB = kv_qdt(); qk.ldb = kv_row(D); qk.bsB = L * kv_row(D);
       qk.ldsb = D / 32 * 2; qk.bsSB = L * D / 32 * 2; qk.dtS = NPU_DT_F16;
       qk.ind = {{3, rlen}, {10, P_KR}, {12, P_KSR}};
+      if (T == 1) {  // decode: the G query heads of a KV head are the M rows of one GEMM (K read once per KV head)
+        qk.batch = kvh; qk.bdiv = 1; qk.M = G;
+        qk.lda = D; qk.bsA = G * D;
+        qk.ldsa = D / 32 * 2; qk.bsSA = G * D / 32 * 2;
+        qk.ldc = L * 4; qk.bsC = G * L * 4;
+      }
     } else {
       qk.A = qn_ + r0 * Hq * D; qk.dtA = NPU_DT_F32; qk.lda = Hq * D * 4; qk.bsA = D * 4;
       qk.dtB = kv_dt(); qk.ldb = D * kv_bytes(); qk.bsB = L * D * kv_bytes();
@@ -450,6 +456,12 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
       pv.A = p8_; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = T * L;
       pv.SA = ps_; pv.ldsa = L / 32 * 4; pv.bsSA = T * L / 32 * 4; pv.dtS = NPU_DT_F32;
       pv.dtB = kv_qdt(); pv.ldb = kv_row(D); pv.bsB = L * kv_row(D);
+      if (T == 1) {  // decode: G query-head rows per KV head (V read once per KV head)
+        pv.batch = kvh; pv.bdiv = 1; pv.M = G;
+        pv.lda = L; pv.bsA = G * L;
+        pv.ldsa = L / 32 * 4; pv.bsSA = G * L / 32 * 4;
+        pv.ldc = D * 4; pv.bsC = G * D * 4;
+      }
     } else {
       pv.A = S_; pv.dtA = NPU_DT_F32; pv.lda = L * 4; pv.bsA = T * L * 4;
       pv.dtB = kv_dt(); pv.ldb = D * kv_bytes(); pv.bsB = L * D * kv_bytes();
