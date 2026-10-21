@@ -211,15 +211,16 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
                           dram_bytes=kv_read + (0 if shared else B * T * nkv * hd * kv_planes * kvb)))
         elif t == "linear":
             st = B * m.la_v_heads * m.la_dk * m.la_dv * m.la_state_bytes
-            # per token: decay, k^T S, rank-1 update, q^T S  (~5 passes over the state)
-            # recurrence on the MXU FP32 mode: u = S^T k, o = S^T q, S += k (b(v-u))^T  (3 dk*dv FMAs/head/token);
-            # gating, l2norm, short conv and output norm on the VXU
+            # recurrence on the MXU FP32 mode: [u;p] = g * [k;q] S (alpha per head), S = g*S + k (b(v-u))^T (beta per
+            # head): the decay g is folded into the two state GEMMs, so the state is read twice and written once
+            # (3 dk*dv FMAs/head/token); gating, l2norm, short conv and output norm on the VXU
             nst = m.la_v_heads * m.la_dk * m.la_dv
             ops.append(Op("state", f"L{li}.deltanet", M=MT, N=m.la_v_heads, K=m.la_dk * m.la_dv,
-                          w_bytes=st, dram_bytes=5 * st, fmacs=MT * 3 * nst + B * nst,
-                          # sw/npu_llm decode traces: state read 3x, written 2x; recurrence, gates, l2norm, short conv
-                          # and output norm = 615 lane-ops per head x (dk + dv) per token
-                          vec_elems=MT * m.la_v_heads * (m.la_dk + m.la_dv) * 615))
+                          w_bytes=st, dram_bytes=3 * st, fmacs=MT * 3 * nst + B * nst,
+                          # sw/npu_llm decode traces: gates, l2norm, short conv, delta/output and output norm = 309
+                          # lane-ops per head x (dk + dv) per token (615 with the separate VXU decay pass; 0.8B trace:
+                          # DeltaNet lane-ops 47.6M -> 23.9M per step, DRAM 650 -> 612 MB)
+                          vec_elems=MT * m.la_v_heads * (m.la_dk + m.la_dv) * 309))
     rows = MT if lm_rows is None else lm_rows
     vocab = draft_vocab or m.vocab
     ops.append(Op("gemm", "lm_head", rows, vocab, h, w_bytes=vocab * h * hbpw / 8, macs=rows * vocab * h,

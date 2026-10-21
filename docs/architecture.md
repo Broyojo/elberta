@@ -84,7 +84,7 @@ few `npu.setr` for position-dependent values (KV length, cache addresses).
 
 | opcode | function |
 |---|---|
-| GEMM | `C = α·A·op(B) + β·C + bias`, batched, with GQA batch mapping (b → b/bdiv). INT mode: A INT8, B INT4 or INT8, block-scaled in blocks of 32 along K: `acc = fma(float(Σ₃₂ a·b), sa·sb, acc)` (exact integer block dot, fused FP32 accumulate). FP mode: F32/BF16/F16 inputs, `acc = fma(a_k, b_k, acc)`. B is N×K (weights, K-cache) or K×N (V-cache), INT4 in both layouts. Per-block or per-row scales. |
+| GEMM | `C = α·A·op(B) + β·C + bias`, batched, with GQA batch mapping (b → b/bdiv). INT mode: A INT8, B INT4 or INT8, block-scaled in blocks of 32 along K: `acc = fma(float(Σ₃₂ a·b), sa·sb, acc)` (exact integer block dot, fused FP32 accumulate). FP mode: F32/BF16/F16 inputs, `acc = fma(a_k, b_k, acc)`. B is N×K (weights, K-cache) or K×N (V-cache), INT4 in both layouts. Per-block or per-row scales. α or β may come per batch from a strided vector (a per-head decay of a recurrent state). |
 | VEC | Runs a microprogram (≤128 uops, 1 KB, in memory) over a strided [rows × cols] view per batch, with 3 input and 2 output streams in any of F32/BF16/F16/I8/U8/I32/I64 (outputs also packed I4). 256-element chunks; 16 vregs, 8 scalar regs. |
 | GATHER | Row gather by I32/I64 index list (embeddings). |
 | COPY2D | Strided 2-D copy (KV-cache append, concat, layout changes). |
@@ -142,7 +142,8 @@ quantisation, fused SwiGLU/GeGLU/sigmoid-gate + Q8) use `exp(x) = EXP2(x·log2 e
 * **FP mode** reuses the same lanes at one K element per cycle (1/32 of INT throughput) for
   generic float GEMMs.
 * **Epilogue:** `nt` lanes per cycle compute α, β·C, bias and bit-exact FP32→BF16/F16 RNE
-  conversion, and pack the results into DMA write beats.
+  conversion, and pack the results into DMA write beats. With `NPU_GF_ALPHA_VEC`/`BETA_VEC` the epilogue
+  first reads the batch's α or β (4 bytes, strided vector) on its read client.
 * **KN layout:** a transposed scatter into the B banks (`ByteBank`: one 64-byte-wide single-port array per
   column group with nibble write enables). A KN row write is element aligned, so each bank takes its column's
   element replicated across the word and a nibble mask selects the slot; INT4 (two columns per byte), INT8,
@@ -193,7 +194,8 @@ quantisation, fused SwiGLU/GeGLU/sigmoid-gate + Q8) use `exp(x) = EXP2(x·log2 e
 * `sw/npu_llm`: a native inference engine for Qwen3.5 / Gemma 4. It uses command-buffer replay,
   an INT8 or INT4 KV cache (`--kv int4`: K with block-32 scales, V with one scale per token) and MTP
   speculative decoding. Decode attention runs the G query heads of a KV head as the rows of one GEMM, so
-  each K/V chunk is read once per KV head.
+  each K/V chunk is read once per KV head. The Gated-DeltaNet decay is folded into the two state GEMMs
+  (α and β per head), so the state is read twice and written once per token with no VXU pass over it.
 * `sw/qemu`: QEMU linux-user with the Xnpu instructions, to run riscv64 PyTorch.
 * `sw/baremetal`: SoC RTL tests. `sw/linux`: kernel patch, config and image build.
 

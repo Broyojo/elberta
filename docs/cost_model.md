@@ -154,13 +154,20 @@ exceeds 25 W are excluded: a quiet, fanless desktop box. `study.py` then picks:
 | Whole LLM decode step: tiny Qwen3.5 (3 Gated DeltaNet + 1 gated-attention layer, H=128, W4A8), 93 descriptors (25 GEMM, 55 VEC, 6 copy/gather, 7 P-register) | NpuLinuxConfig RTL, bare-metal `npu-llm` | 296.8k cycles per decode step (mean of 7) | 290.5k (per-descriptor model with the calibrated constants above, not refitted: VEC 208k, GEMM 74k, copy 9k) | −2 % |
 | Qwen3.5-9B decode step (ctx 30, W4A8, int8 KV, Q8 LM head) | `sw/npu_llm` trace of the real descriptor stream (736 descriptors) | 5,213 MB DRAM; 156.2M VXU lane-ops; 7.94G INT MACs | 5,225 MB; 153.9M; 7.94G | +0.2 %; −1.5 %; exact |
 
-The lane-op constants come from those traces: decode softmax with P quantisation 27.8 per score
-(45.6 before the EXP2 uop and 111 before the two-pass rewrite; the EXP2 change measured −39 % on the
-0.8B decode stream at 1.1k context), fused RMSNorm+Q8 31.2, attention-output Q8 22.1, fused SwiGLU+Q8
-33.0 per element (49.0 before EXP2, −33 % measured), and 615 per head × (dk + dv) for a Gated-DeltaNet
-decode step (state read 3×, written 2×). The LM head is kept at Q8, as validated. Attention GEMMs use
-the MXU rows the engine issues: in decode the G query heads of a KV head form one GEMM (G of `mt`
-rows), in verify QK has T rows per head and P·V G rows per verify row.
+The lane-op constants come from those traces:
+
+* decode softmax with P′ quantisation: 27.8 per score (45.6 before the EXP2 uop, 111 before the
+  two-pass rewrite; the EXP2 change measured −39 % on the 0.8B decode stream at 1.1k context);
+* fused RMSNorm+Q8 31.2 and attention-output Q8 22.1 per element;
+* fused SwiGLU+Q8 33.0 per element (49.0 before EXP2, −33 % measured);
+* Gated-DeltaNet decode step: 309 per head × (dk + dv), with the state read twice and written once. The
+  per-head decay is folded into the two state GEMMs as α and β; before that a separate VXU pass made it
+  615 and 3 reads + 2 writes (0.8B decode step: VXU lane-ops 58.5M → 32.0M, DRAM 650 → 612 MB; MTP
+  fix-up 24.8M → 1.0M lane-ops).
+
+The LM head is kept at Q8, as validated. Attention GEMMs use the MXU rows the engine issues: in decode the
+G query heads of a KV head form one GEMM (G of `mt` rows); in verify QK has T rows per head and P·V G rows
+per verify row.
 
 ## 5. Validity and limits
 
