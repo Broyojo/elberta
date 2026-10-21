@@ -5220,7 +5220,7 @@ details.tv { margin-top: 10px; } details.tv summary { cursor: pointer; color: va
 <tr><th scope="row">DeltaNet decay folded into the state GEMMs (α, β per head from a vector)</th><td>GEMM epilogue, engine</td><td>VXU lane-ops per step 58.5M → 32.0M, DRAM 650 → 612 MB; MTP fix-up 24.8M → 1.0M; top-1 vs fp32 unchanged (80.8 → 81.0 %)</td></tr>
 <tr><th scope="row">G query heads of a KV head as the rows of one attention GEMM</th><td>engine</td><td>K/V read once per KV head; logits bit-identical</td></tr>
 <tr><th scope="row">P′ block scales in f32</th><td>engine</td><td>fixes fp16-subnormal scales (2–4 % per block at 300 tokens, worse with length)</td></tr>
-<tr><th scope="row">INT4 KV: KN INT4 GEMM, packed INT4 stores, Hadamard-rotated q/k/v</th><td>GEMM and VXU RTL, engine</td><td>KV bytes −47 %; 0.8B at 2.4k context, top-1 vs fp32: 78.7 % (INT8), 77.8 % (INT4, rotated), 75.4 % (INT4, unrotated)</td></tr>
+<tr><th scope="row">INT4 KV: KN INT4 GEMM, packed INT4 stores, Hadamard-rotated q/k/v</th><td>GEMM and VXU RTL, engine</td><td>KV bytes −47 %; 0.8B at 2.4k context, top-1 vs fp32: 78.7 % (INT8), 77.8 % (INT4, rotated), 75.9 % (INT4, unrotated); mean KL 0.174 / 0.210 / 0.231</td></tr>
 </tbody></table></div>
 
 
