@@ -343,6 +343,30 @@ def render(r):
         p.append(table(rows, ["", "Synthesis (DC)", "Routed (FC + PT)", "Change"], set()))
         p.append('<p class="note">The cost model charges logic blocks 2.2× their synthesised cell area (5 % cell growth at '
                  '~48 % density) and 1.11× their synthesised power.</p>')
+    # a whole engine with its memories as SRAM macros (docs/results/pnr/*.json)
+    eng = []
+    pdir = os.path.join(HERE, "..", "docs", "results", "pnr")
+    for f in sorted(os.listdir(pdir)) if os.path.isdir(pdir) else []:
+        if f.startswith("gemm_") and f.endswith(".json"):
+            eng.append(json.load(open(os.path.join(pdir, f))))
+    if eng:
+        p.append("<h4>A whole GEMM engine with its SRAMs</h4>")
+        p.append('<p class="prose">The 8-lane GEMM engine (2×4 MXU, all operand and scale buffers) was placed and routed with '
+                 'its memories as TSMC 28HPC+ SRAM macros: every black-boxed memory becomes the smallest tiling of a '
+                 'precompiled single-port macro (<code>mem_macros.py</code>), arrays of at most 16 words become flops.</p>')
+        rows = []
+        for e in eng:
+            core = e["core_area_um2"]
+            macro = e["memories"]["macro_area_um2"] + e["memories"]["keepout_um2"]
+            t = e["timing_1ghz_primetime"]
+            rows.append([esc(e["label"]), f'{e["dc_logic_area_um2"] / 1e3:,.0f}k', f'{e["std_cell_area_um2"]["total"] / 1e3:,.0f}k',
+                         f'{e["memories"]["macros"]} / {e["memories"]["macro_area_um2"] / 1e6:.2f} mm²',
+                         f'{core / 1e6:.2f} mm²', f'{100 * e["std_cell_density_outside_macros"]:.0f} %',
+                         f'{(core - macro) / e["dc_logic_area_um2"]:.1f}×',
+                         f'{t["reg2reg_wns_ns"]:+.2f} ns', f'{e["route"]["drc_after_route_opt"]:,}'])
+        p.append(table(rows, ["Run", "DC logic µm²", "Routed std cells µm²", "SRAM macros", "Core", "Std-cell density",
+                              "Non-macro core / DC logic", "Reg→reg WNS at 1 GHz", "DRCs"], set()))
+        p.append('<p class="note">' + " ".join(esc(e.get("finding", "")) for e in eng) + '</p>')
     # the same RTL at N7
     pairs = [("VXU, 8 lanes", "vxu_l8_gc", "vxu_l8_n7gc", "softmax", 21928, 272384, "lane-op"),
              ("GEMM engine, 8 lanes", "gemm_m2n4_gc", "gemm_m2n4_n7gc", "prefill", 84467, 16777216, "MAC")]

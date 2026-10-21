@@ -1,17 +1,46 @@
 {
+ "label": "Before the operand register (FC_UTIL 0.6)",
  "_note": "GEMM engine (mt=2 nt=4 fmaLat=4, 8 MXU lanes) placed and routed with its memories as SRAM macros: Fusion Compiler V-2023.12-SP4 + PrimeTime, TSMC 28HPC+ tcbn28hpcplusbwp30p140 TT 0.9 V 25 C, 1 GHz, FC_UTIL=0.6 initial floorplan; flow npu/syn/fc/run_engine_pnr.sh (mem_macros.py + fc.tcl + pt.tcl). Areas in um^2.",
  "rtl": "Gemm.scala before the operand register stage (pipeDepth 4+P)",
  "dc_logic_area_um2": 308604,
- "memories": {"macros": 192, "macro_area_um2": 1200460, "keepout_um2": 90550, "flop_arrays": "sbBank 16 x (8 words x 512 b)", "macro_types": "TEM5N28HPCPLVTA256X64 (A banks), 64X64 (scale / chunk banks)"},
+ "memories": {
+  "macros": 192,
+  "macro_area_um2": 1200460,
+  "keepout_um2": 90550,
+  "flop_arrays": "sbBank 16 x (8 words x 512 b)",
+  "macro_types": "TEM5N28HPCPLVTA256X64 (A banks), 64X64 (scale / chunk banks)"
+ },
  "core_area_um2": 3387330,
- "std_cell_area_um2": {"total": 720237, "combinational": 497718, "buf_inv": 97676, "noncombinational": 222519},
+ "std_cell_area_um2": {
+  "total": 720237,
+  "combinational": 497718,
+  "buf_inv": 97676,
+  "noncombinational": 222519
+ },
  "std_cell_density_outside_macros": 0.342,
- "route": {"drc_after_route_opt": 2796, "dominant": "shorts"},
- "timing_1ghz_primetime": {"reg2reg_wns_ns": -0.33, "reg2reg_tns_ns": -30.67, "reg2reg_violators": 329,
-   "worst_reg2reg_path": "SRAM macro output (B chunk bank) -> bank select / byte pick -> 32-term int adder tree -> dot2 register",
-   "reg2out_wns_ns": -0.62, "io_budget": "0.2 x period input/output delay (block-level budget)"},
- "power_mw_vectorless_primetime": {"total": 437.9, "internal": 224.0, "switching": 204.3, "leakage": 9.6},
- "dc_power_mw_saif": {"gemv_dynamic": 107.5, "prefill_dynamic": 152.1, "note": "logic only (memories black-boxed), clock-gated DC with RTL-simulation SAIF"},
+ "route": {
+  "drc_after_route_opt": 2796,
+  "dominant": "shorts"
+ },
+ "timing_1ghz_primetime": {
+  "reg2reg_wns_ns": -0.33,
+  "reg2reg_tns_ns": -30.67,
+  "reg2reg_violators": 329,
+  "worst_reg2reg_path": "SRAM macro output (B chunk bank) -> bank select / byte pick -> 32-term int adder tree -> dot2 register",
+  "reg2out_wns_ns": -0.62,
+  "io_budget": "0.2 x period input/output delay (block-level budget)"
+ },
+ "power_mw_vectorless_primetime": {
+  "total": 437.9,
+  "internal": 224.0,
+  "switching": 204.3,
+  "leakage": 9.6
+ },
+ "dc_power_mw_saif": {
+  "gemv_dynamic": 107.5,
+  "prefill_dynamic": 152.1,
+  "note": "logic only (memories black-boxed), clock-gated DC with RTL-simulation SAIF"
+ },
  "runtime_h": 10.8,
  "finding": "The SRAM read path is not visible to DC (black boxes) and limits the routed block to about 0.75 GHz; Gemm.scala now registers the selected operands between the SRAM read and the dot product (see gemm_m2n4_p5_u80)."
 }
