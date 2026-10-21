@@ -33,6 +33,8 @@ static void run(const char *name, int M, int N, int K, const int8_t *a, const ui
 int main(void) {
   enable_rocc();
   run("gemv", GEMV_M, GEMV_N, GEMV_K, gemv_a, gemv_b, gemv_sa, gemv_sb, gemv_c, gemv_exp);
+  // the same GEMV again: its weights are now L2-resident, so the stream is bound by the NPU's port, not DRAM
+  run("gemv_warm", GEMV_M, GEMV_N, GEMV_K, gemv_a, gemv_b, gemv_sa, gemv_sb, gemv_c, gemv_exp);
   run("gemm", GEMM_M, GEMM_N, GEMM_K, gemm_a, gemm_b, gemm_sa, gemm_sb, gemm_c, gemm_exp);
   printf(g_fail ? "TEST FAILED (%d)\n" : "TEST PASSED\n", g_fail);
   return g_fail;

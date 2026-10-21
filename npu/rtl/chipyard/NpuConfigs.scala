@@ -26,6 +26,16 @@ class NpuPerfConfig extends Config(
   new freechips.rocketchip.rocket.WithNHugeCores(1) ++
   new chipyard.config.AbstractConfig)
 
+// One NPU DMA port against a 64-byte system bus (4 L2 banks, 8 memory channels): measures whether a single
+// port sustains 64 B/cycle (an L2-resident weight stream removes the DRAM model from the path)
+class NpuPerf64Config extends Config(
+  new WithNpu(NpuParams(mt = 4, nt = 8, fmaLat = 4, mres = 2, vlanes = 16, dmaReadSlots = 128, dmaWriteSlots = 16)) ++
+  new chipyard.config.WithSystemBusWidth(512) ++
+  new freechips.rocketchip.subsystem.WithNBanks(4) ++
+  new freechips.rocketchip.subsystem.WithNMemoryChannels(8) ++
+  new freechips.rocketchip.rocket.WithNHugeCores(1) ++
+  new chipyard.config.AbstractConfig)
+
 // Minimal NPU for long Linux-boot RTL simulations (same ISA, smallest datapath)
 // UART at 32x115200 so console output does not dominate RTL boot time (build.sh adds current-speed to the DTB)
 class NpuLinuxConfig extends Config(
