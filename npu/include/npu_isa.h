@@ -210,6 +210,9 @@ enum npu_uop_opc {
   NPU_U_ISNAN = 0x36,   /* d = a != a             */
   NPU_U_COPYSIGN = 0x37,/* d = |a| with sign of b */
   NPU_U_RNDDT = 0x38,   /* d = f32(round_RNE_to_dtype(dt2, a)) (scale rounding) */
+  NPU_U_EXP2 = 0x39,    /* d = 2^a: X = floor(a*2^30), n = X>>30, f = X mod 2^30; 2^f = 64-entry table
+                           T[f>>24] * (1 + u + u^2/2 + u^3/6), u = (f mod 2^24)*ln2/2^30, fixed point
+                           (exact integer spec: vxu_ops.h exp2_hw); a >= 128 -> +inf, n < -126 -> +0 */
   NPU_U_RSUM = 0x40,    /* s_d = s_d + tree_sum(a)                              */
   NPU_U_RMAX = 0x41,    /* s_d = max(s_d, tree_max(a)); s_d initialised by SET  */
   NPU_U_RMIN = 0x42,

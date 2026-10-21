@@ -66,7 +66,8 @@ class Gemma4 : public Engine {
   const float *final_norm_ = nullptr, *ple_pnorm_ = nullptr;
   int64_t Tmax_ = 0, Lmax_ = 0, Pmax_ = 0, Dmax_ = 0;
   float *h_, *proj_, *qn_, *kn_, *vn_, *ao_, *ot_, *hf_, *S_, *plp_, *pg_, *rope_s_, *rope_f_, *cs_s_, *cs_f_;
-  uint16_t *emb_, *pe_, *qs_, *ps_;
+  uint16_t *emb_, *pe_, *qs_;
+  float *ps_;  // P' block scales (f32: see engine.h)
   int8_t *q8_, *p8_;
   // per-sequence cache layout: per non-shared layer offsets into one block
   struct CacheL { int64_t k, ks, v, vs, krow, ksrow; };
@@ -157,7 +158,7 @@ Gemma4::Gemma4(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   hf_ = arena_.alloc_t<float>((size_t)(M * H));
   S_ = arena_.alloc_t<float>((size_t)(c.Hq * Tmax_ * Lmax_));
   p8_ = arena_.alloc_t<int8_t>((size_t)(c.Hq * Tmax_ * Lmax_));
-  ps_ = arena_.alloc_t<uint16_t>((size_t)(c.Hq * Tmax_ * Lmax_ / 32));
+  ps_ = arena_.alloc_t<float>((size_t)(c.Hq * Tmax_ * Lmax_ / 32));
   if (c.ple) {
     plp_ = arena_.alloc_t<float>((size_t)(M * c.L * c.ple));
     pe_ = arena_.alloc_t<uint16_t>((size_t)(M * c.L * c.ple));
@@ -406,7 +407,7 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
       v.s0 = S_; v.rs0 = L * 4; v.bs0 = G * L * 4;
       v.s1 = nullptr; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = L * 2;
       v.d = p8_; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = G * L;
-      v.s2 = ps_; v.dt2 = NPU_DT_F16; v.rs2 = L / 32 * 2; v.bs2 = G * L / 32 * 2;
+      v.s2 = ps_; v.dt2 = NPU_DT_F32; v.rs2 = L / 32 * 4; v.bs2 = G * L / 32 * 4;
       v.imm0 = 1.f;
       v.ind = {{3, rlen}, {8, P_VSR}};
       g.vec(v);
@@ -443,11 +444,11 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
       v.s0 = S_; v.rs0 = L * 4; v.bs0 = G * T * L * 4;
       v.s1 = nullptr; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = L * 2;
       v.d = p8_; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = G * T * L;
-      v.s2 = ps_; v.dt2 = NPU_DT_F16; v.rs2 = L / 32 * 2; v.bs2 = G * T * L / 32 * 2;
+      v.s2 = ps_; v.dt2 = NPU_DT_F32; v.rs2 = L / 32 * 4; v.bs2 = G * T * L / 32 * 4;
       v.ind = {{3, rlen}, {8, P_VSR}};
       if (!fused_pq) g.vec(v);
       pv.A = p8_; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = T * L;
-      pv.SA = ps_; pv.ldsa = L / 32 * 2; pv.bsSA = T * L / 32 * 2; pv.dtS = NPU_DT_F16;
+      pv.SA = ps_; pv.ldsa = L / 32 * 4; pv.bsSA = T * L / 32 * 4; pv.dtS = NPU_DT_F32;
       pv.dtB = kv_qdt(); pv.ldb = kv_row(D); pv.bsB = L * kv_row(D);
     } else {
       pv.A = S_; pv.dtA = NPU_DT_F32; pv.lda = L * 4; pv.bsA = T * L * 4;

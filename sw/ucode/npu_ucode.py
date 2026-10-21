@@ -23,6 +23,9 @@ NPU_V_LNSTATS = 0x100
 NPU_V_SOFTMAX_NANROW = 0x101
 
 
+LOG2E = 1.4426950408889634
+
+
 def f2u(f):
     return struct.unpack("<I", struct.pack("<f", float(f)))[0]
 
@@ -169,6 +172,41 @@ class Prog:
         self.op("SEL", p, c, x, p)
         self.rel(e, m, c, h, u)
         return p
+
+    # Fast forms on the EXP2 uop, for consumers that quantise the result to int8 right away (fused *_Q8 programs,
+    # decode attention P'): exp error <= ~1 ulp + |x| * 2^-24 relative, reciprocal ~2^-14 (one Newton step).
+    def exp_fast(self, x):
+        t = self.new("MUL", x, LOG2E)
+        self.op("EXP2", t, t)
+        return t
+
+    def rcp_fast(self, a):
+        y0 = self.new("TBLRCP", a)
+        e = self.new("FNMA", a, y0, 1.0)
+        y = self.new("FMA", y0, e, y0)
+        self.op("ISNAN", e, y)
+        self.op("SEL", y, e, y0, y)
+        self.rel(y0, e)
+        return y
+
+    def sigmoid_fast(self, x):
+        t = self.new("MUL", x, -LOG2E)
+        self.op("EXP2", t, t)
+        self.op("ADD", t, t, 1.0)
+        y = self.rcp_fast(t)
+        self.rel(t)
+        return y
+
+    def gelu_tanh_fast(self, x):
+        """0.5 x (1 + tanh(z)) = x * sigmoid(2z), z = sqrt(2/pi) (x + 0.044715 x^3)."""
+        x2 = self.new("MUL", x, x)
+        self.op("MUL", x2, x2, x)
+        self.op("FMA", x2, x2, 0.044715, x)
+        self.op("MUL", x2, x2, 2.0 * 0.7978845608028654)
+        s = self.sigmoid_fast(x2)
+        self.op("MUL", s, s, x)
+        self.rel(x2)
+        return s
 
     def sigmoid(self, x):
         nx = self.new("NEG", x)
@@ -639,9 +677,10 @@ def _quant_prog(name, prescale, qmax=127):
     return P
 
 
-def _quant_tail(P, x):
-    """Block-32 int8 quantisation of vreg x (identical uop sequence to quant_q8)."""
-    a = P.new("ABS", x)
+def _quant_tail(P, x, nonneg=False):
+    """Block-32 int8 quantisation of vreg x (identical uop sequence to quant_q8).  nonneg: x >= 0 (softmax P'),
+    so no ABS and no +-127 clamp (x * 127/amax <= 127.5 and the int8 store saturates)."""
+    a = x if nonneg else P.new("ABS", x)
     mx = P.new("SEG32MAX", a)
     P.op("MUL", mx, mx, 1.0 / 127.0)
     P.op("RNDDT", mx, mx)
@@ -652,10 +691,11 @@ def _quant_tail(P, x):
     P.op("SEL", r, z, 0.0, r)
     P.op("MUL", x, x, r)
     P.op("RNE", x, x)
-    P.op("MIN", x, x, 127.0)
-    P.op("MAX", x, x, -127.0)
+    if not nonneg:
+        P.op("MIN", x, x, 127.0)
+        P.op("MAX", x, x, -127.0)
     P.st(0, x)
-    P.rel(a, mx, s, r, z)
+    P.rel(*([] if nonneg else [a]), mx, s, r, z)
 
 
 def _llm_programs(L):
@@ -691,9 +731,10 @@ def _llm_programs(L):
         g = P.tmp(); P.ld(g, 0)
         u = P.tmp(); P.ld(u, 0, hi=True)
         if act == "silu":
-            y = P.new("MUL", P.new("MUL", g, P.sigmoid(g)), u)   # == library swiglu
+            sg = P.sigmoid_fast(g) if quant else P.sigmoid(g)
+            y = P.new("MUL", P.new("MUL", g, sg), u)              # == library swiglu (exact when not quantised)
         else:
-            y = P.new("MUL", P.gelu_tanh(g), u)                   # == library geglu
+            y = P.new("MUL", P.gelu_tanh_fast(g) if quant else P.gelu_tanh(g), u)  # == library geglu
         if quant:
             _quant_tail(P, y)
         else:
@@ -711,7 +752,7 @@ def _llm_programs(L):
         P.pass_(0)
         x = P.tmp(); P.ld(x, 0)
         g = P.tmp(); P.ld(g, 1)
-        y = P.new("MUL", x, P.sigmoid(g))
+        y = P.new("MUL", x, P.sigmoid_fast(g) if quant else P.sigmoid(g))
         if quant:
             _quant_tail(P, y)
         else:
@@ -1039,24 +1080,30 @@ def _llm_programs(L):
     # y = e*v_scale directly (quant_q8 arithmetic, fp16 block scales of y) while it
     # accumulates sum(e); a short pass over the ceil(cols/32) scales then
     # multiplies them by 1/sum (rounded to dt2).  No second exp pass.
+    # EXP2 form: imm0 > 0 (attention scale), so max(imm0*x) = imm0*max(x) (monotone rounding) and pass 1 is a
+    # bare max; pass 2 computes e = 2^((imm0*x - max) * log2 e) with one FMA + EXP2, and P' >= 0 skips the
+    # ABS / clamp of the quantiser.
     P = Prog("softmax_pq2_dec")
     P.op("SET", "s0", float("-inf"))
     P.pass_(0)
     x = P.tmp(); P.ld(x, 0)
-    P.op("MUL", x, x, "imm0")
     P.op("RMAX", "s0", x)
     P.rel(x)
     P.endpass()
-    nm = P.new("NEG", "s0")
+    nm = P.new("MOV", "s0")
+    P.op("MUL", nm, nm, "imm0")
+    P.op("MUL", nm, nm, -LOG2E)
+    k = P.new("MOV", "imm0")
+    P.op("MUL", k, k, LOG2E)
     P.pass_(0)
-    x = P.tmp(); P.ld(x, 0)
-    P.op("FMA", x, x, "imm0", nm)
-    e = P.exp(x)
+    e = P.tmp(); P.ld(e, 0)
+    P.op("FMA", e, e, k, nm)
+    P.op("EXP2", e, e)
     P.op("RSUM", "s1", e)
     vs = P.tmp(); P.ld(vs, 1)
     P.op("MUL", e, e, vs)
-    _quant_tail(P, e)
-    P.rel(x, vs)
+    _quant_tail(P, e, nonneg=True)
+    P.rel(vs)
     P.endpass()
     inv = P.rcp(P.new("MOV", "s1"))
     P.emit(I.NPU_U_PASS, k=2)

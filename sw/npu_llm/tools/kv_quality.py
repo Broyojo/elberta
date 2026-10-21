@@ -31,7 +31,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True, help="reference name under runs/ref/<name>_fp32")
     ap.add_argument("--model", required=True)
-    ap.add_argument("--kv", default="int8,int4")
+    ap.add_argument("--kv", default="int8,int4", help="comma list of kv formats, each optionally kv@binary@label")
     ap.add_argument("--split", type=int, default=256)
     ap.add_argument("--threads", type=int, default=32)
     a = ap.parse_args()
@@ -40,14 +40,18 @@ def main():
     refd = f"runs/ref/{a.name}_fp32"
     meta = json.load(open(refd + "/meta.json"))
     res = {"name": a.name, "model": os.path.basename(a.model), "split": a.split, "len": meta["len"], "runs": []}
-    for kv in a.kv.split(","):
-        out = f"runs/validation/kvq_{a.name}_{kv}.f32"
-        sh(["./build/npu-llm", a.model, "--ids-file", refd + "/ids.txt", "--eval-logits", out, "--vmode", "decode",
+    for item in a.kv.split(","):
+        kv, binary, label = (item.split("@") + ["", ""])[:3]
+        binary = binary or "./build/npu-llm"
+        label = label or kv
+        out = f"runs/validation/kvq_{a.name}_{label}.f32"
+        sh([binary, a.model, "--ids-file", refd + "/ids.txt", "--eval-logits", out, "--vmode", "decode",
             "--split", str(a.split), "--kv", kv, "--chunk", "64", "--ctx", str(max(4096, meta["len"] + 64)), "-q"], env)
         r = json.loads(sh([sys.executable, "tools/compare.py", refd, out, "--from", str(a.split - 1)], env))
         r["kv"] = kv
+        r["label"] = label
         res["runs"].append(r)
-        print(f"  kv {kv:5s}: top1 {r['top1_agree_n']}/{r['positions']}  mean KL {r['mean_kl']:.4g}  min cos {r['min_cosine']:.5f}",
+        print(f"  {label:12s}: top1 {r['top1_agree_n']}/{r['positions']}  mean KL {r['mean_kl']:.4g}  min cos {r['min_cosine']:.5f}",
               flush=True)
         os.remove(out)
     json.dump(res, open(f"runs/validation/kvq_{a.name}.json", "w"), indent=1)

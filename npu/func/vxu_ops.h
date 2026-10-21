@@ -84,6 +84,46 @@ inline float getexp(float a) {
 }
 inline float getmant(float a) { return fromb((bits(a) & 0x7fffffu) | 0x3f800000u); }
 
+// EXP2 uop (bit-exact with VxuAlu): fixed-point split, 64-entry 2^(i/64) table, second-order correction.
+constexpr uint32_t kExp2Tab[64] = {
+    8388608, 8479954, 8572295, 8665641, 8760003, 8855394, 8951823, 9049301, 9147842, 9247455, 9348154,
+    9449948, 9552851, 9656875, 9762032, 9868333, 9975792, 10084422, 10194234, 10305242, 10417458, 10530897,
+    10645571, 10761494, 10878679, 10997140, 11116891, 11237946, 11360319, 11484025, 11609078, 11735492, 11863283,
+    11992466, 12123055, 12255067, 12388516, 12523418, 12659789, 12797645, 12937002, 13077877, 13220286, 13364245,
+    13509772, 13656884, 13805598, 13955931, 14107901, 14261526, 14416824, 14573813, 14732511, 14892937, 15055111,
+    15219050, 15384775, 15552304, 15721658, 15892855, 16065917, 16240863, 16417715, 16596492};
+constexpr uint64_t kLn2Q30 = 744261118;  // round(ln 2 * 2^30)
+inline float exp2_hw(float a) {
+  uint32_t u = bits(a), s = u >> 31, e = (u >> 23) & 0xff, m = u & 0x7fffff;
+  if (e == 0xff) return m ? fromb(QNAN) : (s ? 0.f : INFINITY);
+  if (e >= 134) return s ? 0.f : INFINITY;  // |a| >= 128
+  // X = floor(a * 2^30) = floor(+-M * 2^(e-120)), M the 24-bit significand (subnormal a -> M = 0)
+  const int64_t M = e ? (int64_t)(m | 0x800000u) : 0;
+  const int sh = (int)e - 120;
+  int64_t X;
+  if (sh >= 0) {
+    X = s ? -(M << sh) : (M << sh);
+  } else {
+    const int r = -sh;
+    const int64_t q = r >= 40 ? 0 : (M >> r);
+    const bool rem = r >= 40 ? M != 0 : (M & ((int64_t(1) << r) - 1)) != 0;
+    X = s ? -(q + (rem ? 1 : 0)) : q;
+  }
+  int64_t n = X >> 30;  // floor
+  const uint64_t f = (uint64_t)(X & 0x3fffffff);
+  if (n < -126) return 0.f;
+  const uint64_t T = kExp2Tab[f >> 24];
+  const uint64_t uq = ((f & 0xffffff) * kLn2Q30) >> 30;  // u = frac*ln2 < ln2/64, Q30
+  const uint64_t uh = uq >> 8;                            // Q22
+  const uint64_t u2 = (uh * uh) >> 15;                    // u^2/2, Q30
+  const uint64_t u3 = (((u2 * uh) >> 22) * 21845) >> 16;  // ~u^3/6, Q30
+  const uint64_t c = uq + u2 + u3;                        // 2^frac - 1 relative to T, Q30
+  uint64_t P = T + ((T * c + (uint64_t(1) << 29)) >> 30);
+  if (P >= (uint64_t(1) << 24)) { P >>= 1; n += 1; }
+  if (n > 127) return INFINITY;
+  return fromb((uint32_t)((n + 127) << 23) | (uint32_t)(P & 0x7fffff));
+}
+
 inline float rnddt(float a, unsigned dt) {
   if (dt == NPU_DT_F16) return f16_to_f32(f32_to_f16(a));
   if (dt == NPU_DT_BF16) return bf16_to_f32(f32_to_bf16(a));
@@ -128,6 +168,7 @@ inline float alu_raw(unsigned opc, float a, float b, float c, unsigned dt2) {
   case NPU_U_ISNAN: return std::isnan(a) ? 1.f : 0.f;
   case NPU_U_COPYSIGN: return fromb((bits(a) & 0x7fffffffu) | (bits(b) & 0x80000000u));
   case NPU_U_RNDDT: return rnddt(a, dt2);
+  case NPU_U_EXP2: return exp2_hw(a);
   default: return 0.f;
   }
 }

@@ -63,6 +63,7 @@ object Isa {
   val NPU_U_COPYSIGN = 55
   val NPU_U_END = 0
   val NPU_U_ENDPASS = 2
+  val NPU_U_EXP2 = 57
   val NPU_U_EXPAND32 = 70
   val NPU_U_FLOOR = 44
   val NPU_U_FMA = 35

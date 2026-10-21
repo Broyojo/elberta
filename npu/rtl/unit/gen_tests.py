@@ -177,6 +177,34 @@ def vxu_cases():
     cases.append(Case("vxu_quant_q4_row").inp(x, qd, sc).run(
         P.vec(P.NPU_V_QUANT_Q8, 4, 256, x, qd, 0, P.NPU_DT_I4, rs0=1024, rsD=128, src2=sc, dt2=P.NPU_DT_F16, rs2=2,
               prog=P.desc.uprog(0x319))).out(qd, sc))
+    # npu-llm fused programs on the EXP2 uop (stream layouts as in sw/npu_llm): decode softmax + P' quantisation
+    # with per-token V scales, and the fused GLU / sigmoid-gate + int8 quantisation
+    for L in (300, 64):
+        R = 4
+        sc_in = arr((rng.standard_normal((R, L)) * 4).astype(np.float32))
+        vs = arr((rng.random(L) * 0.02 + 1e-3).astype(np.float16))
+        pq = arr(np.zeros((R, L), np.int8))
+        nb = (L + 31) // 32
+        ps = arr(np.zeros((R, nb), np.float32))  # f32 block scales, as sw/npu_llm
+        cases.append(Case(f"vxu_llm_softmax_pq2_dec_L{L}").inp(sc_in, vs, pq, ps).run(
+            P.vec(0x317, R, L, sc_in, pq, 0, P.NPU_DT_I8, rs0=L * 4, rsD=L, src1=vs, dt1=P.NPU_DT_F16, rs1=0,
+                  src2=ps, dt2=P.NPU_DT_F32, rs2=nb * 4, imm0=0.0625, prog=P.desc.uprog(0x317))).out(pq, ps))
+    I2 = 200
+    for fid, nm in ((0x301, "swiglu_q8"), (0x30a, "geglu_q8")):
+        x = arr((rng.standard_normal((3, 2 * I2)) * 3).astype(np.float32))
+        x[0, :5] = np.float32([0, -0.0, 80, -80, 1e-30])
+        qd = arr(np.zeros((3, I2), np.int8))
+        sc = arr(np.zeros((3, (I2 + 31) // 32), np.float16))
+        cases.append(Case(f"vxu_llm_{nm}").inp(x, qd, sc).run(
+            P.vec(fid, 3, 2 * I2, x, qd, 0, P.NPU_DT_I8, rs0=2 * I2 * 4, rsD=I2, src2=sc, dt2=P.NPU_DT_F16,
+                  rs2=sc.shape[1] * 2, prog=P.desc.uprog(fid))).out(qd, sc))
+    x = arr((rng.standard_normal((3, 256)) * 3).astype(np.float32))
+    g = arr((rng.standard_normal((3, 256)) * 6).astype(np.float32))
+    qd = arr(np.zeros((3, 256), np.int8))
+    sc = arr(np.zeros((3, 8), np.float16))
+    cases.append(Case("vxu_llm_sigmul_q8").inp(x, g, qd, sc).run(
+        P.vec(0x303, 3, 256, x, qd, 0, P.NPU_DT_I8, rs0=1024, rsD=256, src1=g, rs1=1024, src2=sc, dt2=P.NPU_DT_F16,
+              rs2=16, prog=P.desc.uprog(0x303))).out(qd, sc))
     x = arr(rng.standard_normal((3, 600)).astype(np.float32))
     y = arr(np.zeros((3, 600), np.float32))
     cases.append(Case("vxu_cumsum").inp(x, y).run(P.vec(P.NPU_V_CUMSUM, 3, 600, x, y, 0, 0, rs0=2400, rsD=2400)).out(y))
@@ -251,7 +279,7 @@ def vxu_edge_cases():
 
     # 1. every lane-ALU uop on special values (a, b, c from three streams), f32 out
     ops = ["ADD", "SUB", "MUL", "FMA", "FNMA", "MAX", "MIN", "CMPGT", "CMPEQ", "SEL", "ABS", "NEG", "FLOOR", "TRUNC",
-           "RNE", "LDEXP", "GETEXP", "GETMANT", "TBLRCP", "TBLRSQ", "MOV", "ISNAN", "COPYSIGN", "RNDDT", "RNDDT"]
+           "RNE", "LDEXP", "GETEXP", "GETMANT", "TBLRCP", "TBLRSQ", "MOV", "ISNAN", "COPYSIGN", "EXP2", "RNDDT", "RNDDT"]
     for idx, op in enumerate(ops):
         R, C = 3, 300
         a = arr(_mix(erng, (R, C)))
@@ -260,6 +288,12 @@ def vxu_edge_cases():
         if op == "LDEXP":
             b = arr(np.concatenate([erng.integers(-300, 300, C).astype(np.float32),
                                     (erng.standard_normal(C) * 100).astype(np.float32), _mix(erng, (C,))]).reshape(R, C))
+        if op == "EXP2":  # full range, the +-128 / -126 boundaries, tiny and subnormal arguments, specials
+            a = arr(np.concatenate([erng.uniform(-130, 130, C).astype(np.float32),
+                                    np.ldexp(erng.uniform(-1, 1, C), erng.integers(-150, 2, C)).astype(np.float32),
+                                    np.concatenate([np.float32([127.99999, 128, -126, -126.00001, -127, -125.99999, 0, -0.0]),
+                                                    erng.uniform(-127, -125, C - 8).astype(np.float32)])]).reshape(R, C))
+            a[2, -20:] = _mix(erng, (20,))
         if op in ("FMA", "FNMA", "ADD", "SUB"):  # exercise cancellation / exact zeros
             b[1] = -a[1]
             cc[2] = -(a[2] * b[2])

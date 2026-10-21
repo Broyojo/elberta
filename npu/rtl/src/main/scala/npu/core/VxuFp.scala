@@ -209,6 +209,59 @@ object VxuFp {
     Mux(e === 255.U, Mux(m =/= 0.U || s, qnan, 0.U(32.W)),
       Mux(e === 0.U, PINF.U(32.W), Mux(s, qnan, res)))
   }
+  // ---------------------------------------------------------------- EXP2 --
+  /** S2: specials and X = floor(a * 2^30) -> n = X >> 30, f = X mod 2^30. */
+  def exp2Split(a: UInt): Exp2S = {
+    val o = Wire(new Exp2S)
+    val s = a(31)
+    val e = a(30, 23)
+    val m = a(22, 0)
+    val M = Mux(e === 0.U, 0.U(24.W), Cat(1.U(1.W), m))
+    val big = e >= 134.U // |a| >= 128 (and inf / nan)
+    val left = e >= 120.U
+    val lsh = (M.pad(38) << (e - 120.U)(3, 0))(37, 0)
+    val r = 120.U(8.W) - e // right shift when e < 120
+    val rc = Mux(r >= 40.U, 40.U, r)(5, 0)
+    val q = Mux(r >= 40.U, 0.U(38.W), (M >> rc).pad(38))
+    val rem = Mux(r >= 40.U, M =/= 0.U, (M & ((1.U(41.W) << rc) - 1.U)(23, 0)) =/= 0.U)
+    val mag = Mux(left, lsh, q +& Mux(s && rem, 1.U, 0.U))(38, 0)
+    val X = Mux(s, -(mag.zext), mag.zext) // 40-bit signed
+    val n = (X >> 30).asSInt
+    o.nan := e === 255.U && m =/= 0.U
+    o.inf := big && !s && !o.nan
+    o.zero := (big && s && !o.nan) || (!big && n < -126.S)
+    o.n := n(9, 0).asSInt
+    o.f := X(29, 0).asUInt
+    o.t := 0.U
+    o.uq := 0.U
+    o
+  }
+  /** S3: table entry and u = (f mod 2^24) * ln2 (Q30). */
+  def exp2Table(i: Exp2S): Exp2S = {
+    val o = WireDefault(i)
+    o.t := VecInit(Exp2.tab.map(_.U(24.W)))(i.f(29, 24))
+    o.uq := ((i.f(23, 0) * Exp2.ln2Q30.U(30.W)) >> 30).pad(25)
+    o
+  }
+  /** S4: c = u + u^2/2 + ~u^3/6 (Q30). */
+  def exp2Poly(i: Exp2S): Exp2S = {
+    val o = WireDefault(i)
+    val uh = i.uq >> 8
+    val u2 = (uh * uh) >> 15
+    val u3 = ((((u2 * uh) >> 22) * 21845.U(15.W)) >> 16)
+    o.uq := (i.uq +& u2 +& u3)(24, 0)
+    o
+  }
+  /** S5: P = T + round(T * c / 2^30), renormalise, pack. */
+  def exp2Pack(i: Exp2S): UInt = {
+    val P = (i.t +& ((i.t * i.uq + (BigInt(1) << 29).U) >> 30))(24, 0)
+    val ovf = P(24)
+    val mant = Mux(ovf, P(23, 1), P(22, 0))
+    val nn = i.n +& Mux(ovf, 1.S, 0.S)
+    Mux(i.nan, qnan, Mux(i.inf || (!i.zero && nn > 127.S), PINF.U(32.W),
+      Mux(i.zero, 0.U(32.W), Cat(0.U(1.W), (nn + 127.S).asUInt(7, 0), mant))))
+  }
+
   def rnddt(a: UInt, dt2: UInt): UInt = {
     val f16 = f16ToF32(f32ToF16(a))
     val bf = bf16ToF32(f32ToBf16(a))

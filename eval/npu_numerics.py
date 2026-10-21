@@ -24,7 +24,7 @@ What is emulated
     - K cache: int8, fp16 scale per 32 elements of head_dim per token.
     - V cache: int8, one fp16 scale per token per head (amax over head_dim).
     - scores = Q8 . K8 (block-scaled), * scaling, (+softcap), + mask, softmax in fp32.
-    - P' = P * v_scale[token];  P' quantised to int8 in blocks of 32 tokens (fp16 scales); out = P'8 . V8.
+    - P' = P * v_scale[token];  P' quantised to int8 in blocks of 32 tokens (fp32 scales); out = P'8 . V8.
   The DeltaNet (linear-attention) layers only get their projections quantised.
 
 Everything else (norms, RoPE, activations, softmax, recurrences, residual adds) runs in fp32,
@@ -135,6 +135,22 @@ def dequant_blocks(q: torch.Tensor, s: torch.Tensor, blk: int = QBLK) -> torch.T
 def fake_quant_act(x: torch.Tensor, blk: int = QBLK) -> torch.Tensor:
     q, s = quant_q8(x, blk)
     return dequant_blocks(q, s, blk)
+
+
+def fake_quant_act_f32scale(x: torch.Tensor, blk: int = QBLK) -> torch.Tensor:
+    """Block-32 int8 with fp32 scales (attention P': p * v_scale / 127 is far below the fp16 normal range at long
+    context).  The reciprocal is exact here; the NPU's is a 2-step Newton rcp (<= 1 ulp), so this is not bit-exact."""
+    x = x.float()
+    K = x.shape[-1]
+    nb = (K + blk - 1) // blk
+    pad = nb * blk - K
+    xp = F.pad(x, (0, pad)) if pad else x
+    xb = xp.reshape(*x.shape[:-1], nb, blk)
+    s = xb.abs().amax(-1) * C127
+    r = torch.where(s == 0, torch.zeros_like(s), 1.0 / s)
+    q = torch.round(xb * r.unsqueeze(-1)).clamp_(-127.0, 127.0)
+    out = (q * s.unsqueeze(-1)).reshape(*x.shape[:-1], nb * blk)
+    return out[..., :K] if pad else out
 
 
 # ----------------------------------------------------------------------------------------------
@@ -421,7 +437,7 @@ def npu_attention_core(query, key, value, attention_mask, scaling, softcap=None,
         vs_r = _repeat_kv(vs.unsqueeze(-1), n_rep).squeeze(-1)  # [B,Hq,T]
         p2 = p * vs_r.unsqueeze(-2)                              # P' = P * v_scale[token]
         if "p" in parts:
-            p2 = fake_quant_act(p2)                              # int8, blocks of 32 tokens, fp16 scale
+            p2 = fake_quant_act_f32scale(p2)                     # int8, blocks of 32 tokens, fp32 scale
         out = torch.matmul(p2, _repeat_kv(vq, n_rep))            # V int8 values
     else:
         out = torch.matmul(p, _repeat_kv(v, n_rep))

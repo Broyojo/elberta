@@ -434,7 +434,8 @@ class VxuEngine(np: NpuParams) extends Module {
     Isa.NPU_U_CMPEQ, Isa.NPU_U_LDEXP, Isa.NPU_U_COPYSIGN)
   val terOps = Seq(Isa.NPU_U_FMA, Isa.NPU_U_FNMA, Isa.NPU_U_SEL)
   val unOps = Seq(Isa.NPU_U_ABS, Isa.NPU_U_NEG, Isa.NPU_U_FLOOR, Isa.NPU_U_TRUNC, Isa.NPU_U_RNE, Isa.NPU_U_GETEXP,
-    Isa.NPU_U_GETMANT, Isa.NPU_U_TBLRCP, Isa.NPU_U_TBLRSQ, Isa.NPU_U_MOV, Isa.NPU_U_ISNAN, Isa.NPU_U_RNDDT)
+    Isa.NPU_U_GETMANT, Isa.NPU_U_TBLRCP, Isa.NPU_U_TBLRSQ, Isa.NPU_U_MOV, Isa.NPU_U_ISNAN, Isa.NPU_U_RNDDT,
+    Isa.NPU_U_EXP2)
   val isBin = binOps.map(is).reduce(_ || _)
   val isTer = terOps.map(is).reduce(_ || _)
   val isUn = unOps.map(is).reduce(_ || _)

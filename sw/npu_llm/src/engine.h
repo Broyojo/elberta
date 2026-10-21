@@ -221,7 +221,8 @@ class Qwen35 : public Engine {
   float *h_ = nullptr, *ef_ = nullptr, *proj_ = nullptr, *conv_ = nullptr, *pack_ = nullptr;
   float *qn_ = nullptr, *kn_ = nullptr, *ao_ = nullptr, *go_ = nullptr, *hf_ = nullptr;
   float *S_ = nullptr, *cs_ = nullptr, *rope_ = nullptr;
-  uint16_t *emb_ = nullptr, *qs_ = nullptr, *ps_ = nullptr;
+  uint16_t *emb_ = nullptr, *qs_ = nullptr;
+  float *ps_ = nullptr;  // P' block scales: f32 (p * v_scale / 127 is far below the fp16 normal range at long context)
   int8_t *q8_ = nullptr, *p8_ = nullptr;
   // MTP buffers
   float *mh_ = nullptr, *mhid_ = nullptr, *msel_h_ = nullptr;

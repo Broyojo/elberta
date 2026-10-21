@@ -140,7 +140,7 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   hf_ = arena_.alloc_t<float>((size_t)(M * H));
   S_ = arena_.alloc_t<float>((size_t)(c.Hq * Tmax_ * Lmax_));
   p8_ = arena_.alloc_t<int8_t>((size_t)(c.Hq * Tmax_ * Lmax_));
-  ps_ = arena_.alloc_t<uint16_t>((size_t)(c.Hq * Tmax_ * Lmax_ / 32));
+  ps_ = arena_.alloc_t<float>((size_t)(c.Hq * Tmax_ * Lmax_ / 32));
   cs_ = arena_.alloc_t<float>((size_t)(M * c.rot));
   if (o_.mtp) {
     mh_ = arena_.alloc_t<float>((size_t)(M * H));
@@ -377,7 +377,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
         v.s0 = S_ + (int64_t)t * L; v.rs0 = T * L * 4; v.bs0 = G * T * L * 4;
         v.s1 = vsc; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = L * 2;
         v.d = p8_ + (int64_t)t * L; v.dtD = NPU_DT_I8; v.rsD = T * L; v.bsD = G * T * L;
-        v.s2 = ps_ + (int64_t)t * L / 32; v.dt2 = NPU_DT_F16; v.rs2 = T * L / 32 * 2; v.bs2 = G * T * L / 32 * 2;
+        v.s2 = ps_ + (int64_t)t * L / 32; v.dt2 = NPU_DT_F32; v.rs2 = T * L / 32 * 4; v.bs2 = G * T * L / 32 * 4;
         v.imm0 = 1.f;
         v.ind = {{3, R[0]}};
         g.vec(v);
@@ -385,7 +385,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
         GemmOp pv;
         pv.batch = Hq; pv.bdiv = G; pv.M = 1; pv.N = D; pv.K = 1;
         pv.A = p8_ + (int64_t)t * L; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = T * L;
-        pv.SA = ps_ + (int64_t)t * L / 32; pv.ldsa = L / 32 * 2; pv.bsSA = T * L / 32 * 2; pv.dtS = NPU_DT_F16;
+        pv.SA = ps_ + (int64_t)t * L / 32; pv.ldsa = L / 32 * 4; pv.bsSA = T * L / 32 * 4; pv.dtS = NPU_DT_F32;
         pv.B = vc; pv.dtB = kv_qdt(); pv.ldb = kv_row(D); pv.bsB = L * kv_row(D); pv.flags = NPU_GF_B_KN;
         pv.C = ao_ + (r0 + t) * Hq * D; pv.dtC = NPU_DT_F32; pv.ldc = Hq * D * 4; pv.bsC = D * 4;
         pv.ind = {{4, R[0]}};
@@ -411,13 +411,13 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
         v.s0 = S_; v.rs0 = L * 4; v.bs0 = G * T * L * 4;
         v.s1 = vsc; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = L * 2;
         v.d = p8_; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = G * T * L;
-        v.s2 = ps_; v.dt2 = NPU_DT_F16; v.rs2 = L / 32 * 2; v.bs2 = G * T * L / 32 * 2;
+        v.s2 = ps_; v.dt2 = NPU_DT_F32; v.rs2 = L / 32 * 4; v.bs2 = G * T * L / 32 * 4;
         v.ind = {{3, R[0]}};
         g.vec(v);
         GemmOp pv;
         pv.batch = Hq; pv.bdiv = G; pv.M = T; pv.N = D; pv.K = 1;
         pv.A = p8_; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = T * L;
-        pv.SA = ps_; pv.ldsa = L / 32 * 2; pv.bsSA = T * L / 32 * 2; pv.dtS = NPU_DT_F16;
+        pv.SA = ps_; pv.ldsa = L / 32 * 4; pv.bsSA = T * L / 32 * 4; pv.dtS = NPU_DT_F32;
         pv.B = vc; pv.dtB = kv_qdt(); pv.ldb = kv_row(D); pv.bsB = L * kv_row(D); pv.flags = NPU_GF_B_KN;
         pv.C = ao_ + r0 * Hq * D; pv.dtC = NPU_DT_F32; pv.ldc = Hq * D * 4; pv.bsC = D * 4;
         pv.ind = {{4, R[0]}};
