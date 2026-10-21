@@ -44,6 +44,7 @@ struct EngineOpts {
   int max_draft = 0;      // speculative drafts per step (verify T = max_draft + 1)
   bool kv8 = true;        // quantised KV cache, int8 (else bf16, or f32 if kv_f32)
   bool kv4 = false;       // with kv8: int4 instead of int8 (K block-32 scales, V one scale per token, qmax 7)
+  bool kv_rot = false;    // Hadamard-rotate q, k, v per head before the KV quantisers (attention output rotated back)
   bool kv_f32 = false;    // f32 KV cache (validation)
   bool mtp = false;       // allocate / run the MTP head
   bool gdn_vxu = false;
@@ -220,6 +221,8 @@ class Qwen35 : public Engine {
   int64_t Pmax_ = 0, Tmax_ = 0, Lmax_ = 0;
   float *h_ = nullptr, *ef_ = nullptr, *proj_ = nullptr, *conv_ = nullptr, *pack_ = nullptr;
   float *qn_ = nullptr, *kn_ = nullptr, *ao_ = nullptr, *go_ = nullptr, *hf_ = nullptr;
+  // kv_rot: per-head Hadamard H (D x D, orthonormal, symmetric) and the rotated q / k / v / attention output
+  float *had_ = nullptr, *qr_ = nullptr, *kr_ = nullptr, *vr_ = nullptr, *ar_ = nullptr;
   float *S_ = nullptr, *cs_ = nullptr, *rope_ = nullptr;
   uint16_t *emb_ = nullptr, *qs_ = nullptr;
   float *ps_ = nullptr;  // P' block scales: f32 (p * v_scale / 127 is far below the fp16 normal range at long context)

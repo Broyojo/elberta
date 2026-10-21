@@ -42,11 +42,14 @@ def main():
     res = {"name": a.name, "model": os.path.basename(a.model), "split": a.split, "len": meta["len"], "runs": []}
     for item in a.kv.split(","):
         kv, binary, label = (item.split("@") + ["", ""])[:3]
+        extra = []
+        if kv.endswith("-norot"):  # int4 without the Hadamard rotation
+            kv, extra = kv[:-len("-norot")], ["--kv-rot", "0"]
         binary = binary or "./build/npu-llm"
         label = label or kv
         out = f"runs/validation/kvq_{a.name}_{label}.f32"
         sh([binary, a.model, "--ids-file", refd + "/ids.txt", "--eval-logits", out, "--vmode", "decode",
-            "--split", str(a.split), "--kv", kv, "--chunk", "64", "--ctx", str(max(4096, meta["len"] + 64)), "-q"], env)
+            "--split", str(a.split), "--kv", kv, "--chunk", "64", "--ctx", str(max(4096, meta["len"] + 64)), "-q"] + extra, env)
         r = json.loads(sh([sys.executable, "tools/compare.py", refd, out, "--from", str(a.split - 1)], env))
         r["kv"] = kv
         r["label"] = label

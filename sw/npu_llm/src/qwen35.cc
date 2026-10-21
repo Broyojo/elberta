@@ -136,6 +136,17 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   q8_ = arena_.alloc_t<int8_t>((size_t)(M * c.Hq * D));
   qs_ = arena_.alloc_t<uint16_t>((size_t)(M * c.Hq * D / 32));
   ao_ = arena_.alloc_t<float>((size_t)(M * c.Hq * D));
+  if (o_.kv_rot) {
+    if (D & (D - 1)) throw std::runtime_error("--kv-rot needs a power-of-two head dim");
+    had_ = arena_.alloc_t<float>((size_t)(D * D));
+    const float sc = 1.f / std::sqrt((float)D);
+    for (int64_t i = 0; i < D; i++)
+      for (int64_t j = 0; j < D; j++) had_[i * D + j] = (__builtin_popcountll((uint64_t)(i & j)) & 1) ? -sc : sc;
+    qr_ = arena_.alloc_t<float>((size_t)(M * c.Hq * D));
+    kr_ = arena_.alloc_t<float>((size_t)(M * c.Hkv * D));
+    vr_ = arena_.alloc_t<float>((size_t)(M * c.Hkv * D));
+    ar_ = arena_.alloc_t<float>((size_t)(M * c.Hq * D));
+  }
   go_ = arena_.alloc_t<float>((size_t)(M * c.Hv * c.Dv));
   hf_ = arena_.alloc_t<float>((size_t)(M * H));
   S_ = arena_.alloc_t<float>((size_t)(c.Hq * Tmax_ * Lmax_));
@@ -293,13 +304,32 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
     v.s2 = cs_ + c.rot / 2; v.rs2 = 0; v.bs2 = c.rot * 4;
     g.vec(v);
   }
+  // kv_rot: q' = q H, k' = k H, v' = v H per head (H orthonormal and symmetric: q'.k' = q.k); the cached K/V and
+  // the int4 quantisers see the rotated vectors, whose energy is spread over all D channels (QuaRot-style)
+  const float *qsrc = qn_, *ksrc = kn_, *vsrc = proj_ + Hq * 2 * D + Hkv * D;
+  int64_t v_rs = Wq * 4, v_bs = D * 4;  // V source: row stride (token), batch stride (head)
+  if (o_.kv_rot) {
+    g.label(P + "kv_rot", layer);
+    auto rot = [&](const float *A, int64_t rows, int64_t batch, int64_t bsA, float *C) {
+      GemmOp r;
+      r.batch = batch; r.M = rows; r.N = D; r.K = D;
+      r.A = A; r.lda = D * 4; r.bsA = bsA;
+      r.B = had_; r.ldb = D * 4; r.bsB = 0;
+      r.C = C; r.ldc = D * 4; r.bsC = rows * D * 4;
+      g.gemm(r);
+    };
+    rot(qn_, M * Hq, 1, 0, qr_);
+    rot(kn_, M * Hkv, 1, 0, kr_);
+    rot(vsrc, Hkv, M, Wq * 4, vr_);
+    qsrc = qr_; ksrc = kr_; vsrc = vr_; v_rs = Hkv * D * 4;
+  }
   const float scale = 1.f / std::sqrt((float)D);
   if (o_.kv8) {
     g.label(P + "q_quant", layer);
     {
       VecOp v;
       v.fn = NPU_V_QUANT_Q8; v.rows = M * Hq; v.cols = D;
-      v.s0 = qn_; v.rs0 = D * 4;
+      v.s0 = qsrc; v.rs0 = D * 4;
       v.d = q8_; v.dtD = NPU_DT_I8; v.rsD = D;
       v.s2 = qs_; v.dt2 = NPU_DT_F16; v.rs2 = D / 32 * 2;
       g.vec(v);
@@ -317,14 +347,14 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       g.label(P + "kv_write", layer);
       VecOp v;  // K: int8 + fp16 block-32 scales along head_dim
       v.fn = kv_kquant(); v.rows = T; v.cols = D; v.batch = Hkv;
-      v.s0 = kn_ + r0 * Hkv * D; v.rs0 = Hkv * D * 4; v.bs0 = D * 4;
+      v.s0 = ksrc + r0 * Hkv * D; v.rs0 = Hkv * D * 4; v.bs0 = D * 4;
       v.d = kc; v.dtD = kv_qdt(); v.rsD = kv_row(D); v.bsD = L * kv_row(D);
       v.s2 = ksc; v.dt2 = NPU_DT_F16; v.rs2 = D / 32 * 2; v.bs2 = L * D / 32 * 2;
       v.ind = {{10, R[2]}, {12, R[3]}};
       g.vec(v);
       VecOp u;  // V: int8 + one fp16 scale per token and head
       u.fn = kv_vquant(); u.rows = T; u.cols = D; u.batch = Hkv;
-      u.s0 = proj_ + r0 * Wq + Hq * 2 * D + Hkv * D; u.rs0 = Wq * 4; u.bs0 = D * 4;
+      u.s0 = vsrc + r0 * (v_rs / 4); u.rs0 = v_rs; u.bs0 = v_bs;
       u.d = vc; u.dtD = kv_qdt(); u.rsD = kv_row(D); u.bsD = L * kv_row(D);
       u.s2 = vsc; u.dt2 = NPU_DT_F16; u.rs2 = 2; u.cs2 = 1; u.bs2 = L * 2;
       u.ind = {{10, R[4]}, {12, R[5]}};
@@ -454,13 +484,23 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       }
     }
   }
+  // kv_rot: the attention output is in the rotated basis (P V' = (P V) H): rotate back, o = o' H
+  const float *osrc = ao_;
+  if (o_.kv_rot) {
+    g.label(P + "kv_rot", layer);
+    GemmOp r;
+    r.M = M * Hq; r.N = D; r.K = D;
+    r.A = ao_; r.lda = D * 4; r.B = had_; r.ldb = D * 4; r.C = ar_; r.ldc = D * 4;
+    g.gemm(r);
+    osrc = ar_;
+  }
   // output gate: o * sigmoid(gate), then o_proj (+ residual via GEMM accumulate)
   g.label(P + "gate", layer);
   Act ga;
   {
     VecOp v;
     v.rows = Hq; v.cols = D; v.batch = M;
-    v.s0 = ao_; v.rs0 = D * 4; v.bs0 = Hq * D * 4;
+    v.s0 = osrc; v.rs0 = D * 4; v.bs0 = Hq * D * 4;
     v.s1 = proj_ + D; v.rs1 = 2 * D * 4; v.bs1 = Wq * 4;
     if (w.a.o.is_int()) {
       v.fn = NPU_V_SIGMUL_Q8;

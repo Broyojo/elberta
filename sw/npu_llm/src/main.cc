@@ -24,7 +24,7 @@ static void usage() {
           "usage: npu-llm <model.npullm> [options]\n"
           "  input:   --prompt TEXT | --prompt-file F [--chat] | --prompt-ids 1,2,3 | --ids-file FILE | --prompts-file FILE (one per line)\n"
           "  decode:  -n N  --spec none|mtp|ngram  --k K  --draft-vocab N  --batch B  --ngram N\n"
-          "  memory:  --ctx N  --chunk N  --kv int8|int4|bf16|f32  --gdn mxu|mxu-slots|vxu (DeltaNet recurrence mapping)\n"
+          "  memory:  --ctx N  --chunk N  --kv int8|int4|bf16|f32 [--kv-rot 0|1 (Hadamard rotation of q/k/v; default on for int4)]  --gdn mxu|mxu-slots|vxu (DeltaNet recurrence mapping)\n"
           "  host:    --threads N\n"
           "  output:  --json FILE (stats)  --trace-dir DIR (descriptor traces of selected steps)\n"
           "           --trace-skip-prefill  --trace-tokens N (default 6)  --trace-max N (traced graph runs)\n"
@@ -74,6 +74,7 @@ int main(int argc, char **argv) {
   if (argc < 2) { usage(); return 1; }
   std::string model_path = argv[1];
   std::string prompt, prompt_ids, ids_file, prompts_file, spec = "none", json_out, trace_dir, eval_logits;
+  int kv_rot = -1;  // -1: on for int4, off otherwise
   std::string vmode = "prefill", kv = "int8";
   bool chat = false, quiet = false;
   std::string gdn = "mxu";
@@ -101,6 +102,7 @@ int main(int argc, char **argv) {
     else if (a == "--ctx") ctx = atoi(next().c_str());
     else if (a == "--chunk") chunk = atoi(next().c_str());
     else if (a == "--kv") kv = next();
+    else if (a == "--kv-rot") kv_rot = std::stoi(next()) != 0 ? 1 : 0;
     else if (a == "--threads") threads = atoi(next().c_str());
     else if (a == "--json") json_out = next();
     else if (a == "--trace-dir") trace_dir = next();
@@ -153,6 +155,7 @@ int main(int argc, char **argv) {
     eo.prefill_chunk = chunk;
     eo.kv8 = kv == "int8" || kv == "int4";
     eo.kv4 = kv == "int4";
+    eo.kv_rot = eo.kv8 && (kv_rot < 0 ? eo.kv4 : kv_rot != 0);
     eo.kv_f32 = kv == "f32";
     eo.gdn_vxu = gdn == "vxu";
     eo.gdn_deferred = gdn != "mxu-slots";
