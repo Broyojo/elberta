@@ -182,7 +182,10 @@ per verify row.
   (`NpuDualPerf64Config`, `test_mcbw`), stream 101.1 B/cycle together against 53.1 for one alone (95 % of
   linear), and four tiles (`NpuQuadPerf64Config`) 166.3 B/cycle (78 %; all four read the same weights in the
   same order, so they meet in the same L2 bank, which a tensor-parallel split would not). That is about
-  240 GB/s at 1.45 GHz, so bandwidth scales with ports through the shared L2 banks. A single NPU with several
+  240 GB/s at 1.45 GHz, so bandwidth scales with ports through the shared L2 banks. Split as a
+  tensor-parallel GEMV (`test_tpbw`, each NPU streams its own columns, 8 descriptors per command buffer):
+  54.3 B/cycle on one NPU, 96.3 on two, 148.9 on four, bit-exact; the four-way split is limited by the fixed
+  per-descriptor cost against 32 KB slices, which decode-sized matrices (tens of MB) amortise. A single NPU with several
   line-interleaved ports (rather than one NPU per tile) is not yet implemented in RTL.
 * Competitor numbers are measured llama.cpp / vendor decode rates rescaled to 4.46 GB/token by
   bandwidth (decode is bandwidth-bound). They are shown without speculative decoding, which
