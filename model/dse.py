@@ -25,7 +25,7 @@ CPU_STEP_S = 0.25e-3     # sampling / scheduling per step on the CPU cluster
 # Agentic episode: cached system+tool prompt, then turns of (tool output in, reasoning+call out)
 TASK = dict(sys_ctx=6000, turns=15, in_tok=800, out_tok=250)
 # KV-cache storage format: "q8" (INT8, per-32 fp16 scales) by default; "q4" feeds the MXU's INT8xINT4 path directly
-NUMERICS = dict(kvfmt="q8")
+NUMERICS = dict(kvfmt="q8", headfmt="q8")
 
 
 def mem_needed_gb(m, ctx, B, wfmt="q4"):
@@ -91,7 +91,7 @@ def decode_point(hw, m, ctx, B, k, alpha, draft_vocab=32768):
             e += de
     elif k > 0:
         return None
-    vt, ve = run_ops(hw, decode_step_ops(m, ctx, T=k + 1, B=B, kvfmt=NUMERICS["kvfmt"]))
+    vt, ve = run_ops(hw, decode_step_ops(m, ctx, T=k + 1, B=B, kvfmt=NUMERICS["kvfmt"], head_wfmt=NUMERICS["headfmt"]))
     t += vt + CPU_STEP_S
     e += ve
     toks = B * tokens_per_step(m, k, alpha)
