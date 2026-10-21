@@ -181,6 +181,9 @@ per verify row.
 * Competitor numbers are measured llama.cpp / vendor decode rates rescaled to 4.46 GB/token by
   bandwidth (decode is bandwidth-bound). They are shown without speculative decoding, which
   several of those stacks also support.
+* INT4 KV (Hadamard-rotated) measured on long contexts (2.2–2.3k decode positions, W4A8 weights, top-1 vs fp32):
+  Qwen3.5-9B 84.9 → 84.5 %, 0.8B 78.7 → 77.8 %, Gemma 4 E4B 73.7 → 70.7 %. It is shown as a study
+  sensitivity (−5 % $/Mtok at the multi-agent point), not in the headline.
 * Two DRAM levers are left out of the headline because their quality cost is not yet acceptable or
   not yet measured at 9B. A Q4 LM head would cut about 0.5 of the 9B's 5.2 GB per decode token (−10 %), but
   with round-to-nearest it costs the 0.8B model 2 points of perplexity and 3.4 points of top-1. With GPTQ for
