@@ -45,6 +45,8 @@ struct GemmOp {
   int64_t lda = 0, ldb = 0, ldc = 0, ldsa = 0, ldsb = 0;
   int64_t bsA = 0, bsB = 0, bsC = 0, bsSA = 0, bsSB = 0;
   float alpha = 1.f, beta = 0.f;
+  const void *svec = nullptr;  // per-batch alpha/beta vector (flags NPU_GF_ALPHA_VEC / NPU_GF_BETA_VEC; no bias)
+  int64_t sstride = 0;         // its stride in bytes (0 = 4)
   std::vector<Ind> ind;
 };
 

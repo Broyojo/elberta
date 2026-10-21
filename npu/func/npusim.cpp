@@ -177,8 +177,11 @@ void Sim::gemm(const npu_desc_t &d, DescStats &st) {
   const uint64_t A = addr(d, 6), SA = addr(d, 8), B = addr(d, 10), SB = addr(d, 12), C = addr(d, 14);
   const int64_t lda = slot(d, 16), ldb = slot(d, 17), ldc = slot(d, 18), ldsa = slot(d, 19), ldsb = slot(d, 20);
   const int64_t bsA = slot(d, 21), bsB = slot(d, 22), bsC = slot(d, 23), bsSA = slot(d, 24), bsSB = slot(d, 25);
-  const uint64_t bias = addr(d, 26);
-  const float alpha = npu_u2f(slot(d, 28)), beta = npu_u2f(slot(d, 29));
+  const bool avec = flags & NPU_GF_ALPHA_VEC, bvec = flags & NPU_GF_BETA_VEC;
+  const uint64_t svec = (avec || bvec) ? addr(d, 26) : 0;           // per-batch scale vector
+  const uint64_t bias = (avec || bvec) ? 0 : addr(d, 26);
+  const int64_t sstride = slot(d, 31) ? slot(d, 31) : 4;
+  const float alpha0 = npu_u2f(slot(d, 28)), beta0 = npu_u2f(slot(d, 29));
   const int64_t bdiv = std::max<uint32_t>(1, slot(d, 30));
   const bool kn = flags & NPU_GF_B_KN, accum = flags & NPU_GF_ACCUM;
   const bool intmode = (dtA == NPU_DT_I8);
@@ -193,12 +196,21 @@ void Sim::gemm(const npu_desc_t &d, DescStats &st) {
   st.bytes_a = (uint64_t)(batch * M * K * eA + (SA ? batch * M * ((flags & NPU_GF_SA_ROW) ? 1 : nblk) * sbytes : 0));
   st.bytes_b = (uint64_t)(std::max<int64_t>(1, nbB) * N * K * eB + (SB ? std::max<int64_t>(1, nbB) * N * ((flags & NPU_GF_SB_ROW) ? 1 : nblk) * sbytes : 0));
   st.bytes_c = (uint64_t)(batch * M * N * eC);
-  st.bytes_rd = st.bytes_a + st.bytes_b + (accum ? st.bytes_c : 0) + (bias ? N * 4 : 0);
+  st.bytes_rd = st.bytes_a + st.bytes_b + (accum ? st.bytes_c : 0) + (bias ? N * 4 : 0) + (svec ? batch * 4 : 0);
   st.bytes_wr = st.bytes_c;
   if (intmode) st.macs = batch * M * N * K; else st.fmacs = batch * M * N * K;
 
   for (int64_t b = 0; b < batch; b++) {
     const int64_t gb = b / bdiv;
+    float alpha = alpha0, beta = beta0;
+    if (svec) {
+      const uint8_t *ps = mem_->ptr(svec + b * sstride, 4, false);
+      float v;
+      memcpy(&v, ps, 4);
+      mem_->done(svec + b * sstride, 4, false);
+      if (avec) alpha = v;
+      if (bvec) beta = v;
+    }
     // stage A (and its scales) as int8 / float rows
     std::vector<int8_t> ai;
     std::vector<float> af, sa((size_t)M * nblk, 1.f);

@@ -480,7 +480,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
 
 // ------------------------------------------------------- gated DeltaNet ----
 void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const std::vector<Seq *> &ss,
-                     const std::vector<int> &st_regs, bool inplace, bool bat) {
+                     const std::vector<int> &st_regs, bool inplace, bool bat, bool slot0) {
   const int64_t H = c.H, C = c.C, Hk = c.Hk, Hv = c.Hv, Dk = c.Dk, Dv = c.Dv, vd = Hv * Dv;
   const int64_t Wdn = w.d.in.N, pk = pack_stride(), rep = Hv / Hk;
   const bool qi = w.d.in.is_int();
@@ -570,16 +570,13 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
     // all sequences at slot 0, T = 1: batch = (sequence, head) everywhere
     const int64_t B = (int64_t)ss.size();
     float *S = dn_addr(ss[0]->idx, 0, di);
-    VecOp v;
-    v.fn = NPU_V_MUL; v.rows = B; v.cols = Dk * Dv; v.batch = Hv;
-    v.s0 = S; v.rs0 = dn_state_; v.bs0 = Dk * Dv * 4;
-    v.s1 = sc_; v.rs1 = Hv * 16; v.cs1 = 0; v.bs1 = 16;
-    v.d = S; v.rsD = dn_state_; v.bsD = Dk * Dv * 4;
-    g.vec(v);
+    // the per-head decay g (gate records sc_[b][h][0], 16 B apart) is folded into the state GEMMs:
+    // [u;p] = g * ([k;q] S) (alpha per batch) and S = g * S + k delta^T (beta per batch); no separate S *= g pass
     GemmOp up;
     up.batch = B * Hv; up.M = 2; up.K = Dk; up.N = Dv;
     up.A = pack_; up.lda = Dk * 4; up.bsA = pk * 4;
-    up.B = S; up.ldb = Dv * 4; up.bsB = Dk * Dv * 4; up.flags = NPU_GF_B_KN;
+    up.B = S; up.ldb = Dv * 4; up.bsB = Dk * Dv * 4; up.flags = NPU_GF_B_KN | NPU_GF_ALPHA_VEC;
+    up.svec = sc_; up.sstride = 16;
     up.C = up_; up.ldc = Dv * 4; up.bsC = 2 * Dv * 4;
     g.gemm(up);
     VecOp d;
@@ -593,8 +590,9 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
     GemmOp r1;
     r1.batch = B * Hv; r1.M = Dk; r1.K = 1; r1.N = Dv;
     r1.A = pack_; r1.lda = 4; r1.bsA = pk * 4;
-    r1.B = do_; r1.ldb = Dv * 4; r1.bsB = 2 * Dv * 4; r1.flags = NPU_GF_B_KN | NPU_GF_ACCUM;
-    r1.C = S; r1.ldc = Dv * 4; r1.bsC = Dk * Dv * 4; r1.beta = 1.f;
+    r1.B = do_; r1.ldb = Dv * 4; r1.bsB = 2 * Dv * 4; r1.flags = NPU_GF_B_KN | NPU_GF_ACCUM | NPU_GF_BETA_VEC;
+    r1.svec = sc_; r1.sstride = 16;
+    r1.C = S; r1.ldc = Dv * 4; r1.bsC = Dk * Dv * 4;
     g.gemm(r1);
   }
   for (size_t b = 0; b < (bat && !vx ? 0 : ss.size()); b++) {
@@ -622,18 +620,24 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
         const int64_t m = (int64_t)b * T + t;
         float *src = t == 0 ? slot_addr(0) : slot_addr(inplace ? 0 : t - 1);
         float *dst = slot_addr(inplace ? 0 : t);
-        VecOp v;  // one row of Dk*Dv elements per head (full 256-lane chunks)
-        v.fn = NPU_V_MUL; v.rows = 1; v.cols = Dk * Dv; v.batch = Hv;
-        v.s0 = src; v.rs0 = 0; v.bs0 = Dk * Dv * 4;
-        v.s1 = sc_ + m * Hv * 4; v.rs1 = 0; v.cs1 = 0; v.bs1 = 16;
-        v.d = dst; v.rsD = 0; v.bsD = Dk * Dv * 4;
-        if (t == 0) v.ind = {{6, st_regs[b]}};
-        g.vec(v);
+        // decode with the state already in slot 0 (src == dst): fold the decay into the GEMMs as in the batched
+        // path; otherwise S_dst = g * S_src also moves the state between slots (src may come from a P-register)
+        const bool fold = T == 1 && inplace && slot0;
+        if (!fold) {
+          VecOp v;  // one row of Dk*Dv elements per head (full 256-lane chunks)
+          v.fn = NPU_V_MUL; v.rows = 1; v.cols = Dk * Dv; v.batch = Hv;
+          v.s0 = src; v.rs0 = 0; v.bs0 = Dk * Dv * 4;
+          v.s1 = sc_ + m * Hv * 4; v.rs1 = 0; v.cs1 = 0; v.bs1 = 16;
+          v.d = dst; v.rsD = 0; v.bsD = Dk * Dv * 4;
+          if (t == 0) v.ind = {{6, st_regs[b]}};
+          g.vec(v);
+        }
         GemmOp up;
         up.batch = Hv; up.M = 2; up.K = Dk; up.N = Dv;
         up.A = pack_ + m * Hv * pk; up.lda = Dk * 4; up.bsA = pk * 4;
         up.B = dst; up.ldb = Dv * 4; up.bsB = Dk * Dv * 4; up.flags = NPU_GF_B_KN;
         up.C = up_; up.ldc = Dv * 4; up.bsC = 2 * Dv * 4;
+        if (fold) { up.flags |= NPU_GF_ALPHA_VEC; up.svec = sc_ + m * Hv * 4; up.sstride = 16; }
         g.gemm(up);
         VecOp d;
         d.fn = NPU_V_GDN_DELTA_OUT; d.rows = Hv; d.cols = 2 * Dv;
@@ -648,6 +652,7 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
         r1.A = pack_ + m * Hv * pk; r1.lda = 4; r1.bsA = pk * 4;
         r1.B = do_ + m * Hv * 2 * Dv; r1.ldb = Dv * 4; r1.bsB = 2 * Dv * 4; r1.flags = NPU_GF_B_KN | NPU_GF_ACCUM;
         r1.C = dst; r1.ldc = Dv * 4; r1.bsC = Dk * Dv * 4; r1.beta = 1.f;
+        if (fold) { r1.flags |= NPU_GF_BETA_VEC; r1.svec = sc_ + m * Hv * 4; r1.sstride = 16; }
         g.gemm(r1);
       }
     } else {
@@ -877,7 +882,7 @@ Graph &Qwen35::step_graph(const std::vector<int> &seq_ids, int T, int mode) {
     const LayerW &w = lw_[(size_t)l];
     g->label("layer", (int)l);
     if (c.is_full[(size_t)l]) emit_attn(*g, w, c.sub[(size_t)l], h_, M, T, ss, regs, true, !inplace);
-    else emit_dn(*g, w, c.sub[(size_t)l], M, T, ss, st, inplace, bat);
+    else emit_dn(*g, w, c.sub[(size_t)l], M, T, ss, st, inplace, bat, (mode & 32) != 0);
     emit_mlp(*g, w, h_, M);
   }
   const bool want_logits = mode & 6;
@@ -1086,7 +1091,9 @@ std::vector<int32_t> Qwen35::decode(const std::vector<int> &sids, const std::vec
     const Seq &s = seqs_[(size_t)sids[(size_t)b]];
     if (s.slot != 0 || (s.shift != 1 && s.pos > 0) || sids[(size_t)b] != sids[0] + b) bat = false;
   }
-  Graph &g = step_graph(sids, 1, 1 | 2 | (bat ? 16 : 0));
+  bool slot0 = !bat;
+  for (int b = 0; b < B; b++) slot0 = slot0 && seqs_[(size_t)sids[(size_t)b]].slot == 0;
+  Graph &g = step_graph(sids, 1, 1 | 2 | (bat ? 16 : 0) | (slot0 ? 32 : 0));
   for (int b = 0; b < B; b++) {
     Seq &s = seqs_[(size_t)sids[(size_t)b]];
     if (s.pos + 1 > Lmax_) throw std::runtime_error("context overflow");
@@ -1127,9 +1134,9 @@ std::vector<int32_t> Qwen35::verify(int si, const std::vector<int32_t> &toks, st
 // Post-acceptance DeltaNet update of a deferred verify step (n = accepted tokens in
 // P-registers): S <- exp(cum[n-1]) S + (k * D[n-1, :n])^T V'[:n] for every layer.
 constexpr int FX_N = 61, FX_E = 62, FX_D = 63, FX_S = 55;  // FX_S: state slot read by the verify
-Graph &Qwen35::fixup_graph(int T) {
+Graph &Qwen35::fixup_graph(int T, bool slot0) {
   char name[48];
-  snprintf(name, sizeof name, "gdn_fixup_T%d", T);
+  snprintf(name, sizeof name, "gdn_fixup_T%d%s", T, slot0 ? "_s0" : "");
   auto it = mgraphs_.find(name);
   if (it != mgraphs_.end()) return *it->second;
   auto g = std::make_unique<Graph>(name);
@@ -1143,7 +1150,7 @@ Graph &Qwen35::fixup_graph(int T) {
     v.s1 = nullptr; v.rs1 = 0; v.cs1 = 0; v.bs1 = TM * 4;
     v.d = S; v.rsD = 0; v.bsD = Dk * Dv * 4;
     v.ind = {{6, FX_S}, {8, FX_E}};
-    g->vec(v);
+    if (!slot0) g->vec(v);  // slot0: S = e*S is folded into the update GEMM below (beta per head, bit-identical)
     VecOp k;
     k.fn = NPU_V_MUL; k.rows = 1; k.cols = Dk; k.batch = Hv;
     k.s0 = packL_ + (int64_t)di * Mmax_ * Hv * pk; k.rs0 = Hv * pk * 4; k.bs0 = pk * 4;
@@ -1164,6 +1171,10 @@ Graph &Qwen35::fixup_graph(int T) {
     up.B = uL_ + (int64_t)di * Hv * TM * Dv; up.ldb = Dv * 4; up.bsB = TM * Dv * 4; up.flags = NPU_GF_B_KN | NPU_GF_ACCUM;
     up.C = S; up.ldc = Dv * 4; up.bsC = Dk * Dv * 4; up.beta = 1.f;
     up.ind = {{4, FX_N}};
+    if (slot0) {
+      up.flags |= NPU_GF_BETA_VEC; up.svec = ecL_; up.sstride = TM * 4;
+      up.ind.push_back({26, FX_E});
+    }
     g->gemm(up);
     g->addr(FX_S, dn_layer_);
     g->addr(FX_E, Hv * TM * 4);
@@ -1183,7 +1194,7 @@ void Qwen35::commit(int si, int n, int T) {
     npu_setr(FX_S, (uint64_t)(uintptr_t)dn_addr(si, s.slot, 0));
     npu_setr(FX_E, (uint64_t)(uintptr_t)(ecL_ + (n - 1)));
     npu_setr(FX_D, (uint64_t)(uintptr_t)(dmL_ + (int64_t)(n - 1) * Tmax_));
-    run(fixup_graph(T));
+    run(fixup_graph(T, s.slot == 0));
     s.slot = 0;
   } else {
     s.slot = n - 1;

@@ -90,7 +90,8 @@ void Graph::gemm(const GemmOp &g) {
   npu_gemm_args_t a;
   memset(&a, 0, sizeof a);
   a.M = (unsigned)g.M; a.N = (unsigned)g.N; a.K = (unsigned)g.K; a.batch = (unsigned)g.batch;
-  a.A = g.A; a.SA = g.SA; a.B = g.B; a.SB = g.SB; a.C = g.C; a.bias = g.bias;
+  a.A = g.A; a.SA = g.SA; a.B = g.B; a.SB = g.SB; a.C = g.C; a.bias = g.svec ? g.svec : g.bias;
+  a.sstride = (uint32_t)g.sstride;
   a.dtA = g.dtA; a.dtB = g.dtB; a.dtC = g.dtC; a.dtS = g.dtS; a.flags = g.flags;
   a.lda = (uint32_t)g.lda; a.ldb = (uint32_t)g.ldb; a.ldc = (uint32_t)g.ldc;
   a.ldsa = (uint32_t)g.ldsa; a.ldsb = (uint32_t)g.ldsb;

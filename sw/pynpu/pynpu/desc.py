@@ -46,14 +46,14 @@ def _p(x):
 
 
 def gemm(M, N, K, A, B, C, dtA, dtB, dtC, lda, ldb, ldc, SA=None, SB=None, dtS=None, ldsa=0, ldsb=0,
-         flags=0, batch=1, bsA=0, bsB=0, bsC=0, bsSA=0, bsSB=0, bias=None, alpha=1.0, beta=0.0, bdiv=1):
+         flags=0, batch=1, bsA=0, bsB=0, bsC=0, bsSA=0, bsSB=0, bias=None, alpha=1.0, beta=0.0, bdiv=1, sstride=0):
     dtS = I.NPU_DT_F16 if dtS is None else dtS
     d = Desc(I.NPU_OP_GEMM, flags, dtA | dtB << 4 | dtC << 8 | dtS << 12)
     d.set(2, M).set(3, N).set(4, K).set(5, batch)
     d.addr(6, _p(A)).addr(8, _p(SA)).addr(10, _p(B)).addr(12, _p(SB)).addr(14, _p(C))
     d.set(16, lda).set(17, ldb).set(18, ldc).set(19, ldsa).set(20, ldsb)
     d.set(21, bsA).set(22, bsB).set(23, bsC).set(24, bsSA).set(25, bsSB)
-    d.addr(26, _p(bias)).f32(28, alpha).f32(29, beta).set(30, bdiv)
+    d.addr(26, _p(bias)).f32(28, alpha).f32(29, beta).set(30, bdiv).set(31, sstride)
     return d
 
 

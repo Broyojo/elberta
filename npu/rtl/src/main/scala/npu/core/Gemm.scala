@@ -81,7 +81,11 @@ class GemmEngine(np: NpuParams) extends Module {
   val rowBytesB = Mux(bI4, (K + 1.U) >> 1, K << shB)
   val hasSA = aSA =/= 0.U
   val hasSB = aSB =/= 0.U
-  val hasBias = aBias =/= 0.U
+  val aVec = fl(4)                   // alpha per batch from the vector at slots 26,27
+  val bVec = fl(5)                   // beta per batch from that vector
+  val sVec = aVec || bVec
+  val sStride = Mux(d.s(31) === 0.U, 4.U, d.s(31))
+  val hasBias = aBias =/= 0.U && !sVec
 
   val sIdle :: sRun :: sDone :: Nil = Enum(3)
   val state = RegInit(sIdle)
@@ -557,7 +561,9 @@ class GemmEngine(np: NpuParams) extends Module {
   // ========================================================== epilogue ===
   val eRow = RegInit(0.U(16.W))       // resident row index
   val eS = RegInit(0.U(log2Ceil((P * G) max 2).W))  // epilogue step: (subtile, column group)
-  val ePhase = RegInit(0.U(3.W))      // 0 bias req, 1 bias wait, 2 row start, 3 cold wait, 4 out
+  val ePhase = RegInit(0.U(3.W))      // 0 bias req, 1 bias wait, 2 row start, 3 cold wait, 4 out, 5 scale wait
+  val sVal = Reg(UInt(32.W))          // this batch's alpha or beta (NPU_GF_ALPHA_VEC / BETA_VEC)
+  val (sAddr, sAddrOk) = slowBase(aBias + cl.b * sStride, cl.b)
   val biasBuf = Reg(Vec(NG, UInt(32.W)))
   val coldBuf = Reg(Vec(NG, UInt(32.W)))
   val eBeat = RegInit(0.U(8.W))
@@ -576,7 +582,12 @@ class GemmEngine(np: NpuParams) extends Module {
     switch(ePhase) {
       is(0.U) {
         eRow := 0.U; eS := 0.U; cRowOff := 0.U
-        when(hasBias) {
+        when(sVec) {
+          io.rd(4).req.valid := sAddrOk
+          io.rd(4).req.bits.addr := sAddr
+          io.rd(4).req.bits.bytes := 4.U
+          when(io.rd(4).req.fire) { ePhase := 5.U }
+        }.elsewhen(hasBias) {
           io.rd(4).req.valid := true.B
           io.rd(4).req.bits.addr := aBias + (cl.n << 2)
           io.rd(4).req.bits.bytes := cNcols << 2
@@ -614,6 +625,13 @@ class GemmEngine(np: NpuParams) extends Module {
           pkSent := 0.U
           epiIssuedB := 0.U
           ePhase := Mux(needCold, 3.U, 4.U)
+        }
+      }
+      is(5.U) { // per-batch scale
+        io.rd(4).resp.ready := true.B
+        when(io.rd(4).resp.fire) {
+          sVal := io.rd(4).resp.bits.data(31, 0)
+          ePhase := 2.U
         }
       }
       is(3.U) { // C old row -> coldBuf (converted to f32 bits)
@@ -669,8 +687,10 @@ class GemmEngine(np: NpuParams) extends Module {
   val ev1 = RegNext(epiIssue, false.B)
   val bytes1 = RegEnable(stepBytes, epiIssue)
   // stage 2: alpha*acc, beta*C
-  val o1_2 = VecInit(av1.map(a => MxuFp.fmaP(MxuFp.rec(alpha), a, MxuFp.recNegZero, 2, ev1)))
-  val bc_2 = VecInit(cold1.map(cv => MxuFp.fmaP(MxuFp.rec(beta), MxuFp.rec(cv), MxuFp.recNegZero, 2, ev1)))
+  val alphaE = Mux(aVec, sVal, alpha)
+  val betaE = Mux(bVec, sVal, beta)
+  val o1_2 = VecInit(av1.map(a => MxuFp.fmaP(MxuFp.rec(alphaE), a, MxuFp.recNegZero, 2, ev1)))
+  val bc_2 = VecInit(cold1.map(cv => MxuFp.fmaP(MxuFp.rec(betaE), MxuFp.rec(cv), MxuFp.recNegZero, 2, ev1)))
   val bias2 = R2(bias1)
   val ev2 = RegNext(RegNext(ev1, false.B), false.B)
   val bytes2 = R2(bytes1)

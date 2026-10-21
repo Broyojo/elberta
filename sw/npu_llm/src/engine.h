@@ -236,7 +236,7 @@ class Qwen35 : public Engine {
   void emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg, float *pkb, bool defer);
   // deferred-verify buffers (per DeltaNet layer) and the post-acceptance fix-up graph
   float *packL_ = nullptr, *dmL_ = nullptr, *ecL_ = nullptr, *uL_ = nullptr;
-  Graph &fixup_graph(int T);
+  Graph &fixup_graph(int T, bool slot0 = false);
   bool deferred(int T) const { return !o_.gdn_vxu && o_.gdn_deferred && T > 1 && (T & (T - 1)) == 0; }
 
   // per-sequence memory geometry
@@ -256,7 +256,7 @@ class Qwen35 : public Engine {
   void emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t M, int T, const std::vector<Seq *> &ss,
                  const std::vector<std::array<int, 6>> &regs, bool causal, bool rowwise = false);
   void emit_dn(Graph &g, const LayerW &w, int didx, int64_t M, int T, const std::vector<Seq *> &ss,
-               const std::vector<int> &st_regs, bool inplace, bool bat = false);
+               const std::vector<int> &st_regs, bool inplace, bool bat = false, bool slot0 = false);
   void emit_mlp(Graph &g, const LayerW &w, float *res, int64_t M);
   void emit_mtp(Graph &g, int64_t R, const float *hid_in, const int32_t *tok_in, const int32_t *pos_in,
                 const std::array<int, 6> &regs, bool causal, const int32_t *sel, int32_t *draft_out);

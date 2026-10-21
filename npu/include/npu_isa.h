@@ -118,13 +118,17 @@ enum npu_opcode {
  *  16 lda 17 ldb 18 ldc 19 ldsa 20 ldsb   (bytes)
  *  21 bsA 22 bsB 23 bsC 24 bsSA 25 bsSB  (batch strides, bytes)
  *  26,27 bias (fp32[N]) or 0      28 alpha(f32)   29 beta(f32)
- *  30 bdiv  31 reserved
+ *  30 bdiv  31 per-batch scale stride (bytes; 0 = 4)
+ *  With NPU_GF_ALPHA_VEC / NPU_GF_BETA_VEC, slots 26,27 instead address a per-batch scale vector (no bias):
+ *  alpha (resp. beta) of batch b = fp32 at [26,27] + b * stride (e.g. a per-head decay for a recurrent state).
  */
 enum npu_gemm_flags {
   NPU_GF_B_KN      = 1 << 0, /* B stored K x N (else N x K) */
   NPU_GF_ACCUM     = 1 << 1, /* beta applies (read-modify-write C) */
   NPU_GF_SB_ROW    = 1 << 2, /* SB is one scale per row n (per-channel), not per block */
   NPU_GF_SA_ROW    = 1 << 3, /* SA is one scale per row m (per-token), not per block */
+  NPU_GF_ALPHA_VEC = 1 << 4, /* alpha per batch from the vector at slots 26,27 (stride slot 31) */
+  NPU_GF_BETA_VEC  = 1 << 5, /* beta per batch from that vector (both flags: the same value for both) */
 };
 
 /* -------------------------------------------------------------- VEC ------ *

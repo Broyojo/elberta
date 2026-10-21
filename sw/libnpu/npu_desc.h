@@ -43,6 +43,7 @@ typedef struct {
   uint32_t lda, ldb, ldc, ldsa, ldsb;
   uint32_t bsA, bsB, bsC, bsSA, bsSB, bdiv;
   float alpha, beta;
+  uint32_t sstride;  /* per-batch alpha/beta vector stride (NPU_GF_ALPHA_VEC/BETA_VEC; vector at `bias`) */
 } npu_gemm_args_t;
 static inline void npu_d_gemm(npu_desc_t *d, const npu_gemm_args_t *g) {
   npu_d_init(d, NPU_OP_GEMM, g->flags, g->dtA | g->dtB << 4 | g->dtC << 8 | g->dtS << 12);
@@ -58,6 +59,7 @@ static inline void npu_d_gemm(npu_desc_t *d, const npu_gemm_args_t *g) {
   d->s[28] = npu_f2u(g->alpha);  /* callers set alpha explicitly (0 is legal) */
   d->s[29] = npu_f2u(g->beta);
   d->s[30] = g->bdiv ? g->bdiv : 1;
+  d->s[31] = g->sstride;
 }
 typedef struct {
   unsigned fn, rows, cols, batch;

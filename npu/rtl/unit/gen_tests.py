@@ -720,6 +720,33 @@ def gemm_cases():
         else:
             c = Case(f"gemm_kn_i4_{batch}x{M}x{N}x{K}").inp(a, b, C)
         cases.append(c.run(P.gemm(M, N, K, a, b, C, P.NPU_DT_I8, P.NPU_DT_I4, P.NPU_DT_F32, K, rowb, N * 4, **kw)).out(C))
+    # per-batch alpha / beta from a strided vector (Gated-DeltaNet decay folded into the state GEMMs):
+    # u = d_h * (S_h^T k) and S_h = d_h * S_h + k delta^T, 16-byte stride as in npu-llm's gate rows
+    H, Dk, Dv = 4, 64, 40
+    S = arr(rng.standard_normal((H, Dk, Dv)).astype(np.float32))
+    kq = arr(rng.standard_normal((H, 2, Dk)).astype(np.float32))
+    sc = arr(np.zeros((H, 4), np.float32)); sc[:, 0] = rng.random(H).astype(np.float32) * 0.9 + 0.05
+    up = arr(np.zeros((H, 2, Dv), np.float32))
+    cases.append(Case("gemm_alpha_vec_fp32_kn").inp(S, kq, sc, up).run(
+        P.gemm(2, Dv, Dk, kq, S, up, P.NPU_DT_F32, P.NPU_DT_F32, P.NPU_DT_F32, Dk * 4, Dv * 4, Dv * 4,
+               flags=P.NPU_GF_B_KN | P.NPU_GF_ALPHA_VEC, batch=H, bsA=2 * Dk * 4, bsB=Dk * Dv * 4, bsC=2 * Dv * 4,
+               bias=sc, sstride=16)).out(up))
+    S2 = arr(rng.standard_normal((H, Dk, Dv)).astype(np.float32))
+    kv = arr(rng.standard_normal((H, Dk)).astype(np.float32))
+    dl = arr(rng.standard_normal((H, Dv)).astype(np.float32))
+    cases.append(Case("gemm_beta_vec_rank1_accum").inp(S2, kv, dl, sc).run(
+        P.gemm(Dk, Dv, 1, kv, dl, S2, P.NPU_DT_F32, P.NPU_DT_F32, P.NPU_DT_F32, 4, Dv * 4, Dv * 4,
+               flags=P.NPU_GF_B_KN | P.NPU_GF_ACCUM | P.NPU_GF_BETA_VEC, batch=H, bsA=Dk * 4, bsB=Dv * 4,
+               bsC=Dk * Dv * 4, bias=sc, sstride=16)).out(S2))
+    M, N, K = 3, 72, 128
+    a = arr(rng.integers(-127, 128, (2, M, K), dtype=np.int8))
+    B = arr(rng.integers(-127, 128, (N, K), dtype=np.int8))
+    C = arr(rng.standard_normal((2, M, N)).astype(np.float32))
+    ab = arr(np.float32([0.5, -2.0]))
+    cases.append(Case("gemm_ab_vec_int").inp(a, B, C, ab).run(
+        P.gemm(M, N, K, a, B, C, P.NPU_DT_I8, P.NPU_DT_I8, P.NPU_DT_F32, K, K, N * 4,
+               flags=P.NPU_GF_ACCUM | P.NPU_GF_ALPHA_VEC | P.NPU_GF_BETA_VEC, batch=2, bsA=M * K, bsC=M * N * 4,
+               bias=ab, bdiv=2)).out(C))
     # FP modes
     for dtA, mk, eb in [(P.NPU_DT_BF16, lambda s: (rng.standard_normal(s).astype(np.float32).view(np.uint32) >> 16).astype(np.uint16), 2),
                         (P.NPU_DT_F32, lambda s: rng.standard_normal(s).astype(np.float32), 4),
