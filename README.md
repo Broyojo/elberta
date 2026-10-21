@@ -77,7 +77,7 @@ These are updated as work completes; `docs/` has the details.
   * The same RTL with N7 cells: 0.14× the area and 0.39× the energy of 28 nm.
 * **Design-space study:** up to 112,000 design and operating points per model (node, MXU, VXU,
   scratchpad, 64–512-bit LPDDR5X, batch, draft length) under a 25 W budget. The headline SoC is
-  N12, a 16×32×64 MXU, 1,024 VXU lanes and 12 GB of 256-bit LPDDR5X-9600, with a $261 BOM (82 mm² die):
+  N12, a 16×32×64 MXU, 1,024 VXU lanes and 12 GB of 256-bit LPDDR5X-9600, with a $261 BOM (80 mm² die):
 
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
