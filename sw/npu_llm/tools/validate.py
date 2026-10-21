@@ -8,7 +8,7 @@ References (tools/ref_hf.py): HF fp32 greedy generation + teacher-forced logits,
 HF + eval/npu_numerics fake-quant (W4A8 KV8, lm_head Q8) teacher-forced on the same ids.
 Engine runs (teacher-forced on the same ids, --split = prompt length):
   exact weights (bf16 storage of the bf16 checkpoint = HF fp32 math) with f32 / bf16 / int8 KV,
-  in prefill, decode (T=1) and verify (T=k+1) modes; quantised weights with int8 KV.
+  in prefill, decode (T=1) and verify (T=k+1) modes; quantised weights with int8 KV (and int4 KV with --kv4).
 Results -> runs/validation/<name>.json
 """
 import argparse
@@ -46,6 +46,7 @@ def main():
     ap.add_argument("--prompt-file", default=None, help="long prompt (exercises sliding windows / long KV)")
     ap.add_argument("--tag", default="", help="suffix for result / reference names")
     ap.add_argument("--quick", action="store_true", help="only exact-kvf32 prefill+decode and quant decode")
+    ap.add_argument("--kv4", action="store_true", help="also run the quantised weights with an int4 KV cache")
     ap.add_argument("--runs", default=None, help="comma list of run labels to (re)run; merged into the existing JSON")
     a = ap.parse_args()
     os.chdir(ROOT)
@@ -96,6 +97,8 @@ def main():
     if a.quant:
         for vmode in (("decode",) if a.quick else ("prefill", "decode", "verify")):
             run(a.quant, "int8", vmode, [("hf_fp32", refd), ("hf_fakequant", qrefd)], f"w4a8_kv8_{vmode}")
+            if a.kv4:
+                run(a.quant, "int4", vmode, [("hf_fp32", refd), ("hf_fakequant", qrefd)], f"w4a8_kv4_{vmode}")
     json.dump(res, open(f"runs/validation/{a.name}{a.tag}.json", "w"), indent=1)
     print("wrote", f"runs/validation/{a.name}{a.tag}.json")
 

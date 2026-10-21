@@ -83,7 +83,11 @@ MMap::MMap(const std::string &path) {
   struct stat st;
   fstat(fd, &st);
   size = (size_t)st.st_size;
+#ifdef MAP_POPULATE
   base = mmap(nullptr, size, PROT_READ, MAP_PRIVATE | MAP_POPULATE, fd, 0);
+#else
+  base = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);  // (macOS host emulation)
+#endif
   if (base == MAP_FAILED) throw std::runtime_error("mmap failed: " + path);
 #if defined(__riscv)
   // the NPU reads weights in place but cannot take page faults: make every page present even where the

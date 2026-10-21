@@ -20,7 +20,8 @@ class VxuWrReq extends Bundle {
 
 /** Output path: converts binary32 lanes to the stream dtype (store_elem of
   * npusim.cpp: RNE to bf16/f16, truncate+saturate to ints, NaN -> 0) and packs
-  * them into 64-byte beats, G = min(VL, 64/esz) elements per cycle. */
+  * them into 64-byte beats, G = min(VL, 128/nibbles) elements per cycle (int4: two per byte, low nibble
+  * first). */
 class VxuStoreDrain(VL: Int) extends Module {
   val io = IO(new Bundle {
     val dt = Input(Vec(2, UInt(4.W)))
@@ -31,17 +32,18 @@ class VxuStoreDrain(VL: Int) extends Module {
   })
   import VxuFp._
   val L1 = log2Ceil(VL)
-  val sizes = Seq(1, 2, 4, 8)
-  def gOf(esz: Int) = math.min(VL, 64 / esz)
+  val sizes = Seq(1, 2, 4, 8, 16)  // nibbles per element
+  def gOf(nsz: Int) = math.min(VL, 128 / nsz)
   val o = io.rec.bits.o
   val dt = io.dt(o)
   val cls = VecInit(
+    dt === Isa.NPU_DT_I4.U,
     dt === Isa.NPU_DT_I8.U || dt === Isa.NPU_DT_U8.U,
     dt === Isa.NPU_DT_BF16.U || dt === Isa.NPU_DT_F16.U,
-    !(dt === Isa.NPU_DT_I8.U || dt === Isa.NPU_DT_U8.U || dt === Isa.NPU_DT_BF16.U || dt === Isa.NPU_DT_F16.U ||
-      dt === Isa.NPU_DT_I64.U),
+    !(dt === Isa.NPU_DT_I4.U || dt === Isa.NPU_DT_I8.U || dt === Isa.NPU_DT_U8.U || dt === Isa.NPU_DT_BF16.U ||
+      dt === Isa.NPU_DT_F16.U || dt === Isa.NPU_DT_I64.U),
     dt === Isa.NPU_DT_I64.U)
-  val eszL = Mux1H(cls, Seq(0.U(2.W), 1.U, 2.U, 3.U))
+  val nszL = Mux1H(cls, Seq(0.U(3.W), 1.U, 2.U, 3.U, 4.U))  // log2 nibbles per element
 
   val oq = Seq.fill(2)(Module(new Queue(UInt(512.W), 2)))
   for (p <- 0 until 2) io.out(p) <> oq(p).io.deq
@@ -54,30 +56,30 @@ class VxuStoreDrain(VL: Int) extends Module {
   val lw = io.data.bits
 
   def conv(ci: Int): UInt = {
-    val esz = sizes(ci)
-    val G = gOf(esz)
+    val G = gOf(sizes(ci))
     val lanes = (0 until G).map { i =>
       val x = if (i == 0) {
         val sel = VecInit((0 until VL / G).map(s => lw(s * G)))(sub)
         Mux(single, lw(io.rec.bits.lane(L1 - 1, 0)), sel)
       } else VecInit((0 until VL / G).map(s => lw(s * G + i)))(sub)
       ci match {
-        case 0 => Mux(dt === Isa.NPU_DT_I8.U, f32ToIntSat(x, 8, -128, 127, 8), f32ToIntSat(x, 8, 0, 255, 8))
-        case 1 => Mux(dt === Isa.NPU_DT_BF16.U, f32ToBf16(x), f32ToF16(x))
-        case 2 => Mux(dt === Isa.NPU_DT_I32.U, f32ToIntSat(x, 31, -(BigInt(1) << 31), (BigInt(1) << 31) - 1, 32), x)
+        case 0 => f32ToIntSat(x, 4, -8, 7, 4)
+        case 1 => Mux(dt === Isa.NPU_DT_I8.U, f32ToIntSat(x, 8, -128, 127, 8), f32ToIntSat(x, 8, 0, 255, 8))
+        case 2 => Mux(dt === Isa.NPU_DT_BF16.U, f32ToBf16(x), f32ToF16(x))
+        case 3 => Mux(dt === Isa.NPU_DT_I32.U, f32ToIntSat(x, 31, -(BigInt(1) << 31), (BigInt(1) << 31) - 1, 32), x)
         case _ => f32ToIntSat(x, 63, -BigInt("9200000000000000000"), BigInt("9200000000000000000"), 64)
       }
     }
     Cat(lanes.reverse)
   }
-  val grp = Mux1H(cls, (0 until 4).map(ci => conv(ci).pad(512)))
+  val grp = Mux1H(cls, (0 until 5).map(ci => conv(ci).pad(512)))
   val G = Mux1H(cls, sizes.map(s => gOf(s).U(7.W)))
   val gpw = Mux1H(cls, sizes.map(s => (VL / gOf(s) - 1).U(3.W)))
-  val byteOff = (e << eszL)(5, 0)
-  val newBeat = beat | (grp << Cat(byteOff, 0.U(3.W)))(511, 0)
+  val nibOff = (e << nszL)(6, 0)
+  val newBeat = beat | (grp << Cat(nibOff, 0.U(2.W)))(511, 0)
   val eNext = e +& G
   val recDone = eNext >= cnt
-  val beatFull = (eNext << eszL)(5, 0) === 0.U || recDone
+  val beatFull = (eNext << nszL)(6, 0) === 0.U || recDone
   val wordDone = sub === gpw || recDone
   val qReady = Mux(o === 0.U, oq(0).io.enq.ready, oq(1).io.enq.ready)
   val step = io.rec.valid && io.data.valid && (!beatFull || qReady)

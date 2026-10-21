@@ -143,6 +143,14 @@ void Sim::vec(const npu_desc_t &d, DescStats &st) {
         int64_t cnt = valid, off = base + ((fl & 1) ? Cols / 2 : 0);
         if (fl & 2) { cnt = (valid + 31) / 32; off = base / 32; }
         for (int64_t i = 0; i < cnt; i++) {
+          if (S.dt == NPU_DT_I4) {  // packed, two per byte (low nibble first)
+            uint64_t row = S.base + b * S.bs + r * S.rs;
+            int64_t ni = (off + i) * S.cs;
+            uint8_t *p = mem_->ptr(row + (ni >> 1), 1, true);
+            store_elem(p, NPU_DT_I4, ni & 1, A[i]);
+            mem_->done(row + (ni >> 1), 1, true);
+            continue;
+          }
           uint64_t a = S.base + b * S.bs + r * S.rs + (off + i) * S.cs * (int64_t)esz(S.dt);
           uint8_t *p = mem_->ptr(a, esz(S.dt), true);
           store_elem(p, S.dt, 0, A[i]);

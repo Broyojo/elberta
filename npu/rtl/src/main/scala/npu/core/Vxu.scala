@@ -156,6 +156,7 @@ class VxuEngine(np: NpuParams) extends Module {
   val outPresent = VecInit(outBase.map(_ =/= 0.U))
   val inEszL = VecInit(dtIn.map(eszLog))
   val outEszL = VecInit(dtOut.map(eszLog))
+  val outI4 = VecInit(dtOut.map(_ === Isa.NPU_DT_I4.U))  // packed int4 output: unit stride, even column count
   val mod3 = VecInit((0 until 32).map(i => (i % 3).U(2.W)))
 
   // ------------------------------------------------------- program fetch --
@@ -224,7 +225,8 @@ class VxuEngine(np: NpuParams) extends Module {
   }
   when(state === sStart) {
     val badIn = (0 until 3).map(k => inPresent(k) && (!dtSupported(dtIn(k)) || inCs(k) > 1.U)).reduce(_ || _)
-    val badOut = (0 until 2).map(o => outPresent(o) && (!dtSupported(dtOut(o)) || outCs(o) > 1.U)).reduce(_ || _)
+    val badOut = (0 until 2).map(o => outPresent(o) && (outCs(o) > 1.U ||
+      Mux(outI4(o), outCs(o) =/= 1.U || cols(0), !dtSupported(dtOut(o))))).reduce(_ || _)
     when(badIn || badOut) {
       err := true.B
       state := sDrain
@@ -462,8 +464,8 @@ class VxuEngine(np: NpuParams) extends Module {
   val stJ = Mux(stSingle, (stCnt - 1.U) >> L1, 0.U)
   val stBeats = Mux(stSingle || seg32, 1.U, nb)
   val stOff = Mux(seg32, exF.base >> 5, exF.base +& Mux(fl(0), cols >> 1, 0.U))
-  val stAddr = outRow(stO) + Mux(outCs(stO) === 1.U, stOff << outEszL(stO), 0.U)
-  val stBytes = Mux(stSingle, 1.U << outEszL(stO), stCnt << outEszL(stO))
+  val stAddr = outRow(stO) + Mux(outCs(stO) === 1.U, Mux(outI4(stO), stOff >> 1, stOff << outEszL(stO)), 0.U)
+  val stBytes = Mux(stSingle, 1.U << outEszL(stO), Mux(outI4(stO), (stCnt +& 1.U) >> 1, stCnt << outEszL(stO)))
 
   val anyVec = sels.zip(uses).map { case (s, us) => us && vecSrc(s) }.reduce(_ || _)
   val srcBusy = sels.zip(uses).map { case (s, us) => us && busySrc(s) }.reduce(_ || _)

@@ -553,31 +553,8 @@ def build_library():
     P.endpass(); P.end()
     L[V.NPU_V_ROPE] = P
 
-    def quant(name, prescale):
-        P = Prog(name)
-        P.pass_(0)
-        x = P.tmp(); P.ld(x, 0)
-        if prescale:
-            w = P.tmp(); P.ld(w, 1); P.op("MUL", x, x, w)
-        a = P.new("ABS", x)
-        mx = P.new("SEG32MAX", a)
-        P.op("MUL", mx, mx, 1.0 / 127.0)
-        P.op("RNDDT", mx, mx)       # round to the scale stream's dtype (dt2)
-        P.st(1, mx, seg32=True)
-        s = P.new("EXPAND32", mx)
-        r = P.rcp(s)
-        z = P.new("CMPEQ", s, 0.0)
-        P.op("SEL", r, z, 0.0, r)
-        P.op("MUL", x, x, r)
-        P.op("RNE", x, x)
-        P.op("MIN", x, x, 127.0)
-        P.op("MAX", x, x, -127.0)
-        P.st(0, x)
-        P.endpass(); P.end()
-        return P
-
-    L[V.NPU_V_QUANT_Q8] = quant("quant_q8", False)
-    L[0x200 | V.NPU_V_QUANT_Q8] = quant("quant_q8_prescale", True)
+    L[V.NPU_V_QUANT_Q8] = _quant_prog("quant_q8", False)
+    L[0x200 | V.NPU_V_QUANT_Q8] = _quant_prog("quant_q8_prescale", True)
 
     P = Prog("cumsum")
     P.pass_(0)
@@ -632,7 +609,34 @@ LLM_IDS = {
     "NPU_V_SOFTMAX_PQ_DEC": 0x315, # softmax_dec, * s1 (V scale per column), block-32 int8 quant -> out0, scales -> out1
     "NPU_V_GDN_GATE_ROWS_LOG": 0x316,  # one row per token, cols = 2H: d = [log-decay (H) | beta (H)] (s0 = [a | b], s1 = [dt_bias | -A])
     "NPU_V_SOFTMAX_PQ2_DEC": 0x317,    # two-pass decode softmax + P' quant: q from e*s1 (unnormalised), block scales *= 1/sum
+    "NPU_V_QUANT_Q4": 0x318,       # as QUANT_Q8 with qmax 7: int4 (out0 dtD = I4, even cols) + block-32 scales
+    "NPU_V_QUANT_Q4_ROW": 0x319,   # as QUANT_Q8_ROW with qmax 7 (int4 V cache: one scale per token and head)
 }
+
+
+def _quant_prog(name, prescale, qmax=127):
+    """Block-32 quantisation to +-qmax with scales rnd_dt2(amax32/qmax) -> out1."""
+    P = Prog(name)
+    P.pass_(0)
+    x = P.tmp(); P.ld(x, 0)
+    if prescale:
+        w = P.tmp(); P.ld(w, 1); P.op("MUL", x, x, w)
+    a = P.new("ABS", x)
+    mx = P.new("SEG32MAX", a)
+    P.op("MUL", mx, mx, 1.0 / qmax)
+    P.op("RNDDT", mx, mx)       # round to the scale stream's dtype (dt2)
+    P.st(1, mx, seg32=True)
+    s = P.new("EXPAND32", mx)
+    r = P.rcp(s)
+    z = P.new("CMPEQ", s, 0.0)
+    P.op("SEL", r, z, 0.0, r)
+    P.op("MUL", x, x, r)
+    P.op("RNE", x, x)
+    P.op("MIN", x, x, float(qmax))
+    P.op("MAX", x, x, -float(qmax))
+    P.st(0, x)
+    P.endpass(); P.end()
+    return P
 
 
 def _quant_tail(P, x):
@@ -718,27 +722,31 @@ def _llm_programs(L):
     L[ID["NPU_V_SIGMUL"]] = sigmul("sigmul", False)
     L[ID["NPU_V_SIGMUL_Q8"]] = sigmul("sigmul_q8", True)
 
-    # per-row int8 quantisation (V cache: one scale per token and head)
-    P = Prog("quant_q8_row")
-    P.op("SET", "s0", 0.0)
-    P.pass_(0)
-    x = P.tmp(); P.ld(x, 0); a = P.new("ABS", x); P.op("RMAX", "s0", a); P.rel(x, a)
-    P.endpass()
-    mx = P.new("MOV", "s0")
-    P.op("MUL", mx, mx, 1.0 / 127.0)
-    P.op("RNDDT", mx, mx)
-    r = P.rcp(mx)
-    z = P.new("CMPEQ", mx, 0.0)
-    P.op("SEL", r, z, 0.0, r)
-    P.emit(I.NPU_U_PASS, k=3)
-    P.st(1, mx)
-    P.endpass()
-    P.pass_(0)
-    x = P.tmp(); P.ld(x, 0)
-    P.op("MUL", x, x, r); P.op("RNE", x, x); P.op("MIN", x, x, 127.0); P.op("MAX", x, x, -127.0)
-    P.st(0, x)
-    P.endpass(); P.end()
-    L[ID["NPU_V_QUANT_Q8_ROW"]] = P
+    # per-row quantisation (V cache: one scale per token and head), int8 (qmax 127) or int4 (qmax 7)
+    def quant_row(name, qmax):
+        P = Prog(name)
+        P.op("SET", "s0", 0.0)
+        P.pass_(0)
+        x = P.tmp(); P.ld(x, 0); a = P.new("ABS", x); P.op("RMAX", "s0", a); P.rel(x, a)
+        P.endpass()
+        mx = P.new("MOV", "s0")
+        P.op("MUL", mx, mx, 1.0 / qmax)
+        P.op("RNDDT", mx, mx)
+        r = P.rcp(mx)
+        z = P.new("CMPEQ", mx, 0.0)
+        P.op("SEL", r, z, 0.0, r)
+        P.emit(I.NPU_U_PASS, k=3)
+        P.st(1, mx)
+        P.endpass()
+        P.pass_(0)
+        x = P.tmp(); P.ld(x, 0)
+        P.op("MUL", x, x, r); P.op("RNE", x, x); P.op("MIN", x, x, float(qmax)); P.op("MAX", x, x, -float(qmax))
+        P.st(0, x)
+        P.endpass(); P.end()
+        return P
+    L[ID["NPU_V_QUANT_Q8_ROW"]] = quant_row("quant_q8_row", 127)
+    L[ID["NPU_V_QUANT_Q4_ROW"]] = quant_row("quant_q4_row", 7)
+    L[ID["NPU_V_QUANT_Q4"]] = _quant_prog("quant_q4", False, 7)
 
     # Gated DeltaNet gates, one row per head, cols = 2*H (so LD hi reaches the
     # second half): s0 = [a_0..a_{H-1} | b_0..b_{H-1}] (projection row, rs0 = 4),

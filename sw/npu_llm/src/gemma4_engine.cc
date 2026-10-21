@@ -184,14 +184,13 @@ Gemma4::Gemma4(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
     }
   }
   // cache layout (non-shared layers only)
-  const int64_t kvb = kv_bytes();
   cl_.resize((size_t)c.L);
   int64_t off = 0;
   for (int64_t l = 0; l < c.L; l++) {
     if (lw_[(size_t)l].shared) continue;
     const int64_t D = c.full[(size_t)l] ? c.GD : c.D, kv = c.kvh[(size_t)l];
     CacheL &x = cl_[(size_t)l];
-    x.krow = D * kvb;
+    x.krow = kv_row(D);
     x.ksrow = o_.kv8 ? D / 32 * 2 : 0;
     x.k = off; off += kv * Lmax_ * x.krow;
     x.v = off; off += kv * Lmax_ * x.krow;
@@ -362,14 +361,14 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
       VecOp v;
       v.rows = T; v.cols = D; v.batch = kvh;
       v.s0 = kn_ + r0 * kvh * D; v.rs0 = kvh * D * 4; v.bs0 = D * 4;
-      v.d = nullptr; v.rsD = D * kv_bytes(); v.bsD = L * D * kv_bytes();
+      v.d = nullptr; v.rsD = kv_row(D); v.bsD = L * kv_row(D);
       VecOp u = v;
       u.s0 = vn_ + r0 * kvh * D;
       if (o_.kv8) {
-        v.fn = NPU_V_QUANT_Q8; v.dtD = NPU_DT_I8;
+        v.fn = kv_kquant(); v.dtD = kv_qdt();
         v.s2 = nullptr; v.dt2 = NPU_DT_F16; v.rs2 = D / 32 * 2; v.bs2 = L * D / 32 * 2;
         v.ind = {{10, P_KW}, {12, P_KSW}};
-        u.fn = NPU_V_QUANT_Q8_ROW; u.dtD = NPU_DT_I8;
+        u.fn = kv_vquant(); u.dtD = kv_qdt();
         u.s2 = nullptr; u.dt2 = NPU_DT_F16; u.rs2 = 2; u.cs2 = 1; u.bs2 = L * 2;
         u.ind = {{10, P_VW}, {12, P_VSW}};
       } else {
@@ -390,7 +389,7 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
     if (o_.kv8) {
       qk.A = q8_ + r0 * Hq * D; qk.dtA = NPU_DT_I8; qk.lda = Hq * D; qk.bsA = D;
       qk.SA = qs_ + r0 * Hq * D / 32; qk.ldsa = Hq * D / 32 * 2; qk.bsSA = D / 32 * 2;
-      qk.dtB = NPU_DT_I8; qk.ldb = D; qk.bsB = L * D;
+      qk.dtB = kv_qdt(); qk.ldb = kv_row(D); qk.bsB = L * kv_row(D);
       qk.ldsb = D / 32 * 2; qk.bsSB = L * D / 32 * 2; qk.dtS = NPU_DT_F16;
       qk.ind = {{3, rlen}, {10, P_KR}, {12, P_KSR}};
     } else {
@@ -449,7 +448,7 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
       if (!fused_pq) g.vec(v);
       pv.A = p8_; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = T * L;
       pv.SA = ps_; pv.ldsa = L / 32 * 2; pv.bsSA = T * L / 32 * 2; pv.dtS = NPU_DT_F16;
-      pv.dtB = NPU_DT_I8; pv.ldb = D; pv.bsB = L * D;
+      pv.dtB = kv_qdt(); pv.ldb = kv_row(D); pv.bsB = L * kv_row(D);
     } else {
       pv.A = S_; pv.dtA = NPU_DT_F32; pv.lda = L * 4; pv.bsA = T * L * 4;
       pv.dtB = kv_dt(); pv.ldb = D * kv_bytes(); pv.bsB = L * D * kv_bytes();

@@ -9,6 +9,7 @@
 
 #include "fileio.h"
 #include "graph.h"
+#include "npu_ucode_lib.h"
 
 namespace nl {
 
@@ -41,7 +42,8 @@ struct EngineOpts {
   int max_seqs = 1;       // sequences with independent state (batched decoding)
   int prefill_chunk = 64; // tokens per prefill graph
   int max_draft = 0;      // speculative drafts per step (verify T = max_draft + 1)
-  bool kv8 = true;        // int8 KV cache (else bf16, or f32 if kv_f32)
+  bool kv8 = true;        // quantised KV cache, int8 (else bf16, or f32 if kv_f32)
+  bool kv4 = false;       // with kv8: int4 instead of int8 (K block-32 scales, V one scale per token, qmax 7)
   bool kv_f32 = false;    // f32 KV cache (validation)
   bool mtp = false;       // allocate / run the MTP head
   bool gdn_vxu = false;
@@ -140,6 +142,11 @@ class Engine {
   const float *f32(const std::string &name) const;
   int64_t kv_bytes() const { return o_.kv8 ? 1 : o_.kv_f32 ? 4 : 2; }
   int kv_dt() const { return o_.kv_f32 ? NPU_DT_F32 : NPU_DT_BF16; }
+  // bytes of one cached token row of one head (int4: two per byte), and the quantised cache's dtype / programs
+  int64_t kv_row(int64_t D) const { return o_.kv8 && o_.kv4 ? D / 2 : D * kv_bytes(); }
+  int kv_qdt() const { return o_.kv4 ? NPU_DT_I4 : NPU_DT_I8; }
+  uint32_t kv_kquant() const { return o_.kv4 ? NPU_V_QUANT_Q4 : NPU_V_QUANT_Q8; }
+  uint32_t kv_vquant() const { return o_.kv4 ? NPU_V_QUANT_Q4_ROW : NPU_V_QUANT_Q8_ROW; }
 
   // activation buffers (rows = Mmax_, cols <= Kmax_) and step I/O
   int64_t Mmax_ = 0, Kmax_ = 0, logit_rows_ = 0;

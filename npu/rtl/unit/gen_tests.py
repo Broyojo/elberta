@@ -160,6 +160,23 @@ def vxu_cases():
     cases.append(Case("vxu_quant_q8_prescale_bf16scale").inp(x, ps, qd, sc).run(
         P.vec(P.NPU_V_QUANT_Q8, 2, 256, x, qd, 0, P.NPU_DT_I8, rs0=1024, rsD=256, src1=ps, rs1=0, src2=sc, dt2=P.NPU_DT_BF16,
               rs2=16, prog=P.desc.uprog(0x200 | P.NPU_V_QUANT_Q8))).out(qd, sc))
+    # int4 quantisation (int4 KV cache): packed int4 out0 (two per byte), block-32 scales (K cache) or one scale
+    # per row (V cache); a partial last block and a multi-pass row
+    for K, R in ((256, 3), (130, 2), (4096 + 64, 2)):
+        x = arr(rng.standard_normal((R, K)).astype(np.float32))
+        x[0, :40] = 0
+        qd = arr(np.zeros((R, K // 2), np.uint8))
+        nb = (K + 31) // 32
+        sc = arr(np.zeros((R, nb), np.float16))
+        cases.append(Case(f"vxu_quant_q4_K{K}").inp(x, qd, sc).run(
+            P.vec(P.NPU_V_QUANT_Q8, R, K, x, qd, 0, P.NPU_DT_I4, rs0=K * 4, rsD=K // 2, src2=sc, dt2=P.NPU_DT_F16,
+                  rs2=nb * 2, prog=P.desc.uprog(0x318))).out(qd, sc))
+    x = arr(rng.standard_normal((4, 256)).astype(np.float32))
+    qd = arr(np.zeros((4, 128), np.uint8))
+    sc = arr(np.zeros((4, 1), np.float16))
+    cases.append(Case("vxu_quant_q4_row").inp(x, qd, sc).run(
+        P.vec(P.NPU_V_QUANT_Q8, 4, 256, x, qd, 0, P.NPU_DT_I4, rs0=1024, rsD=128, src2=sc, dt2=P.NPU_DT_F16, rs2=2,
+              prog=P.desc.uprog(0x319))).out(qd, sc))
     x = arr(rng.standard_normal((3, 600)).astype(np.float32))
     y = arr(np.zeros((3, 600), np.float32))
     cases.append(Case("vxu_cumsum").inp(x, y).run(P.vec(P.NPU_V_CUMSUM, 3, 600, x, y, 0, 0, rs0=2400, rsD=2400)).out(y))

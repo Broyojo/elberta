@@ -164,8 +164,7 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
 
   // ---- per-sequence state
   n_slots_ = std::max(1, o_.max_draft + 1);
-  const int64_t kvb = kv_bytes();
-  k_layer_ = c.Hkv * Lmax_ * D * kvb;
+  k_layer_ = c.Hkv * Lmax_ * kv_row(D);
   v_layer_ = k_layer_;
   ks_layer_ = o_.kv8 ? c.Hkv * Lmax_ * D / 32 * 2 : 0;
   vs_layer_ = o_.kv8 ? c.Hkv * Lmax_ * 2 : 0;
@@ -317,16 +316,16 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
     if (o_.kv8) {
       g.label(P + "kv_write", layer);
       VecOp v;  // K: int8 + fp16 block-32 scales along head_dim
-      v.fn = NPU_V_QUANT_Q8; v.rows = T; v.cols = D; v.batch = Hkv;
+      v.fn = kv_kquant(); v.rows = T; v.cols = D; v.batch = Hkv;
       v.s0 = kn_ + r0 * Hkv * D; v.rs0 = Hkv * D * 4; v.bs0 = D * 4;
-      v.d = kc; v.dtD = NPU_DT_I8; v.rsD = D; v.bsD = L * D;
+      v.d = kc; v.dtD = kv_qdt(); v.rsD = kv_row(D); v.bsD = L * kv_row(D);
       v.s2 = ksc; v.dt2 = NPU_DT_F16; v.rs2 = D / 32 * 2; v.bs2 = L * D / 32 * 2;
       v.ind = {{10, R[2]}, {12, R[3]}};
       g.vec(v);
       VecOp u;  // V: int8 + one fp16 scale per token and head
-      u.fn = NPU_V_QUANT_Q8_ROW; u.rows = T; u.cols = D; u.batch = Hkv;
+      u.fn = kv_vquant(); u.rows = T; u.cols = D; u.batch = Hkv;
       u.s0 = proj_ + r0 * Wq + Hq * 2 * D + Hkv * D; u.rs0 = Wq * 4; u.bs0 = D * 4;
-      u.d = vc; u.dtD = NPU_DT_I8; u.rsD = D; u.bsD = L * D;
+      u.d = vc; u.dtD = kv_qdt(); u.rsD = kv_row(D); u.bsD = L * kv_row(D);
       u.s2 = vsc; u.dt2 = NPU_DT_F16; u.rs2 = 2; u.cs2 = 1; u.bs2 = L * 2;
       u.ind = {{10, R[4]}, {12, R[5]}};
       g.vec(u);
@@ -335,7 +334,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       qk.batch = Hq; qk.bdiv = G; qk.M = T; qk.N = 1; qk.K = D;
       qk.A = q8_ + r0 * Hq * D; qk.dtA = NPU_DT_I8; qk.lda = Hq * D; qk.bsA = D;
       qk.SA = qs_ + r0 * Hq * D / 32; qk.ldsa = Hq * D / 32 * 2; qk.bsSA = D / 32 * 2;
-      qk.B = kc; qk.dtB = NPU_DT_I8; qk.ldb = D; qk.bsB = L * D;
+      qk.B = kc; qk.dtB = kv_qdt(); qk.ldb = kv_row(D); qk.bsB = L * kv_row(D);
       qk.SB = ksc; qk.ldsb = D / 32 * 2; qk.bsSB = L * D / 32 * 2; qk.dtS = NPU_DT_F16;
       qk.C = S_; qk.dtC = NPU_DT_F32; qk.ldc = L * 4; qk.bsC = T * L * 4;
       qk.alpha = scale;
@@ -387,7 +386,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
         pv.batch = Hq; pv.bdiv = G; pv.M = 1; pv.N = D; pv.K = 1;
         pv.A = p8_ + (int64_t)t * L; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = T * L;
         pv.SA = ps_ + (int64_t)t * L / 32; pv.ldsa = L / 32 * 2; pv.bsSA = T * L / 32 * 2; pv.dtS = NPU_DT_F16;
-        pv.B = vc; pv.dtB = NPU_DT_I8; pv.ldb = D; pv.bsB = L * D; pv.flags = NPU_GF_B_KN;
+        pv.B = vc; pv.dtB = kv_qdt(); pv.ldb = kv_row(D); pv.bsB = L * kv_row(D); pv.flags = NPU_GF_B_KN;
         pv.C = ao_ + (r0 + t) * Hq * D; pv.dtC = NPU_DT_F32; pv.ldc = Hq * D * 4; pv.bsC = D * 4;
         pv.ind = {{4, R[0]}};
         g.gemm(pv);
@@ -419,7 +418,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
         pv.batch = Hq; pv.bdiv = G; pv.M = T; pv.N = D; pv.K = 1;
         pv.A = p8_; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = T * L;
         pv.SA = ps_; pv.ldsa = L / 32 * 2; pv.bsSA = T * L / 32 * 2; pv.dtS = NPU_DT_F16;
-        pv.B = vc; pv.dtB = NPU_DT_I8; pv.ldb = D; pv.bsB = L * D; pv.flags = NPU_GF_B_KN;
+        pv.B = vc; pv.dtB = kv_qdt(); pv.ldb = kv_row(D); pv.bsB = L * kv_row(D); pv.flags = NPU_GF_B_KN;
         pv.C = ao_ + r0 * Hq * D; pv.dtC = NPU_DT_F32; pv.ldc = Hq * D * 4; pv.bsC = D * 4;
         pv.ind = {{4, R[0]}};
         g.gemm(pv);
@@ -975,8 +974,8 @@ Graph &Qwen35::mtp_graph(int R, bool chain_verify, int k) {
       emit_mtp(*g, 1, msel_h_, vtok_ + j, mpos_ + R + j - 1, creg, false, msel_ + 1, vtok_ + 1 + j);
       g->label("mtp.chain_regs", -2);
       g->addr(preg::C_LEN, 1);
-      g->addr(preg::C_KW, c.D * kv_bytes());
-      g->addr(preg::C_VW, c.D * kv_bytes());
+      g->addr(preg::C_KW, kv_row(c.D));
+      g->addr(preg::C_VW, kv_row(c.D));
       if (o_.kv8) {
         g->addr(preg::C_KSW, c.D / 32 * 2);
         g->addr(preg::C_VSW, 2);
@@ -992,11 +991,10 @@ Graph &Qwen35::mtp_graph(int R, bool chain_verify, int k) {
 // ============================================================ execution ===
 void Qwen35::set_seq_regs(int b, Seq &s, int T) {
   const int64_t D = c.D, pos = s.pos;
-  const int64_t kvb = kv_bytes();
   npu_setr(preg::seq(b, preg::LEN), (uint64_t)(pos + T));
   npu_setr(preg::seq(b, preg::COFS), (uint64_t)npu_f2u((float)pos));
-  npu_setr(preg::seq(b, preg::KW), (uint64_t)(uintptr_t)mp(s.k, pos * D * kvb));
-  npu_setr(preg::seq(b, preg::VW), (uint64_t)(uintptr_t)mp(s.v, pos * D * kvb));
+  npu_setr(preg::seq(b, preg::KW), (uint64_t)(uintptr_t)mp(s.k, pos * kv_row(D)));
+  npu_setr(preg::seq(b, preg::VW), (uint64_t)(uintptr_t)mp(s.v, pos * kv_row(D)));
   if (o_.kv8) {
     npu_setr(preg::seq(b, preg::KSW), (uint64_t)(uintptr_t)mp(s.ks, pos * D / 32 * 2));
     npu_setr(preg::seq(b, preg::VSW), (uint64_t)(uintptr_t)mp(s.vs, pos * 2));
@@ -1006,11 +1004,11 @@ void Qwen35::set_seq_regs(int b, Seq &s, int T) {
 }
 
 void Qwen35::set_mtp_batch_regs(Seq &s, int pos, int R) {
-  const int64_t D = c.D, kvb = kv_bytes();
+  const int64_t D = c.D;
   npu_setr(preg::M_LEN, (uint64_t)(pos + R));
   npu_setr(preg::M_COFS, (uint64_t)npu_f2u((float)pos));
-  npu_setr(preg::M_KW, (uint64_t)(uintptr_t)mp(s.mk, pos * D * kvb));
-  npu_setr(preg::M_VW, (uint64_t)(uintptr_t)mp(s.mv, pos * D * kvb));
+  npu_setr(preg::M_KW, (uint64_t)(uintptr_t)mp(s.mk, pos * kv_row(D)));
+  npu_setr(preg::M_VW, (uint64_t)(uintptr_t)mp(s.mv, pos * kv_row(D)));
   if (o_.kv8) {
     npu_setr(preg::M_KSW, (uint64_t)(uintptr_t)mp(s.mks, pos * D / 32 * 2));
     npu_setr(preg::M_VSW, (uint64_t)(uintptr_t)mp(s.mvs, pos * 2));
@@ -1018,10 +1016,10 @@ void Qwen35::set_mtp_batch_regs(Seq &s, int pos, int R) {
 }
 
 void Qwen35::set_mtp_chain_regs(Seq &s, int pos) {
-  const int64_t D = c.D, kvb = kv_bytes();
+  const int64_t D = c.D;
   npu_setr(preg::C_LEN, (uint64_t)(pos + 1));
-  npu_setr(preg::C_KW, (uint64_t)(uintptr_t)mp(s.mk, pos * D * kvb));
-  npu_setr(preg::C_VW, (uint64_t)(uintptr_t)mp(s.mv, pos * D * kvb));
+  npu_setr(preg::C_KW, (uint64_t)(uintptr_t)mp(s.mk, pos * kv_row(D)));
+  npu_setr(preg::C_VW, (uint64_t)(uintptr_t)mp(s.mv, pos * kv_row(D)));
   if (o_.kv8) {
     npu_setr(preg::C_KSW, (uint64_t)(uintptr_t)mp(s.mks, pos * D / 32 * 2));
     npu_setr(preg::C_VSW, (uint64_t)(uintptr_t)mp(s.mvs, pos * 2));

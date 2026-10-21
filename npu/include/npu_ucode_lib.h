@@ -843,6 +843,24 @@ static const uint64_t npu_uprog_softmax_pq2_dec[65] = {
   0x0000000000250822ull, 0x0000000000010838ull, 0x0000000000010111ull, 0x0000000000000002ull,
   0x0000000000000000ull,
 };
+static const uint64_t npu_uprog_quant_q4[24] = {
+  0x0000000000000001ull, 0x0000000000000010ull, 0x000000000000012aull, 0x0000000000002245ull,
+  0x3e12492500504222ull, 0x0000000000004238ull, 0x0000000020004111ull, 0x0000000000004346ull,
+  0x0000000000006432ull, 0x3f8000000a106624ull, 0x0000000002188523ull, 0x3f8000000a146624ull,
+  0x000000000298a523ull, 0x000000000000a636ull, 0x000000000290c529ull, 0x0000000000506628ull,
+  0x0000000002d0c529ull, 0x0000000000140022ull, 0x000000000000002eull, 0x40e0000000500026ull,
+  0xc0e0000000500025ull, 0x0000000000000011ull, 0x0000000000000002ull, 0x0000000000000000ull,
+};
+static const uint64_t npu_uprog_quant_q4_row[30] = {
+  0x0000000000029850ull, 0x0000000000000001ull, 0x0000000000000010ull, 0x000000000000012aull,
+  0x0000000000003841ull, 0x0000000000000002ull, 0x0000000000030135ull, 0x3e12492500502122ull,
+  0x0000000000002138ull, 0x0000000000002032ull, 0x3f8000000a002324ull, 0x00000000000c0223ull,
+  0x3f8000000a082324ull, 0x00000000010c4223ull, 0x0000000000004336ull, 0x0000000001006229ull,
+  0x0000000000502328ull, 0x0000000001506229ull, 0x0000000300000001ull, 0x0000000000002111ull,
+  0x0000000000000002ull, 0x0000000000000001ull, 0x0000000000000010ull, 0x0000000000080022ull,
+  0x000000000000002eull, 0x40e0000000500026ull, 0xc0e0000000500025ull, 0x0000000000000011ull,
+  0x0000000000000002ull, 0x0000000000000000ull,
+};
 
 typedef struct { unsigned fn; const char *name; const uint64_t *prog; unsigned len; } npu_uprog_entry_t;
 static const npu_uprog_entry_t npu_uprog_table[] = {
@@ -928,8 +946,10 @@ static const npu_uprog_entry_t npu_uprog_table[] = {
   {0x315, "softmax_pq_dec", npu_uprog_softmax_pq_dec, 78},
   {0x316, "gdn_gate_rows_log", npu_uprog_gdn_gate_rows_log, 84},
   {0x317, "softmax_pq2_dec", npu_uprog_softmax_pq2_dec, 65},
+  {0x318, "quant_q4", npu_uprog_quant_q4, 24},
+  {0x319, "quant_q4_row", npu_uprog_quant_q4_row, 30},
 };
-#define NPU_UPROG_TABLE_LEN 82
+#define NPU_UPROG_TABLE_LEN 84
 #define NPU_V_QUANT_Q8_PRESCALE 0x264
 #define NPU_V_LNSTATS 0x100
 #define NPU_V_SOFTMAX_NANROW 0x101
@@ -957,4 +977,6 @@ static const npu_uprog_entry_t npu_uprog_table[] = {
 #define NPU_V_SOFTMAX_PQ_DEC 0x315
 #define NPU_V_GDN_GATE_ROWS_LOG 0x316
 #define NPU_V_SOFTMAX_PQ2_DEC 0x317
+#define NPU_V_QUANT_Q4 0x318
+#define NPU_V_QUANT_Q4_ROW 0x319
 #endif
