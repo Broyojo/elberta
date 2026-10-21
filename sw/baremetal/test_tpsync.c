@@ -11,7 +11,14 @@
 #define NCORES 2
 #endif
 #define STEPS 4
+#ifndef N2
 #define N2 256
+#endif
+#ifdef TPSYNC_DEBUG  // progress markers from hart 0
+#define MARK(...) printf(__VA_ARGS__)
+#else
+#define MARK(...)
+#endif
 #define MAXD (STEPS * (2 + 2 * (2 + NCORES)) + 1)
 static float h1[GEMV_N] __attribute__((aligned(64)));
 static float h2[N2] __attribute__((aligned(64)));
@@ -77,8 +84,10 @@ static void hart(int h) {
     // reference: one NPU, whole layers, STEPS times
     npu_desc_t *r = d[0];
     for (int s = 0; s < STEPS; s++) { l1(&r[2 * s], 0, GEMV_N, r1); l2(&r[2 * s + 1], 0, N2, r1, r2); }
+    MARK("init done\n");
     npu_exec(r, 2 * STEPS);
     npu_fence_sync();
+    MARK("reference warm-up done\n");
     uint64_t t0 = rdcycle();
     npu_exec(r, 2 * STEPS);
     bad[0] += npu_fence_sync() != 0;
@@ -88,10 +97,12 @@ static void hart(int h) {
   barrier(h, 1);
   build(h);
   barrier(h, 2);
+  if (h == 0) MARK("tiles start (%d descriptors each)\n", nd[0]);
   uint64_t t0 = rdcycle();
   npu_exec(d[h], nd[h]);
   bad[h] += npu_fence_sync() != 0;
   cyc[h] = rdcycle() - t0;
+  if (h == 0) MARK("tile 0 done\n");
   barrier(h, 3);
 }
 

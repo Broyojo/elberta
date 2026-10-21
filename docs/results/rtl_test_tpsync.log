@@ -1,0 +1,6 @@
+[UART] UART0 is here (stdin/stdout).
+one NPU, 4 steps of both layers: 45905 cycles (11476 per step)
+2 NPUs, tensor-parallel, WAITR/STORER sync, one exec each: 24845 cycles (6211 per step, 29 descriptors per tile)
+timeout wait: status 8 after 143 cycles
+TEST PASSED
+- <chipyard>/sims/verilator/generated-src/chipyard.harness.TestHarness.NpuDualPerf64Config/gen-collateral/TestDriver.v:158: Verilog $finish

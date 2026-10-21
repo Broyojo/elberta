@@ -188,10 +188,17 @@ per verify row.
   240 GB/s at 1.45 GHz, so bandwidth scales with ports through the shared L2 banks. Split as a
   tensor-parallel GEMV (`test_tpbw`, each NPU streams its own columns, 8 descriptors per command buffer):
   54.3 B/cycle on one NPU, 96.3 on two, 148.9 on four, bit-exact; the four-way split is limited by the fixed
-  per-descriptor cost against 32 KB slices, which decode-sized matrices (tens of MB) amortise. Running a whole
-  decode step tensor-parallel across NPU tiles without the CPU in the loop needs one more descriptor (wait
-  until a memory word reaches a value, paired with the existing STORER), not yet added. A single NPU with several
-  line-interleaved ports (rather than one NPU per tile) is not yet implemented in RTL.
+  per-descriptor cost against 32 KB slices, which decode-sized matrices (tens of MB) amortise. A whole decode
+  step runs tensor-parallel across NPU tiles with the CPU out of the loop: the `WAITR` descriptor (wait until a
+  memory word reaches a P-register value) pairs with `STORER` into tile barriers, and `npu-llm --tiles T` splits
+  every captured graph per tile (GEMMs by columns or heads, row-local VEC ops by rows; logits bit-identical to one
+  tile). On the RTL (`test_tpsync`, `NpuDualPerf64Config`) two tiles run four two-layer steps (W4A8 GEMV, then an
+  FP32 GEMV that needs all of its input) in 6,211 cycles per step against 11,476 on one tile, bit-exact: about
+  240 cycles per barrier. The model therefore treats the ⌈bandwidth / port⌉ ports as that many tiles: two
+  barriers per split op and four per attention / DeltaNet op (`tp_barrier_cycles`), and VEC ops with fewer than
+  two rows per tile run on one tile's share of the lanes. On the headline SoC (5 tiles) that costs 0.2 % of the
+  multi-agent throughput and 2.4 % of the single-agent speed (Qwen3.5-9B decode: 712 descriptors, 386 barriers per
+  step at T = 4). A single NPU with several line-interleaved ports is the alternative, not implemented.
 * Competitor numbers are measured llama.cpp / vendor decode rates rescaled to 4.46 GB/token by
   bandwidth (decode is bandwidth-bound). They are shown without speculative decoding, which
   several of those stacks also support.
