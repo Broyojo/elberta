@@ -11,3 +11,13 @@
 </tbody></table></div>
 <p class="note">With exact weights every Qwen size matches Hugging Face fp32 within 1×10<sup>-4</sup> in logits (prefill, decode and verify), Gemma E4B within 2×10<sup>-4</sup> and 12B within 1.1×10<sup>-3</sup>. Against PyTorch's fake-quantised W4A8 model the engine agrees on 25/25 top-1 tokens for every Qwen size and E4B. The performance model reproduces the 9B step's DRAM bytes within 0.2 % and its vector work within 1.5 %. Numbers come from host emulation, where the functional model executes every descriptor; the riscv64 build produces identical tokens under the Xnpu QEMU.</p>
 <p class="prose"><b>An agent turn.</b> Qwen3.5-9B (W4A8, int8 KV, MTP k=3) is given three tool schemas and asked about the weather in Atlanta. It emits a schema-valid <code>get_weather(city="Atlanta", unit="fahrenheit")</code> call, with every draft accepted (3.8 tokens per step). After the tool result it answers correctly. Session state carries over between turns, so turn 2 prefills only 64 new tokens. The whole episode is 526 prompt tokens, 75 generated tokens, 46,145 descriptors and 84 <code>npu.exec</code> calls, with about 1.9× less DRAM traffic than plain decoding.</p>
+<p class="prose"><b>Cutting the vector work of a decode step.</b> The 9B decode trace showed the vector unit's time going to the Gated-DeltaNet state pass, the softmax with P′ quantisation and the SwiGLU activation. Five changes, each measured on the real descriptor stream (0.8B, 1.1k context, host emulation) and verified bit-exact on the RTL engines:</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Change</th><th>Where</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><th scope="row">Hardware <code>EXP2</code> uop; exp = EXP2(x·log₂e) where the result is int8-quantised next</th><td>VXU lane (+4.2k µm² at 28 nm), microcode</td><td>softmax + P′ −39 %, SwiGLU+Q8 −33 % lane-ops; ≤ 1.04 ulp</td></tr>
+<tr><th scope="row">DeltaNet decay folded into the state GEMMs (α, β per head from a vector)</th><td>GEMM epilogue, engine</td><td>VXU lane-ops per step 58.5M → 32.0M, DRAM 650 → 612 MB; MTP fix-up 24.8M → 1.0M; top-1 vs fp32 unchanged (80.8 → 81.0 %)</td></tr>
+<tr><th scope="row">G query heads of a KV head as the rows of one attention GEMM</th><td>engine</td><td>K/V read once per KV head; logits bit-identical</td></tr>
+<tr><th scope="row">P′ block scales in f32</th><td>engine</td><td>fixes fp16-subnormal scales (2–4 % per block at 300 tokens, worse with length)</td></tr>
+<tr><th scope="row">INT4 KV: KN INT4 GEMM, packed INT4 stores, Hadamard-rotated q/k/v</th><td>GEMM and VXU RTL, engine</td><td>KV bytes −47 %; 0.8B at 2.4k context, top-1 vs fp32: 78.7 % (INT8), 77.8 % (INT4, rotated), 75.4 % (INT4, unrotated)</td></tr>
+</tbody></table></div>
