@@ -9,6 +9,7 @@
 #include "fileio.h"
 #include "graph.h"
 #include "npu_ucode_lib.h"
+#include "tiles.h"
 
 using namespace nl;
 
@@ -449,6 +450,59 @@ int main() {
     check("softmax_pq2_dec ~ pq_dec err", e2 - e1, 2e-3);
     if (!pass) check("softmax_pq2_dec rel blk err", e2, 0.0045);
     }
+  }
+  // ------------------------------------------------ tensor-parallel graph split (tiles.h) == one tile, bitwise
+  // A column-split W4A8 GEMM whose A comes from a P-register (N not a multiple of the split), a batch-split
+  // grouped FP32 GEMM with B from a P-register and a per-batch alpha vector, and a row-split VEC op.
+  {
+    const int M = 3, N = 320, K = 1024, NB = 6, BD = 2, D = 64, R = 20, C = 1024;
+    int8_t *a = A.alloc_t<int8_t>(M * K);
+    uint16_t *sa = A.alloc_t<uint16_t>(M * K / 32), *sb = A.alloc_t<uint16_t>(N * K / 32);
+    uint8_t *b = A.alloc_t<uint8_t>(N * K / 2);
+    for (int i = 0; i < M * K; i++) a[i] = (int8_t)(rng() % 255 - 127);
+    for (int i = 0; i < N * K / 2; i++) b[i] = (uint8_t)rng();
+    for (int i = 0; i < M * K / 32; i++) sa[i] = f32_to_f16(0.01f + 0.001f * (i % 7));
+    for (int i = 0; i < N * K / 32; i++) sb[i] = f32_to_f16(0.02f + 0.001f * (i % 5));
+    float *fa = A.alloc_t<float>(NB * D * D), *fb = A.alloc_t<float>(NB / BD * D * D), *al = A.alloc_t<float>(NB);
+    for (int i = 0; i < NB * D * D; i++) fa[i] = rnd(1);
+    for (int i = 0; i < NB / BD * D * D; i++) fb[i] = rnd(1);
+    for (int i = 0; i < NB; i++) al[i] = 0.5f + 0.25f * i;
+    float *x = A.alloc_t<float>(R * C), *w = A.alloc_t<float>(C);
+    for (int i = 0; i < R * C; i++) x[i] = rnd(3);
+    for (int i = 0; i < C; i++) w[i] = rnd(0.5);
+    float *out[2][3];
+    for (auto &o : out) { o[0] = A.alloc_t<float>(M * N); o[1] = A.alloc_t<float>(NB * D * D); o[2] = A.alloc_t<float>(R * C); }
+    TileSplitStats st;
+    for (int t = 0; t < 2; t++) {
+      if (t == 1) set_tiles(3);
+      psetr(20, (uint64_t)(uintptr_t)a);
+      psetr(21, (uint64_t)(uintptr_t)fb);
+      Graph g("tiles");
+      GemmOp q;
+      q.M = M; q.N = N; q.K = K; q.A = nullptr; q.SA = sa; q.B = b; q.SB = sb; q.C = out[t][0];
+      q.dtA = NPU_DT_I8; q.dtB = NPU_DT_I4; q.dtC = NPU_DT_F32; q.dtS = NPU_DT_F16;
+      q.lda = K; q.ldb = K / 2; q.ldc = N * 4; q.ldsa = K / 32 * 2; q.ldsb = K / 32 * 2;
+      q.ind = {{6, 20}};
+      g.gemm(q);
+      GemmOp f;
+      f.M = D; f.N = D; f.K = D; f.batch = NB; f.bdiv = BD; f.A = fa; f.B = nullptr; f.C = out[t][1];
+      f.lda = D * 4; f.ldb = D * 4; f.ldc = D * 4; f.bsA = D * D * 4; f.bsB = D * D * 4; f.bsC = D * D * 4;
+      f.flags = NPU_GF_ALPHA_VEC; f.svec = al; f.ind = {{10, 21}};
+      g.gemm(f);
+      VecOp v;
+      v.fn = NPU_V_RMSNORM; v.rows = R; v.cols = C; v.s0 = x; v.rs0 = C * 4; v.s1 = w; v.rs1 = 0;
+      v.d = out[t][2]; v.rsD = C * 4; v.imm0 = 1e-6f; v.imm1 = 1.f; v.imm3 = 1.f / C;
+      g.vec(v);
+      g.run();
+      if (t == 1) split_tiles(std::vector<npu_desc_t>(g.descs(), g.descs() + g.size()), 3, tile_flags(), &st);
+    }
+    int bad = memcmp(out[0][0], out[1][0], M * N * 4) != 0;
+    bad += memcmp(out[0][1], out[1][1], NB * D * D * 4) != 0;
+    bad += memcmp(out[0][2], out[1][2], R * C * 4) != 0;
+    printf("  (3 tiles: %d column-split, %d batch-split GEMMs, %d split VEC, %d barriers)\n", st.split_n, st.split_batch,
+           st.split_vec, st.barriers);
+    check("3-tile split graph == 1 tile (bitwise)", bad, 0);
+    check("3-tile split kinds", 3 - ((st.split_n == 1) + (st.split_batch == 1) + (st.split_vec == 1)), 0);
   }
   printf("%s\n", fails ? "SOME TESTS FAILED" : "all tests passed");
   return fails ? 1 : 0;
