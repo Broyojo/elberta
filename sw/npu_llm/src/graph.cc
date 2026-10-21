@@ -172,8 +172,19 @@ void Graph::finalize() {
       tn_.push_back(v.size());
     }
     if (getenv("NL_TILES_VERBOSE"))
-      fprintf(stderr, "tiles: %s: %zu descs -> %d column-split + %d batch-split GEMMs, %d on tile 0, %d barriers\n",
-              name_.c_str(), d_.size(), st.split_n, st.split_batch, st.tile0, st.barriers);
+      fprintf(stderr, "tiles: %s: %zu descs -> %d column-split + %d batch-split GEMMs, %d split VEC, %d on tile 0, %d barriers\n",
+              name_.c_str(), d_.size(), st.split_n, st.split_batch, st.split_vec, st.tile0, st.barriers);
+    if (getenv("NL_TILES_VERBOSE") && atoi(getenv("NL_TILES_VERBOSE")) > 1) {
+      size_t k = 0;
+      for (size_t i = 0; i < d_.size(); i++) {
+        unsigned op = NPU_D_OPCODE(d_[i].s[0]);
+        if (op == NPU_OP_NOP || op == NPU_OP_BARRIER || op == NPU_OP_SETR || op == NPU_OP_ADDR || op == NPU_OP_LOADR) continue;
+        if (k < st.how.size() && st.how[k])
+          fprintf(stderr, "  split %d: #%zu %s L%d  s2..5 %u %u %u %u flags %x\n", st.how[k], i, labels_[lab_[i]].c_str(),
+                  lay_[i], d_[i].s[2], d_[i].s[3], d_[i].s[4], d_[i].s[5], NPU_D_FLAGS(d_[i].s[0]));
+        k++;
+      }
+    }
   }
 }
 

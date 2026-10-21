@@ -1,8 +1,9 @@
 // Tensor parallelism across NPU tiles (one NPU per hart).  A captured graph is
 // split into one command buffer per tile: large GEMMs are divided by output
-// columns (weights stream once, each tile its own slice) or by batch (heads);
-// everything else runs on tile 0; P-register control descriptors run on every
-// tile so the register files stay identical.  Tiles synchronise among
+// columns (weights stream once, each tile its own slice) or by batch (heads),
+// large row-local VEC ops by rows or batch; everything else runs on tile 0;
+// P-register control descriptors run on every tile so the register files stay
+// identical.  Tiles synchronise among
 // themselves with STORER (bump a per-tile flag word to the barrier epoch, kept
 // in P[kEpochReg]) and WAITR (wait for the other tiles' flags):
 //   tile-0 op after a split op   : join  (tiles 1.. publish, tile 0 waits)
@@ -19,16 +20,18 @@
 namespace nl {
 
 constexpr int kMaxTiles = 8;
-constexpr int kEpochReg = 63;  // barrier epoch (unused by the engines' P-register maps)
+constexpr int kEpochReg = 7;  // barrier epoch: unused by both engines (Qwen P0-5, P8-60; Gemma P8-55, P56-63)
 
 // P-register writes from the CPU, mirrored to every tile before its next run
 void psetr(unsigned idx, uint64_t v);
 
 struct TileSplitStats {
-  int split_n = 0, split_batch = 0, tile0 = 0, barriers = 0;
+  int split_n = 0, split_batch = 0, split_vec = 0, tile0 = 0, barriers = 0;
+  std::vector<int> how;  // per input descriptor: 0 tile 0 / all, 1 columns, 2 batch, 3 VEC rows, 4 VEC batch
 };
 
-// split one graph's descriptors into per-tile command buffers; flags = T uint64 words, one 64-byte line apart
+// split one graph's descriptors into per-tile command buffers (NL_TILES_NO_VEC=1: split GEMMs only);
+// flags = T uint64 words, one 64-byte line apart
 std::vector<std::vector<npu_desc_t>> split_tiles(const std::vector<npu_desc_t> &d, int T, volatile uint64_t *flags,
                                                  TileSplitStats *st = nullptr);
 

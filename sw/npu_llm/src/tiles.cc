@@ -2,6 +2,7 @@
 #include "tiles.h"
 
 #include <atomic>
+#include <cstdlib>
 #include <cstring>
 #include <stdexcept>
 #include <string>
@@ -120,12 +121,59 @@ int split_gemm(const npu_desc_t &d, int T, std::vector<std::vector<npu_desc_t>> 
   return 0;
 }
 
+// split a VEC op over T tiles by rows (or batches) when its microprogram never reads the row / batch index
+// (operand selectors 21 / 23), so every row computes the same thing wherever it starts.
+constexpr uint64_t kMinSplitElems = 16 << 10;
+
+bool prog_row_local(const npu_desc_t &d) {
+  const uint64_t *u = (const uint64_t *)(uintptr_t)npu_desc_addr(&d, 30);
+  if (!u) return false;
+  for (int i = 0; i < NPU_UPROG_MAX; i++) {
+    uint64_t w = u[i];
+    for (int sh : {13, 18, 23}) {
+      unsigned sel = (unsigned)(w >> sh) & 31u;
+      if (sel == 21 || sel == 23) return false;
+    }
+    if ((w & 0xff) == NPU_U_END && (w >> 8) == 0) break;  // padding after the program
+  }
+  return true;
+}
+
+int split_vec(const npu_desc_t &d, int T, std::vector<std::vector<npu_desc_t>> &tiles) {
+  for (int i : {2, 3, 5, 14, 15, 16, 17, 25, 26, 27, 28, 30, 31})
+    if (ind(d, i)) return 0;
+  const int64_t rows = d.s[2], cols = d.s[3], batch = d.s[5] ? d.s[5] : 1;
+  if ((uint64_t)rows * cols * batch < kMinSplitElems || !prog_row_local(d)) return 0;
+  std::vector<std::vector<npu_desc_t>> out(T);
+  const bool by_rows = rows >= 2 * T || batch < T;
+  const int64_t n = by_rows ? rows : batch;
+  if (n < T) return 0;
+  const int64_t per = (n + T - 1) / T;
+  for (int h = 0; h < T; h++) {
+    int64_t i0 = h * per, k = std::min<int64_t>(per, n - i0);
+    if (k <= 0) continue;
+    npu_desc_t y = d;
+    y.s[by_rows ? 2 : 5] = (uint32_t)k;
+    std::vector<Adj> adj;
+    if (by_rows) adj = {{6, i0 * (int64_t)d.s[14]}, {8, i0 * (int64_t)d.s[15]}, {10, i0 * (int64_t)d.s[16]}, {12, i0 * (int64_t)d.s[17]}};
+    else adj = {{6, i0 * (int64_t)d.s[25]}, {8, i0 * (int64_t)d.s[26]}, {10, i0 * (int64_t)d.s[27]}, {12, i0 * (int64_t)d.s[28]}};
+    if (!place(y, adj, out[h])) return 0;
+  }
+  tiles.swap(out);
+  return by_rows ? 3 : 4;
+}
+
 }  // namespace
 
 std::vector<std::vector<npu_desc_t>> split_tiles(const std::vector<npu_desc_t> &d, int T, volatile uint64_t *flags,
                                                  TileSplitStats *st) {
   std::vector<std::vector<npu_desc_t>> t(T);
   TileSplitStats s;
+  static const bool vec_split = !getenv("NL_TILES_NO_VEC");
+  // debugging: NL_TILES_KINDS bit mask of the split kinds used (1 columns, 2 batch, 4 VEC), NL_TILES_MAX: split
+  // at most that many descriptors per graph
+  static const int kinds = getenv("NL_TILES_KINDS") ? atoi(getenv("NL_TILES_KINDS")) : 7;
+  static const int max_split = getenv("NL_TILES_MAX") ? atoi(getenv("NL_TILES_MAX")) : 1 << 30;
   enum { NONE, T0, SPLIT } last = NONE;
   auto flag = [&](int h) { return (const volatile void *)(flags + 8 * h); };
   auto barrier = [&](int kind) {  // 0 join, 1 fork, 2 full
@@ -152,12 +200,15 @@ std::vector<std::vector<npu_desc_t>> split_tiles(const std::vector<npu_desc_t> &
       continue;
     }
     std::vector<std::vector<npu_desc_t>> parts;
-    int how = op == NPU_OP_GEMM ? split_gemm(x, T, parts) : 0;
+    int how = op == NPU_OP_GEMM ? split_gemm(x, T, parts) : op == NPU_OP_VEC && vec_split ? split_vec(x, T, parts) : 0;
+    s.how.push_back(0);
+    if (how && (!(kinds & (how == 1 ? 1 : how == 2 ? 2 : 4)) || s.split_n + s.split_batch + s.split_vec >= max_split)) how = 0;
     if (how) {
       if (last != NONE) barrier(last == T0 ? 1 : 2);
       for (int h = 0; h < T; h++) t[h].insert(t[h].end(), parts[h].begin(), parts[h].end());
       last = SPLIT;
-      (how == 1 ? s.split_n : s.split_batch)++;
+      (how == 1 ? s.split_n : how == 2 ? s.split_batch : s.split_vec)++;
+      s.how.back() = how;
     } else {
       if (last == SPLIT) barrier(0);
       t[0].push_back(x);
@@ -239,7 +290,7 @@ void set_tiles(int T) {
   sched_setaffinity(0, sizeof(cs), &cs);  // tile 0 = hart 0 (P-registers live in that hart's NPU)
 #endif
   for (int h = 1; h < T; h++) {
-    std::thread([h, &tm] {
+    std::thread([h] {
 #if defined(__riscv) && defined(__linux__)
       cpu_set_t c;
       CPU_ZERO(&c);
@@ -247,7 +298,7 @@ void set_tiles(int T) {
       pthread_setaffinity_np(pthread_self(), sizeof(c), &c);
 #endif
       npu_host_set_tile((unsigned)h);
-      worker_loop(tm, h);
+      worker_loop(g_team, h);
     }).detach();
   }
 #endif

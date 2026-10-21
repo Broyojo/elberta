@@ -68,6 +68,7 @@ struct Seq {
 };
 
 // P-register map
+// P7 is reserved for the tensor-parallel barrier epoch (tiles.h)
 namespace preg {
 constexpr int M_LEN = 0, M_COFS = 1, M_KW = 2, M_KSW = 3, M_VW = 4, M_VSW = 5;  // MTP batch
 constexpr int C_LEN = 56, C_KW = 57, C_KSW = 58, C_VW = 59, C_VSW = 60;         // MTP chain (B=1 only)
