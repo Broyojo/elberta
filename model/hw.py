@@ -91,6 +91,10 @@ class HWConfig:
     vxu_overhead: float = 1.3  # CAL (RTL): issue/dependency overhead over ideal lane throughput
     dram_lat_cycles: int = 150  # DRAM round trip seen by the NPU (sets DMA in-flight buffer)
     desc_overhead_ns: float = 1200.0  # CAL (SoC RTL MLP block, 51.4k cycles for 6 descriptors with the pipelined GEMM address/epilogue): fetch, uprog load, fill/drain
+    # Several DMA ports = several NPU tiles running one step tensor-parallel (sw/npu_llm/src/tiles.h): every
+    # split op costs two tile-barrier latencies (STORER + WAITR, fork and join), and VEC ops too small to split
+    # (fewer than 2 rows per tile) run on one tile's share of the VXU lanes.
+    tp_barrier_ns: float = 600.0  # CAL (RTL test_tpsync)
     usd_per_gb: float = 15.0
     volume: float = 1e6
 
@@ -117,8 +121,18 @@ class HWConfig:
 
     # ---------------------------------------------------------- per op --
     def op_time(self, op: Op) -> float:
+        return self._op_time(op) + self.tp_time(op)
+
+    def tp_time(self, op: Op) -> float:
+        """tile barriers of a tensor-parallel step: fork + join around every split op (attn / state: two)"""
+        if self.npu_ports == 1 or op.kind == "vec":
+            return 0.0
+        return (2 if op.kind == "gemm" else 4) * self.tp_barrier_ns * 1e-9
+
+    def _op_time(self, op: Op) -> float:
         f = self.f_ghz * 1e9
         ov = self.desc_overhead_ns * 1e-9
+        P = self.npu_ports
         if op.kind == "gemm":
             # cycles: each cycle consumes one (nt x kt) weight block for one mt row-block
             m_tiles = math.ceil(op.M / self.mt)
@@ -130,6 +144,8 @@ class HWConfig:
             eff = self.mxu_eff if op.M > self.mt else 1.0
             return max(cyc / f / eff, dram / self.bw) + ov
         vx = op.vec_elems / self.vxu_lanes * self.vxu_overhead / f
+        if P > 1 and op.kind == "vec" and op.M < 2 * P:
+            vx *= P  # unsplit VEC op on tile 0's lanes
         if op.kind == "attn":
             # QK^T and PV on the MXU int8 path (head rows batched), softmax/quantisation on VXU
             util = min(1.0, op.M / self.mt)

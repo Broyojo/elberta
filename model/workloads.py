@@ -188,7 +188,7 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
         # Q8 of the attention output (22.1), fused SwiGLU+Q8 (33.0 with the EXP2 uop; 49.0 before); residual adds are
         # fused into the GEMM epilogue
         inter_a = m.inter or (m.moe_inter * m.top_k + m.shared_inter)
-        ops.append(Op("vec", f"L{li}.elem", vec_elems=MT * (2 * 31.2 * h + 22.1 * h + 33.0 * inter_a)))
+        ops.append(Op("vec", f"L{li}.elem", M=MT, vec_elems=MT * (2 * 31.2 * h + 22.1 * h + 33.0 * inter_a)))
         if t in ("full", "sliding"):
             if t == "full" and m.g_heads:
                 nh, nkv, hd = m.g_heads, m.g_kv, m.g_head_dim
@@ -245,7 +245,7 @@ def drafter_ops(m: ModelArch, B: int = 1, wfmt="q4") -> List[Op]:
     """One draft token from a small separate drafter that reuses the main KV cache."""
     wb = m.draft_params * WEIGHT_BPW[wfmt] / 8
     return [Op("gemm", "drafter", B, int(m.draft_params / 1024), 1024, w_bytes=wb, dram_bytes=wb, macs=B * m.draft_params),
-            Op("vec", "drafter.elem", vec_elems=B * 1024 * 4 * 150)]
+            Op("vec", "drafter.elem", M=B, vec_elems=B * 1024 * 4 * 150)]
 
 
 def prefill_chunk_ops(m: ModelArch, ctx: int, chunk: int, wfmt="q4", kvfmt="q8") -> List[Op]:

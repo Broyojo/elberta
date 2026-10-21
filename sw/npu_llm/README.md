@@ -195,6 +195,31 @@ GEMMs see `M = B·T`; attention is per sequence (own lengths); for T = 1 steps
 with all sequences at state slot 0 the DeltaNet recurrence / conv descriptors
 address all sequences at once (state layout `[layer][slot][seq][head]`).
 
+### Tensor parallelism over NPU tiles
+
+`--tiles T` runs every graph on T NPU tiles (one NPU per hart; `src/tiles.{h,cc}`).  When a graph is
+finalised its descriptors are split into one command buffer per tile:
+
+* GEMMs with at least 32 KB of NK weights are divided by output columns (each tile streams its own weight
+  slice: aggregate DRAM bandwidth scales with the tiles' ports); otherwise GEMMs with batch ≥ T by batch
+  (attention over KV heads, the DeltaNet state over heads; M/N/K may come from P-registers);
+* VEC ops whose microprogram never reads the row or batch index (operand selectors 21/23) are divided by
+  rows or batch when they are large enough (prefill, batched decode) or sized by P-registers;
+* everything else runs on tile 0; SETR / ADDR / LOADR run on every tile so the P-register files stay equal
+  (CPU writes go through `nl::psetr`, mirrored to the other tiles before their next run).  Indirect address
+  slots of a split op get in-stream `ADDR` fix-ups of their register around it.
+
+Tiles synchronise among themselves with the `WAITR` descriptor (wait until a memory word reaches a
+P-register value) and `STORER`: an epoch in P7 is bumped at every barrier, a tile publishes it to its own
+flag line and waits for the others' (join before a tile-0 op, fork before a split op, full barrier
+between two split ops).  A decode step is still one `npu.exec` per tile, with the CPU out of the loop.
+Tile 0 is the calling thread; the others are worker threads pinned to harts 1..T-1 (riscv64 Linux), the
+secondary harts (bare metal: `bm_main.cc` hands them to `nl_tile_worker`), or host threads each bound to its
+own functional-model NPU (`npu_host_set_tile`).  Splits change no arithmetic: teacher-forced logits are
+bit-identical for 1 and 2–4 tiles (Qwen3.5-0.8B decode and prefill, Gemma 4 E4B).  Qwen3.5-9B decode step at
+T = 4: 712 descriptors → 129 column-split and 64 batch-split GEMMs, 8 split VEC ops, 455 on tile 0, 386
+barriers.  `NL_TILES_VERBOSE=1|2` prints the split per graph / per descriptor.
+
 ### Instrumentation
 
 `--trace-dir D` records the prefill and the first decode steps.  Under host
