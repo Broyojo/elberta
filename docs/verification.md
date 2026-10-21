@@ -83,6 +83,7 @@ Bugs found at this level:
 | Spike ISS + `xnpu` extension (`sw/spike`; functional model behind the hart MMU) | OpenSBI v1.6 → Linux 6.12.48 boots. **User-space programs run W4A8 GEMV/GEMM, the MLP block and VEC on the NPU through virtual addresses**: all PASS. |
 | RTL simulation (NpuLinuxConfig: Rocket + NPU, multithreaded Verilator, 5–15k cycles/s) | OpenSBI v1.6 → Linux 6.12.48 → BusyBox init on the RTL. **User-space programs run W4A8 GEMV/GEMM (27,862 / 18,982 cycles), the MLP block (98,512 cycles, 8 descriptors) and VEC on the NPU through virtual addresses: all PASS, bit-exact**, `init done` at about 453M simulated cycles (11 h of simulation). Console log: `docs/results/linux_rtl_boot.log`. |
 | RTL simulation, dual core (NpuDualLinuxConfig: 2 × Rocket + NPU) | SMP Linux brings up both harts (`smp: Brought up 1 node, 2 CPUs`; `/proc/cpuinfo` lists harts 0 and 1). The same user-space NPU programs all PASS, bit-exact. Log: `docs/results/linux_rtl_smp_boot.log`. |
+| Native LLM engine on the RTL SoC (`sw/npu_llm/bm`: bare-metal `npu-llm`, model linked into the image) | A tiny random-weight Qwen3.5 (3 Gated DeltaNet + 1 gated-attention layer, Q4) runs prefill + 8 greedy decode steps, one `npu.exec` of 93 descriptors per step (GATHER, COPY2D, P-register ADDR, INT/FP GEMMs, the LLM VXU programs): **tokens identical to host emulation, QEMU and Spike**, about 300k cycles per decode step on the smallest NPU configuration. Log: `docs/results/rtl_npu_llm_tiny.log`. |
 | Spike + Xnpu, full system with PyTorch (`sw/linux/spike_torch.sh`) | Our kernel boots a Debian riscv64 userspace (1.4 GB initrd, 16 GB RAM). `import torch, torch_npu` (PyTorch 2.12.1) works, an NPU matmul matches the CPU exactly, and the 27-kernel `bitexact.py` set gives **27/27 SHA-256 digests and descriptor counts identical** to host emulation and to QEMU linux-user. Here the NPU translates through the kernel's Sv39 page tables of a pinned (`mlockall`) Python process. Log: `docs/results/spike_pytorch.log`. **Qwen3.5-0.8B W4A8 greedy generation (transformers 5.19) on the same stack: 8/8 tokens equal to host emulation and to the CPU W4A8 reference** (18,523 NPU descriptors, `docs/results/spike_pytorch_qwen.log`). |
 
 Kernel findings:
@@ -121,6 +122,13 @@ Kernel findings:
   truncating an initrd above 4 GB; the runner re-emits them as 64-bit values.
 * `libnpu` pins the process (`mlockall(MCL_CURRENT|MCL_FUTURE)`) before its first submit on riscv Linux,
   because the NPU cannot take page faults (`NPU_NO_MLOCK=1` opts out; QEMU linux-user sets it).
+* **Copy-engine GATHER bug, found by running `npu-llm` on the RTL.** Two GATHERs in a row whose row counts
+  are not a multiple of the 16-index beat (the LLM's embedding lookup, then its RoPE-table lookup): the second
+  reused the first one's leftover indices (wrong rows) and never accepted its own index beat, so the DMA read
+  never drained and the NPU hung. The engine now clears its index buffer per command. New unit cases
+  (back-to-back, two-beat and int64 GATHERs) fail 3/5 before the fix and pass after. The Linux runs of `npu-llm`
+  stalled on this hang; a PC + NPU-state sampler in the testbench (`npu/rtl/scripts/patch_sampler.py`) and the
+  bare-metal build of `npu-llm` (minutes to the first NPU descriptor instead of a day of Linux boot) located it.
 * tinyconfig drops `RISCV_ISA_FALLBACK`, which the legacy `riscv,isa` device-tree property needs,
   causing a panic.
 * The NPU cannot demand-fault pages, so NPU-visible memory must be resident (`mlockall` /

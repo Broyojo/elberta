@@ -1,0 +1,29 @@
+# Native npu-llm (tiny random-weight Qwen3.5: 3 Gated DeltaNet + 1 gated-attention layer, H=128, V=1024, Q4 weights)
+# bare metal on the RTL SoC (NpuLinuxConfig, Verilator), after the copy-engine GATHER fix. [PC]/[NPU] lines: testbench sampler.
+# Host emulation, QEMU riscv64 and Spike give the same tokens: 73 489 778 478 58 668 478 471
+%Warning: System has stack size 8192 kb which may be too small; suggest 'ulimit -c 109906' or larger
+[UART] UART0 is here (stdin/stdout).
+[PC] 0 pc=f5a014e629 prv=3 sie=0 wfi=1 npu: st=5 act=0 descs=15668371553864264053 err=a2a4 rd=1710841938396584332 wr=15065101088446542678 tlbm=13809888453223766216 flt=0
+[NPU] ce: st=0 req=869032152 done=1336054756 idxH=7 idxS=1 r0:a=1 l=1090413945 rob=16 q=1/1/0 r1:a=1 l=1126390046 rob=2 q=3/3/0 r2:a=1 l=3516524256 rob=28 q=3/2/1 r3:a=1 l=1797804797 rob=14 q=2/3/0 r4:a=1 l=2796081132 rob=29 q=2/1/1 r5:a=0 l=1381957129 rob=6 q=0/3/1 r6:a=0 l=2681657279 rob=20 q=2/2/1 w0=4f w1=65 w2=d6
+[PC] 2097152 pc=0080082ad0 prv=3 sie=0 wfi=0 npu: st=0 act=0 descs=0 err=0000 rd=0 wr=0 tlbm=0 flt=0
+[NPU] ce: st=0 req=0 done=0 idxH=0 idxS=0 r0:a=0 l=0 rob=0 q=0/0/0 r1:a=0 l=0 rob=0 q=0/0/0 r2:a=0 l=0 rob=0 q=0/0/0 r3:a=0 l=0 rob=0 q=0/0/0 r4:a=0 l=0 rob=0 q=0/0/0 r5:a=0 l=0 rob=0 q=0/0/0 r6:a=0 l=0 rob=0 q=0/0/0 w0=00 w1=00 w2=00
+[PC] 4194304 pc=0080077200 prv=3 sie=0 wfi=0 npu: st=0 act=0 descs=0 err=0000 rd=0 wr=0 tlbm=0 flt=0
+[NPU] ce: st=0 req=0 done=0 idxH=0 idxS=0 r0:a=0 l=0 rob=0 q=0/0/0 r1:a=0 l=0 rob=0 q=0/0/0 r2:a=0 l=0 rob=0 q=0/0/0 r3:a=0 l=0 rob=0 q=0/0/0 r4:a=0 l=0 rob=0 q=0/0/0 r5:a=0 l=0 rob=0 q=0/0/0 r6:a=0 l=0 rob=0 q=0/0/0 w0=00 w1=00 w2=00
+npu-llm: embedded
+  Qwen3.5 H=128 L=4 (attn 1, deltanet 3) V=1024 heads 2/1 x 64, lin 2/2 x 64
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=0.5 MB  arena=2.0 MB  load 0.00s  (NPU)
+prompt (5 tokens): 
+---
+[PC] 6291456 pc=0080082ad4 prv=3 sie=0 wfi=0 npu: st=0 act=0 descs=0 err=0000 rd=0 wr=0 tlbm=0 flt=0
+[NPU] ce: st=0 req=0 done=0 idxH=0 idxS=0 r0:a=0 l=0 rob=0 q=0/0/0 r1:a=0 l=0 rob=0 q=0/0/0 r2:a=0 l=0 rob=0 q=0/0/0 r3:a=0 l=0 rob=0 q=0/0/0 r4:a=0 l=0 rob=0 q=0/0/0 r5:a=0 l=0 rob=0 q=0/0/0 r6:a=0 l=0 rob=0 q=0/0/0 w0=00 w1=00 w2=00
+[PC] 8388608 pc=00800139ea prv=3 sie=0 wfi=0 npu: st=5 act=2 descs=130 err=0000 rd=5593920 wr=488536 tlbm=0 flt=0
+[NPU] ce: st=0 req=5 done=5 idxH=0 idxS=0 r0:a=1 l=140 rob=16 q=1/0/1 r1:a=0 l=0 rob=0 q=0/0/0 r2:a=1 l=15 rob=16 q=0/1/1 r3:a=1 l=15 rob=16 q=1/2/1 r4:a=0 l=0 rob=7 q=1/0/0 r5:a=0 l=0 rob=0 q=0/0/0 r6:a=0 l=0 rob=0 q=0/0/0 w0=00 w1=00 w2=00
+73 489 [PC] 10485760 pc=00800139ea prv=3 sie=0 wfi=0 npu: st=5 act=1 descs=365 err=0000 rd=12309312 wr=1230822 tlbm=0 flt=0
+[NPU] ce: st=0 req=1 done=1 idxH=0 idxS=0 r0:a=1 l=42 rob=16 q=3/2/1 r1:a=0 l=0 rob=0 q=0/0/0 r2:a=0 l=0 rob=0 q=0/0/0 r3:a=0 l=0 rob=0 q=0/0/0 r4:a=0 l=0 rob=1 q=3/2/1 r5:a=0 l=0 rob=0 q=3/3/0 r6:a=0 l=0 rob=0 q=2/2/0 w0=00 w1=00 w2=00
+778 478 58 668 [PC] 12582912 pc=00800139ea prv=3 sie=0 wfi=0 npu: st=5 act=1 descs=737 err=0000 rd=20209472 wr=2279426 tlbm=0 flt=0
+[NPU] ce: st=0 req=1 done=1 idxH=0 idxS=0 r0:a=1 l=42 rob=16 q=3/2/1 r1:a=0 l=0 rob=0 q=0/0/0 r2:a=0 l=0 rob=0 q=0/0/0 r3:a=0 l=0 rob=0 q=0/0/0 r4:a=0 l=0 rob=0 q=2/2/0 r5:a=0 l=0 rob=0 q=3/3/0 r6:a=0 l=0 rob=0 q=2/2/0 w0=00 w1=00 w2=00
+478 471 
+---
+prompt 5 tok, generated 8 tok; prefill 0.00s; decode 0.00s (3368.93 tok/s wall clock); steps 7, tokens/step 1.000, descriptors/step 93, npu.exec/step 1.00
+npu-llm bare metal: exit 0
+- <chipyard>/sims/verilator/generated-src/chipyard.harness.TestHarness.NpuLinuxConfig/gen-collateral/TestDriver.v:158: Verilog $finish
