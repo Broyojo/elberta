@@ -69,7 +69,7 @@ from the functional model.
 | whole regression after adding streaming descriptor prefetch and the 4-entry VXU program cache | NpuRocketConfig | PASS; VXU unit tests 185/185 (now 209/209) |
 | `test_copy`, `test_gemm`, `test_mlp` on an out-of-order host | NpuBoomConfig (SonicBOOM) | PASS (bit-exact; MLP 49,056 cycles) |
 | `test_gemm` on a 64-byte system bus: one NPU DMA port, L2-resident W4A8 GEMV 1×256×1024 | NpuPerf64Config | PASS (bit-exact); 52.9 weight-bytes/cycle (83 % of the port, startup included); 28.8 from DRAM |
-| `test_mcbw`: two tiles, each with an NPU and its own master port, stream the same L2-resident W4A8 GEMV at once | NpuDualPerf64Config | PASS (bit-exact on both); 101.1 weight-bytes/cycle aggregate vs 53.1 for one port alone (95 % of linear) |
+| `test_mcbw`: two tiles, each with an NPU and its own master port, stream the same L2-resident W4A8 GEMV at once | NpuDualPerf64Config | PASS (bit-exact on both); 101.1 weight-bytes/cycle aggregate vs 53.1 for one port alone (95 % of linear); with four tiles (NpuQuadPerf64Config, `test_mcbw4`) 166.3 B/cycle (78 %, same weights read in lockstep) |
 | `test_mc`: both harts each drive their own NPU concurrently (W4A8 GEMV, bit-exact check per hart) | NpuDualRocketConfig | PASS (21.7k cycles per hart, running at the same time) |
 | `test_uart`: console throughput probe | NpuLinuxConfig | 1.25k cycles/char at 3.69 Mbaud |
 

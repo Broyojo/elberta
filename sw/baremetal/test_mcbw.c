@@ -3,7 +3,9 @@
 // bandwidth scales with ports (bit-exact check on every run).
 #include "common.h"
 #include "vectors_gemm.h"
+#ifndef NCORES
 #define NCORES 2
+#endif
 static float out[NCORES][GEMV_M * GEMV_N] __attribute__((aligned(64)));
 static npu_desc_t d[NCORES] __attribute__((aligned(64)));
 static volatile int arrive[NCORES], bad[NCORES], phase;

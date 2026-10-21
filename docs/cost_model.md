@@ -180,7 +180,9 @@ per verify row.
   (`NpuPerf64Config`, 64-byte system bus): an L2-resident W4A8 GEMV streams 52.9 B/cycle including startup
   (83 % of the port), so four ports would cover the product's bandwidth. Two NPU tiles, each with its own master port
   (`NpuDualPerf64Config`, `test_mcbw`), stream 101.1 B/cycle together against 53.1 for one alone (95 % of
-  linear), so bandwidth scales with ports through the shared L2 banks. A single NPU with several
+  linear), and four tiles (`NpuQuadPerf64Config`) 166.3 B/cycle (78 %; all four read the same weights in the
+  same order, so they meet in the same L2 bank, which a tensor-parallel split would not). That is about
+  240 GB/s at 1.45 GHz, so bandwidth scales with ports through the shared L2 banks. A single NPU with several
   line-interleaved ports (rather than one NPU per tile) is not yet implemented in RTL.
 * Competitor numbers are measured llama.cpp / vendor decode rates rescaled to 4.46 GB/token by
   bandwidth (decode is bandwidth-bound). They are shown without speculative decoding, which
