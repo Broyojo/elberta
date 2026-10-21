@@ -212,3 +212,14 @@ quantisation, fused SwiGLU/GeGLU/sigmoid-gate + Q8) use `exp(x) = EXP2(x·log2 e
   measured N6 area and energy factors in `model/hw.py`. N4/N3 use published ratios to N7.
 * Fusion Compiler and PrimeTime (`npu/syn/fc`) place, route and sign off a block. This calibrates the
   synthesis-to-layout area and power factors in `model/silicon.py`.
+* **SRAM macros in layout.** `mk_macro_ndm.sh` builds FC reference libraries from the PDK's precompiled
+  macro views (LEF + NLDM .lib → .db via Library Compiler → NDM via the library manager; nothing foundry-made
+  enters the repo). `mem_macros.py` replaces every black-boxed memory with the smallest-area tiling of one
+  macro type (high-speed single-port 64×64 … 1024×36, dense 4096×64; columns across the width, banks across
+  the depth, bit-write masks from the memory's mask granularity), or flops for arrays of ≤ 16 words. A
+  one-read/one-write memory on a single-port macro serves the write first, which makes it a physical
+  stand-in of the same shape; true two-port register files would be larger, so memory area is if anything
+  optimistic. `fc.tcl` places the macros with `create_placement -floorplan` and keepout halos, then
+  optimises, routes and signs off as before; `fc_summary.tcl` reports core, macro and standard-cell areas.
+  `run_soc.sh` applies the same flow to a whole Chipyard `ChipTop` (Rocket, L2, NPU, peripherals) with a
+  TSMC clock-gate cell for Chipyard's `EICG_wrapper` and asynchronous JTAG / serial-link clocks.
