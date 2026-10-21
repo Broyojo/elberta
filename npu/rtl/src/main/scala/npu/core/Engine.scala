@@ -56,7 +56,6 @@ class CopyEngine extends Module {
 
   // index stream (GATHER): one request for the whole index array on rd(1)
   val idxReqSent = RegInit(false.B)
-  when(io.cmd.fire) { idxReqSent := false.B }
   io.rd(1).req.valid := state === sRun && isGather && !idxReqSent
   io.rd(1).req.bits.addr := cmd.addr(8)
   io.rd(1).req.bits.bytes := rows << Mux(idxI64, 3.U, 2.U)
@@ -70,6 +69,13 @@ class CopyEngine extends Module {
   when(io.rd(1).resp.fire) {
     idxBeat := io.rd(1).resp.bits.data
     idxHave := perBeat
+    idxPos := 0.U
+  }
+  // every GATHER starts from its own index array: indices left in the last beat of the previous GATHER
+  // (row counts that are not a multiple of the beat) must not be reused, and the new beat must be accepted
+  when(io.cmd.fire) {
+    idxReqSent := false.B
+    idxHave := 0.U
     idxPos := 0.U
   }
   val idx64 = (idxBeat >> (idxPos << 6))(63, 0)

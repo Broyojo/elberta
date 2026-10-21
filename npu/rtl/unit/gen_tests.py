@@ -670,7 +670,18 @@ def copy_cases():
     c1 = Case("copy2d").inp(src, dst).run(P.copy2d(5, 100, src[3:], dst[17:], 150, 130)).out(dst)
     dst2 = arr(np.zeros(8192, np.uint8))
     c2 = Case("gather").inp(src, idx, dst2).run(P.gather(5, 72, src[1:], idx, dst2[5:], P.NPU_DT_I32, 80, 72)).out(dst2)
-    return [c1, c2]
+    # back-to-back GATHERs whose row counts leave indices unused in the 64-byte index beat (16 x int32): each
+    # must start from its own index array (an RTL bug reused the previous beat's leftovers and then hung)
+    idx2 = arr(np.array([1, 9, 4, 0, 6], np.int32))
+    dst3 = arr(np.zeros(8192, np.uint8))
+    c3 = Case("gather_again").inp(src, idx2, dst3).run(P.gather(5, 64, src[0:], idx2, dst3[0:], P.NPU_DT_I32, 64, 64)).out(dst3)
+    idx3 = arr(np.array([20, 3, 17, 8, 0, 11, 19, 2, 5, 14, 1, 9, 16, 7, 12, 4, 18, 6, 10, 13, 15], np.int32))
+    dst4 = arr(np.zeros(8192, np.uint8))
+    c4 = Case("gather_two_beats").inp(src, idx3, dst4).run(P.gather(21, 48, src[2:], idx3, dst4[0:], P.NPU_DT_I32, 96, 48)).out(dst4)
+    idx4 = arr(np.array([3, 1, 2], np.int64))
+    dst5 = arr(np.zeros(8192, np.uint8))
+    c5 = Case("gather_i64").inp(src, idx4, dst5).run(P.gather(3, 64, src[0:], idx4, dst5[0:], P.NPU_DT_I64, 128, 64)).out(dst5)
+    return [c1, c2, c3, c4, c5]
 
 
 if __name__ == "__main__":
