@@ -6,7 +6,7 @@
 set -e
 OUTD=${MACRO_LIB:-$HOME/work/sram_mc/lib}
 mkdir -p $OUTD; cd $OUTD
-S=/path/to/TN28HPCP/ORG/tsmc/SRAM/temn28hpcphssrammacros_170a
+S=/path/to/TN28HPCP/ORG/tsmc/SRAM
 TF=/path/to/TN28HPCP/ORG/tsmc/PDK_Complete_Package/APR_Tech/Synopsys/tn28clpr002s1_1_9_1a/PRTF_ICC_28nm_Syn_V19_1a/tsmcn28_9lm6X1Z1UUTRDL.tf
 export SNPSLMD_LICENSE_FILE="${SNPSLMD_LICENSE_FILE:?set SNPSLMD_LICENSE_FILE to your Synopsys license server}"
 export LM_LICENSE_FILE=$SNPSLMD_LICENSE_FILE

@@ -16,6 +16,13 @@ FC=/tools/software/synopsys/fusioncompiler/latest/bin/fc_shell
 PT=/tools/software/synopsys/prime/latest/bin/pt_shell
 [ -x "$FC" ] || { echo "fc_shell not found under /tools/software"; ls /tools/software; exit 1; }
 cd $OUT
+# firtool appends metadata (seq_mems.json, ...) after a '----- 8< -----' marker; give FC clean copies
+CLEAN=""
+for f in $RTL; do
+  if grep -q -- '----- 8< -----' $f; then sed '/----- 8< -----/,$d' $f > $OUT/$(basename $f); f=$OUT/$(basename $f); fi
+  CLEAN="$CLEAN $f"
+done
+RTL=$CLEAN
 [ -n "$FC_MACROS" ] && export FC_MACRO_NDMS="$(for m in $FC_MACROS; do echo -n "$HOME/work/sram_mc/lib/$m.ndm "; done)"
 FC_TOP=$TOP FC_RTL="$RTL" FC_CLK_NS=$CLK FC_CLKPORT=$CLKP FC_OUT=$OUT $FC -f $REPO/npu/syn/fc/fc.tcl > fc.log 2>&1
 SPEF=$(ls $OUT/$TOP*.spef* 2>/dev/null | head -1)

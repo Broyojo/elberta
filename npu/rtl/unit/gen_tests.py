@@ -644,6 +644,28 @@ def gemm_cases():
     cases.append(Case("gemm_kn_batched_gqa").inp(a, b, C).run(
         P.gemm(M, N, K, a, b, C, P.NPU_DT_I8, P.NPU_DT_I8, P.NPU_DT_F32, K, N, N * 4, flags=P.NPU_GF_B_KN,
                batch=batch, bsA=M * K, bsB=K * N, bsC=M * N * 4, bdiv=bdiv)).out(C))
+    # KN layout with int4 B (an int4 V cache): odd N, several n-groups, padded row stride, batched GQA, K across
+    # two int4 chunks (> 1024), row scales
+    for (batch, bdiv, M, N, K, pad, scaled) in [(2, 2, 1, 40, 100, 0, False), (4, 2, 3, 101, 70, 8, True),
+                                                 (1, 1, 2, 33, 1100, 0, False)]:
+        a = arr(rng.integers(-127, 128, (batch, M, K), dtype=np.int8))
+        nb = batch // bdiv
+        w = rng.integers(-8, 8, (nb * K, N + (N & 1)), dtype=np.int8)
+        rowb = (N + 1) // 2 + pad
+        packed = np.zeros((nb, K, rowb), np.uint8)
+        packed[:, :, :(N + 1) // 2] = q4_pack(w).reshape(nb, K, -1)
+        b = arr(packed)
+        C = arr(np.zeros((batch, M, N), np.float32))
+        kw = dict(flags=P.NPU_GF_B_KN, batch=batch, bsA=M * K, bsB=K * rowb, bsC=M * N * 4, bdiv=bdiv)
+        if scaled:
+            sa = arr((rng.random((batch, M, 1)) * 0.1 + 1e-3).astype(np.float16))
+            sb = arr((rng.random((nb, N, 1)) * 0.05 + 1e-3).astype(np.float16))
+            kw.update(SA=sa, SB=sb, dtS=P.NPU_DT_F16, ldsa=2, ldsb=2, bsSA=M * 2, bsSB=N * 2,
+                      flags=P.NPU_GF_B_KN | P.NPU_GF_SA_ROW | P.NPU_GF_SB_ROW)
+            c = Case(f"gemm_kn_i4_{batch}x{M}x{N}x{K}_scaled").inp(a, b, sa, sb, C)
+        else:
+            c = Case(f"gemm_kn_i4_{batch}x{M}x{N}x{K}").inp(a, b, C)
+        cases.append(c.run(P.gemm(M, N, K, a, b, C, P.NPU_DT_I8, P.NPU_DT_I4, P.NPU_DT_F32, K, rowb, N * 4, **kw)).out(C))
     # FP modes
     for dtA, mk, eb in [(P.NPU_DT_BF16, lambda s: (rng.standard_normal(s).astype(np.float32).view(np.uint32) >> 16).astype(np.uint16), 2),
                         (P.NPU_DT_F32, lambda s: rng.standard_normal(s).astype(np.float32), 4),

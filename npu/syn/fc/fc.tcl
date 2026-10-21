@@ -48,6 +48,7 @@ create_clock -name clk -period $clk [get_ports $clkp]
 set_clock_uncertainty 0.05 [get_clocks clk]
 set_input_delay [expr 0.2*$clk] -clock clk [remove_from_collection [all_inputs] [get_ports $clkp]]
 set_output_delay [expr 0.2*$clk] -clock clk [all_outputs]
+if {[info exists env(FC_SDC)]} { source $env(FC_SDC) }
 
 initialize_floorplan -core_utilization $util -side_ratio {1 1} -core_offset {2 2}
 place_pins -self

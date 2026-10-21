@@ -184,7 +184,6 @@ void Sim::gemm(const npu_desc_t &d, DescStats &st) {
   const bool intmode = (dtA == NPU_DT_I8);
   if (intmode && !(dtB == NPU_DT_I8 || dtB == NPU_DT_I4)) { error |= 2; return; }
   if (!intmode && (dtB == NPU_DT_I4 || dtB == NPU_DT_I8)) { error |= 2; return; }
-  if (kn && dtB == NPU_DT_I4) { error |= 2; return; }
   const int64_t nblk = (K + NPU_QBLK - 1) / NPU_QBLK;
 
   st.M = M; st.N = N; st.K = K; st.batch = batch; st.dtA = dtA; st.dtB = dtB; st.dtC = dtC;
@@ -228,13 +227,15 @@ void Sim::gemm(const npu_desc_t &d, DescStats &st) {
       mem_->done(bias, (size_t)N * 4, false);
     }
     // KN layout: stage the whole B (column access)
+    // (int4 rows pack two columns per byte, low nibble first)
     std::vector<uint8_t> bkn;
+    const size_t knRow = dtB == NPU_DT_I4 ? (size_t)((N + 1) / 2) : (size_t)(N * esize(dtB));
     if (kn) {
-      bkn.resize((size_t)(K * N * esize(dtB)));
+      bkn.resize((size_t)K * knRow);
       for (int64_t k = 0; k < K; k++) {
         uint64_t rb = B + gb * bsB + k * ldb;
-        memcpy(&bkn[(size_t)(k * N * esize(dtB))], mem_->ptr(rb, (size_t)(N * esize(dtB)), false), (size_t)(N * esize(dtB)));
-        mem_->done(rb, (size_t)(N * esize(dtB)), false);
+        memcpy(&bkn[(size_t)k * knRow], mem_->ptr(rb, knRow, false), knRow);
+        mem_->done(rb, knRow, false);
       }
     }
 #pragma omp parallel for schedule(static) num_threads(threads > 0 ? threads : omp_get_max_threads()) if (N * M * K > (1 << 16))
@@ -245,7 +246,11 @@ void Sim::gemm(const npu_desc_t &d, DescStats &st) {
       else bf.assign((size_t)nblk * NPU_QBLK, 0.f);
       if (kn) {
         for (int64_t k = 0; k < K; k++) {
-          if (intmode) bi[k] = (int8_t)bkn[(size_t)(k * N + n)];
+          if (dtB == NPU_DT_I4) {
+            uint8_t byte = bkn[(size_t)k * knRow + (size_t)(n >> 1)];
+            int v = (n & 1) ? (byte >> 4) : (byte & 15);
+            bi[k] = (int8_t)(v >= 8 ? v - 16 : v);
+          } else if (intmode) bi[k] = (int8_t)bkn[(size_t)(k * N + n)];
           else bf[k] = load_elem(bkn.data(), dtB, k * N + n);
         }
       } else {

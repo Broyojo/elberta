@@ -101,7 +101,6 @@ class GemmEngine(np: NpuParams) extends Module {
   val cInt = cDtA === Isa.NPU_DT_I8.U
   val cOk = Mux(cInt, cDtB === Isa.NPU_DT_I8.U || cDtB === Isa.NPU_DT_I4.U, isFp(cDtA) && isFp(cDtB)) &&
     isFp(cDtC) && (isFp(cDtS) || cDtS === Isa.NPU_DT_NONE.U) &&
-    !(NPU_D.flags(cmdS0)(0) && cDtB === Isa.NPU_DT_I4.U) &&
     ((io.cmd.bits.s(4) << esh(cDtA)) <= np.abufBytes.U) && io.cmd.bits.s(4) =/= 0.U
   val empty = io.cmd.bits.s(2) === 0.U || io.cmd.bits.s(3) === 0.U
   when(io.cmd.fire) {
@@ -201,10 +200,10 @@ class GemmEngine(np: NpuParams) extends Module {
   // B request
   val bReqBytesNK = Mux(rowBytesB - (pf.c << 9) > CHB.U, CHB.U, rowBytesB - (pf.c << 9))
   // NK: row pf.n + pfRow, byte offset of the chunk;  KN: row pfKlo + pfRow, column offset pf.n
-  val (bBase, bBaseOk) = slowBase(aB + gbB * bsB + Mux(kn, pfKlo, pf.n) * ldb + Mux(kn, pf.n << shB, pf.c << 9),
+  val (bBase, bBaseOk) = slowBase(aB + gbB * bsB + Mux(kn, pfKlo, pf.n) * ldb + Mux(kn, Mux(bI4, pf.n >> 1, pf.n << shB), pf.c << 9),
     pf.gb, pf.n, pf.c)
   val bRowOff = RegInit(0.U(64.W))  // pfRow * ldb
-  val bReqBytesKN = pfNcols << shB
+  val bReqBytesKN = Mux(bI4, (pfNcols + 1.U) >> 1, pfNcols << shB)  // int4 rows: two columns per byte
   val bRowsToIssue = Mux(kn, pfKcnt, pfNcols)
   val canPf = state === sRun && pfActive && !slotFull(pfSlot) && !slotIssued(pfSlot)
   io.rd(2).req.valid := canPf && !pfIssuedB && bMetaQ.io.enq.ready && bBaseOk
@@ -258,24 +257,20 @@ class GemmEngine(np: NpuParams) extends Module {
         when(bm.row === i.U) { bBank(i).write((bm.slot << log2Ceil(CHW)) +& bBeatIdx, bytes) }
       }
     }.otherwise {
-      // KN: beat q of row k holds columns [q*64/es, ...): scatter one element per column bank
-      val kLocal = bm.row
-      val byteInChunk = kLocal << shB
-      val word = (bm.slot << log2Ceil(CHW)) +& (byteInChunk >> 6)
-      val off = byteInChunk(5, 0)
+      // KN: row k arrives as beats of column elements (en = 2^shN nibbles each, int4 two per byte, low nibble
+      // first); column i's element goes to nibble k*en of its bank's chunk.  The write is element aligned, so
+      // each bank takes its column's element replicated across the word and a nibble mask picks the slot.
+      val shN = Mux(bI4, 0.U, shB +& 1.U)(1, 0)  // log2 nibbles per element
+      val nibs = VecInit((0 until 128).map(j => beat(4 * j + 3, 4 * j)))
+      val kNib = bm.row << shN
+      val word = (bm.slot << log2Ceil(CHW)) +& (kNib >> 7)
+      val off = kNib(6, 0)
+      val mask = (0 until 128).map(j => (j.U >= off) && (j.U < off +& (1.U << shN)))
       for (i <- 0 until NG) {
-        val colByte = i.U(16.W) << shB        // byte offset of column i within the row segment
-        val inBeat = (colByte >> 6) === bBeatIdx
-        val src = colByte(5, 0)
-        val data = VecInit((0 until 64).map { j =>
-          val rel = j.U - off
-          Mux(rel < (1.U << shB), bytes((src + rel)(5, 0)), 0.U)
-        })
-        val mask = VecInit((0 until 64).map(j => (j.U >= off) && (j.U < off +& (1.U << shB))))
-        when(inBeat && i.U < pfNcolsAt(bm)) { bBank(i).write(word, data, mask) }
-        if (sys.env.contains("NPU_GEMM_DEBUG") && i < 3) {
-          when(kLocal < 2.U) { printf(cf"   scatter bank $i k=$kLocal inBeat=$inBeat word=$word off=$off mask=${mask.asUInt}%x d=${Cat(data(1), data(0))}%x\n") }
-        }
+        val inBeat = VecInit((0 to 3).map(sh => (((i << sh) >> 7).U === bBeatIdx)))(shN)
+        val elem = VecInit((0 until 8).map(t => VecInit((0 to 3).map(sh => nibs(((i << sh) + t % (1 << sh)) % 128)))(shN)))
+        val data = VecInit((0 until 128).map(j => elem(j % 8)))
+        when(inBeat && i.U < pfNcolsAt(bm)) { bBank(i).writeNibbles(word, data, mask) }
       }
     }
     bBeatIdx := bBeatIdx + 1.U

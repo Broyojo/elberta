@@ -1,64 +1,146 @@
 #!/usr/bin/env python3
-"""Implement the black-boxed memories of an emitted engine (NPU_EMIT_SYN=1, `<name>_ext` modules) for place
-and route: arrays deeper than 16 words become columns of TSMC 28HPC+ high-speed single-port SRAM macros
-(64 bits wide, bit-write mask), shallower ones become flops.
+"""Implement black-boxed memories for place and route with TSMC 28HPC+ single-port SRAM macros.
 
-The engine's buffers are one-read/one-write.  A single-port macro serves the write when both arrive in the
-same cycle (write priority), so this is a physical stand-in for a two-port array of the same shape (same
-bits, same width, same read/write ports at the block boundary); a two-port register file of these shapes is
-larger per bit than a single-port macro, so the area result is if anything optimistic for the memories.
+Input is either an engine emitted with NPU_EMIT_SYN=1 (`// external module <name>_ext`, port widths taken
+from the Chisel wrapper that instantiates it) or a Chipyard `*.top.mems.v` (behavioural `<name>_ext`
+modules).  Port styles: one-read/one-write (R0_*, W0_*[, W0_mask]) and single read-write (RW0_*, RW0_wmode
+[, RW0_wmask]).  Each memory becomes the smallest-area tiling of one macro type (columns across the width,
+banks across the depth, bit-write masks expanded from the mask granularity); memories of at most FLOP_BITS
+bits or FLOP_DEPTH words become flops.
 
-    mem_macros.py <engine.sv> <out.v>   ->  prints the macro inventory
+A one-read/one-write memory on a single-port macro serves the write when both arrive in the same cycle
+(write priority): a physical stand-in for a two-port array of the same shape.  A two-port register file of
+these shapes is larger per bit, so the memory area is if anything optimistic.
+
+    mem_macros.py <engine.sv | top.mems.v> <out.v> [--list-cells]
 """
+import math
 import re
 import sys
 
-# (max depth, macro cell, macro depth, address bits)
-MACROS = [(64, "TEM5N28HPCPLVTA64X64M4SWSO", 64, 6), (256, "TEM5N28HPCPLVTA256X64M4SWSO", 256, 8)]
+# cell, words, bits, address bits, macro area (um^2, from the LEF SIZE), extra input pins tied low
+MACROS = [
+    ("TEM5N28HPCPLVTA64X64M4SWSO", 64, 64, 6, None, ()),
+    ("TEM5N28HPCPLVTA128X64M4SWSO", 128, 64, 7, None, ()),
+    ("TEM5N28HPCPLVTA256X64M4SWSO", 256, 64, 8, None, ()),
+    ("TEM5N28HPCPLVTA1024X36M4SWSO", 1024, 36, 10, None, ()),
+    ("TS1N28HPCPL2SVTB4096X64M4MWBASO", 4096, 64, 12, None,
+     ("BIST", "AWT", "CEBM", "WEBM", "AM[11:0]", "DM[63:0]", "BWEBM[63:0]")),
+]
+LIBNAME = {"TEM5N28HPCPLVTA64X64M4SWSO": "tem5n28hpcplvta64x64m4swso_110a",
+           "TEM5N28HPCPLVTA128X64M4SWSO": "tem5n28hpcplvta128x64m4swso_110a",
+           "TEM5N28HPCPLVTA256X64M4SWSO": "tem5n28hpcplvta256x64m4swso_110a",
+           "TEM5N28HPCPLVTA1024X36M4SWSO": "tem5n28hpcplvta1024x36m4swso_110a",
+           "TS1N28HPCPL2SVTB4096X64M4MWBASO": "TS1N28HPCPL2SVTB4096X64M4MWBASO"}
 FLOP_DEPTH = 16
+FLOP_BITS = 2048
 
-src = open(sys.argv[1]).read()
-exts = sorted(set(re.findall(r"// external module (\w+)", src)))
-out = []
-inv = {}
-for ext in exts:
-    # the Chisel wrapper module that instantiates this black box carries the port widths
-    m = re.search(r"module (\w+)\(([^;]*?)\);\s*\n\s*" + ext + r" ", src, re.S)
-    ports = re.findall(r"(input|output)\s*(?:\[(\d+):0\])?\s*(\w+)", m.group(2))
-    w = {name: int(hi) + 1 if hi else 1 for _, hi, name in ports}
-    abits, width = w["R0_addr"], w["R0_data"]
-    depth = 1 << abits
-    masked = "W0_mask" in w
-    gran = width // w["W0_mask"] if masked else width
-    hdr = (f"module {ext}(\n  input [{abits-1}:0] R0_addr, input R0_en, input R0_clk, output [{width-1}:0] R0_data,\n"
-           f"  input [{abits-1}:0] W0_addr, input W0_en, input W0_clk, input [{width-1}:0] W0_data"
-           + (f", input [{w['W0_mask']-1}:0] W0_mask" if masked else "") + ");\n")
-    if depth <= FLOP_DEPTH:
-        body = f"  reg [{width-1}:0] ram [0:{depth-1}];\n  reg [{width-1}:0] q;\n  integer i;\n  always @(posedge R0_clk) begin\n"
-        if masked:
-            body += (f"    if (W0_en) for (i = 0; i < {w['W0_mask']}; i = i + 1)\n"
-                     f"      if (W0_mask[i]) ram[W0_addr][i*{gran} +: {gran}] <= W0_data[i*{gran} +: {gran}];\n")
-        else:
-            body += "    if (W0_en) ram[W0_addr] <= W0_data;\n"
-        body += "    if (R0_en) q <= ram[R0_addr];\n  end\n  assign R0_data = q;\n"
-        kind = f"flops {depth}x{width}"
+
+def tie(p):
+    m = re.match(r"(\w+)\[(\d+):0\]", p)
+    return (m.group(1), int(m.group(2)) + 1) if m else (p, 1)
+
+
+def ports_of(decl):
+    """port list text -> {name: width}; handles 'input [7:0] a, b,' continuation names"""
+    w, width = {}, 1
+    for item in decl.split(","):
+        m = re.match(r"\s*(?:(input|output)\s*(?:logic|wire)?\s*(?:\[(\d+):0\])?)?\s*(\w+)\s*$", item)
+        if not m:
+            continue
+        if m.group(1):
+            width = int(m.group(2)) + 1 if m.group(2) else 1
+        w[m.group(3)] = width
+    return w
+
+
+def parse(src):
+    """-> list of (name, ports{name: width})"""
+    mems = []
+    exts = re.findall(r"// external module (\w+)", src)
+    if exts:
+        for ext in sorted(set(exts)):
+            m = re.search(r"module (\w+)\(([^;]*?)\);\s*\n\s*" + ext + r" ", src, re.S)
+            mems.append((ext, ports_of(m.group(2))))
     else:
-        cell, mdepth, mbits = next((c, d, b) for lim, c, d, b in MACROS if depth <= lim)
-        cols = (width + 63) // 64
-        assert width % 64 == 0
-        pad = mbits - abits
-        mask = (f"~{{" + ",".join(f"{{{gran}{{W0_mask[{i}]}}}}" for i in reversed(range(w['W0_mask']))) + "}"
-                if masked else f"{width}'b0")
-        body = (f"  wire [{mbits-1}:0] a = {{{pad}'b0, W0_en ? W0_addr : R0_addr}};\n" if pad else
-                f"  wire [{mbits-1}:0] a = W0_en ? W0_addr : R0_addr;\n")
-        body += (f"  wire ceb = ~(W0_en | R0_en);\n  wire web = ~W0_en;\n  wire [{width-1}:0] bweb = {mask};\n"
-                 f"  genvar c;\n  generate for (c = 0; c < {cols}; c = c + 1) begin : col\n"
-                 f"    {cell} m (.CLK(R0_clk), .CEB(ceb), .WEB(web), .A(a), .D(W0_data[c*64 +: 64]), .BWEB(bweb[c*64 +: 64]),\n"
-                 f"      .Q(R0_data[c*64 +: 64]), .SD(1'b0), .SLP(1'b0));\n  end endgenerate\n")
-        kind = f"{cols} x {cell} ({depth}x{width} in {mdepth}-word macros)"
-    n = len(re.findall(r"^\s*" + ext + r" \w+ \(", src, re.M))
-    inv[ext] = (n, kind)
-    out.append(hdr + body + "endmodule\n")
-open(sys.argv[2], "w").write("// generated by npu/syn/fc/mem_macros.py\n" + "\n".join(out))
-for k, (n, kind) in inv.items():
-    print(f"{k}: {n} instances, each {kind}")
+        for m in re.finditer(r"module (\w+_ext)\((.*?)\);", src, re.S):
+            mems.append((m.group(1), ports_of(m.group(2))))
+    return mems
+
+
+def gen(name, w):
+    rw = "RW0_addr" in w
+    P = "RW0_" if rw else ""
+    abits = w["RW0_addr"] if rw else w["R0_addr"]
+    width = w["RW0_rdata"] if rw else w["R0_data"]
+    mk = "RW0_wmask" if rw else "W0_mask"
+    nmask = w.get(mk, 0)
+    gran = width // nmask if nmask else width
+    depth = 1 << abits
+    hdr_ports = [f"input [{abits-1}:0] {k}" if k.endswith("addr") else
+                 (f"output [{width-1}:0] {k}" if k in ("RW0_rdata", "R0_data") else
+                  (f"input [{v-1}:0] {k}" if v > 1 else f"input {k}")) for k, v in w.items()]
+    hdr = f"module {name}(\n  " + ",\n  ".join(hdr_ports) + ");\n"
+    # common signals: clk, enable, write enable, address, write data, per-bit write enable, read data
+    if rw:
+        body = (f"  wire clk = RW0_clk;\n  wire en = RW0_en;\n  wire we = RW0_en & RW0_wmode;\n"
+                f"  wire [{abits-1}:0] addr = RW0_addr;\n  wire [{width-1}:0] wd = RW0_wdata;\n")
+        rd = "RW0_rdata"
+    else:
+        body = (f"  wire clk = R0_clk;\n  wire en = R0_en | W0_en;\n  wire we = W0_en;\n"
+                f"  wire [{abits-1}:0] addr = W0_en ? W0_addr : R0_addr;\n  wire [{width-1}:0] wd = W0_data;\n")
+        rd = "R0_data"
+    mbit = lambda i: mk if nmask == 1 else f"{mk}[{i}]"
+    bm = ("{" + ",".join(f"{{{gran}{{{mbit(i)}}}}}" for i in reversed(range(nmask))) + "}"
+          if nmask else f"{{{width}{{1'b1}}}}")
+    body += f"  wire [{width-1}:0] bm = {bm};\n"
+    if depth <= FLOP_DEPTH or depth * width <= FLOP_BITS:
+        body += (f"  reg [{width-1}:0] ram [0:{depth-1}];\n  reg [{width-1}:0] q;\n"
+                 f"  always @(posedge clk) begin\n"
+                 f"    if (we) ram[addr] <= (ram[addr] & ~bm) | (wd & bm);\n"
+                 f"    if (en & ~we) q <= ram[addr];\n  end\n  assign {rd} = q;\n")
+        return hdr + body + "endmodule\n", f"flops {depth}x{width}", None, 0, 0.0
+    best = None
+    for cell, md, mw, mab, marea, ties in MACROS:
+        banks, cols = math.ceil(depth / md), math.ceil(width / mw)
+        area = banks * cols * marea
+        if best is None or area < best[0]:
+            best = (area, cell, md, mw, mab, ties, banks, cols)
+    area, cell, md, mw, mab, ties, banks, cols = best
+    W = cols * mw
+    lo = min(abits, mab)
+    body += (f"  wire [{W-1}:0] wdp = {{{W - width}'b0, wd}};\n" if W > width else f"  wire [{W-1}:0] wdp = wd;\n")
+    body += (f"  wire [{W-1}:0] bweb = ~{{{W - width}'b0, bm}};\n" if W > width else f"  wire [{W-1}:0] bweb = ~bm;\n")
+    a = f"{{{mab - lo}'b0, addr[{lo-1}:0]}}" if mab > lo else f"addr[{lo-1}:0]"
+    tie_s = "".join(f", .{tie(t)[0]}({tie(t)[1]}'b0)" for t in ties)
+    body += f"  wire [{W-1}:0] q [0:{banks-1}];\n"
+    if banks > 1:
+        hb = abits - lo
+        body += f"  wire [{hb-1}:0] bank = addr[{abits-1}:{lo}];\n  reg [{hb-1}:0] bank_q;\n  always @(posedge clk) if (en) bank_q <= bank;\n"
+        body += f"  assign {rd} = q[bank_q][{width-1}:0];\n"
+    else:
+        body += f"  assign {rd} = q[0][{width-1}:0];\n"
+    body += "  genvar b, c;\n  generate for (b = 0; b < %d; b = b + 1) begin : bk\n    for (c = 0; c < %d; c = c + 1) begin : col\n" % (banks, cols)
+    ceb = "~en" if banks == 1 else "~(en & (bank == b))"
+    body += (f"      {cell} m (.CLK(clk), .CEB({ceb}), .WEB(~we), .A({a}), .D(wdp[c*{mw} +: {mw}]),\n"
+             f"        .BWEB(bweb[c*{mw} +: {mw}]), .Q(q[b][c*{mw} +: {mw}]), .SD(1'b0), .SLP(1'b0){tie_s});\n")
+    body += "    end\n  end endgenerate\n"
+    return hdr + body + "endmodule\n", f"{banks}x{cols} {cell} ({depth}x{width})", cell, banks * cols, area
+
+
+if __name__ == "__main__":
+    src = open(sys.argv[1]).read()
+    out, cells = [], set()
+    tot_area = 0.0
+    for name, w in parse(src):
+        v, kind, cell, n, area = gen(name, w)
+        inst = len(re.findall(r"^\s*" + name + r" \w+ \(", src, re.M)) or 1
+        out.append(v)
+        if cell:
+            cells.add(LIBNAME[cell])
+        tot_area += area * inst
+        print(f"{name}: {inst} x {kind}" + (f", {n} macros, {area:.0f} um2 each" if cell else ""), file=sys.stderr)
+    open(sys.argv[2], "w").write("// generated by npu/syn/fc/mem_macros.py\n" + "\n".join(out))
+    print(f"macro area per instance set: {tot_area:.0f} um2", file=sys.stderr)
+    if "--list-cells" in sys.argv:
+        print(" ".join(sorted(cells)))
