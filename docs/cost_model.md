@@ -188,7 +188,9 @@ per verify row.
   240 GB/s at 1.45 GHz, so bandwidth scales with ports through the shared L2 banks. Split as a
   tensor-parallel GEMV (`test_tpbw`, each NPU streams its own columns, 8 descriptors per command buffer):
   54.3 B/cycle on one NPU, 96.3 on two, 148.9 on four, bit-exact; the four-way split is limited by the fixed
-  per-descriptor cost against 32 KB slices, which decode-sized matrices (tens of MB) amortise. A single NPU with several
+  per-descriptor cost against 32 KB slices, which decode-sized matrices (tens of MB) amortise. Running a whole
+  decode step tensor-parallel across NPU tiles without the CPU in the loop needs one more descriptor (wait
+  until a memory word reaches a value, paired with the existing STORER), not yet added. A single NPU with several
   line-interleaved ports (rather than one NPU per tile) is not yet implemented in RTL.
 * Competitor numbers are measured llama.cpp / vendor decode rates rescaled to 4.46 GB/token by
   bandwidth (decode is bandwidth-bound). They are shown without speculative decoding, which
