@@ -73,14 +73,24 @@ def pick(*tags):
     return None
 
 
+def alu_um2(tag):
+    s = get(tag)
+    ch = (s or {}).get("area", {}).get("children", {})
+    return ch.get("alu", {}).get("area") if ch else None
+
+
 def analyse():
     r = {"blocks": [], "notes": []}
     # per-lane fits compare runs made the same way (single-pass compile_ultra, no clock gating)
     # (the *_fast2 pair is the current GEMM RTL with explicit FP pipelining; use it once both exist)
-    g_small, g_big = (("gemm_m2n4_fast2", "gemm_m8n8_fast2") if get("gemm_m2n4_fast2") and get("gemm_m8n8_fast2")
+    # (the *_e3 pair: current GEMM RTL with nibble-masked B banks, KN int4 and per-batch alpha/beta)
+    g_small, g_big = (("gemm_m2n4_e3", "gemm_m8n8_e3") if get("gemm_m2n4_e3") and get("gemm_m8n8_e3")
+                      else ("gemm_m2n4_fast2", "gemm_m8n8_fast2") if get("gemm_m2n4_fast2") and get("gemm_m8n8_fast2")
                       else (pick("gemm_m2n4_fast"), pick("gemm_m8n8_fast")))
-    v_small = pick("vxu_l8_pwr")
-    v_big = pick("vxu_l32_fast", "vxu_l32_1g")
+    # (vxu_l8_e2 / vxu_l32_e3: current VXU RTL with the EXP2 unit and int4 stores)
+    v_cur = bool(get("vxu_l8_e2") and get("vxu_l32_e3"))
+    v_small = "vxu_l8_e2" if v_cur else pick("vxu_l8_pwr")
+    v_big = "vxu_l32_e3" if v_cur else pick("vxu_l32_fast", "vxu_l32_1g")
     # ---- table of synthesized blocks
     rows = [("hls_mxu8", "MXU slice (Catapult HLS reference)", "8 lanes", None),
             ("gemm_m2n4_gc", "GEMM engine, clock-gated", "MXU 2×4 = 8 lanes", None),
@@ -110,6 +120,12 @@ def analyse():
         f = fit(v_small, 8, v_big, 32)
         r["vxu_fit"] = f
         u["vxu_lane_um2"] = f["per"]
+        # the EXP2 unit (one per lane, added after the 8/32-lane fit): its area is the growth of the lane ALU
+        # module between the 8-lane runs before and after it, made the same way (single pass, no clock gating)
+        a_old, a_new = alu_um2("vxu_l8_fast"), alu_um2("vxu_l8_e2")
+        if a_old and a_new and not v_cur:
+            r["exp2_lane_um2"] = (a_new - a_old) / 8
+            u["vxu_lane_um2"] += r["exp2_lane_um2"]
     # ---- energy from SAIF-annotated power; clock-gated netlists when available (production designs gate clocks)
     e = {}
     g_e = pick("gemm_m2n4_pp", "gemm_m2n4_gc")
@@ -154,7 +170,8 @@ def calib(r, old):
     if "vxu_lane_um2" in r["units"]:
         u["vxu_lane_um2"] = round(r["units"]["vxu_lane_um2"], 0)
         u["sfu_lane_um2"] = 0.0  # transcendentals are microprograms on the FP32 lanes
-        src.append(f"VXU lane {u['vxu_lane_um2']:.0f} um2 from fit 8->32 lanes")
+        src.append(f"VXU lane {u['vxu_lane_um2']:.0f} um2 from fit 8->32 lanes"
+                   + (f" + {r['exp2_lane_um2']:.0f} um2 EXP2 unit (ALU growth at 8 lanes)" if r.get("exp2_lane_um2") else ""))
     fixed = 0.0
     for k in ("gemm_fit", "vxu_fit"):
         if k in r:
