@@ -148,7 +148,7 @@ int split_vec(const npu_desc_t &d, int T, std::vector<std::vector<npu_desc_t>> &
   const int64_t rows = d.s[2], cols = d.s[3], batch = d.s[5] ? d.s[5] : 1;
   if ((!dyn && (uint64_t)rows * cols * batch < kMinSplitElems) || !prog_row_local(d)) return 0;
   std::vector<std::vector<npu_desc_t>> out(T);
-  const bool by_rows = !dyn && (rows >= 2 * T || batch < T);
+  const bool by_rows = !dyn && (rows >= T || batch < T);
   const int64_t n = by_rows ? rows : batch;
   if (n < T) return 0;
   const int64_t per = (n + T - 1) / T;

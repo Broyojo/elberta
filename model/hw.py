@@ -93,7 +93,7 @@ class HWConfig:
     desc_overhead_ns: float = 1200.0  # CAL (SoC RTL MLP block, 51.4k cycles for 6 descriptors with the pipelined GEMM address/epilogue): fetch, uprog load, fill/drain
     # Several DMA ports = several NPU tiles running one step tensor-parallel (sw/npu_llm/src/tiles.h): every
     # split op costs two tile-barrier latencies (STORER + WAITR, fork and join), and VEC ops too small to split
-    # (fewer than 2 rows per tile) run on one tile's share of the VXU lanes.
+    # (fewer rows than tiles) run on one tile's share of the VXU lanes.
     # CAL (RTL test_tpsync, NpuDualPerf64Config): two tiles run 4 two-layer GEMV steps with two full barriers per
     # step in 6,211 cycles/step against 11,476 on one tile, i.e. ~240 cycles per barrier beyond an even split.
     tp_barrier_cycles: float = 240.0
@@ -146,7 +146,7 @@ class HWConfig:
             eff = self.mxu_eff if op.M > self.mt else 1.0
             return max(cyc / f / eff, dram / self.bw) + ov
         vx = op.vec_elems / self.vxu_lanes * self.vxu_overhead / f
-        if P > 1 and op.kind == "vec" and op.M < 2 * P:
+        if P > 1 and op.kind == "vec" and op.M < P:
             vx *= P  # unsplit VEC op on tile 0's lanes
         if op.kind == "attn":
             # QK^T and PV on the MXU int8 path (head rows batched), softmax/quantisation on VXU

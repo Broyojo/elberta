@@ -195,9 +195,9 @@ per verify row.
   tile). On the RTL (`test_tpsync`, `NpuDualPerf64Config`) two tiles run four two-layer steps (W4A8 GEMV, then an
   FP32 GEMV that needs all of its input) in 6,211 cycles per step against 11,476 on one tile, bit-exact: about
   240 cycles per barrier. The model therefore treats the ⌈bandwidth / port⌉ ports as that many tiles: two
-  barriers per split op and four per attention / DeltaNet op (`tp_barrier_cycles`), and VEC ops with fewer than
-  two rows per tile run on one tile's share of the lanes. On the headline SoC (5 tiles) that costs 0.2 % of the
-  multi-agent throughput and 2.4 % of the single-agent speed (Qwen3.5-9B decode: 712 descriptors, 386 barriers per
+  barriers per split op and four per attention / DeltaNet op (`tp_barrier_cycles`), and VEC ops with fewer rows
+  than tiles run on one tile's share of the lanes. On the headline SoC (5 tiles) that costs 0.2 % of the
+  multi-agent throughput and 0.4 % of the single-agent speed (k = 5) (Qwen3.5-9B decode: 712 descriptors, 386 barriers per
   step at T = 4). A single NPU with several line-interleaved ports is the alternative, not implemented.
 * Competitor numbers are measured llama.cpp / vendor decode rates rescaled to 4.46 GB/token by
   bandwidth (decode is bandwidth-bound). They are shown without speculative decoding, which
