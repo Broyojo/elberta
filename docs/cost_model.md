@@ -37,7 +37,7 @@ For one forward step of `T` tokens × `B` sequences at context `L`, the model pr
 | op | DRAM bytes | compute |
 |---|---|---|
 | linear layers | weights at 4.5 bits/weight (Q4, block 32, fp16 scale), streamed once per step | INT MACs; prefill re-streams once per resident activation block |
-| full / sliding attention | INT8 KV with per-32 fp16 scales (1.0625 B/elem); window-limited for sliding layers | QK and PV MACs; 120 VXU lane-ops per score (softmax 3-pass microcode + P quantisation) |
+| full / sliding attention | INT8 KV with per-32 fp16 scales (1.0625 B/elem), or INT4 (0.5625 B/elem); window-limited for sliding layers | QK and PV MACs (G query heads per KV head as MXU rows); 27.8 VXU lane-ops per score (two-pass decode softmax on the EXP2 uop + P′ quantisation with f32 block scales) |
 | Gated DeltaNet | fp32 state read + write per step | 3·dk·dv FP32 MACs per head per token on the MXU FP mode; gating/conv/norm on the VXU |
 | elementwise | – | VXU lane-ops counted from the actual microprograms: RMSNorm 30, residual 7, Q8 quantise 24, SwiGLU 32 per element |
 | LM head | 248k × h at Q4 | truncated 32k-vocab head for MTP drafts |
@@ -154,10 +154,13 @@ exceeds 25 W are excluded: a quiet, fanless desktop box. `study.py` then picks:
 | Whole LLM decode step: tiny Qwen3.5 (3 Gated DeltaNet + 1 gated-attention layer, H=128, W4A8), 93 descriptors (25 GEMM, 55 VEC, 6 copy/gather, 7 P-register) | NpuLinuxConfig RTL, bare-metal `npu-llm` | 296.8k cycles per decode step (mean of 7) | 290.5k (per-descriptor model with the calibrated constants above, not refitted: VEC 208k, GEMM 74k, copy 9k) | −2 % |
 | Qwen3.5-9B decode step (ctx 30, W4A8, int8 KV, Q8 LM head) | `sw/npu_llm` trace of the real descriptor stream (736 descriptors) | 5,213 MB DRAM; 156.2M VXU lane-ops; 7.94G INT MACs | 5,225 MB; 153.9M; 7.94G | +0.2 %; −1.5 %; exact |
 
-The lane-op constants come from those traces: decode softmax with P quantisation 45.6 per score
-(after the two-pass rewrite, previously 111), fused RMSNorm+Q8 31.2, attention-output Q8 22.1,
-fused SwiGLU+Q8 49.0 per element, and 615 per head × (dk + dv) for a Gated-DeltaNet decode step
-(state read 3×, written 2×). The LM head is kept at Q8, as validated.
+The lane-op constants come from those traces: decode softmax with P quantisation 27.8 per score
+(45.6 before the EXP2 uop and 111 before the two-pass rewrite; the EXP2 change measured −39 % on the
+0.8B decode stream at 1.1k context), fused RMSNorm+Q8 31.2, attention-output Q8 22.1, fused SwiGLU+Q8
+33.0 per element (49.0 before EXP2, −33 % measured), and 615 per head × (dk + dv) for a Gated-DeltaNet
+decode step (state read 3×, written 2×). The LM head is kept at Q8, as validated. Attention GEMMs use
+the MXU rows the engine issues: in decode the G query heads of a KV head form one GEMM (G of `mt`
+rows), in verify QK has T rows per head and P·V G rows per verify row.
 
 ## 5. Validity and limits
 

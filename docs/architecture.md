@@ -84,8 +84,8 @@ few `npu.setr` for position-dependent values (KV length, cache addresses).
 
 | opcode | function |
 |---|---|
-| GEMM | `C = α·A·op(B) + β·C + bias`, batched, with GQA batch mapping (b → b/bdiv). INT mode: A INT8, B INT4 or INT8, block-scaled in blocks of 32 along K: `acc = fma(float(Σ₃₂ a·b), sa·sb, acc)` (exact integer block dot, fused FP32 accumulate). FP mode: F32/BF16/F16 inputs, `acc = fma(a_k, b_k, acc)`. B is N×K (weights) or K×N (e.g. V-cache). Per-block or per-row scales. |
-| VEC | Runs a microprogram (≤128 uops, 1 KB, in memory) over a strided [rows × cols] view per batch, with 3 input and 2 output streams in any of F32/BF16/F16/I8/U8/I32/I64. 256-element chunks; 16 vregs, 8 scalar regs. |
+| GEMM | `C = α·A·op(B) + β·C + bias`, batched, with GQA batch mapping (b → b/bdiv). INT mode: A INT8, B INT4 or INT8, block-scaled in blocks of 32 along K: `acc = fma(float(Σ₃₂ a·b), sa·sb, acc)` (exact integer block dot, fused FP32 accumulate). FP mode: F32/BF16/F16 inputs, `acc = fma(a_k, b_k, acc)`. B is N×K (weights, K-cache) or K×N (V-cache), INT4 in both layouts. Per-block or per-row scales. |
+| VEC | Runs a microprogram (≤128 uops, 1 KB, in memory) over a strided [rows × cols] view per batch, with 3 input and 2 output streams in any of F32/BF16/F16/I8/U8/I32/I64 (outputs also packed I4). 256-element chunks; 16 vregs, 8 scalar regs. |
 | GATHER | Row gather by I32/I64 index list (embeddings). |
 | COPY2D | Strided 2-D copy (KV-cache append, concat, layout changes). |
 | SETR / LOADR / ADDR / STORER / BARRIER | P-register control and completion flags inside command buffers. |
@@ -94,7 +94,11 @@ few `npu.setr` for position-dependent values (KV length, cache addresses).
 bit-exact by construction. The transcendental microcode (exp, log, rcp, rsqrt, sqrt, tanh,
 sigmoid, silu, sin, cos, erf, gelu) is built from 9-bit seed tables plus Newton/polynomial FMA
 sequences. It is accurate to 0.5–6 ulp against float64 references
-(`sw/pynpu/tests/test_accuracy.py`).
+(`sw/pynpu/tests/test_accuracy.py`). An `EXP2` uop computes 2^a in hardware (fixed-point split, 64-entry
+table, cubic correction; ≤ 1.04 ulp over 4M samples, exact integer specification in
+`npu/func/vxu_ops.h`). Programs whose result is quantised to INT8 right away (decode softmax with P′
+quantisation, fused SwiGLU/GeGLU/sigmoid-gate + Q8) use `exp(x) = EXP2(x·log2 e)`: 2 uops instead of the
+14-uop Cody–Waite sequence that the library `exp` keeps.
 
 ## 4. NPU micro-architecture
 
@@ -139,7 +143,10 @@ sequences. It is accurate to 0.5–6 ulp against float64 references
   generic float GEMMs.
 * **Epilogue:** `nt` lanes per cycle compute α, β·C, bias and bit-exact FP32→BF16/F16 RNE
   conversion, and pack the results into DMA write beats.
-* **KN layout:** a transposed scatter into byte-lane banks (`ByteBank`).
+* **KN layout:** a transposed scatter into the B banks (`ByteBank`: one 64-byte-wide single-port array per
+  column group with nibble write enables). A KN row write is element aligned, so each bank takes its column's
+  element replicated across the word and a nibble mask selects the slot; INT4 (two columns per byte), INT8,
+  16-bit and FP32 share the path. One masked write port maps onto 64-bit SRAM macros with a bit-write mask.
 
 ### 4.4 VXU (`core/Vxu*.scala`)
 
@@ -160,14 +167,16 @@ sequences. It is accurate to 0.5–6 ulp against float64 references
   * a 32-entry memo for loop-invariant scalar chains;
   * exact pairwise-tree reductions;
   * sequential SCAN, SEG32MAX and RMUL units;
-  * a store converter that applies the bit-exact RNE and saturation rules.
+  * an `EXP2` unit beside the FMA in every lane (same 4-cycle latency: fixed-point split, table + u,
+    polynomial, scale and pack);
+  * a store converter that applies the bit-exact RNE and saturation rules and packs INT4 outputs.
 
 ### 4.5 Verification
 
 | level | method | status |
 |---|---|---|
 | ISA / functional model | numpy/torch references, ulp sweeps | 43 tests pass |
-| Engine RTL | standalone Verilator TB with DMA model (latency, bandwidth, random stalls), vectors from the functional model, bit-exact | GEMM 12 + 8 debug cases; VXU 209 cases at vlanes 8/16/32/64; COPY 2 cases; all pass, including stress |
+| Engine RTL | standalone Verilator TB with DMA model (latency, bandwidth, random stalls), vectors from the functional model, bit-exact | GEMM 15 cases (incl. KN INT4) + 8 debug cases; VXU 219 cases (incl. EXP2, INT4 stores, the npu-llm programs) at vlanes 8 (earlier sets also at 16/32/64); COPY 5 cases; all pass, including stress |
 | SoC RTL | Chipyard Verilator (Rocket + L2 + DRAMSim/AXI memory), bare-metal C tests using the real instructions | copy/gather/command buffers, W4A8 GEMV/GEMM bit-exact; MLP block as one command buffer bit-exact |
 | Linux | OpenSBI + Linux 6.12 + BusyBox on the RTL (and Spike) | boots; NPU apps pass from user space through virtual memory |
 | Software | PyTorch backend, OpInfo sweep, end-to-end LLM | 100 % of tested OpInfo entries pass; Qwen3.5-0.8B on "npu" |
@@ -182,7 +191,9 @@ sequences. It is accurate to 0.5–6 ulp against float64 references
   * A zero-copy CPU fallback that aliases storages, which is legal because memory is unified.
   * Per-op statistics and descriptor traces.
 * `sw/npu_llm`: a native inference engine for Qwen3.5 / Gemma 4. It uses command-buffer replay,
-  an INT8 KV cache and MTP speculative decoding.
+  an INT8 or INT4 KV cache (`--kv int4`: K with block-32 scales, V with one scale per token) and MTP
+  speculative decoding. Decode attention runs the G query heads of a KV head as the rows of one GEMM, so
+  each K/V chunk is read once per KV head.
 * `sw/qemu`: QEMU linux-user with the Xnpu instructions, to run riscv64 PyTorch.
 * `sw/baremetal`: SoC RTL tests. `sw/linux`: kernel patch, config and image build.
 
