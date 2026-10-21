@@ -151,6 +151,7 @@ exceeds 25 W are excluded: a quiet, fanless desktop box. `study.py` then picks:
 | MLP block (6 descriptors, T=4, H=256, I=512) | NpuRocketConfig | 49,030 cycles; 51,428 with the pipelined GEMM address/epilogue (timing fixes); 165,888 VXU lane-ops | 41,999 cycles before the descriptor-overhead calibration; 169,984 lane-ops | −14 % / −18 % cycles (absorbed into the overhead constant, now 1.2 µs); +2.5 % lane-ops |
 | GEMV 1×256×1024 W4A8 | NpuPerfConfig | 29.1 B/cycle | 0.88 × 32 = 28.2 B/cycle | −3 % |
 | GEMM 16×512×2048 W4A8 | unit TB (4,8,4), bw 4 | 827 MACs/cycle | 0.78 × 1024 = 799 | −3 % |
+| Whole LLM decode step: tiny Qwen3.5 (3 Gated DeltaNet + 1 gated-attention layer, H=128, W4A8), 93 descriptors (25 GEMM, 55 VEC, 6 copy/gather, 7 P-register) | NpuLinuxConfig RTL, bare-metal `npu-llm` | 296.8k cycles per decode step (mean of 7) | 290.5k (per-descriptor model with the calibrated constants above, not refitted: VEC 208k, GEMM 74k, copy 9k) | −2 % |
 | Qwen3.5-9B decode step (ctx 30, W4A8, int8 KV, Q8 LM head) | `sw/npu_llm` trace of the real descriptor stream (736 descriptors) | 5,213 MB DRAM; 156.2M VXU lane-ops; 7.94G INT MACs | 5,225 MB; 153.9M; 7.94G | +0.2 %; −1.5 %; exact |
 
 The lane-op constants come from those traces: decode softmax with P quantisation 45.6 per score
