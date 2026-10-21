@@ -9,8 +9,9 @@ agentic ones, on consumer edge devices.
   operator descriptors that live in ordinary virtual memory.
   * Block-scaled INT8×INT4 / INT8 GEMM with fused FP32 accumulation (Q4_0 / QAT-compatible), plus
     FP32/BF16/F16 GEMM.
-  * A microprogrammed FP32 vector unit with a 55-program library: softmax, norms, RoPE, Q8
-    quantiser, transcendentals at 0.5–6 ulp.
+  * A microprogrammed FP32 vector unit with a 55-program library (softmax, norms, RoPE, Q8
+    quantiser, transcendentals at 0.5–6 ulp) plus 26 fused programs for the LLM engine (incl. Q4
+    quantisers), and a hardware EXP2 uop (≤ 1.04 ulp).
   * Gather/copy engines and P-register command-buffer replay.
 * **Unified memory:** the NPU translates the issuing process's virtual addresses through the
   CPU's page tables and is coherent through the shared L2. A PyTorch tensor's pointer is directly
@@ -20,7 +21,7 @@ agentic ones, on consumer edge devices.
   system, PyTorch 2.12): 27/27 NPU kernel outputs are bit-identical to host emulation, and
   Qwen3.5-0.8B (W4A8) generates the same tokens as on the host.
 * **Native engine:** `npu-llm`, a C++ inference engine using command-buffer replay and MTP
-  speculative decoding.
+  speculative decoding, with an INT8 or INT4 (Hadamard-rotated) KV cache.
 
 ## Repository map
 
@@ -50,8 +51,10 @@ agentic ones, on consumer edge devices.
 These are updated as work completes; `docs/` has the details.
 
 * **Bit-exact RTL:**
-  * GEMM / MXU engine: 27 cases across 4 configurations.
-  * VXU: 209 cases at 8–64 lanes, under DMA latency, bandwidth and stall stress.
+  * GEMM / MXU engine: 18 cases in each of 4 MXU configurations (INT4 B in both layouts, per-batch α/β),
+    plus directed and performance cases.
+  * VXU: 219 cases at 8, 16 and 64 lanes (the EXP2 uop, packed INT4 stores, the npu-llm programs), under
+    DMA latency, bandwidth and stall stress.
   * Full SoC: W4A8 GEMV/GEMM, and a whole transformer MLP block as a single `npu.exec`
     (6 descriptors).
 * **Bandwidth:** in the SoC, a decode-style weight stream sustains 91 % of the system-bus
