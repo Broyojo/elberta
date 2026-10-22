@@ -204,7 +204,8 @@ per verify row.
   bandwidth (decode is bandwidth-bound). They are shown without speculative decoding, which
   several of those stacks also support.
 * INT4 KV (Hadamard-rotated) measured on long contexts (2.2–2.3k decode positions, W4A8 weights, top-1 vs fp32):
-  Qwen3.5-9B 84.9 → 84.5 %, 0.8B 78.7 → 77.8 %, Gemma 4 E4B 73.7 → 70.7 %. It is shown as a study
+  Qwen3.5-9B 84.9 → 84.5 %, 0.8B 78.7 → 77.8 %, Gemma 4 E4B 73.7 → 70.7 % (RTN weights); with the deployed GPTQ
+  weights and Q4 head the 9B goes 87.6 → 86.0 % (perplexity +6.0 → +7.4 % over fp32). It is shown as a study
   sensitivity (−5 % $/Mtok at the multi-agent point), not in the headline.
 * LM head. A Q4 head cuts about 0.5 of the 9B's 5.2 GB per decode token (−10 %). The engine now deploys
   the evaluation's GPTQ weights (`npu-llm-convert --q4-gptq`). With the GPTQ Q4 head the 9B keeps 87.6 % top-1,
