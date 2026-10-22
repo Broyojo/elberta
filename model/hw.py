@@ -57,7 +57,9 @@ UNIT28 = {
 }
 # Place and route (Fusion Compiler + PrimeTime, TSMC 28HPC+, HLS MXU slice at 1 GHz, npu/syn/fc): cells grow
 # 5 % over synthesis, the MAC datapath routes cleanly at ~45-50 % placement density, and post-route power is
-# 1.11x the synthesis estimate.  Logic blocks are charged their synthesised area x LOGIC_PNR.
+# 1.11x the synthesis estimate.  Logic blocks are charged their synthesised area x LOGIC_PNR.  Whole engines with
+# their SRAMs as macros (docs/results/pnr): the 8-lane VXU routes at ~2.5x (std cells 1.09x DC at 43 % density), the
+# GEMM engine at ~3.5x (std cells 1.57x DC: flop-mapped scale arrays); study.py shows 3.5x as a sensitivity (+$2 BOM).
 LOGIC_PNR = 2.2
 POWER_PNR = 1.11
 _cal = os.path.join(os.path.dirname(__file__), "calib.json")
