@@ -199,7 +199,11 @@ per verify row.
   attention / DeltaNet op at 45 + 98 × tiles cycles each (`tp_barrier_*`), and VEC ops with fewer rows than tiles
   run on one tile's share of the lanes. On the headline SoC (5 tiles) that costs 0.4 % of the multi-agent
   throughput and 0.8 % of the single-agent speed at k = 5 (Qwen3.5-9B decode: 712 descriptors, 386 barriers per
-  step at T = 4). A single NPU with several line-interleaved ports is the alternative, not implemented.
+  step at T = 4). On the RTL the native engine with 1, 2 and 4 tiles gives identical tokens on a tiny Qwen3.5
+  (6.9 MB per token) but no speedup, at 494k / 495k / 521k cycles per step. There weight streaming is only ~140k
+  cycles of a step dominated by per-descriptor latency, and the model's per-op overheads carry that cost. Tiles
+  pay off where weights dominate, as on the 9B's 5 GB per token. A single NPU with several line-interleaved ports
+  is the alternative, not implemented.
 * Competitor numbers are measured llama.cpp / vendor decode rates rescaled to 4.46 GB/token by
   bandwidth (decode is bandwidth-bound). They are shown without speculative decoding, which
   several of those stacks also support.
