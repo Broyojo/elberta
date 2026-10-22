@@ -200,9 +200,10 @@ per verify row.
   run on one tile's share of the lanes. On the headline SoC (5 tiles) that costs 0.4 % of the multi-agent
   throughput and 0.8 % of the single-agent speed at k = 5 (Qwen3.5-9B decode: 712 descriptors, 386 barriers per
   step at T = 4). On the RTL the native engine with 1, 2 and 4 tiles gives identical tokens on a tiny Qwen3.5
-  (6.9 MB per token) but no speedup, at 494k / 495k / 521k cycles per step. There weight streaming is only ~140k
-  cycles of a step dominated by per-descriptor latency, and the model's per-op overheads carry that cost. Tiles
-  pay off where weights dominate, as on the 9B's 5 GB per token. A single NPU with several line-interleaved ports
+  (6.9 MB per token) but no speedup, at 494k / 495k / 521k cycles per step. The simulated DRAM (≈29 B/cycle cold)
+  is the limit there whatever the port count. The model given the same total bandwidth predicts 454k / 419k /
+  423k, which agrees within 8–19 %. Tiles add bandwidth only when the memory system has more than one port's
+  worth, as the product's LPDDR5X does. A single NPU with several line-interleaved ports
   is the alternative, not implemented.
 * Competitor numbers are measured llama.cpp / vendor decode rates rescaled to 4.46 GB/token by
   bandwidth (decode is bandwidth-bound). They are shown without speculative decoding, which
