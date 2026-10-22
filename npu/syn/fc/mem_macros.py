@@ -61,7 +61,13 @@ def parse(src):
     if exts:
         for ext in sorted(set(exts)):
             m = re.search(r"module (\w+)\(([^;]*?)\);\s*\n\s*" + ext + r" ", src, re.S)
-            mems.append((ext, ports_of(m.group(2))))
+            w = ports_of(m.group(2))
+            # ports the wrapper ties off (e.g. .R0_en (1'h1)) are not in its port list: take the names from the
+            # instance connections (tied-off ports are 1-bit enables)
+            inst = re.search(r"\b" + ext + r"\s+\w+\s*\((.*?)\);", src[m.start():], re.S)
+            for pn in re.findall(r"\.(\w+)\s*\(", inst.group(1)) if inst else []:
+                w.setdefault(pn, 1)
+            mems.append((ext, w))
     else:
         for m in re.finditer(r"module (\w+_ext)\((.*?)\);", src, re.S):
             mems.append((m.group(1), ports_of(m.group(2))))
@@ -87,7 +93,8 @@ def gen(name, w):
                 f"  wire [{abits-1}:0] addr = RW0_addr;\n  wire [{width-1}:0] wd = RW0_wdata;\n")
         rd = "RW0_rdata"
     else:
-        body = (f"  wire clk = R0_clk;\n  wire en = R0_en | W0_en;\n  wire we = W0_en;\n"
+        ren = "R0_en" if "R0_en" in w else "1'b1"  # read port without an enable: read every cycle
+        body = (f"  wire clk = R0_clk;\n  wire en = {ren} | W0_en;\n  wire we = W0_en;\n"
                 f"  wire [{abits-1}:0] addr = W0_en ? W0_addr : R0_addr;\n  wire [{width-1}:0] wd = W0_data;\n")
         rd = "R0_data"
     mbit = lambda i: mk if nmask == 1 else f"{mk}[{i}]"

@@ -81,8 +81,8 @@ These are updated as work completes; `docs/` has the details.
 
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
-  | one agent | 140 tok/s | $0.044 per million tokens | 0.089 J/token |
-  | 16 concurrent agents | 16 × 68 = 1,088 tok/s | $0.0058 per million tokens | 0.014 J/token |
+  | one agent | 139 tok/s | $0.044 per million tokens | 0.089 J/token |
+  | 16 concurrent agents | 16 × 68 = 1,085 tok/s | $0.0058 per million tokens | 0.014 J/token |
   | cheapest commercial device, same model and method | 7–44 tok/s | $0.48–2.8 per million tokens | – |
 
   Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 3× less

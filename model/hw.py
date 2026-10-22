@@ -94,9 +94,11 @@ class HWConfig:
     # Several DMA ports = several NPU tiles running one step tensor-parallel (sw/npu_llm/src/tiles.h): every
     # split op costs two tile-barrier latencies (STORER + WAITR, fork and join), and VEC ops too small to split
     # (fewer rows than tiles) run on one tile's share of the VXU lanes.
-    # CAL (RTL test_tpsync, NpuDualPerf64Config): two tiles run 4 two-layer GEMV steps with two full barriers per
-    # step in 6,211 cycles/step against 11,476 on one tile, i.e. ~240 cycles per barrier beyond an even split.
-    tp_barrier_cycles: float = 240.0
+    # CAL (RTL test_tpsync): 4 two-layer GEMV steps with two full barriers per step take 6,211 cycles/step on two
+    # tiles (NpuDualPerf64Config) and 3,743 on four (NpuQuadPerf64Config) against 11,480 on one, i.e. ~240 and
+    # ~436 cycles per barrier beyond an even split: tp_barrier_cycles + tp_barrier_per_tile x tiles.
+    tp_barrier_cycles: float = 45.0
+    tp_barrier_per_tile: float = 98.0
     epi_cols: int = 16  # CAL (RTL): GEMM epilogue, FP32 output columns per cycle (old-C read and alpha/beta FMA)
     usd_per_gb: float = 15.0
     volume: float = 1e6
@@ -130,7 +132,8 @@ class HWConfig:
         """tile barriers of a tensor-parallel step: fork + join around every split op (attn / state: two)"""
         if self.npu_ports == 1 or op.kind == "vec":
             return 0.0
-        return (2 if op.kind == "gemm" else 4) * self.tp_barrier_cycles / (self.f_ghz * 1e9)
+        bar = self.tp_barrier_cycles + self.tp_barrier_per_tile * self.npu_ports
+        return (2 if op.kind == "gemm" else 4) * bar / (self.f_ghz * 1e9)
 
     def _op_time(self, op: Op) -> float:
         f = self.f_ghz * 1e9
