@@ -222,5 +222,10 @@ quantisation, fused SwiGLU/GeGLU/sigmoid-gate + Q8) use `exp(x) = EXP2(x·log2 e
   stand-in of the same shape; true two-port register files would be larger, so memory area is if anything
   optimistic. `fc.tcl` places the macros with `create_placement -floorplan` and keepout halos, then
   optimises, routes and signs off as before; `fc_summary.tcl` reports core, macro and standard-cell areas.
+  `run_engine_pnr.sh` runs the whole flow for one engine. The 8-lane GEMM engine (192 macros, 1.20 mm²) first
+  routed with −0.33 ns on its SRAM-read → byte-select → 32-term adder-tree path, which DC never saw because it
+  black-boxes the memories. Gemm.scala now registers the selected operands (one more pipeline stage). The
+  re-run reaches −0.05 ns reg→reg at 1 GHz with standard cells of 486k µm², down from 720k, and a 2.60 mm² core
+  (`docs/results/pnr/`).
   `run_soc.sh` applies the same flow to a whole Chipyard `ChipTop` (Rocket, L2, NPU, peripherals) with a
   TSMC clock-gate cell for Chipyard's `EICG_wrapper` and asynchronous JTAG / serial-link clocks.

@@ -72,6 +72,17 @@ def sensitivity(model_key, base_rows, alpha):
         pts = dse.evaluate(hw, m, alpha=alpha)
         best = min(pts, key=lambda p: p["usd_mtok"] if p["tps_stream"] >= 30 else 1e9)
         res.append(dict(case=name, capex=hw.capex, usd_mtok=best["usd_mtok"], tps=best["tps_stream"], B=best["B"], k=best["k"]))
+    # layout factor from the routed GEMM engine with its SRAMs (docs/results/pnr): standard cells 1.57x the DC
+    # logic area (small arrays as flops, pipeline and buffers) at the ~45 % density this flow routes cleanly
+    import hw as H
+    saved_pnr = H.LOGIC_PNR
+    H.LOGIC_PNR = 3.5
+    hw = replace(hw0)
+    pts = dse.evaluate(hw, m, alpha=alpha)
+    best = min(pts, key=lambda p: p["usd_mtok"] if p["tps_stream"] >= 30 else 1e9)
+    res.append(dict(case="layout factor 3.5 (routed GEMM engine)", capex=hw.capex, die_mm2=hw.die_mm2, usd_mtok=best["usd_mtok"],
+                    tps=best["tps_stream"], B=best["B"], k=best["k"]))
+    H.LOGIC_PNR = saved_pnr
     for util in (0.1, 1.0):
         pts = dse.evaluate(hw0, m, alpha=alpha, util=util)
         best = min(pts, key=lambda p: p["usd_mtok"] if p["tps_stream"] >= 30 else 1e9)

@@ -1,0 +1,38 @@
+{
+ "label": "Operand register added (FC_UTIL 0.8)",
+ "_note": "Same GEMM engine (mt=2 nt=4 fmaLat=4) after the SRAM-read -> dot-product operand register (Gemm.scala pipeDepth 5+P); Fusion Compiler + PrimeTime, TSMC 28HPC+ TT 0.9 V 25 C, 1 GHz, FC_UTIL=0.8; npu/syn/fc/run_engine_pnr.sh gemm \"2 4 4 8\" 1.0 gemm_m2n4_p5_u80. Areas in um^2.",
+ "rtl": "Gemm.scala with the operand register stage",
+ "dc_logic_area_um2": 308604,
+ "memories": {
+  "macros": 192,
+  "macro_area_um2": 1200223,
+  "keepout_um2": 90688,
+  "flop_arrays": "sbBank 16 x (8 words x 512 b)"
+ },
+ "core_area_um2": 2598318,
+ "std_cell_area_um2": {
+  "total": 485575,
+  "combinational": 256501,
+  "buf_inv": 32761,
+  "noncombinational": 229074
+ },
+ "std_cell_density_outside_macros": 0.369,
+ "route": {
+  "drc_after_route_opt": 1696,
+  "dominant": "shorts"
+ },
+ "timing_1ghz_primetime": {
+  "reg2reg_wns_ns": -0.05,
+  "reg2reg_tns_ns": -0.3,
+  "reg2reg_violators": 29,
+  "reg2out_wns_ns": -0.58,
+  "io_budget": "0.2 x period input/output delay (block-level budget)"
+ },
+ "power_mw_vectorless_primetime": {
+  "total": 229.0,
+  "internal": 119.5,
+  "switching": 101.4,
+  "leakage": 8.1
+ },
+ "finding": "With the operand register the routed engine is within 0.05 ns of 1 GHz on internal paths (from -0.33 ns), its standard cells shrink from 720k to 486k um^2 (combinational area 257k, below DC's 273k: the earlier growth was timing-driven upsizing), the core from 3.39 to 2.60 mm^2 and DRC shorts from 2,796 to 1,696. Standard cells are 1.57x the DC logic area, mostly the 64 kbit of small arrays DC black-boxes; at the ~45 % density this flow routes cleanly that is a layout factor of ~3.5x against the 2.2x the model assumes, worth +$2 of BOM on the headline SoC (study sensitivity)."
+}
