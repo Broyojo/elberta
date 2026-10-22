@@ -1,0 +1,5 @@
+cold DRAM, one NPU, 4718592 weight bytes: 195813 cycles, 24.09 B/cycle
+cold DRAM, 2 NPUs split by columns: 169638 cycles, 27.81 B/cycle aggregate
+TEST PASSED
+[UART] UART0 is here (stdin/stdout).
+- <chipyard>/sims/verilator/generated-src/chipyard.harness.TestHarness.NpuDualPerf64Config/gen-collateral/TestDriver.v:158: Verilog $finish

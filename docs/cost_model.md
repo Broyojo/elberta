@@ -201,7 +201,7 @@ per verify row.
   throughput and 0.8 % of the single-agent speed at k = 5 (Qwen3.5-9B decode: 712 descriptors, 386 barriers per
   step at T = 4). On the RTL the native engine with 1, 2 and 4 tiles gives identical tokens on a tiny Qwen3.5
   (6.9 MB per token) but no speedup, at 494k / 495k / 521k cycles per step. The simulated DRAM is the cap there: from cold
-  DRAM one NPU streams 24.2 B/cycle and four together 29.4 (`test_tpcold4`). The model with that shared bandwidth
+  DRAM one NPU streams 24.2 B/cycle, two together 27.8 and four 29.4 (`test_tpcold*`). The model with that shared bandwidth
   predicts 454k / 419k /
   423k, which agrees within 8–19 %. Tiles add bandwidth only when the memory system has more than one port's
   worth, as the product's LPDDR5X does. A single NPU with several line-interleaved ports
