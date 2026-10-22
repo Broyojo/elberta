@@ -90,17 +90,19 @@ def sensitivity(model_key, base_rows, alpha):
                         tps=best["tps_stream"], B=best["B"], k=best["k"]))
     # numerics that cut DRAM traffic: INT4 KV cache (KN/NK INT4 GEMM, Hadamard-rotated), GPTQ Q4 LM head,
     # bf16 Gated-DeltaNet state
-    for name, kv, sb, head in (("KV cache INT4", "q4", None, None), ("LM head Q4 (GPTQ)", None, None, "q4"),
-                               ("KV INT4 + LM head Q4", "q4", None, "q4"), ("DeltaNet state bf16", None, 2, None),
+    other = "q8" if dse.headfmt(m) == "q4" else "q4"
+    hname = "LM head Q8" if other == "q8" else "LM head Q4 (GPTQ)"
+    for name, kv, sb, head in (("KV cache INT4", "q4", None, None), (hname, None, None, other),
+                               ("KV INT4 + " + hname[:10], "q4", None, other), ("DeltaNet state bf16", None, 2, None),
                                ("KV INT4 + DeltaNet bf16", "q4", 2, None)):
         if sb and not m.la_v_heads:
             continue
         dse.NUMERICS["kvfmt"] = kv or "q8"
-        dse.NUMERICS["headfmt"] = head or "q8"
+        dse.NUMERICS["headfmt"] = head
         mm = replace(m, la_state_bytes=sb) if sb else m
         pts = dse.evaluate(hw0, mm, alpha=alpha)
         dse.NUMERICS["kvfmt"] = "q8"
-        dse.NUMERICS["headfmt"] = "q8"
+        dse.NUMERICS["headfmt"] = None
         best = min(pts, key=lambda p: p["usd_mtok"] if p["tps_stream"] >= 30 else 1e9)
         res.append(dict(case=name, capex=hw0.capex, usd_mtok=best["usd_mtok"], tps=best["tps_stream"], B=best["B"], k=best["k"]))
     for a in (0.6, 0.85):

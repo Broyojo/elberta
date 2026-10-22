@@ -183,6 +183,8 @@ Face fp32 (`compare.py` now also reports the teacher-forced perplexity ratio).
 | Qwen3.5-0.8B | GPTQ Q4, INT4 KV (rotated) | 1841/2192 (84.0 %) | 0.110 | 1.101 |
 | Qwen3.5-9B | RTN Q4 | 1860/2192 (84.9 %) | 0.120 | 1.102 |
 | Qwen3.5-9B | GPTQ Q4 | 1939/2192 (88.5 %) | 0.072 | 1.058 |
+| Qwen3.5-0.8B | GPTQ Q4 + GPTQ Q4 LM head | 1867/2192 (85.2 %) | 0.086 | 1.078 |
+| Qwen3.5-9B | GPTQ Q4 + GPTQ Q4 LM head (headline) | 1920/2192 (87.6 %) | 0.075 | 1.060 |
 
 Results: `reports/kvq/kvq_*.json`.  The 2B and 4B models are converted the same
 way (`qwen3.5-{2b,4b}-gptq.npullm`).

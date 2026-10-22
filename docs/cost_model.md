@@ -168,7 +168,7 @@ The lane-op constants come from those traces:
   615 and 3 reads + 2 writes (0.8B decode step: VXU lane-ops 58.5M → 32.0M, DRAM 650 → 612 MB; MTP
   fix-up 24.8M → 1.0M lane-ops).
 
-The LM head is kept at Q8, as validated. Attention GEMMs use the MXU rows the engine issues: in decode the
+The LM head is Q4 (GPTQ) for Qwen3.5-9B and Q8 elsewhere, as validated in the engine. Attention GEMMs use the MXU rows the engine issues: in decode the
 G query heads of a KV head form one GEMM (G of `mt` rows); in verify QK has T rows per head and P·V G rows
 per verify row.
 
@@ -206,14 +206,18 @@ per verify row.
 * INT4 KV (Hadamard-rotated) measured on long contexts (2.2–2.3k decode positions, W4A8 weights, top-1 vs fp32):
   Qwen3.5-9B 84.9 → 84.5 %, 0.8B 78.7 → 77.8 %, Gemma 4 E4B 73.7 → 70.7 %. It is shown as a study
   sensitivity (−5 % $/Mtok at the multi-agent point), not in the headline.
-* Two DRAM levers are left out of the headline because their quality cost is not yet acceptable or
-  not yet measured at 9B. A Q4 LM head would cut about 0.5 of the 9B's 5.2 GB per decode token (−10 %), but
+* LM head. A Q4 head cuts about 0.5 of the 9B's 5.2 GB per decode token (−10 %). The engine now deploys
+  the evaluation's GPTQ weights (`npu-llm-convert --q4-gptq`). With the GPTQ Q4 head the 9B keeps 87.6 % top-1,
+  mean KL 0.075 and perplexity +6.0 % over fp32 across 2.2k long-context decode positions. The Q8 head gives
+  88.5 %, 0.072 and +5.8 %, and the previous RTN weights with a Q8 head 84.9 %, 0.120 and +10.2 %. So the 9B
+  headline uses the Q4 head (`dse.HEADFMT`), and other models keep Q8 until measured. Earlier
+  evaluation-only numbers: a Q4 head
   with round-to-nearest it costs the 0.8B model 2 points of perplexity and 3.4 points of top-1. With GPTQ for
   the head (and the tied embedding) the 0.8B's perplexity matches the Q8 head (+3.97 % vs +4.08 % over fp32)
   while KLD (0.036 vs 0.028) and top-1 (89.0 vs 90.6 %) stay a little worse. On the 9B (untied head) a GPTQ Q4
   head gives perplexity +2.57 % over fp32 (Q8 head +2.46 %, RTN Q4 +3.10 %), KLD 0.044 (0.042 / 0.048) and
   top-1 92.2 % (93.0 / 91.1 %) on Wikitext-2: a small quality cost for 10 % less decode traffic, shown as a
-  study sensitivity rather than the default. A bf16 Gated-DeltaNet state would halve the remaining state traffic (study
+  now the 9B default. MTP acceptance was measured with the Q8 head. A bf16 Gated-DeltaNet state would halve the remaining state traffic (study
   sensitivity: −3 % $/Mtok) but accumulates rounding over long contexts.
 * The Gated-DeltaNet rank-1 state update (S = g·S + kδᵀ, K = 1) is bound by the GEMM epilogue (16 FP32
   columns per cycle, an old-C read per row) rather than by the MXU or DRAM. The model charges it as

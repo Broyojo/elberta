@@ -25,7 +25,15 @@ CPU_STEP_S = 0.25e-3     # sampling / scheduling per step on the CPU cluster
 # Agentic episode: cached system+tool prompt, then turns of (tool output in, reasoning+call out)
 TASK = dict(sys_ctx=6000, turns=15, in_tok=800, out_tok=250)
 # KV-cache storage format: "q8" (INT8, per-32 fp16 scales) by default; "q4" feeds the MXU's INT8xINT4 path directly
-NUMERICS = dict(kvfmt="q8", headfmt="q8")
+NUMERICS = dict(kvfmt="q8", headfmt=None)  # headfmt None: the model's deployed LM-head format (HEADFMT)
+# LM head formats validated in the engine: Qwen3.5-9B with GPTQ Q4 weights and a GPTQ Q4 head keeps 87.6 % top-1 /
+# KL 0.075 / ppl +6.0 % vs fp32 over 2.2k long-context decode positions (Q8 head 88.5 % / 0.072 / +5.8 %);
+# sw/npu_llm/reports/validation.md.  Other models keep the Q8 head.
+HEADFMT = {"Qwen3.5-9B": "q4"}
+
+
+def headfmt(m):
+    return NUMERICS["headfmt"] or HEADFMT.get(m.name, "q8")
 
 
 def mem_needed_gb(m, ctx, B, wfmt="q4"):
@@ -91,7 +99,7 @@ def decode_point(hw, m, ctx, B, k, alpha, draft_vocab=32768):
             e += de
     elif k > 0:
         return None
-    vt, ve = run_ops(hw, decode_step_ops(m, ctx, T=k + 1, B=B, kvfmt=NUMERICS["kvfmt"], head_wfmt=NUMERICS["headfmt"]))
+    vt, ve = run_ops(hw, decode_step_ops(m, ctx, T=k + 1, B=B, kvfmt=NUMERICS["kvfmt"], head_wfmt=headfmt(m)))
     t += vt + CPU_STEP_S
     e += ve
     toks = B * tokens_per_step(m, k, alpha)

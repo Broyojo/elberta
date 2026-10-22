@@ -81,14 +81,16 @@ These are updated as work completes; `docs/` has the details.
 
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
-  | one agent | 139 tok/s | $0.044 per million tokens | 0.089 J/token |
-  | 16 concurrent agents | 16 × 68 = 1,085 tok/s | $0.0058 per million tokens | 0.014 J/token |
+  | one agent | 149 tok/s | $0.041 per million tokens | 0.082 J/token |
+  | 16 concurrent agents | 16 × 71 = 1,133 tok/s | $0.0055 per million tokens | 0.013 J/token |
   | cheapest commercial device, same model and method | 7–44 tok/s | $0.48–2.8 per million tokens | – |
 
   Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 3× less
   per token than the cheapest commercial device. With multi-token prediction it is about 7× less.
-  The INT4 KV cache and a GPTQ Q4 LM head, both measured above but not in the headline, would cut the
-  multi-agent cost by a further 10 % ($0.0052 per million tokens).
+  The engine deploys the evaluation's GPTQ Q4 weights and, for the 9B, a GPTQ Q4 LM head. Over 2.2k
+  long-context decode positions that gives 87.6 % top-1 against fp32 and perplexity +6.0 %. The earlier
+  round-to-nearest weights with a Q8 head gave 84.9 % and +10.2 %. The INT4 KV cache, measured but not in the
+  headline, would cut the multi-agent cost by a further 6 % ($0.0052 per million tokens).
   Full tables and every model are in `docs/report/index.html` (published privately at
   https://claude.ai/artifact/MYWDJeu6ztLqmgiD6Cv8PY).
 
