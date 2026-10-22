@@ -227,5 +227,10 @@ quantisation, fused SwiGLU/GeGLU/sigmoid-gate + Q8) use `exp(x) = EXP2(x·log2 e
   black-boxes the memories. Gemm.scala now registers the selected operands (one more pipeline stage). The
   re-run reaches −0.05 ns reg→reg at 1 GHz with standard cells of 486k µm², down from 720k, and a 2.60 mm² core
   (`docs/results/pnr/`).
+  The whole Linux SoC (`run_soc.sh NpuLinuxConfig`: Rocket, L1s, L2, the NPU with DMA/TLB, buses, peripherals)
+  places and routes in 18.5 h. The core is 7.57 mm² with 244 SRAM macros (2.55 mm²) and 1.29 mm² of standard
+  cells. PrimeTime shows −0.67 ns reg→reg at 1 GHz and 11k DRC shorts. Every one of the 400 worst endpoints is a
+  GEMM C/bias buffer fed straight from the DMA's read reorder buffer through the 1024-bit realignment shift, so
+  the DMA now registers each read response (one-entry pipe queue, full throughput, one cycle of latency).
   `run_soc.sh` applies the same flow to a whole Chipyard `ChipTop` (Rocket, L2, NPU, peripherals) with a
   TSMC clock-gate cell for Chipyard's `EICG_wrapper` and asynchronous JTAG / serial-link clocks.
