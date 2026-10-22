@@ -1,0 +1,36 @@
+{
+ "label": "VXU, 8 lanes (FC_UTIL 0.7)",
+ "_note": "Vector unit (vlanes=8, EXP2 uop, all microprogram, vector-register and stream buffers) with its memories as SRAM macros; Fusion Compiler + PrimeTime, TSMC 28HPC+ TT 0.9 V 25 C, 1 GHz; npu/syn/fc/run_engine_pnr.sh vxu \"2 4 4 8\" 1.0 vxu_l8_u70. DC logic area from vxu_l8_e2 (same RTL). Areas in um^2.",
+ "dc_logic_area_um2": 320462,
+ "memories": {
+  "macros": 80,
+  "macro_area_um2": 464533,
+  "keepout_um2": 37493
+ },
+ "core_area_um2": 1309354,
+ "std_cell_area_um2": {
+  "total": 349504,
+  "combinational": 217300,
+  "buf_inv": 24232,
+  "noncombinational": 132204
+ },
+ "std_cell_density_outside_macros": 0.431,
+ "route": {
+  "drc_after_route_opt": 3689
+ },
+ "timing_1ghz_primetime": {
+  "reg2reg_wns_ns": -0.21,
+  "reg2reg_tns_ns": -7.0,
+  "reg2reg_violators": 219,
+  "worst_reg2reg_path": "microprogram PC register -> clock-gate enable of a pipeline register",
+  "reg2out_wns_ns": -0.66
+ },
+ "power_mw_vectorless_primetime": {
+  "total": 556.1,
+  "internal": 512.2,
+  "switching": 40.0,
+  "leakage": 3.9
+ },
+ "runtime_h": 5.1,
+ "finding": "The VXU, whose buffers all map to SRAM macros, grows only 9 % in standard cells over DC and routes at 43 % density: a layout factor of about 2.5x at this floorplan, close to the model's 2.2x (the GEMM engine's higher factor comes from its flop-mapped scale arrays). Its worst internal path ends at a clock-gate enable (-0.21 ns)."
+}

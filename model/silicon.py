@@ -347,12 +347,12 @@ def render(r):
     eng = []
     pdir = os.path.join(HERE, "..", "docs", "results", "pnr")
     for f in sorted(os.listdir(pdir)) if os.path.isdir(pdir) else []:
-        if f.startswith("gemm_") and f.endswith(".json"):
+        if (f.startswith("gemm_") or f.startswith("vxu_")) and f.endswith(".json"):
             eng.append(json.load(open(os.path.join(pdir, f))))
     if eng:
-        p.append("<h4>A whole GEMM engine with its SRAMs</h4>")
-        p.append('<p class="prose">The 8-lane GEMM engine (2×4 MXU, all operand and scale buffers) was placed and routed with '
-                 'its memories as TSMC 28HPC+ SRAM macros: every black-boxed memory becomes the smallest tiling of a '
+        p.append("<h4>Whole engines with their SRAMs</h4>")
+        p.append('<p class="prose">The 8-lane GEMM engine (2×4 MXU, all operand and scale buffers) and the 8-lane VXU were placed and '
+                 'routed with their memories as TSMC 28HPC+ SRAM macros: every black-boxed memory becomes the smallest tiling of a '
                  'precompiled single-port macro (<code>mem_macros.py</code>), arrays of at most 16 words become flops.</p>')
         rows = []
         for e in eng:
