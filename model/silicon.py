@@ -367,6 +367,24 @@ def render(r):
         p.append(table(rows, ["Run", "DC logic µm²", "Routed std cells µm²", "SRAM macros", "Core", "Std-cell density",
                               "Non-macro core / DC logic", "Reg→reg WNS at 1 GHz", "DRCs"], set()))
         p.append('<p class="note">' + " ".join(esc(e.get("finding", "")) for e in eng) + '</p>')
+    socs = [json.load(open(os.path.join(pdir, f))) for f in sorted(os.listdir(pdir))
+            if f.startswith("soc_") and f.endswith(".json")] if os.path.isdir(pdir) else []
+    if socs:
+        p.append("<h4>The whole SoC</h4>")
+        p.append('<p class="prose">The Linux-capable SoC itself (Chipyard <code>ChipTop</code>: Rocket core and L1s, inclusive L2, '
+                 'the NPU with its DMA and TLB, TileLink buses, boot ROM, UART, debug) was placed and routed the same way, '
+                 'every memory a TSMC 28HPC+ SRAM macro, and signed off in PrimeTime.</p>')
+        rows = []
+        for e in socs:
+            t = e["timing_1ghz_primetime"]
+            rows.append([esc(e["label"]), f'{e["core_area_um2"] / 1e6:.2f} mm²',
+                         f'{e["memories"]["macros"]} / {e["memories"]["macro_area_um2"] / 1e6:.2f} mm²',
+                         f'{e["std_cell_area_um2"]["total"] / 1e6:.2f} mm²', f'{t["reg2reg_wns_ns"]:+.2f} ns',
+                         f'{e["route"]["drc_after_route_opt"]:,}', f'{e["power_mw_vectorless_primetime"]["total"]:.0f} mW',
+                         f'{e["runtime_h"]:.1f} h'])
+        p.append(table(rows, ["Run", "Core", "SRAM macros", "Std cells", "Reg→reg WNS at 1 GHz", "DRCs",
+                              "Power (vectorless)", "FC runtime"], set()))
+        p.append('<p class="note">' + " ".join(esc(e.get("finding", "")) for e in socs) + '</p>')
     # the same RTL at N7
     pairs = [("VXU, 8 lanes", "vxu_l8_gc", "vxu_l8_n7gc", "softmax", 21928, 272384, "lane-op"),
              ("GEMM engine, 8 lanes", "gemm_m2n4_gc", "gemm_m2n4_n7gc", "prefill", 84467, 16777216, "MAC")]

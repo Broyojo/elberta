@@ -256,8 +256,15 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
 
     // ------------------------------------------------- read realignment --
     val pops = Wire(Vec(nRead, Bool()))
+    val respBusy = Wire(Vec(nRead, Bool()))
     for (c <- 0 until nRead) {
-      val out = io.rd(c).resp
+      // the realigned beat is registered before it leaves the DMA (one-entry pipe queue: full throughput): the
+      // ROB read + 1024-bit byte shift and the wires to the engines are in different cycles (post-route, the
+      // unregistered path into the GEMM C/bias buffers was the SoC's worst path, -0.67 ns at 1 GHz)
+      val respQ = Module(new Queue(new DmaBeat, 1, pipe = true))
+      io.rd(c).resp <> respQ.io.deq
+      respBusy(c) := respQ.io.count =/= 0.U
+      val out = respQ.io.enq
       val m = metaQ(c).io.deq
       val linesInReq = ((m.bits.off +& m.bits.bytes + 63.U) >> 6)
       val beatsInReq = (m.bits.bytes + 63.U) >> 6
@@ -316,7 +323,7 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
 
     for (c <- 0 until nWrite) io.wr(c).done := !wst(c).active && !wrQ(c).valid && wInUse(c) === 0.U
     io.writesIdle := io.wr.map(_.done).foldLeft(true.B)(_ && _)
-    for (c <- 0 until nRead) io.readIdle(c) := !rst(c).active && !rdQ(c).valid && !metaQ(c).io.deq.valid
+    for (c <- 0 until nRead) io.readIdle(c) := !rst(c).active && !rdQ(c).valid && !metaQ(c).io.deq.valid && !respBusy(c)
     io.readsIdle := io.readIdle.asUInt.andR
   }
 }

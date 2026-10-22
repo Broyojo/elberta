@@ -1,0 +1,15 @@
+{
+ "label": "Whole SoC, NpuLinuxConfig ChipTop",
+ "_note": "Chipyard ChipTop of NpuLinuxConfig (Rocket core with 32K/32K L1, inclusive L2, NPU tile accelerator mt=1 nt=4 vlanes=8 with DMA/TLB, TileLink buses, boot ROM, UART, debug/JTAG, serial-TL): Fusion Compiler V-2023.12-SP4 + PrimeTime, TSMC 28HPC+ TT 0.9 V 25 C, 1 GHz uncore/tile clock, FC_UTIL=0.5, npu/syn/fc/run_soc.sh NpuLinuxConfig 1.0 soc_linux (SRAM macros from mem_macros.py, TSMC ICG for EICG_wrapper, soc.sdc). RTL from before the GEMM operand register and the DMA response register. Areas in um^2.",
+ "memories": {"macros": 244, "macro_area_um2": 2549120, "keepout_um2": 127138, "macro_types": "TS1N28HPCPL2SVTB4096X64 (L2 data), TEM5N28HPCPLVTA1024X36 / 128X64 / 64X64 (L1, tags, NPU buffers)"},
+ "core_area_um2": 7574770,
+ "std_cell_area_um2": {"total": 1287037, "combinational": 682241, "buf_inv": 76417, "noncombinational": 604796},
+ "std_cell_density_outside_macros": 0.262,
+ "route": {"drc_after_route_opt": 11023},
+ "timing_1ghz_primetime": {"reg2reg_wns_ns": -0.67, "reg2reg_tns_ns": -428.5, "reg2reg_violators": 2427,
+   "worst_reg2reg_paths": "all 400 worst endpoints are GEMM coldBuf/biasBuf registers fed combinationally from the DMA read reorder buffer (flop array) through the 1024-bit byte realignment",
+   "reg2out_wns_ns": -0.93, "io_budget": "0.2 x period input/output delay"},
+ "power_mw_vectorless_primetime": {"total": 756.1, "internal": 655.0, "switching": 86.8, "leakage": 14.3},
+ "runtime_h": 18.5,
+ "finding": "The whole Linux-capable SoC places and routes with 244 SRAM macros (7.57 mm^2 core at 28 nm). Its worst paths are all the NPU DMA's unregistered read response into the GEMM buffers; the DMA now registers its responses (one-entry pipe queue, no throughput loss)."
+}
