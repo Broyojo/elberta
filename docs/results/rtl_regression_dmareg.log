@@ -71,3 +71,12 @@ TEST PASSED
 == test_waitr
 wait released by the CPU after 33418 cycles; 4-read timeout after 185 cycles
 TEST PASSED
+### NpuDualPerf64Config (4-thread Verilator) after the SRAM DMA reorder buffer
+== test_tpsync
+one NPU, 4 steps of both layers: 48587 cycles (12146 per step)
+2 NPUs, tensor-parallel, WAITR/STORER sync, one exec each: 26308 cycles (6577 per step, 29 descriptors per tile)
+timeout wait: status 8 after 158 cycles
+TEST PASSED
+== test_waitr
+wait released by the CPU after 33409 cycles; 4-read timeout after 184 cycles
+TEST PASSED
