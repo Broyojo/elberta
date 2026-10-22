@@ -1,0 +1,474 @@
+{
+ "model": "Qwen/Qwen3.5-0.8B",
+ "tokens": 16,
+ "prompt": "The RISC-V instruction set architecture was designed at UC Berkeley because",
+ "machine": "riscv64",
+ "python": "3.14.8",
+ "torch": "2.12.1+debian",
+ "transformers": "5.12.1",
+ "import_s": 21.892219066619873,
+ "runs": {
+  "w4a8": {
+   "tokens": [
+    314,
+    1141,
+    5548,
+    310,
+    1542,
+    383,
+    264,
+    3074,
+    6007,
+    13,
+    198,
+    760,
+    423,
+    26733,
+    19025,
+    7359
+   ],
+   "text": " of its ability to run on a single core.\nThe RISC-V instruction",
+   "load_s": 7.56498908996582,
+   "prep_s": 73.60315990447998,
+   "wall_s": 339.27554392814636,
+   "steps": [
+    {
+     "step": 0,
+     "q_len": 13,
+     "wall_s": 31.142866611480713,
+     "calls": 17847,
+     "descs": 27472,
+     "bytes_rd": 1849124968,
+     "bytes_wr": 607525320,
+     "macs": 6468993024,
+     "fmacs": 1919378656,
+     "vec_elems": 4556146944,
+     "fallback_calls": 116
+    },
+    {
+     "step": 1,
+     "q_len": 1,
+     "wall_s": 19.637661695480347,
+     "calls": 3890,
+     "descs": 2218,
+     "bytes_rd": 1054303816,
+     "bytes_wr": 131838120,
+     "macs": 497614848,
+     "fmacs": 254623840,
+     "vec_elems": 689552128,
+     "fallback_calls": 23
+    },
+    {
+     "step": 2,
+     "q_len": 1,
+     "wall_s": 19.782209157943726,
+     "calls": 3890,
+     "descs": 2218,
+     "bytes_rd": 1054329160,
+     "bytes_wr": 131850792,
+     "macs": 497614848,
+     "fmacs": 254648416,
+     "vec_elems": 689552128,
+     "fallback_calls": 23
+    },
+    {
+     "step": 3,
+     "q_len": 1,
+     "wall_s": 19.992494583129883,
+     "calls": 3890,
+     "descs": 2218,
+     "bytes_rd": 1054354504,
+     "bytes_wr": 131863464,
+     "macs": 497614848,
+     "fmacs": 254672992,
+     "vec_elems": 689552128,
+     "fallback_calls": 23
+    },
+    {
+     "step": 4,
+     "q_len": 1,
+     "wall_s": 19.9322190284729,
+     "calls": 3890,
+     "descs": 2218,
+     "bytes_rd": 1054379848,
+     "bytes_wr": 131876136,
+     "macs": 497614848,
+     "fmacs": 254697568,
+     "vec_elems": 689552128,
+     "fallback_calls": 23
+    },
+    {
+     "step": 5,
+     "q_len": 1,
+     "wall_s": 20.46549654006958,
+     "calls": 3890,
+     "descs": 2218,
+     "bytes_rd": 1054405192,
+     "bytes_wr": 131888808,
+     "macs": 497614848,
+     "fmacs": 254722144,
+     "vec_elems": 689552128,
+     "fallback_calls": 23
+    },
+    {
+     "step": 6,
+     "q_len": 1,
+     "wall_s": 20.63165831565857,
+     "calls": 3890,
+     "descs": 2218,
+     "bytes_rd": 1054430536,
+     "bytes_wr": 131901480,
+     "macs": 497614848,
+     "fmacs": 254746720,
+     "vec_elems": 689552128,
+     "fallback_calls": 23
+    },
+    {
+     "step": 7,
+     "q_len": 1,
+     "wall_s": 20.433721780776978,
+     "calls": 3890,
+     "descs": 2218,
+     "bytes_rd": 1054455880,
+     "bytes_wr": 131914152,
+     "macs": 497614848,
+     "fmacs": 254771296,
+     "vec_elems": 689552128,
+     "fallback_calls": 23
+    },
+    {
+     "step": 8,
+     "q_len": 1,
+     "wall_s": 20.930693864822388,
+     "calls": 3890,
+     "descs": 2218,
+     "bytes_rd": 1054481224,
+     "bytes_wr": 131926824,
+     "macs": 497614848,
+     "fmacs": 254795872,
+     "vec_elems": 689552128,
+     "fallback_calls": 23
+    },
+    {
+     "step": 9,
+     "q_len": 1,
+     "wall_s": 20.496249675750732,
+     "calls": 3890,
+     "descs": 2218,
+     "bytes_rd": 1054506568,
+     "bytes_wr": 131939496,
+     "macs": 497614848,
+     "fmacs": 254820448,
+     "vec_elems": 689552128,
+     "fallback_calls": 23
+    },
+    {
+     "step": 10,
+     "q_len": 1,
+     "wall_s": 20.27515411376953,
+     "calls": 3890,
+     "descs": 2218,
+     "bytes_rd": 1054531912,
+     "bytes_wr": 131952168,
+     "macs": 497614848,
+     "fmacs": 254845024,
+     "vec_elems": 689552128,
+     "fallback_calls": 23
+    },
+    {
+     "step": 11,
+     "q_len": 1,
+     "wall_s": 20.715749502182007,
+     "calls": 3890,
+     "descs": 2218,
+     "bytes_rd": 1054557256,
+     "bytes_wr": 131964840,
+     "macs": 497614848,
+     "fmacs": 254869600,
+     "vec_elems": 689552128,
+     "fallback_calls": 23
+    },
+    {
+     "step": 12,
+     "q_len": 1,
+     "wall_s": 19.663422346115112,
+     "calls": 3890,
+     "descs": 2218,
+     "bytes_rd": 1054582600,
+     "bytes_wr": 131977512,
+     "macs": 497614848,
+     "fmacs": 254894176,
+     "vec_elems": 689552128,
+     "fallback_calls": 23
+    },
+    {
+     "step": 13,
+     "q_len": 1,
+     "wall_s": 20.298070192337036,
+     "calls": 3890,
+     "descs": 2218,
+     "bytes_rd": 1054607944,
+     "bytes_wr": 131990184,
+     "macs": 497614848,
+     "fmacs": 254918752,
+     "vec_elems": 689552128,
+     "fallback_calls": 23
+    },
+    {
+     "step": 14,
+     "q_len": 1,
+     "wall_s": 20.64389157295227,
+     "calls": 3890,
+     "descs": 2218,
+     "bytes_rd": 1054633288,
+     "bytes_wr": 132002856,
+     "macs": 497614848,
+     "fmacs": 254943328,
+     "vec_elems": 689552128,
+     "fallback_calls": 23
+    },
+    {
+     "step": 15,
+     "q_len": 1,
+     "wall_s": 19.552757263183594,
+     "calls": 3890,
+     "descs": 2218,
+     "bytes_rd": 1054658632,
+     "bytes_wr": 132015528,
+     "macs": 497614848,
+     "fmacs": 254967904,
+     "vec_elems": 689552128,
+     "fallback_calls": 23
+    }
+   ],
+   "last_step_native_ops": {
+    "aten::_scaled_dot_product_fused_attention_overrideable": {
+     "calls": 6,
+     "descs": 18,
+     "bytes_rd": 390144,
+     "bytes_wr": 35328,
+     "macs": 0,
+     "fmacs": 688128,
+     "vec_elems": 1093632
+    },
+    "aten::add": {
+     "calls": 272,
+     "descs": 272,
+     "bytes_rd": 38394472,
+     "bytes_wr": 19197236,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 24437504
+    },
+    "aten::bmm": {
+     "calls": 1,
+     "descs": 1,
+     "bytes_rd": 396,
+     "bytes_wr": 384,
+     "macs": 0,
+     "fmacs": 96,
+     "vec_elems": 0
+    },
+    "aten::cat": {
+     "calls": 55,
+     "descs": 110,
+     "bytes_rd": 1488640,
+     "bytes_wr": 1488640,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 141898752
+    },
+    "aten::copy_": {
+     "calls": 462,
+     "descs": 462,
+     "bytes_rd": 30681304,
+     "bytes_wr": 30936716,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 31393536
+    },
+    "aten::cos": {
+     "calls": 1,
+     "descs": 1,
+     "bytes_rd": 256,
+     "bytes_wr": 256,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 8960
+    },
+    "aten::embedding": {
+     "calls": 1,
+     "descs": 1,
+     "bytes_rd": 2056,
+     "bytes_wr": 2048,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 0
+    },
+    "aten::exp": {
+     "calls": 36,
+     "descs": 36,
+     "bytes_rd": 2304,
+     "bytes_wr": 2304,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 184320
+    },
+    "aten::fill_": {
+     "calls": 18,
+     "descs": 18,
+     "bytes_rd": 147456,
+     "bytes_wr": 147456,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 119808
+    },
+    "aten::mean": {
+     "calls": 79,
+     "descs": 79,
+     "bytes_rd": 409600,
+     "bytes_wr": 1588,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 1434112
+    },
+    "aten::mm": {
+     "calls": 1,
+     "descs": 1,
+     "bytes_rd": 508561408,
+     "bytes_wr": 496640,
+     "macs": 0,
+     "fmacs": 254279680,
+     "vec_elems": 0
+    },
+    "aten::mul": {
+     "calls": 430,
+     "descs": 430,
+     "bytes_rd": 154240256,
+     "bytes_wr": 77193856,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 226800640
+    },
+    "aten::neg": {
+     "calls": 30,
+     "descs": 30,
+     "bytes_rd": 4992,
+     "bytes_wr": 4992,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 119808
+    },
+    "aten::pow": {
+     "calls": 79,
+     "descs": 79,
+     "bytes_rd": 819200,
+     "bytes_wr": 409600,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 552448
+    },
+    "aten::rsqrt": {
+     "calls": 115,
+     "descs": 115,
+     "bytes_rd": 2740,
+     "bytes_wr": 2740,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 559360
+    },
+    "aten::sigmoid": {
+     "calls": 24,
+     "descs": 24,
+     "bytes_rd": 25152,
+     "bytes_wr": 25152,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 468480
+    },
+    "aten::silu": {
+     "calls": 60,
+     "descs": 60,
+     "bytes_rd": 540672,
+     "bytes_wr": 540672,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 6567936
+    },
+    "aten::sin": {
+     "calls": 1,
+     "descs": 1,
+     "bytes_rd": 256,
+     "bytes_wr": 256,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 8960
+    },
+    "aten::softplus": {
+     "calls": 18,
+     "descs": 18,
+     "bytes_rd": 1152,
+     "bytes_wr": 1152,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 248832
+    },
+    "aten::sub": {
+     "calls": 18,
+     "descs": 18,
+     "bytes_rd": 294912,
+     "bytes_wr": 147456,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 193536
+    },
+    "aten::sum": {
+     "calls": 72,
+     "descs": 72,
+     "bytes_rd": 37896192,
+     "bytes_wr": 296064,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 247283712
+    },
+    "npu::linear_w4a8": {
+     "calls": 186,
+     "descs": 372,
+     "bytes_rd": 280755072,
+     "bytes_wr": 1084992,
+     "macs": 497614848,
+     "fmacs": 0,
+     "vec_elems": 6177792
+    }
+   },
+   "last_step_fallback_ops": {
+    "aten::_local_scalar_dense": 1,
+    "aten::all.all_out": 1,
+    "aten::convolution": 18,
+    "aten::copy_": 3
+   },
+   "perf_counters_delta": {
+    "cycles_busy": 0,
+    "bytes_rd": 17745815168,
+    "bytes_wr": 2665899552,
+    "macs": 13933215744,
+    "fmacs": 5741316736,
+    "vec_elems": 14971084288,
+    "descs": 61051,
+    "tlb_misses": 0
+   },
+   "vs": {
+    "host npu W4A8": {
+     "equal": 16,
+     "n": 16,
+     "first_divergence": null
+    },
+    "host CPU W4A8 reference": {
+     "equal": 16,
+     "n": 16,
+     "first_divergence": null
+    }
+   }
+  }
+ }
+}
