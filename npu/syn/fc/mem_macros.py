@@ -15,6 +15,7 @@ these shapes is larger per bit, so the memory area is if anything optimistic.
     mem_macros.py <engine.sv | top.mems.v> <out.v> [--list-cells]
 """
 import math
+import os
 import re
 import sys
 
@@ -32,8 +33,8 @@ LIBNAME = {"TEM5N28HPCPLVTA64X64M4SWSO": "tem5n28hpcplvta64x64m4swso_110a",
            "TEM5N28HPCPLVTA256X64M4SWSO": "tem5n28hpcplvta256x64m4swso_110a",
            "TEM5N28HPCPLVTA1024X36M4SWSO": "tem5n28hpcplvta1024x36m4swso_110a",
            "TS1N28HPCPL2SVTB4096X64M4MWBASO": "TS1N28HPCPL2SVTB4096X64M4MWBASO"}
-FLOP_DEPTH = 16
-FLOP_BITS = 2048
+FLOP_DEPTH = int(os.environ.get("MEM_FLOP_DEPTH", 16))  # e.g. 8: 16-deep wide buffers become macros
+FLOP_BITS = int(os.environ.get("MEM_FLOP_BITS", 2048))
 
 
 def tie(p):

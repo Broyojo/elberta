@@ -1,0 +1,35 @@
+{
+ "label": "Whole SoC, with GEMM operand register + registered DMA response",
+ "_note": "Same flow as soc_linux after the GEMM operand register and a one-entry pipe queue on every DMA read response; npu/syn/fc/run_soc.sh NpuLinuxConfig 1.0 soc_linux_v2. Areas in um^2.",
+ "memories": {
+  "macros": 244,
+  "macro_area_um2": 2548731,
+  "keepout_um2": 126718
+ },
+ "core_area_um2": 7814988,
+ "std_cell_area_um2": {
+  "total": 1271077,
+  "combinational": 647838,
+  "buf_inv": 64969,
+  "noncombinational": 623239
+ },
+ "std_cell_density_outside_macros": 0.247,
+ "route": {
+  "drc_after_route_opt": 10689
+ },
+ "timing_1ghz_primetime": {
+  "reg2reg_wns_ns": -0.94,
+  "reg2reg_tns_ns": -473.8,
+  "reg2reg_violators": 2910,
+  "worst_reg2reg_paths": "all inside the DMA now: the flop-array read reorder buffer (16 x 512 b per read client) -> realignment -> response register / prev register",
+  "reg2out_wns_ns": -0.97
+ },
+ "power_mw_vectorless_primetime": {
+  "total": 759.4,
+  "internal": 658.1,
+  "switching": 87.2,
+  "leakage": 14.1
+ },
+ "runtime_h": 15.7,
+ "finding": "The response register moved the critical path into the DMA: the reorder buffer is a combinational-read flop array whose read mux feeds the realignment in one cycle. The DMA reorder buffer is now a synchronous-read memory (an SRAM macro) with an in-order prefetch into a 2-entry skid queue (soc_linux_v3)."
+}

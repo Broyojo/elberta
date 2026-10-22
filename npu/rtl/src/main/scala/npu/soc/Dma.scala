@@ -72,7 +72,12 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
     val rdQ = io.rd.map(r => Queue(r.req, 2))
     val rst = RegInit(VecInit(Seq.fill(nRead)(0.U.asTypeOf(new RdState))))
     val metaQ = Seq.fill(nRead)(Module(new Queue(new RdMeta, 4)))
-    val robData = Seq.fill(nRead)(Mem(S, UInt(Dma.lineBits.W)))
+    // Reorder buffer: one synchronous-read memory per read client (an SRAM macro in layout, instead of S x 512
+    // flops behind a read mux, which post-route was the SoC's worst path). A read pointer prefetches valid lines
+    // in order into a 2-entry skid queue that the realigner consumes. Lines whose translation faulted are not
+    // written; robZero makes them read as zeros (one write port).
+    val robData = Seq.fill(nRead)(SyncReadMem(S, UInt(Dma.lineBits.W)))
+    val robZero = RegInit(VecInit(Seq.fill(nRead)(0.U(S.W))))
     val robValid = RegInit(VecInit(Seq.fill(nRead)(VecInit(Seq.fill(S)(false.B)))))
     val robHead = RegInit(VecInit(Seq.fill(nRead)(0.U(log2Ceil(S).W))))
     val robTail = RegInit(VecInit(Seq.fill(nRead)(0.U(log2Ceil(S).W))))
@@ -216,7 +221,7 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
         rst(c).lines := rst(c).lines - 1.U
         when(rst(c).lines === 1.U) { rst(c).active := false.B }
         robTail(c) := robTail(c) + 1.U
-        when(tlbFault) { robData(c).write(robTail(c), 0.U); robValid(c)(robTail(c)) := true.B }
+        when(tlbFault) { robValid(c)(robTail(c)) := true.B }
       }
     }
     for (c <- 0 until nWrite) {
@@ -237,12 +242,17 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
     val dSrc = tl.d.bits.source
     val dIsRd = dSrc < readSources.U
     for (c <- 0 until nRead) {
-      when(tl.d.fire && dIsRd && (dSrc / S.U) === c.U) {
-        val slot = (dSrc % S.U)(log2Ceil(S) - 1, 0)
+      val dHit = tl.d.fire && dIsRd && (dSrc / S.U) === c.U
+      val slot = (dSrc % S.U)(log2Ceil(S) - 1, 0)
+      when(dHit) {
         robData(c).write(slot, tl.d.bits.data)
         robValid(c)(slot) := true.B
         bytesRd := bytesRd + 64.U
       }
+      // zero flag: set for a faulting line issued now, cleared for a line filled now (different slots)
+      val zSet = Mux(issued && isRd && rdc === c.U && tlbFault, UIntToOH(robTail(c), S), 0.U(S.W))
+      val zClr = Mux(dHit, UIntToOH(slot, S), 0.U(S.W))
+      robZero(c) := (robZero(c) | zSet) & ~zClr
     }
     // single update per cycle: set the slot issued now, clear the slot acked now
     for (c <- 0 until nWrite) {
@@ -272,8 +282,19 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
       val prev = Reg(UInt(Dma.lineBits.W))
       val linesTaken = RegInit(0.U(32.W))
       val beatsOut = RegInit(0.U(32.W))
-      val headValid = robValid(c)(robHead(c))
-      val headData = robData(c).read(robHead(c))
+      // in-order prefetch of valid ROB lines (1-cycle SRAM read) into the skid queue
+      val rdPtr = RegInit(0.U(log2Ceil(S).W))
+      val skid = Module(new Queue(UInt(Dma.lineBits.W), 2))
+      val inflight = RegInit(false.B)
+      val issueRd = robValid(c)(rdPtr) && (skid.io.count +& inflight.asUInt) < 2.U
+      val rdData = robData(c).read(rdPtr, issueRd)
+      val rdZero = RegNext(robZero(c)(rdPtr))
+      when(issueRd) { rdPtr := rdPtr + 1.U }
+      inflight := issueRd
+      skid.io.enq.valid := inflight
+      skid.io.enq.bits := Mux(rdZero, 0.U, rdData)
+      val headValid = skid.io.deq.valid
+      val headData = skid.io.deq.bits
       val needNext = linesTaken < linesInReq
       // fill prev with the first line
       val popLine = WireDefault(false.B)
@@ -310,6 +331,7 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
       // last beat is emitted (linesTaken reaches linesInReq above).  When off == 0 and
       // the request is a whole number of lines, beats == lines.
       pops(c) := popLine
+      skid.io.deq.ready := popLine
       when(popLine) {
         robValid(c)(robHead(c)) := false.B
         robHead(c) := robHead(c) + 1.U
