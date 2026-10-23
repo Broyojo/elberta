@@ -27,7 +27,8 @@ import argparse, mmap, os, re, select, struct, subprocess, sys, termios, time, t
 DDR_BASE = 0x8000_0000
 DEV = os.environ.get("XDMA_DEV", "/dev/xdma0")
 UART = os.environ.get("SOC_UART", "")
-PCI_ROOT = os.environ.get("PCI_SLOT", "0000:03:00.0")
+PCI_DEV = os.environ.get("PCI_DEV", "0000:03:00.0")
+PCI_PORT = os.environ.get("PCI_PORT", "0000:00:1d.4")   # the root port above it
 DRIVER = os.path.expanduser(os.environ.get("XDMA_KO", "~/fpga/drivers/dma_ip_drivers/XDMA/linux-kernel/xdma/xdma.ko"))
 
 
@@ -177,21 +178,33 @@ def htif_serve(soc, tohost, fromhost, uart, timeout):
             time.sleep(0.0005)
 
 
-def cmd_program(a):
-    dev = f"/sys/bus/pci/devices/{PCI_ROOT}"
+def pci_rescan():
+    """Remove the root port (with the device) and rescan, so that the kernel re-sizes the port's memory window
+    for the BARs of the newly loaded design (the firmware's window only fits the design present at boot)."""
     subprocess.run("sudo rmmod xdma 2>/dev/null", shell=True)
-    if os.path.exists(dev):
-        subprocess.run(f"echo 1 | sudo tee {dev}/remove >/dev/null", shell=True, check=True)
-    subprocess.run(["openFPGALoader", "-b", "vcu128", a.bit], check=True)
-    time.sleep(1.0)
+    for d in (PCI_DEV, PCI_PORT):
+        if os.path.exists(f"/sys/bus/pci/devices/{d}"):
+            subprocess.run(f"echo 1 | sudo tee /sys/bus/pci/devices/{d}/remove >/dev/null", shell=True, check=True)
+    time.sleep(0.5)
     subprocess.run("echo 1 | sudo tee /sys/bus/pci/rescan >/dev/null", shell=True, check=True)
     time.sleep(0.5)
+
+def driver_load():
+    subprocess.run(f"sudo insmod {DRIVER} poll_mode=1", shell=True, check=True)
+    time.sleep(0.5)
+    subprocess.run(f"sudo chmod 666 {DEV}_*", shell=True, check=True)
+
+def cmd_program(a):
+    subprocess.run("sudo rmmod xdma 2>/dev/null", shell=True)
+    if os.path.exists(f"/sys/bus/pci/devices/{PCI_DEV}"):
+        subprocess.run(f"echo 1 | sudo tee /sys/bus/pci/devices/{PCI_DEV}/remove >/dev/null", shell=True, check=True)
+    subprocess.run(["openFPGALoader", "-b", "vcu128", "--freq", "15000000", a.bit], check=True)
+    time.sleep(1.0)
+    pci_rescan()
     out = subprocess.run("lspci -d 10ee: -nn", shell=True, capture_output=True, text=True).stdout.strip()
     print("PCIe:", out or "(no Xilinx device after rescan)")
     if out:
-        subprocess.run(f"sudo insmod {DRIVER} poll_mode=1", shell=True, check=True)
-        time.sleep(0.5)
-        subprocess.run(f"sudo chmod 666 {DEV}_*", shell=True, check=True)
+        driver_load()
         print(subprocess.run(f"ls {DEV}_*", shell=True, capture_output=True, text=True).stdout.split())
 
 def cmd_status(a):
