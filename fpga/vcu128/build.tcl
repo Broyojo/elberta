@@ -1,8 +1,9 @@
 # Vivado (2022.1) project build of the VCU128 SoC prototype.
-#   vivado -mode batch -source build.tcl -tclargs <out dir> <rtl dir | NONE> <soc MHz> [bd|synth|impl] [ddr|hbm]
+#   vivado -mode batch -source build.tcl -tclargs <out dir> <rtl dir | NONE> <soc MHz> [bd|synth|impl] [ddr|hbm] [SoC memory port bits]
 # <rtl dir>: the Chipyard ChipTop sources (copied by run.sh, files listed in rtl/files.f); NONE = shell only (NO_SOC).
 set here [file dirname [file normalize [info script]]]
-lassign $argv out rtl soc_mhz stop mem
+lassign $argv out rtl soc_mhz stop mem socmem_w
+if {$socmem_w eq ""} { set socmem_w 64 }
 if {$mem eq ""} { set mem ddr }
 if {$stop eq ""} { set stop impl }
 set jobs [expr {[info exists env(VIVADO_JOBS)] ? $env(VIVADO_JOBS) : 8}]
@@ -16,6 +17,7 @@ add_files -norecurse [make_wrapper -files [get_files soc_shell.bd] -top]
 add_files -norecurse $here/top.v
 set defs {}
 if {$mem eq "hbm"} { lappend defs BIG_MEM }
+if {$socmem_w == 512} { lappend defs WIDE_MEM }
 if {$rtl eq "NONE"} {
   lappend defs NO_SOC
 } else {

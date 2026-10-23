@@ -118,3 +118,19 @@ class NpuFpgaBigConfig extends Config(
   new chipyard.config.WithSystemBusWidth(256) ++
   new freechips.rocketchip.rocket.WithNHugeCores(1) ++
   new chipyard.config.AbstractConfig)
+
+// Memory-bus (and so AXI4 memory port) width in bytes
+class WithMemoryBusWidth(bytes: Int) extends Config((site, here, up) => {
+  case freechips.rocketchip.subsystem.MemoryBusKey => up(freechips.rocketchip.subsystem.MemoryBusKey, site).copy(beatBytes = bytes)
+})
+
+// Product-size NPU tile on the VCU128 (12 GB): NpuPerf64Config's NPU and buses, one 64-byte memory port, so FPGA
+// measurements see the product's bytes per cycle (64 B/cycle = 64 GB/s at 1 GHz; 3.2 GB/s at the FPGA's 50 MHz)
+class NpuFpgaPerfConfig extends Config(
+  new WithVcu128(memBytes = BigInt(12) << 30) ++
+  new WithMemoryBusWidth(64) ++
+  new WithNpu(NpuParams(mt = 4, nt = 8, fmaLat = 4, mres = 2, vlanes = 16, dmaReadSlots = 128, dmaWriteSlots = 16)) ++
+  new chipyard.config.WithSystemBusWidth(512) ++
+  new freechips.rocketchip.subsystem.WithNBanks(4) ++
+  new freechips.rocketchip.rocket.WithNHugeCores(1) ++
+  new chipyard.config.AbstractConfig)

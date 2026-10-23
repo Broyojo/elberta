@@ -6,6 +6,7 @@
 #   XDMA M_AXI only:    0x4_0000_0000 + 16G  M_FBUS: the SoC front bus (coherent; low 34 bits = SoC physical address)
 #   XDMA M_AXI_LITE:    0x0                 axi_gpio: ch1 out[0] SoC reset (1 at power-up), out[1] custom_boot,
 #                                           out[7:4] LEDs; ch2 in = status (see top.v);  0x10000 DDR4 ECC registers
+# $socmem_w: width of the SoC memory port (64, or 512 for NpuFpgaPerfConfig).
 # soc_clk (SOC_MHZ) comes from the DDR4 IP's additional UI clock output.
 set bd soc_shell
 create_bd_design $bd
@@ -111,7 +112,7 @@ if {$mem eq "hbm"} {
 create_bd_port -dir O pcie_link_up
 connect_bd_net [get_bd_pins xdma_0/user_lnk_up] [get_bd_ports pcie_link_up]
 set sm [create_bd_intf_port -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 S_SOCMEM]
-set_property -dict [list CONFIG.PROTOCOL AXI4 CONFIG.DATA_WIDTH 64 CONFIG.ADDR_WIDTH 34 CONFIG.ID_WIDTH 4 \
+set_property -dict [list CONFIG.PROTOCOL AXI4 CONFIG.DATA_WIDTH $socmem_w CONFIG.ADDR_WIDTH 34 CONFIG.ID_WIDTH 4 \
   CONFIG.HAS_REGION 0 CONFIG.NUM_READ_OUTSTANDING 16 CONFIG.NUM_WRITE_OUTSTANDING 16] $sm
 set fb [create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 M_FBUS]
 set_property -dict [list CONFIG.PROTOCOL AXI4 CONFIG.DATA_WIDTH 64 CONFIG.ADDR_WIDTH 64 \
