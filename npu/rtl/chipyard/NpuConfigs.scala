@@ -84,3 +84,29 @@ class NpuDualLinuxConfig extends Config(
   new chipyard.config.WithSystemBusWidth(256) ++
   new freechips.rocketchip.rocket.WithNHugeCores(2) ++
   new chipyard.config.AbstractConfig)
+
+// ---- VCU128 FPGA prototype (fpga/vcu128) ----
+// All buses at fMHz; 2 GB of the board's DDR4 behind the AXI4 memory port (0x8000_0000); a 64-bit AXI4 slave
+// port into the front bus, through which the host (PCIe) reaches memory coherently (via the L2) and the MMIO
+// devices while the SoC runs; no serial-tl; 115200-baud UART on the board's FT4232H. The custom-boot pin
+// (driven by the host) starts hart 0 at 0x8000_0000 after the host has loaded memory.
+class WithVcu128(fMHz: Double = 50) extends Config(
+  new chipyard.config.WithUARTInitBaudRate(BigInt(115200)) ++
+  new chipyard.config.WithSystemBusFrequency(fMHz) ++
+  new chipyard.config.WithPeripheryBusFrequency(fMHz) ++
+  new chipyard.config.WithControlBusFrequency(fMHz) ++
+  new chipyard.config.WithFrontBusFrequency(fMHz) ++
+  new chipyard.config.WithMemoryBusFrequency(fMHz) ++
+  new chipyard.config.WithOffchipBusFrequency(fMHz) ++
+  new freechips.rocketchip.subsystem.WithExtMemSize(BigInt(2) << 30) ++
+  new freechips.rocketchip.subsystem.WithDefaultSlavePort ++
+  new testchipip.serdes.WithNoSerialTL ++
+  new freechips.rocketchip.subsystem.WithoutTLMonitors)
+
+// NpuLinuxConfig's SoC (the P&R'd one) on the VCU128
+class NpuFpgaConfig extends Config(
+  new WithVcu128 ++
+  new WithNpu(NpuParams(mt = 1, nt = 4, fmaLat = 2, mres = 1, vlanes = 8, abufBytes = 4096)) ++
+  new chipyard.config.WithSystemBusWidth(256) ++
+  new freechips.rocketchip.rocket.WithNHugeCores(1) ++
+  new chipyard.config.AbstractConfig)

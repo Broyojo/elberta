@@ -1,0 +1,30 @@
+# VCU128 pins not covered by the block design's board connections (DDR4, its 100 MHz clock and CPU_RESET are).
+# PCIe: reference clock from the edge connector on GTY bank 225 REFCLK0, PERST# (as in the board's PCIe x4 setup)
+set_property PACKAGE_PIN AR15 [get_ports pcie_refclk_clk_p]
+set_property PACKAGE_PIN AR14 [get_ports pcie_refclk_clk_n]
+create_clock -period 10.000 -name pcie_refclk [get_ports pcie_refclk_clk_p]
+set_property PACKAGE_PIN BF41 [get_ports pcie_perstn]
+set_property IOSTANDARD LVCMOS12 [get_ports pcie_perstn]
+set_false_path -from [get_ports pcie_perstn]
+# USB UART0 (FT4232H): TX = FPGA output
+set_property PACKAGE_PIN BN26 [get_ports uart0_tx]
+set_property PACKAGE_PIN BP26 [get_ports uart0_rx]
+set_property IOSTANDARD LVCMOS18 [get_ports {uart0_tx uart0_rx}]
+set_false_path -to [get_ports uart0_tx]
+set_false_path -from [get_ports uart0_rx]
+# GPIO_LED_0..7
+set_property PACKAGE_PIN BH24 [get_ports {led[0]}]
+set_property PACKAGE_PIN BG24 [get_ports {led[1]}]
+set_property PACKAGE_PIN BG25 [get_ports {led[2]}]
+set_property PACKAGE_PIN BF25 [get_ports {led[3]}]
+set_property PACKAGE_PIN BF26 [get_ports {led[4]}]
+set_property PACKAGE_PIN BF27 [get_ports {led[5]}]
+set_property PACKAGE_PIN BG27 [get_ports {led[6]}]
+set_property PACKAGE_PIN BG28 [get_ports {led[7]}]
+set_property IOSTANDARD LVCMOS18 [get_ports {led[*]}]
+set_false_path -to [get_ports {led[*]}]
+# clock-domain crossings handled by synchronisers in top.v / axi_gpio
+set_false_path -to [get_pins {rst_sync_reg[0]/D boot_sync_reg[0]/D}]
+set_false_path -through [get_pins -hier -filter {NAME =~ */gpio_0/gpio2_io_i[*]}]
+set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]
+set_property BITSTREAM.CONFIG.CONFIGRATE 63.8 [current_design]

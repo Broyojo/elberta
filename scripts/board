@@ -1,0 +1,13 @@
+#!/bin/bash
+# Run a command on the machine the VCU128 is plugged into (ssh host "system76", override with BOARD_HOST).
+#   scripts/board 'cmd'                      runs in ~/edge-llm-soc-fpga there
+#   scripts/board --put <eic path> [name]    copy a file from eic (via this machine) into ~/edge-llm-soc-fpga/files/
+#   scripts/board --sync                     copy fpga/host/ there
+B=${BOARD_HOST:-system76}
+D=$(dirname "$0")
+case "$1" in
+  --put) N=${3:-$(basename "$2")}
+         $D/eic "cat $2" </dev/null | ssh -o BatchMode=yes $B "mkdir -p ~/edge-llm-soc-fpga/files && cat > ~/edge-llm-soc-fpga/files/$N" ;;
+  --sync) COPYFILE_DISABLE=1 tar --no-xattrs -C $D/../fpga -cf - host | ssh -o BatchMode=yes $B "mkdir -p ~/edge-llm-soc-fpga && tar -C ~/edge-llm-soc-fpga -xf -" ;;
+  *) ssh -o BatchMode=yes $B "mkdir -p ~/edge-llm-soc-fpga && cd ~/edge-llm-soc-fpga && $1" ;;
+esac
