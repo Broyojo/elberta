@@ -1,6 +1,7 @@
 // VCU128 top level: the soc_shell block design (PCIe XDMA + DDR4 + SmartConnect + control GPIO, bd.tcl) and the
 // Chipyard ChipTop (NpuFpgaConfig) on soc_clk. With `define NO_SOC the SoC is left out (shell bring-up build:
-// the memory port is idle and the front-bus window answers nothing).
+// the memory port is idle and the front-bus window is a scratch register). `define BIG_MEM: the hbm block design
+// (8 GB HBM + 4 GB DDR4, SoC with 12 GB of memory and 34-bit addresses).
 `timescale 1ns/1ps
 module top (
   input  wire        default_100mhz_clk_clk_p, default_100mhz_clk_clk_n,   // DDR4 reference (board 100 MHz)
@@ -17,8 +18,16 @@ module top (
   output wire [3:0]  pcie_mgt_txp, pcie_mgt_txn,
   output wire        uart0_tx,
   input  wire        uart0_rx,
+`ifdef BIG_MEM
+  input  wire        sysclk1_300_clk_p, sysclk1_300_clk_n,
+`endif
   output wire [7:0]  led
 );
+`ifdef BIG_MEM
+  localparam AW = 34, LAYOUT = 3'd2;
+`else
+  localparam AW = 32, LAYOUT = 3'd1;
+`endif
   wire soc_clk, ddr_ready, pcie_link_up;
   wire [7:0] ctrl, status;
 
@@ -26,7 +35,7 @@ module top (
   wire        sm_awvalid, sm_awready, sm_wvalid, sm_wready, sm_wlast, sm_bvalid, sm_bready;
   wire        sm_arvalid, sm_arready, sm_rvalid, sm_rready, sm_rlast, sm_awlock, sm_arlock;
   wire [3:0]  sm_awid, sm_arid, sm_bid, sm_rid, sm_awcache, sm_arcache, sm_awqos, sm_arqos;
-  wire [31:0] sm_awaddr, sm_araddr;
+  wire [33:0] sm_awaddr, sm_araddr;
   wire [7:0]  sm_awlen, sm_arlen, sm_wstrb;
   wire [2:0]  sm_awsize, sm_arsize, sm_awprot, sm_arprot;
   wire [1:0]  sm_awburst, sm_arburst, sm_bresp, sm_rresp;
@@ -47,6 +56,9 @@ module top (
     .ddr4_sdram_odt(ddr4_sdram_odt), .ddr4_sdram_reset_n(ddr4_sdram_reset_n),
     .default_100mhz_clk_clk_p(default_100mhz_clk_clk_p), .default_100mhz_clk_clk_n(default_100mhz_clk_clk_n),
     .reset(reset),
+`ifdef BIG_MEM
+    .sysclk1_300_clk_p(sysclk1_300_clk_p), .sysclk1_300_clk_n(sysclk1_300_clk_n),
+`endif
     .pcie_refclk_clk_p(pcie_refclk_clk_p), .pcie_refclk_clk_n(pcie_refclk_clk_n), .pcie_perstn(pcie_perstn),
     .pcie_mgt_0_rxp(pcie_mgt_rxp), .pcie_mgt_0_rxn(pcie_mgt_rxn), .pcie_mgt_0_txp(pcie_mgt_txp), .pcie_mgt_0_txn(pcie_mgt_txn),
     .ctrl(ctrl), .status(status), .soc_clk(soc_clk), .ddr_ready(ddr_ready), .pcie_link_up(pcie_link_up),
@@ -103,9 +115,9 @@ module top (
     if (fb_arvalid && fb_arready) rv <= 1; else if (rv && fb_rready) rv <= 0;
   end
 `else
-  wire [31:0] sm_awaddr_soc, sm_araddr_soc;
-  assign sm_awaddr = {1'b0, sm_awaddr_soc[30:0]};   // SoC 0x8000_0000 + x -> DDR x
-  assign sm_araddr = {1'b0, sm_araddr_soc[30:0]};
+  wire [AW-1:0] sm_awaddr_soc, sm_araddr_soc;
+  assign sm_awaddr = sm_awaddr_soc - 34'h0_8000_0000;   // SoC 0x8000_0000 + x -> memory offset x
+  assign sm_araddr = sm_araddr_soc - 34'h0_8000_0000;
   wire [7:0] fb_bid, fb_rid;
   ChipTop soc (
     .clock_uncore(soc_clk), .reset_io(soc_reset), .custom_boot(boot_sync[1]),
@@ -128,7 +140,7 @@ module top (
     .axi4_mem_0_bits_r_bits_data(sm_rdata), .axi4_mem_0_bits_r_bits_resp(sm_rresp), .axi4_mem_0_bits_r_bits_last(sm_rlast),
     .axi4_fbus_0_clock(),
     .axi4_fbus_0_bits_aw_ready(fb_awready), .axi4_fbus_0_bits_aw_valid(fb_awvalid), .axi4_fbus_0_bits_aw_bits_id(8'd0),
-    .axi4_fbus_0_bits_aw_bits_addr(fb_awaddr[31:0]), .axi4_fbus_0_bits_aw_bits_len(fb_awlen), .axi4_fbus_0_bits_aw_bits_size(fb_awsize),
+    .axi4_fbus_0_bits_aw_bits_addr(fb_awaddr[AW-1:0]), .axi4_fbus_0_bits_aw_bits_len(fb_awlen), .axi4_fbus_0_bits_aw_bits_size(fb_awsize),
     .axi4_fbus_0_bits_aw_bits_burst(fb_awburst), .axi4_fbus_0_bits_aw_bits_lock(fb_awlock), .axi4_fbus_0_bits_aw_bits_cache(fb_awcache),
     .axi4_fbus_0_bits_aw_bits_prot(fb_awprot), .axi4_fbus_0_bits_aw_bits_qos(4'd0),
     .axi4_fbus_0_bits_w_ready(fb_wready), .axi4_fbus_0_bits_w_valid(fb_wvalid), .axi4_fbus_0_bits_w_bits_data(fb_wdata),
@@ -136,7 +148,7 @@ module top (
     .axi4_fbus_0_bits_b_ready(fb_bready), .axi4_fbus_0_bits_b_valid(fb_bvalid), .axi4_fbus_0_bits_b_bits_id(fb_bid),
     .axi4_fbus_0_bits_b_bits_resp(fb_bresp),
     .axi4_fbus_0_bits_ar_ready(fb_arready), .axi4_fbus_0_bits_ar_valid(fb_arvalid), .axi4_fbus_0_bits_ar_bits_id(8'd0),
-    .axi4_fbus_0_bits_ar_bits_addr(fb_araddr[31:0]), .axi4_fbus_0_bits_ar_bits_len(fb_arlen), .axi4_fbus_0_bits_ar_bits_size(fb_arsize),
+    .axi4_fbus_0_bits_ar_bits_addr(fb_araddr[AW-1:0]), .axi4_fbus_0_bits_ar_bits_len(fb_arlen), .axi4_fbus_0_bits_ar_bits_size(fb_arsize),
     .axi4_fbus_0_bits_ar_bits_burst(fb_arburst), .axi4_fbus_0_bits_ar_bits_lock(fb_arlock), .axi4_fbus_0_bits_ar_bits_cache(fb_arcache),
     .axi4_fbus_0_bits_ar_bits_prot(fb_arprot), .axi4_fbus_0_bits_ar_bits_qos(4'd0),
     .axi4_fbus_0_bits_r_ready(fb_rready), .axi4_fbus_0_bits_r_valid(fb_rvalid), .axi4_fbus_0_bits_r_bits_id(fb_rid),
@@ -144,7 +156,8 @@ module top (
   );
 `endif
 
-  // status (GPIO channel 2): [0] DDR calibrated, [1] PCIe link up, [2] SoC in reset, [3] custom_boot, [4] UART TX idle-high
-  assign status = {3'b0, uart0_tx, boot_sync[1], soc_reset, pcie_link_up, ddr_ready};
+  // status (GPIO channel 2): [0] memory ready, [1] PCIe link up, [2] SoC in reset, [3] custom_boot, [4] UART TX line,
+  // [7:5] address layout (1: DDR4 only, 2: HBM + DDR4; 0: the first builds, front-bus window at 0x1_0000_0000)
+  assign status = {LAYOUT, uart0_tx, boot_sync[1], soc_reset, pcie_link_up, ddr_ready};
   assign led = {ctrl[7:4], soc_reset, pcie_link_up, ddr_ready, beat[25]};
 endmodule

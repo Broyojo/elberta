@@ -40,6 +40,8 @@ for t in /bin/npu_*; do [ -x "$t" ] && { echo "=== running $t"; $t; echo "=== $t
 echo "=== init done"
 poweroff -f
 INIT
+# INIT_SHELL=1: an interactive shell on the console instead of powering off (FPGA)
+[ -n "$INIT_SHELL" ] && sed -i 's|^poweroff -f$|exec /bin/sh </dev/console >/dev/console 2>\&1|' $R/init
 chmod +x $R/init
 cat > $OUT/initramfs.list <<LIST
 dir /dev 0755 0 0

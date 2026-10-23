@@ -90,7 +90,7 @@ class NpuDualLinuxConfig extends Config(
 // port into the front bus, through which the host (PCIe) reaches memory coherently (via the L2) and the MMIO
 // devices while the SoC runs; no serial-tl; 115200-baud UART on the board's FT4232H. The custom-boot pin
 // (driven by the host) starts hart 0 at 0x8000_0000 after the host has loaded memory.
-class WithVcu128(fMHz: Double = 50) extends Config(
+class WithVcu128(fMHz: Double = 50, memBytes: BigInt = BigInt(2) << 30) extends Config(
   new chipyard.config.WithUARTInitBaudRate(BigInt(115200)) ++
   new chipyard.config.WithSystemBusFrequency(fMHz) ++
   new chipyard.config.WithPeripheryBusFrequency(fMHz) ++
@@ -98,7 +98,7 @@ class WithVcu128(fMHz: Double = 50) extends Config(
   new chipyard.config.WithFrontBusFrequency(fMHz) ++
   new chipyard.config.WithMemoryBusFrequency(fMHz) ++
   new chipyard.config.WithOffchipBusFrequency(fMHz) ++
-  new freechips.rocketchip.subsystem.WithExtMemSize(BigInt(2) << 30) ++
+  new freechips.rocketchip.subsystem.WithExtMemSize(memBytes) ++
   new freechips.rocketchip.subsystem.WithDefaultSlavePort ++
   new testchipip.serdes.WithNoSerialTL ++
   new freechips.rocketchip.subsystem.WithoutTLMonitors)
@@ -106,6 +106,14 @@ class WithVcu128(fMHz: Double = 50) extends Config(
 // NpuLinuxConfig's SoC (the P&R'd one) on the VCU128
 class NpuFpgaConfig extends Config(
   new WithVcu128 ++
+  new WithNpu(NpuParams(mt = 1, nt = 4, fmaLat = 2, mres = 1, vlanes = 8, abufBytes = 4096)) ++
+  new chipyard.config.WithSystemBusWidth(256) ++
+  new freechips.rocketchip.rocket.WithNHugeCores(1) ++
+  new chipyard.config.AbstractConfig)
+
+// The same SoC with 12 GB (the VCU128's 8 GB HBM + 4 GB DDR4; fpga/vcu128 "hbm" block design): room for 9-12 B models
+class NpuFpgaBigConfig extends Config(
+  new WithVcu128(memBytes = BigInt(12) << 30) ++
   new WithNpu(NpuParams(mt = 1, nt = 4, fmaLat = 2, mres = 1, vlanes = 8, abufBytes = 4096)) ++
   new chipyard.config.WithSystemBusWidth(256) ++
   new freechips.rocketchip.rocket.WithNHugeCores(1) ++

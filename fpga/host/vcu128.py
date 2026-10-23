@@ -2,19 +2,21 @@
 """Host side of the VCU128 SoC prototype (runs on the machine the board is plugged into; Python stdlib only).
 
 The FPGA exposes, through the Xilinx XDMA driver (/dev/xdma0_*):
-  H2C/C2H DMA, AXI address 0x0_0000_0000 + x   DDR4 directly = SoC physical 0x8000_0000 + x (use while the SoC is
-                                                in reset: these accesses bypass the SoC caches)
-               AXI address 0x1_0000_0000 + p   the SoC front bus at physical address p (coherent through the L2;
-                                                used while the SoC runs, e.g. for HTIF tohost/fromhost)
+  H2C/C2H DMA, AXI address 0x0_0000_0000 + x   memory directly = SoC physical 0x8000_0000 + x (use while the SoC
+                                                is in reset: these accesses bypass the SoC caches)
+               AXI address 0x4_0000_0000 + p   the SoC front bus at physical address p (coherent through the L2;
+                                                used while the SoC runs, e.g. for HTIF tohost/fromhost);
+                                                0x1_0000_0000 + p in the first builds (status layout 0)
   user BAR (AXI-Lite)  0x0     GPIO ch1 out: [0] SoC reset (1 at power-up), [1] custom_boot, [7:4] LEDs
-                       0x8     GPIO ch2 in : [0] DDR calibrated, [1] PCIe link up, [2] SoC in reset, [3] custom_boot
+                       0x8     GPIO ch2 in : [0] memory ready, [1] PCIe link up, [2] SoC in reset, [3] custom_boot,
+                                     [7:5] address layout (1: 4 GB DDR4, 2: 8 GB HBM + 4 GB DDR4)
                        0x10000 DDR4 ECC control registers
 Commands:
   program BIT                  JTAG-program the FPGA, re-enumerate PCIe, load the XDMA driver
   status                       print the GPIO status bits
   run ELF [-t SEC]             reset, load an HTIF (Chipyard bare-metal / libgloss) ELF, boot, serve HTIF syscalls
                                (stdout) while mirroring the UART; exit code = program's exit code
-  boot BIN [--at ADDR] [--load FILE@ADDR ...]   load raw images (e.g. OpenSBI fw_payload.bin at 0x80000000), boot,
+  boot BIN|ELF [--at ADDR] [--load FILE@ADDR ...]   load raw images (e.g. OpenSBI fw_payload.bin at 0x80000000), boot,
                                then act as the UART console (stdin -> UART); --until REGEX stops when matched
   memtest [MB]                 DDR4 DMA write/read-back check and bandwidth (SoC held in reset)
   fbtest                       front-bus window read/write check
@@ -23,7 +25,6 @@ Commands:
 import argparse, mmap, os, re, select, struct, subprocess, sys, termios, time, tty
 
 DDR_BASE = 0x8000_0000
-FBUS = 0x1_0000_0000
 DEV = os.environ.get("XDMA_DEV", "/dev/xdma0")
 UART = os.environ.get("SOC_UART", "")
 PCI_ROOT = os.environ.get("PCI_SLOT", "0000:03:00.0")
@@ -36,6 +37,8 @@ class Soc:
         self.c2h = os.open(DEV + "_c2h_0", os.O_RDONLY)
         fd = os.open(DEV + "_user", os.O_RDWR | os.O_SYNC)
         self.bar = mmap.mmap(fd, 1 << 20, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE)
+        self.layout = self.r32(0x8) >> 5
+        self.fbus = 0x1_0000_0000 if self.layout == 0 else 0x4_0000_0000
 
     # ---- control GPIO
     def r32(self, off): return struct.unpack_from("<I", self.bar, off)[0]
@@ -47,7 +50,8 @@ class Soc:
         self.w32(0x0, v)
     def status(self):
         s = self.r32(0x8)
-        return {"ddr_ready": s & 1, "pcie_up": s >> 1 & 1, "soc_reset": s >> 2 & 1, "custom_boot": s >> 3 & 1}
+        return {"mem_ready": s & 1, "pcie_up": s >> 1 & 1, "soc_reset": s >> 2 & 1, "custom_boot": s >> 3 & 1,
+                "uart_tx": s >> 4 & 1, "layout": s >> 5}
 
     # ---- memory
     def write(self, axi, data, chunk=8 << 20):
@@ -64,8 +68,8 @@ class Soc:
         return bytes(out)
     def ddr_write(self, paddr, data): self.write(paddr - DDR_BASE, data)
     def ddr_read(self, paddr, n): return self.read(paddr - DDR_BASE, n)
-    def fb_write(self, paddr, data): self.write(FBUS + paddr, data)
-    def fb_read(self, paddr, n): return self.read(FBUS + paddr, n)
+    def fb_write(self, paddr, data): self.write(self.fbus + paddr, data)
+    def fb_read(self, paddr, n): return self.read(self.fbus + paddr, n)
     def fb_r64(self, paddr): return struct.unpack("<Q", self.fb_read(paddr, 8))[0]
     def fb_w64(self, paddr, v): self.fb_write(paddr, struct.pack("<Q", v))
 
@@ -216,7 +220,7 @@ def cmd_fbtest(a):
 
 def cmd_run(a):
     soc = Soc(); st = soc.status()
-    assert st["ddr_ready"], st
+    assert st["mem_ready"], st
     entry, segs, syms = elf_load(a.elf)
     soc.hold()
     t = time.time(); total = 0
@@ -238,8 +242,13 @@ def cmd_boot(a):
     soc = Soc(); soc.hold()
     loads = [(int(a.at, 0), a.bin)] + [(int(x.split("@")[1], 0), x.split("@")[0]) for x in a.load]
     for addr, f in loads:
-        d = open(f, "rb").read(); t = time.time(); soc.ddr_write(addr, d)
-        print(f"[host] {f}: {len(d) / 1e6:.1f} MB at {addr:#x} ({time.time() - t:.2f} s)", file=sys.stderr)
+        t = time.time()
+        if open(f, "rb").read(4) == b"\x7fELF":   # ELF: its own load addresses
+            segs = elf_load(f)[1]
+        else:
+            segs = [(addr, open(f, "rb").read())]
+        for p, d in segs: soc.ddr_write(p, d)
+        print(f"[host] {f}: {sum(len(d) for _, d in segs) / 1e6:.1f} MB at {segs[0][0]:#x} ({time.time() - t:.2f} s)", file=sys.stderr)
     uart = uart_open(a.baud)
     soc.release()
     return console(uart, a.until, a.timeout)

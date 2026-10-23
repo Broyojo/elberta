@@ -1,8 +1,9 @@
 # Vivado (2022.1) project build of the VCU128 SoC prototype.
-#   vivado -mode batch -source build.tcl -tclargs <out dir> <rtl dir | NONE> <soc MHz> [bd|synth|impl]
+#   vivado -mode batch -source build.tcl -tclargs <out dir> <rtl dir | NONE> <soc MHz> [bd|synth|impl] [ddr|hbm]
 # <rtl dir>: the Chipyard ChipTop sources (copied by run.sh, files listed in rtl/files.f); NONE = shell only (NO_SOC).
 set here [file dirname [file normalize [info script]]]
-lassign $argv out rtl soc_mhz stop
+lassign $argv out rtl soc_mhz stop mem
+if {$mem eq ""} { set mem ddr }
 if {$stop eq ""} { set stop impl }
 set jobs [expr {[info exists env(VIVADO_JOBS)] ? $env(VIVADO_JOBS) : 8}]
 set_param general.maxThreads $jobs
@@ -13,13 +14,18 @@ source $here/bd.tcl
 generate_target all [get_files soc_shell.bd]
 add_files -norecurse [make_wrapper -files [get_files soc_shell.bd] -top]
 add_files -norecurse $here/top.v
+set defs {}
+if {$mem eq "hbm"} { lappend defs BIG_MEM }
 if {$rtl eq "NONE"} {
-  set_property verilog_define NO_SOC [current_fileset]
+  lappend defs NO_SOC
 } else {
   set f [open $rtl/files.f]; set srcs [lsearch -all -inline -not [split [read $f] "\n"] ""]; close $f
-  add_files -norecurse [lmap s $srcs {file join $rtl $s}]
+  set paths {}; foreach s $srcs { lappend paths [file join $rtl $s] }
+  add_files -norecurse $paths
 }
+if {[llength $defs]} { set_property verilog_define $defs [current_fileset] }
 set_property top top [current_fileset]
+add_files -fileset constrs_1 -norecurse $here/vcu128_$mem.xdc
 add_files -fileset constrs_1 -norecurse $here/vcu128.xdc
 update_compile_order -fileset sources_1
 if {$stop eq "bd"} { puts "BD_OK"; exit }
