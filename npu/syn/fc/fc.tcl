@@ -1,6 +1,6 @@
 # Fusion Compiler RTL-to-route of one NPU block on TSMC 28HPC+ (9-track RVT, TT 0.9 V), adapted from the
 # lab flow (~/EICHW/S0_scripts/fc).  env: FC_TOP, FC_RTL (space separated), FC_CLK_NS, FC_CLKPORT, FC_OUT,
-# [FC_UTIL] (initial core utilisation, default 0.6), [FC_MACRO_NDMS] (SRAM macro reference libraries from
+# [FC_UTIL] (initial core utilisation, default 0.6), [FC_CONG] (congestion/DRC settings, below), [FC_MACRO_NDMS] (SRAM macro reference libraries from
 # mk_macro_ndm.sh; the macros are placed by create_placement -floorplan and then fixed)
 set top  $env(FC_TOP)
 set out  $env(FC_OUT)
@@ -55,6 +55,17 @@ place_pins -self
 set_placement_spacing_rule -labels {X Y} {0 1}
 save_block -as $out/$top.dlib:s0_setup
 
+# FC_CONG=1: pin-density-aware placement with more spreading in congested regions and higher routing effort
+# (the remaining route DRCs are M1/M2 shorts / end-of-line spacing in dense shifter and mux logic), plus a
+# final incremental detail-route pass
+set cong [expr {[info exists env(FC_CONG)] && $env(FC_CONG)}]
+if {$cong} {
+  foreach {o v} {place.coarse.pin_density_aware true place.coarse.congestion_driven_max_util 0.8
+                 place_opt.congestion.effort high route.global.effort_level high
+                 route.detail.drc_convergence_effort_level high route.detail.repair_shorts_over_hotspots_effort_level high} {
+    if {[catch {set_app_options -name $o -value $v} e]} { puts "FC_CONG: $o not set: $e" }
+  }
+}
 set macros {}
 if {[info exists env(FC_MACRO_NDMS)]} {
   compile_fusion -to logic_opto
@@ -73,6 +84,7 @@ clock_opt
 report_qor > $out/qor.2.cts.rpt
 route_auto
 route_opt
+if {$cong} { route_detail -incremental true -initial_drc_from_input true -max_number_iterations 40 }
 report_qor > $out/qor.3.route.rpt
 report_timing -max_paths 5 -nosplit > $out/timing.route.rpt
 report_area -nosplit > $out/area.route.rpt
