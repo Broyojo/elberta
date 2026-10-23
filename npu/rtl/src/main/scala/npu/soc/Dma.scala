@@ -112,7 +112,8 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
       val beats = UInt(32.W)    // stream beats in request
     }
     val wrQ = io.wr.map(w => Queue(w.req, 2))
-    val wdQ = io.wr.map(w => Queue(w.data, 2))
+    // the beat feeding the byte realignment comes from a register (no queue-head mux before the 512-bit shift)
+    val wdQ = io.wr.map(w => Queue(Queue(w.data, 2), 1, pipe = true))
     val wst = RegInit(VecInit(Seq.fill(nWrite)(0.U.asTypeOf(new WrState))))
     val wInUse = RegInit(VecInit(Seq.fill(nWrite)(0.U(W.W))))
     for (c <- 0 until nWrite) {

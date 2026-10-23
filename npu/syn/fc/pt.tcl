@@ -20,6 +20,14 @@ report_timing -max_paths 5 -nosplit > $out/pt_timing.rpt
 # internal (register-to-register, incl. SRAM macro pins) paths, independent of the block-level IO budgets
 report_timing -from [all_registers -clock_pins] -to [all_registers -data_pins] -max_paths 5 -nosplit > $out/pt_timing_r2r.rpt
 report_global_timing > $out/pt_global_timing.rpt
+# PT_FOCUS="pat1 pat2": the worst full path into registers matching each pattern (pt_focus.rpt); PT_FOCUS_ONLY skips the rest
+if {[info exists env(PT_FOCUS)]} {
+  set f [open $out/pt_focus.rpt w]; close $f
+  foreach pat $env(PT_FOCUS) {
+    report_timing -to [get_pins $pat] -max_paths 3 -nworst 1 -nosplit -input_pins >> $out/pt_focus.rpt
+  }
+  if {[info exists env(PT_FOCUS_ONLY)]} { exit }
+}
 # the 400 worst internal endpoints (one line each) to see which blocks the violations come from
 report_timing -from [all_registers -clock_pins] -to [all_registers -data_pins] -max_paths 400 -nworst 1 -path_type end \
   -slack_lesser_than 0.0 -nosplit > $out/pt_timing_r2r_ends.rpt

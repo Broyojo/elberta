@@ -107,6 +107,26 @@ class VxuSpec(VL: Int) extends Module {
   val segCnt = Reg(Vec(8, UInt(6.W)))
   val segFirst = Reg(Vec(8, UInt(32.W)))
   when(io.start) { segCnt.foreach(_ := 0.U) }
+  // per-beat group maxima, registered (SRAM read -> fmax tree in one cycle, merge into segVal in the next)
+  val nq = VL / g
+  val pV = RegInit(false.B)
+  val pTree = Reg(Vec(nq, UInt(32.W)))
+  val pCnt = Reg(Vec(nq, UInt(6.W)))
+  val pSeg = Reg(Vec(nq, UInt(3.W)))
+  val pFirst = Reg(Vec(nq, UInt(32.W)))
+  pV := false.B
+  when(pV) {
+    for (q <- 0 until nq) {
+      val seg = pSeg(q)
+      when(segCnt(seg) === 0.U) {
+        segVal(seg) := pTree(q)
+        segFirst(seg) := pFirst(q)
+      }.otherwise {
+        segVal(seg) := fmax(segVal(seg), pTree(q))
+      }
+      segCnt(seg) := segCnt(seg) + pCnt(q)
+    }
+  }
 
   // --------------------------------------------------------------- RMUL ---
   val stk = Reg(Vec(16, UInt(32.W)))
@@ -152,15 +172,12 @@ class VxuSpec(VL: Int) extends Module {
               Cat(j(math.max(LNB, 1) - 1, 0), (q * g + i).U(L1.W))(7, 0) < valid
             })
             val tree = VecInit(leaves).reduceTree((a, b) => fmax(a, b))
-            val seg = (Cat(j(math.max(LNB, 1) - 1, 0), (q * g).U(L1.W))(7, 0) >> 5)(2, 0)
-            when(segCnt(seg) === 0.U) {
-              segVal(seg) := tree
-              segFirst(seg) := segSrc(q * g)
-            }.otherwise {
-              segVal(seg) := fmax(segVal(seg), tree)
-            }
-            segCnt(seg) := segCnt(seg) + cnt
+            pTree(q) := tree
+            pCnt(q) := cnt
+            pSeg(q) := (Cat(j(math.max(LNB, 1) - 1, 0), (q * g).U(L1.W))(7, 0) >> 5)(2, 0)
+            pFirst(q) := segSrc(q * g)
           }
+          pV := true.B
           j := j + 1.U
           when(j + 1.U === nb) {
             j := 0.U
@@ -189,16 +206,18 @@ class VxuSpec(VL: Int) extends Module {
       j := j + 1.U
       st := Mux(j + 1.U === nb, sFin, sRd)
     }
-    is(sSegWr) {
-      io.wrEn := true.B
+    is(sSegWr) { // after the last beat's group maxima have been merged (pV)
+      io.wrEn := !pV
       for (i <- 0 until VL) {
         if (i < 8) {
           val r = Mux(segCnt(i) === 0.U, 0.U, Mux(segCnt(i) === 1.U, segFirst(i), segVal(i)))
           io.wrData(i) := Mux(j === 0.U, r, 0.U)
         } else io.wrData(i) := 0.U
       }
-      j := j + 1.U
-      when(j + 1.U === nb) { st := sIdle }
+      when(!pV) {
+        j := j + 1.U
+        when(j + 1.U === nb) { st := sIdle }
+      }
     }
     is(sMulFin) {
       when(sp >= 2.U) {

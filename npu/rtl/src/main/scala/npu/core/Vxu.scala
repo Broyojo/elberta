@@ -188,6 +188,17 @@ class VxuEngine(np: NpuParams) extends Module {
   val wkActive = RegInit(false.B)
   val exF = Reg(new VxuFlow)
   val wkF = Reg(new VxuFlow)
+  // The walker's uop comes from a register (wuR = prog(pc) when wuV), refilled with prog(pc + 1) as the pc
+  // steps; a jump (END, ENDPASS) costs one refill cycle.  This keeps the program-array read out of the
+  // pc -> decode -> pc loop.
+  val wuR = Reg(UInt(64.W))
+  val wuV = RegInit(false.B)
+  val wAdv = WireDefault(false.B)
+  val wJump = WireDefault(false.B)
+  val wuNext = prog(Cat(progCur, Mux(wuV, wkF.pc(6, 0) + 1.U, wkF.pc(6, 0))))
+  when(!wuV) { wuR := wuNext; wuV := true.B }
+    .elsewhen(wJump) { wuV := false.B }
+    .elsewhen(wAdv) { wuR := wuNext }
   val exR = Reg(UInt(32.W))
   val exB = Reg(UInt(32.W))
   val wkR = Reg(UInt(32.W))
@@ -256,6 +267,7 @@ class VxuEngine(np: NpuParams) extends Module {
     wkActive := true.B
     exF := 0.U.asTypeOf(new VxuFlow)
     wkF := 0.U.asTypeOf(new VxuFlow)
+    wuV := false.B
     exR := 0.U
     exB := 0.U
     wkR := 0.U
@@ -278,7 +290,7 @@ class VxuEngine(np: NpuParams) extends Module {
   // a fence execution has not reached.
   val storesDone = WireDefault(false.B)
   val recQ = Seq.fill(3)(Module(new Queue(new VxuLdRec, 8)))
-  val wu = prog(Cat(progCur, wkF.pc(6, 0)))
+  val wu = wuR
   val wopc = wu(7, 0)
   val wfl = wu(31, 28)
   val wk = mod3(wu(17, 13))
@@ -286,7 +298,7 @@ class VxuEngine(np: NpuParams) extends Module {
   val wOff = wkF.base +& Mux(wfl(0), cols >> 1, 0.U)
   val wAddr = inRow(wk) + Mux(inCs(wk) === 1.U, wOff << inEszL(wk), 0.U)
   val wBytes = Mux(inCs(wk) === 1.U, wkF.valid << inEszL(wk), 1.U << inEszL(wk))
-  val wIsLd = wkActive && !wkF.pc(7) && !wkF.skip && wopc === U8(Isa.NPU_U_LD)
+  val wIsLd = wkActive && wuV && !wkF.pc(7) && !wkF.skip && wopc === U8(Isa.NPU_U_LD)
   // DMA requests: consecutive LD accesses of a stream that are contiguous in
   // memory are merged into one request (a contiguous access only after one that
   // ends on a 64-byte boundary, so each access still starts a fresh beat;
@@ -333,9 +345,11 @@ class VxuEngine(np: NpuParams) extends Module {
   when(wkActive) {
     when(wkF.pc(7)) {
       wkActive := false.B
+    }.elsewhen(!wuV) {
     }.elsewhen(!wkF.skip && wopc === U8(Isa.NPU_U_END)) {
       val lastRow = wkR === rowsN - 1.U
       wkF := 0.U.asTypeOf(new VxuFlow)
+      wJump := true.B
       when(lastRow) {
         wkR := 0.U
         wkB := wkB + 1.U
@@ -349,20 +363,22 @@ class VxuEngine(np: NpuParams) extends Module {
         for (k <- 0 until 3) inRow(k) := inRow(k) + sext(inRs(k))
       }
     }.elsewhen(wIsLd) {
-      when(!wDo || wAccept) { wkF.pc := wkF.pc + 1.U }
+      when(!wDo || wAccept) { wkF.pc := wkF.pc + 1.U; wAdv := true.B }
     }.elsewhen(!wkF.skip && wopc === U8(Isa.NPU_U_WFENCE)) {
       when(xFence =/= wFence && storesDone) {
         wFence := wFence + 1.U
         wkF.pc := wkF.pc + 1.U
+        wAdv := true.B
       }
     }.otherwise {
       wkF := VxuFlow.step(wkF, wu, cols)
+      when(!wkF.skip && wopc === U8(Isa.NPU_U_ENDPASS)) { wJump := true.B }.otherwise { wAdv := true.B }
     }
   }
 
   // ------------------------------------------------- input conversion ----
   val conv = Seq.fill(3)(Module(new VxuLoadConv(VL)))
-  val stage = Seq.fill(3)(Module(new Queue(Vec(VL, UInt(32.W)), STAGE_DEPTH, useSyncReadMem = true)))
+  val stage = Seq.fill(3)(Module(new SramFifo(Vec(VL, UInt(32.W)), STAGE_DEPTH)))
   for (k <- 0 until 3) {
     conv(k).io.dt := dtIn(k)
     conv(k).io.rec <> recQ(k).io.deq
@@ -375,7 +391,7 @@ class VxuEngine(np: NpuParams) extends Module {
   val red = Module(new VxuRed(VL))
   val spec = Module(new VxuSpec(VL))
   val alu = Module(new VxuAlu(VL))
-  val stData = Module(new Queue(Vec(VL, UInt(32.W)), ST_DEPTH, useSyncReadMem = true))
+  val stData = Module(new SramFifo(Vec(VL, UInt(32.W)), ST_DEPTH))
   val stRecQ = Module(new Queue(new VxuStRec, 8))
   val wrReqQ = Module(new Queue(new VxuWrReq, 8))
   val drain = Module(new VxuStoreDrain(VL))
@@ -489,7 +505,7 @@ class VxuEngine(np: NpuParams) extends Module {
   val ready = MuxCase(!srcBusy, Seq(
     isEnd -> (!sBusy.asUInt.orR && !red.io.busy),
     (isPass || isEndPass || isFence) -> true.B,
-    isLd -> (!ldDo || stage.map(_.io.count).zipWithIndex.map { case (c, i) => ldK === i.U && c >= nb }.reduce(_ || _)),
+    isLd -> (!ldDo || stage.zipWithIndex.map { case (q, i) => ldK === i.U && q.io.count >= nb && q.io.primed }.reduce(_ || _)),
     isSt -> (!srcBusy && (!stDo || (stCredits >= stBeats && stRecQ.io.enq.ready && wrReqQ.io.enq.ready))),
     isRed -> (!srcBusy && !red.io.busy && !sBusy(dd(2, 0)) && (!isArg || !sBusy(dd(2, 0) + 1.U))),
     isSet -> (!srcBusy && !sBusy(dd(2, 0))),

@@ -75,24 +75,39 @@ class VxuStoreDrain(VL: Int) extends Module {
   val grp = Mux1H(cls, (0 until 5).map(ci => conv(ci).pad(512)))
   val G = Mux1H(cls, sizes.map(s => gOf(s).U(7.W)))
   val gpw = Mux1H(cls, sizes.map(s => (VL / gOf(s) - 1).U(3.W)))
-  val nibOff = (e << nszL)(6, 0)
-  val newBeat = beat | (grp << Cat(nibOff, 0.U(2.W)))(511, 0)
   val eNext = e +& G
   val recDone = eNext >= cnt
-  val beatFull = (eNext << nszL)(6, 0) === 0.U || recDone
   val wordDone = sub === gpw || recDone
-  val qReady = Mux(o === 0.U, oq(0).io.enq.ready, oq(1).io.enq.ready)
-  val step = io.rec.valid && io.data.valid && (!beatFull || qReady)
-  for (p <- 0 until 2) {
-    oq(p).io.enq.valid := step && beatFull && o === p.U
-    oq(p).io.enq.bits := newBeat
+  // stage 2 (registered): place the converted group at its nibble offset in the beat and emit full beats.
+  // The staging-SRAM read -> lane select -> conversion and the 512-bit shift are a cycle each.
+  class Grp extends Bundle {
+    val grp = UInt(512.W)
+    val nibOff = UInt(7.W)
+    val full = Bool()
+    val o = UInt(1.W)
   }
+  val pq = Module(new Queue(new Grp, 1, pipe = true))
+  val step = io.rec.valid && io.data.valid && pq.io.enq.ready
+  pq.io.enq.valid := io.rec.valid && io.data.valid
+  pq.io.enq.bits.grp := grp
+  pq.io.enq.bits.nibOff := (e << nszL)(6, 0)
+  pq.io.enq.bits.full := (eNext << nszL)(6, 0) === 0.U || recDone
+  pq.io.enq.bits.o := o
   io.data.ready := step && wordDone
   io.rec.ready := step && recDone
   when(step) {
     e := Mux(recDone, 0.U, eNext)
     sub := Mux(wordDone, 0.U, sub + 1.U)
-    beat := Mux(beatFull, 0.U, newBeat)
   }
-  io.idle := !io.rec.valid && !oq(0).io.deq.valid && !oq(1).io.deq.valid
+  val g2 = pq.io.deq.bits
+  val newBeat = beat | (g2.grp << Cat(g2.nibOff, 0.U(2.W)))(511, 0)
+  val qReady = Mux(g2.o === 0.U, oq(0).io.enq.ready, oq(1).io.enq.ready)
+  val step2 = pq.io.deq.valid && (!g2.full || qReady)
+  pq.io.deq.ready := step2
+  for (p <- 0 until 2) {
+    oq(p).io.enq.valid := step2 && g2.full && g2.o === p.U
+    oq(p).io.enq.bits := newBeat
+  }
+  when(step2) { beat := Mux(g2.full, 0.U, newBeat) }
+  io.idle := !io.rec.valid && !pq.io.deq.valid && !oq(0).io.deq.valid && !oq(1).io.deq.valid
 }

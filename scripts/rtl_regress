@@ -1,0 +1,18 @@
+#!/bin/bash
+# RTL regression on a built Chipyard Verilator simulator (run after scripts/npu_build CONFIG):
+# the bare-metal npu-llm tiny2 model (8 greedy tokens, must equal 73 489 503 405 782 509 490 889)
+# and the bare-metal NPU tests.
+#   scripts/rtl_regress [CONFIG] [tests...]      output on stdout (redact before committing)
+# Memory: the harness's default fixed-latency model (as in docs/results/rtl_regression*.log); DRAMSIM=1 uses DRAMSim2.
+CONFIG=${1:-NpuRocketConfig}; shift
+TESTS=${*:-"test_hello test_copy test_gemm test_vec test_mlp test_waitr"}
+$(dirname "$0")/cy "
+SIM=\$PWD/sims/verilator/simulator-chipyard.harness-$CONFIG
+DI=\$PWD/generators/testchipip/src/main/resources/dramsim2_ini
+run() { timeout 7200 \$SIM +permissive ${DRAMSIM:++dramsim +dramsim_ini_dir=\$DI} +max-cycles=\$2 +loadmem=\$1 +permissive-off \$1 2>&1; }
+cd ~/edge-llm-soc/sw/npu_llm/bm && make -s MODEL=\$HOME/work/tiny/tiny2-q4.npullm >/dev/null 2>&1 || echo 'npu-llm-bm build failed'
+echo '== npu-llm tiny2'
+run build/npu-llm-bm.riscv 40000000 | grep -vE '^\$' | tail -12
+cd ~/edge-llm-soc/sw/baremetal && make -s >/dev/null 2>&1
+for t in $TESTS; do echo \"== \$t\"; run build/\$t.riscv 20000000 | grep -vE 'UART0 is here|TestDriver' | grep -vE 'DRAMSim|MemorySystem|TOTAL_STORAGE|system model' | tail -6; done
+" | sed -E "s#/home/[a-z0-9_]+#<home>#g; s#<home>/work/chipyard#<chipyard>#g"

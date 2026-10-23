@@ -238,5 +238,20 @@ quantisation, fused SwiGLU/GeGLU/sigmoid-gate + Q8) use `exp(x) = EXP2(x·log2 e
   9.7k DRCs, 786 mW vectorless), reg→reg is −0.21 ns with 1,116 violators (v2 had 2,910). No DMA path is left.
   The worst endpoints are the VXU's own −0.21 ns paths, the same ones the standalone VXU run shows, so the
   SoC as routed closes at ~830 MHz.
+  The v3 critical paths, and the RTL fix for each:
+  * VXU store drain (−0.21 ns): staging-SRAM read → lane select → dtype conversion → 512-bit beat shift
+    in one cycle. The drain is now two stages (convert, then place and pack).
+  * VXU prefetch walker (−0.18 ns): uop-store read → decode → next pc. The walker now runs from a
+    registered uop that is refilled with the next one as the pc steps, at one bubble per END/ENDPASS.
+  * VXU load staging (−0.16 ns): the Chisel sync-read queue's SRAM address depends on the consumer's
+    `deq.ready`. Staging and store-data FIFOs are now `SramFifo` (registered read address, read-ahead
+    into a 3-entry flop skid).
+  * SEG32MAX (−0.17 ns): VRF read → fmax tree → segment merge. It now has a register between the tree
+    and the merge.
+  * DMA write path (−0.16 / −0.10 ns): write-data queue-head mux → 512-bit byte realignment → TileLink
+    A buffer. The realignment now reads a one-entry pipe register.
+  VXU unit tests pass 219/219 at 8, 16 and 64 lanes, for +0.35–0.63 % cycles. The SoC regression
+  (`scripts/rtl_regress`, `docs/results/rtl_regression_timing4.log`) passes with identical tiny2 tokens, at
+  −0.3 % tok/s, +1.8 % warm-GEMV cycles and +0.1 % MLP-block cycles. v4 is the P&R re-run.
   `run_soc.sh` applies the same flow to a whole Chipyard `ChipTop` (Rocket, L2, NPU, peripherals) with a
   TSMC clock-gate cell for Chipyard's `EICG_wrapper` and asynchronous JTAG / serial-link clocks.
