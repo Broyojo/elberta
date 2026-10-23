@@ -44,3 +44,26 @@ is a scratch register):
 | DDR4 | calibrates; 256 MB random-data DMA write + read-back bit-exact, top 1 MB of the 4 GB too |
 | DMA bandwidth (host ↔ DDR4) | 1.60 GB/s write, 1.07 GB/s read (Python `pwrite`/`pread`, 8 MB chunks) |
 | UART | FT4232H interface 1 (`…-if01-port0`) loops back through the FPGA |
+
+### SoC on the board (`NpuFpgaConfig`, 2 GB DDR4, 50 MHz; `run.sh soc_v1 NpuFpgaConfig 50 impl ddr`)
+
+| Item | Result |
+|---|---|
+| Timing | met at 50 MHz (WNS +0.030 ns, all clocks) |
+| Resources (SoC + shell) | 353k LUTs (27 %), 174k FFs (6.7 %), 115 BRAM tiles, 16 URAM, 202 DSPs; 8.4 W estimated |
+| Bare-metal regression (`fpga/host/regress.sh`, HTIF over PCIe) | **all PASS**: tiny Qwen3.5 `npu-llm` tokens `73 489 503 405 782 509 490 889` **identical to RTL simulation and host emulation**; test_hello, test_copy, test_gemm, test_vec, test_mlp, test_waitr (`docs/results/fpga/regress_soc_v1.log`) |
+| Linux | OpenSBI 1.6 + Linux 6.12 boot to the initramfs shell; `/bin/npu_gemm`, `npu_mlp`, `npu_vec` PASS from user space (NPU on Sv39 virtual addresses); riscv64 `npu-llm` (tiny Qwen3.5): tokens identical, 122.8 tok/s real time at 50 MHz (`docs/results/fpga/linux_boot_soc_v1.log`) |
+| `test_mtime` | 1000 core cycles per 50 kHz timer tick (as the device tree says) |
+
+Cycle counts against the Verilator harness (fixed-latency memory model, same RTL):
+
+| Test | RTL simulation | FPGA (DDR4 through SmartConnect) |
+|---|---|---|
+| cold GEMV 256×1024 | 19,441 | 20,009 (+3 %) |
+| warm GEMV | 6,397 | 6,407 |
+| GEMM M=8 N=64 K=512 | 4,344 | 7,946 (+83 %) |
+| MLP block T=4 | 48,810 | 81,823 (+68 %) |
+| tiny Qwen3.5 decode (tok/s at 1 GHz-equivalent) | 5,190 | 2,485 |
+
+The read-streaming GEMVs match; the write-heavy work (GEMM output, MLP) is slower on the board, so the
+FPGA memory path costs more SoC cycles per write-back than the simulator's model — investigated below.
