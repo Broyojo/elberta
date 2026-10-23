@@ -1,0 +1,36 @@
+{
+ "label": "VXU, 8 lanes, timing-fixed RTL, congestion flow (FC_CONG)",
+ "_note": "VXU (vlanes=8) after the SoC v3 timing fixes (2-stage store drain, registered walker uop, SramFifo staging, registered SEG32MAX merge); same flow as vxu_l8_u70, FC_UTIL 0.7, FC_CONG=1; npu/syn/fc/run_engine_pnr.sh vxu \"2 4 4 8\" 1.0 vxu_l8_v2c. Areas in um^2.",
+ "dc_logic_area_um2": 320462,
+ "memories": {
+  "macros": 80,
+  "macro_area_um2": 461362,
+  "keepout_um2": 37493
+ },
+ "core_area_um2": 1309354,
+ "std_cell_area_um2": {
+  "total": 367782,
+  "combinational": 208091,
+  "buf_inv": 19025,
+  "noncombinational": 140668
+ },
+ "std_cell_density_outside_macros": 0.454,
+ "route": {
+  "drc_after_route_opt": 1517
+ },
+ "timing_1ghz_primetime": {
+  "reg2reg_wns_ns": -0.07,
+  "reg2reg_tns_ns": -0.99,
+  "reg2reg_violators": 115,
+  "worst_reg2reg_path": "microprogram PC register -> clock-gate enable (exF_pc)",
+  "reg2out_wns_ns": -0.39
+ },
+ "power_mw_vectorless_primetime": {
+  "total": 477.2,
+  "internal": 434.4,
+  "switching": 39.0,
+  "leakage": 3.8
+ },
+ "runtime_h": 4.71,
+ "finding": "Pin-density-aware placement, high-effort routing and a final incremental detail route cut route DRCs 63 % (4,149 -> 1,517) for +1 % standard-cell area and 0.05 ns of reg->reg slack (-0.07 ns); the next SoC P&R uses FC_CONG."
+}

@@ -1,0 +1,36 @@
+{
+ "label": "VXU, 8 lanes, timing-fixed RTL (FC_UTIL 0.7)",
+ "_note": "VXU (vlanes=8) after the SoC v3 timing fixes (2-stage store drain, registered walker uop, SramFifo staging, registered SEG32MAX merge); same flow as vxu_l8_u70, FC_UTIL 0.7; npu/syn/fc/run_engine_pnr.sh vxu \"2 4 4 8\" 1.0 vxu_l8_v2. Areas in um^2.",
+ "dc_logic_area_um2": 320462,
+ "memories": {
+  "macros": 80,
+  "macro_area_um2": 461362,
+  "keepout_um2": 37493
+ },
+ "core_area_um2": 1309354,
+ "std_cell_area_um2": {
+  "total": 364280,
+  "combinational": 206012,
+  "buf_inv": 17772,
+  "noncombinational": 140496
+ },
+ "std_cell_density_outside_macros": 0.449,
+ "route": {
+  "drc_after_route_opt": 4149
+ },
+ "timing_1ghz_primetime": {
+  "reg2reg_wns_ns": -0.02,
+  "reg2reg_tns_ns": -0.6,
+  "reg2reg_violators": 104,
+  "worst_reg2reg_path": "SEG32MAX stack register (spec/stk) input",
+  "reg2out_wns_ns": -0.44
+ },
+ "power_mw_vectorless_primetime": {
+  "total": 472.5,
+  "internal": 433.5,
+  "switching": 35.1,
+  "leakage": 3.9
+ },
+ "runtime_h": 4.85,
+ "finding": "The SoC v3 fixes take the VXU's own reg->reg slack from -0.21 to -0.02 ns at 1 GHz (104 endpoints within 20 ps); route DRCs are 4,149."
+}

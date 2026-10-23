@@ -253,5 +253,9 @@ quantisation, fused SwiGLU/GeGLU/sigmoid-gate + Q8) use `exp(x) = EXP2(x·log2 e
   VXU unit tests pass 219/219 at 8, 16 and 64 lanes, for +0.35–0.63 % cycles. The SoC regression
   (`scripts/rtl_regress`, `docs/results/rtl_regression_timing4.log`) passes with identical tiny2 tokens, at
   −0.3 % tok/s, +1.8 % warm-GEMV cycles and +0.1 % MLP-block cycles. v4 is the P&R re-run.
+  The VXU alone with the fixed RTL (`vxu_l8_v2`) reaches −0.02 ns reg→reg at 1 GHz (was −0.21 ns). The
+  congestion flow (`FC_CONG=1`: pin-density-aware placement, high-effort routing, a final incremental
+  detail route; `vxu_l8_v2c`) cuts its route DRCs from 4,149 to 1,517 (−63 %) for +1 % standard-cell
+  area and −0.07 ns reg→reg, so the next whole-SoC run uses it.
   `run_soc.sh` applies the same flow to a whole Chipyard `ChipTop` (Rocket, L2, NPU, peripherals) with a
   TSMC clock-gate cell for Chipyard's `EICG_wrapper` and asynchronous JTAG / serial-link clocks.
