@@ -26,7 +26,7 @@ fi
 R=$OUT/rootfs
 rm -rf $R && mkdir -p $R/{bin,sbin,etc,proc,sys,dev,tmp,root}
 cp $W/busybox-1.36.1/busybox $R/bin/
-for a in sh ls cat echo head tail grep wc mount dmesg uname free top ps sleep poweroff; do ln -sf busybox $R/bin/$a; done
+for a in sh ls cat echo head tail grep wc mount dmesg uname free top ps sleep poweroff date time df mkdir; do ln -sf busybox $R/bin/$a; done
 for f in "$@"; do cp $f $R/bin/; done
 cat > $R/init <<'INIT'
 #!/bin/sh
@@ -37,6 +37,14 @@ echo "=== edge-llm-soc Linux up: $(uname -a)"
 cat /proc/cpuinfo | head -12
 free
 for t in /bin/npu_*; do [ -x "$t" ] && { echo "=== running $t"; $t; echo "=== $t exit $?"; }; done
+# FPGA: a pmem region (device tree) holding an ext4 image written by the host -> /models, mapped with DAX;
+# its run.sh, if any, runs next
+if [ -b /dev/pmem0 ]; then
+  mkdir -p /models
+  mount -t ext4 -o dax,ro /dev/pmem0 /models 2>/dev/null || mount -t ext4 -o ro /dev/pmem0 /models
+  grep pmem0 /proc/mounts
+  [ -x /models/run.sh ] && { echo "=== running /models/run.sh"; cd /models; ./run.sh; echo "=== /models/run.sh exit $?"; cd /; }
+fi
 echo "=== init done"
 poweroff -f
 INIT
@@ -74,6 +82,22 @@ sed "s|compatible = \"sifive,uart0\";|compatible = \"sifive,uart0\"; current-spe
 # SIM_TIMEBASE: advertise a slower timebase than mtime really ticks at, so kernel sleeps and
 # timer ticks cost proportionally fewer simulated cycles (RTL simulation only)
 [ -n "$SIM_TIMEBASE" ] && sed -i "s|timebase-frequency = <[0-9]*>|timebase-frequency = <$SIM_TIMEBASE>|" $OUT/soc.dts
+# PMEM="<base> <size>" (hex): RAM ends at <base>; [base, base+size) becomes a pmem-region (FPGA: model images
+# written by the host, mounted with DAX by /init)
+if [ -n "$PMEM" ]; then python3 - $OUT/soc.dts $PMEM <<'PY'
+import re, sys
+p, base, size = sys.argv[1], int(sys.argv[2], 0), int(sys.argv[3], 0)
+s = open(p).read()
+cells = lambda v, n: " ".join("0x%x" % ((v >> (32 * (n - 1 - i))) & 0xffffffff) for i in range(n))
+m = re.search(r"memory@80000000 \{[^}]*?reg = <([^>]*)>", s, re.S)
+n = len(m.group(1).split()) // 2
+s = s[:m.start(1)] + cells(0x80000000, n) + " " + cells(base - 0x80000000, n) + s[m.end(1):]
+node = "\tpmem@%x {\n\t\tcompatible = \"pmem-region\";\n\t\treg = <%s %s>;\n\t};\n" % (base, cells(base, n), cells(size, n))
+i = s.rindex("};")
+s = s[:i] + node + s[i:]
+open(p, "w").write(s)
+PY
+fi
 $DTC -I dts -O dtb -o $OUT/soc.dtb $OUT/soc.dts
 echo "DTS: $DTS"
 FDTARG="FW_FDT_PATH=$OUT/soc.dtb"
