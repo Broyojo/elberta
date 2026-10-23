@@ -1,0 +1,35 @@
+{
+ "label": "Whole SoC, SRAM DMA reorder buffer + prefetch skid",
+ "_note": "Same flow as soc_linux_v2 after the DMA reorder buffer became a synchronous-read memory with an in-order prefetch into a 2-entry skid queue; memories deeper than 8 entries are SRAM macros (MEM_FLOP_DEPTH=8). MEM_FLOP_DEPTH=8 bash npu/syn/fc/run_soc.sh NpuLinuxConfig 1.0 soc_linux_v3. Areas in um^2.",
+ "memories": {
+  "macros": 300,
+  "macro_area_um2": 2855803,
+  "keepout_um2": 152160
+ },
+ "core_area_um2": 8466529,
+ "std_cell_area_um2": {
+  "total": 1094393,
+  "combinational": 595260,
+  "buf_inv": 57093,
+  "noncombinational": 499133
+ },
+ "std_cell_density_outside_macros": 0.200,
+ "route": {
+  "drc_after_route_opt": 9689
+ },
+ "timing_1ghz_primetime": {
+  "reg2reg_wns_ns": -0.21,
+  "reg2reg_tns_ns": -50.5,
+  "reg2reg_violators": 1116,
+  "worst_reg2reg_paths": "no DMA paths left: all worst endpoints are in the VXU, the same -0.21 ns paths as the standalone VXU block (vxu_l8_u70): staging-SRAM read -> lane select -> drain output-queue flop array, and the walker pc -> clock-gate enable",
+  "reg2out_wns_ns": -0.84
+ },
+ "power_mw_vectorless_primetime": {
+  "total": 785.8,
+  "internal": 676.3,
+  "switching": 94.5,
+  "leakage": 15.0
+ },
+ "runtime_h": 13.2,
+ "finding": "The SRAM reorder buffer removes the DMA from the critical path: reg-to-reg WNS goes from -0.94 to -0.21 ns (2,910 to 1,116 violators, TNS -474 to -51 ns), std-cell area drops 14% because 56 more memories became macros, and the SoC now closes at ~830 MHz as is. What is left is the VXU's own -0.21 ns, which the standalone VXU P&R already showed."
+}

@@ -232,5 +232,11 @@ quantisation, fused SwiGLU/GeGLU/sigmoid-gate + Q8) use `exp(x) = EXP2(x·log2 e
   cells. PrimeTime shows −0.67 ns reg→reg at 1 GHz and 11k DRC shorts. Every one of the 400 worst endpoints is a
   GEMM C/bias buffer fed straight from the DMA's read reorder buffer through the 1024-bit realignment shift, so
   the DMA now registers each read response (one-entry pipe queue, full throughput, one cycle of latency).
+  That alone made it worse (v2, −0.94 ns): the path moved into the reorder buffer's own flop-array read mux.
+  The reorder buffer is now a synchronous-read memory (an SRAM macro) that is read one line ahead into a
+  2-entry skid queue. With that change (v3, 13.2 h, 300 macros, 8.47 mm² core, 1.09 mm² of standard cells,
+  9.7k DRCs, 786 mW vectorless), reg→reg is −0.21 ns with 1,116 violators (v2 had 2,910). No DMA path is left.
+  The worst endpoints are the VXU's own −0.21 ns paths, the same ones the standalone VXU run shows, so the
+  SoC as routed closes at ~830 MHz.
   `run_soc.sh` applies the same flow to a whole Chipyard `ChipTop` (Rocket, L2, NPU, peripherals) with a
   TSMC clock-gate cell for Chipyard's `EICG_wrapper` and asynchronous JTAG / serial-link clocks.
