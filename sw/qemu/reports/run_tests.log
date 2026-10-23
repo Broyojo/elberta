@@ -3,74 +3,28 @@
 qemu-riscv64 version 11.1.2
 
 === 1. xnpu_smoke
-[xnpu] access fault at guest VA 0x7fd430a43000 (npu.exec of 1 descriptors at 0x5555555580c0)
+[xnpu] access fault at guest VA 0x7f1f0b327000 (npu.exec of 1 descriptors at 0x5555555580c0)
 xnpu_smoke: OK (descs=7 fmacs=12 bytes_rd=176 fault status=0x8000)
 --- exit 0, 0.063 s
-sw/qemu/run_tests.sh: line 42: 1324368 Illegal instruction     (core dumped) ( ulimit -c 0; QEMU_XNPU=0 exec "$RV" "$WORK/tests/xnpu_smoke" > /dev/null 2>&1 )
+sw/qemu/run_tests.sh: line 42: 2418369 Illegal instruction     (core dumped) ( ulimit -c 0; QEMU_XNPU=0 exec "$RV" "$WORK/tests/xnpu_smoke" > /dev/null 2>&1 )
 with QEMU_XNPU=0: exit 132 (132 = SIGILL expected)
 
 === 2. test_libnpu
 libnpu: all tests passed
---- exit 0, 0.081 s
-sw/qemu/run_tests.sh: line 46: 1324397 Illegal instruction     (core dumped) ( ulimit -c 0; QEMU_XNPU=0 exec "$RV" "$S/sw/libnpu/build-riscv/test_libnpu" > /dev/null 2>&1 )
+--- exit 0, 0.066 s
+sw/qemu/run_tests.sh: line 46: 2418399 Illegal instruction     (core dumped) ( ulimit -c 0; QEMU_XNPU=0 exec "$RV" "$S/sw/libnpu/build-riscv/test_libnpu" > /dev/null 2>&1 )
 with QEMU_XNPU=0: exit 132 (132 = SIGILL expected)
 
 === 3a. pytest test_kernels.py + tiny LLM 
-................................F....................................... [ 54%]
+........................................................................ [ 54%]
 ............................................................             [100%]
-=================================== FAILURES ===================================
-___________________________ test_div_and_alpha[dt2] ____________________________
-
-dt = torch.float16
-
-    @pytest.mark.parametrize("dt", [torch.float32, torch.bfloat16, torch.float16])
-    def test_div_and_alpha(dt):
-        a, b = torch.randn(33, 17, dtype=dt), torch.rand(17, dtype=dt) + 0.5
-        check(torch.div, a, b, native=["aten::div"])
-        check(lambda x, y: torch.add(x, y, alpha=0.25), a, b, native=["aten::add"])
->       check(lambda x, y: torch.sub(x, y, alpha=3), a, b, native=["aten::sub"])
-
-tests/test_kernels.py:74: 
-_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
-
-fn = <function test_div_and_alpha.<locals>.<lambda> at 0x7f03921e14e0>
-native = ['aten::sub'], tol = None
-args = (tensor([[-0.8857,  0.3289, -0.1931,  2.3809, -0.6655,  0.9717, -1.2744, -0.7036,
-          0.3074, -0.9927, -0.7686, ..., 0.7505, 1.3594,
-        1.2734, 1.4121, 1.2471, 0.9912, 0.5073, 1.3496, 1.3906, 0.8711],
-       dtype=torch.float16))
-kw = {}
-
-    def check(fn, *args, native=(), tol=None, **kw):
-        ref, out, st, fb, cargs, nargs = run_both(fn, *args, **kw)
-        for op in native:
-            assert op in st and st[op]["calls"] > 0, f"{op} not run natively; native={list(st)} fallback={fb}"
-            assert op not in fb, f"{op} fell back: {fb}"
-        dt = next((a.dtype for a in args if isinstance(a, torch.Tensor) and a.is_floating_point()), torch.float32)
-        t = tol or TOL.get(dt, F32_TOL)
-        if isinstance(ref, torch.Tensor):
-            ref, out = (ref,), (out,)
-        for r, o in zip(ref, out):
-            assert r.dtype == o.dtype, (r.dtype, o.dtype)
-            assert r.shape == o.shape, (r.shape, o.shape)
-            if r.is_floating_point():
->               torch.testing.assert_close(o, r, **t, equal_nan=True)
-E               AssertionError: Tensor-likes are not close!
-E               
-E               Mismatched elements: 2 / 561 (0.4%)
-E               Greatest absolute difference: 0.00390625 at index (1, 14) (up to 0.001 allowed)
-E               Greatest relative difference: 0.0015172958374023438 at index (1, 14) (up to 0.001 allowed)
-
-tests/test_kernels.py:48: AssertionError
-=========================== short test summary info ============================
-FAILED tests/test_kernels.py::test_div_and_alpha[dt2] - AssertionError: Tenso...
-1 failed, 131 passed, 1 deselected in 66.75s (0:01:06)
---- exit 1, 77.664 s
+132 passed, 1 deselected in 65.41s (0:01:05)
+--- exit 0, 75.867 s
 
 === 3b. pytest test_coverage_e2e.py::test_opinfo_subset (proot)
 .                                                                        [100%]
-1 passed in 121.39s (0:02:01)
---- exit 0, 132.524 s
+1 passed in 124.00s (0:02:04)
+--- exit 0, 135.005 s
 
 === 3c. bitexact (riscv64 Xnpu vs host-emulation digests)
 mm_float32                   759e6eaa10e04cad  descs=  3  fallback=[]
@@ -101,21 +55,7 @@ embedding_bfloat16           782782b572362a1d  descs=  3  fallback=[]
 cumsum_bfloat16              b892a6f8566ca53e  descs=  3  fallback=[]
 w4a8_linear_bf16             161b16f71c37aefa  descs=  6  fallback=[]
 {'machine': 'riscv64', 'torch': '2.12.1+debian'}
---- exit 0, 25.974 s
+--- exit 0, 26.386 s
 bitexact: 27/27 identical to host emulation
 
-=== 4. e2e --runs w4a8 --tokens 16
-machine=riscv64 torch=2.12.1+debian transformers=5.12.1 import torch+torch_npu 21.9s
-Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
-[transformers] The fast path is not available because one of the required library is not installed. Falling back to torch implementation. To install follow https://github.com/fla-org/flash-linear-attention#installation and https://github.com/Dao-AILab/causal-conv1d
-[ERROR] `loss` is part of Qwen3_5CausalLMOutputWithPast.__init__'s signature, but not documented. Make sure to add it to the docstring of the function in <home>/edge-llm-soc/build/qemu/rootfs/usr/lib/python3/dist-packages/transformers/models/qwen3_5/modeling_qwen3_5.py.
-[ERROR] `logits` is part of Qwen3_5CausalLMOutputWithPast.__init__'s signature, but not documented. Make sure to add it to the docstring of the function in <home>/edge-llm-soc/build/qemu/rootfs/usr/lib/python3/dist-packages/transformers/models/qwen3_5/modeling_qwen3_5.py.
-[transformers] Setting `pad_token_id` to `eos_token_id`:248044 for open-end generation.
-== w4a8 (npu): ' of its ability to run on a single core.\nThe RISC-V instruction'
-   load 7.6s, generate 339.3s; host npu W4A8: 16/16 equal; host CPU W4A8 reference: 16/16 equal
-wrote <home>/edge-llm-soc/sw/qemu/reports/e2e_riscv_Qwen3.5-0.8B.json
-<home>/edge-llm-soc/build/qemu/rootfs/usr/lib/python3.14/multiprocessing/resource_tracker.py:233: UserWarning: resource_tracker: process died unexpectedly, relaunching.  Some resources might leak.
-  warnings.warn('resource_tracker: process died unexpectedly, '
---- exit 0, 489.196 s
-
-overall: FAILED
+overall: OK

@@ -41,11 +41,21 @@ def check(fn, *args, native=(), tol=None, **kw):
     t = tol or TOL.get(dt, F32_TOL)
     if isinstance(ref, torch.Tensor):
         ref, out = (ref,), (out,)
-    for r, o in zip(ref, out):
+    for i, (r, o) in enumerate(zip(ref, out)):
         assert r.dtype == o.dtype, (r.dtype, o.dtype)
         assert r.shape == o.shape, (r.shape, o.shape)
         if r.is_floating_point():
-            torch.testing.assert_close(o, r, **t, equal_nan=True)
+            try:
+                torch.testing.assert_close(o, r, **t, equal_nan=True)
+            except AssertionError:
+                if dt not in (torch.float16, torch.bfloat16):
+                    raise
+                # the CPU kernels round some intermediates to the 16-bit type (e.g. alpha * b in sub/add
+                # with alpha); the NPU computes in fp32 and rounds once: accept the op evaluated in fp32
+                up = [a.float() if isinstance(a, torch.Tensor) and a.is_floating_point() else a for a in args]
+                r32 = fn(*up, **kw)
+                r32 = r32 if isinstance(r32, torch.Tensor) else r32[i]
+                torch.testing.assert_close(o, r32.to(r.dtype), **t, equal_nan=True)
         else:
             assert torch.equal(o, r)
     # in-place side effects

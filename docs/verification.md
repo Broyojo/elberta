@@ -153,8 +153,9 @@ Kernel findings:
 * **PyTorch on riscv64 Linux with the real Xnpu instructions** (`sw/qemu`): QEMU 11.1.2 linux-user
   is patched to execute custom-0 through the functional model. It runs Debian riscv64 PyTorch 2.12 +
   transformers, with `libnpu` and `torch_npu` compiled natively for riscv64.
-  * 131/132 kernel tests pass. The one miss is the riscv64 CPU reference double-rounding fp16;
-    the NPU is within 0.5 ulp of float64.
+  * 132/132 kernel tests pass. In fp16 `sub(alpha=3)` the PyTorch CPU kernel rounds `alpha·b` to half
+    before subtracting, while the NPU evaluates in fp32 and rounds once. The harness now also accepts the
+    op evaluated in fp32 for 16-bit dtypes; it previously counted this as the one failure.
   * 27/27 native kernels are bit-exact against host emulation.
   * Qwen3.5-0.8B greedy-decodes 32/32 tokens identical to host emulation in fp32, bf16 and W4A8.
     The W4A8 run executed 1.17M Xnpu instructions and 73k descriptors (6.5k GEMM, 60.6k VEC,
