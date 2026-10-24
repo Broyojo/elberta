@@ -10,7 +10,7 @@ cd $REPO
 make -s -C sw/linux/apps >/dev/null
 APPS="sw/linux/apps/build/npu_gemm sw/linux/apps/build/npu_mlp sw/linux/apps/build/npu_vec sw/npu_llm/build/riscv/npu-llm"
 case $CONFIG in
-  *Big*) OUTSUFFIX=-pmem INIT_SHELL=1 KLOGLEVEL=5 KCONFIG_EXTRA="$(grep -v '^#' sw/linux/fpga_pmem.config)" \
+  *Big*) APPS="$APPS sw/linux/apps/build/dax_probe"; OUTSUFFIX=-pmem INIT_SHELL=1 KLOGLEVEL=5 KCONFIG_EXTRA="$(grep -v '^#' sw/linux/fpga_pmem.config)" \
            PMEM="0x180000000 0x200000000" bash sw/linux/build.sh $CONFIG $APPS ;;
   *) T=$HOME/work/fpga_rootfs; mkdir -p $T; cp $HOME/work/tiny/tiny2-q4.npullm $T/
      printf '#!/bin/sh\n# tiny Qwen3.5 (random weights), as the bare-metal RTL regression: 5 prompt ids, 8 greedy tokens\n/bin/npu-llm /bin/tiny2-q4.npullm --prompt-ids 760,312,314,1000,7 -n 8 --ctx 128\n' > $T/npu_llm_tiny2

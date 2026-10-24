@@ -84,7 +84,7 @@ Linux gets 4 GB of RAM; the other 8 GB are a device-tree `pmem-region` holding a
 
 | Model (q4, 1 NPU of the small P&R'd configuration, 64-bit memory port) | Output | Prefill | Decode |
 |---|---|---|---|
-| Qwen3.5-0.8B (550 MB of weights per token) | **text identical to host emulation**: "On-device language models are useful because they allow models to learn language patterns directly from the user's own data without relying on expensive cloud infrastructure, which can be slow" | 25 tokens in 32.1 s | 0.36 tok/s (2.75 s = 138 M cycles per token: 4.0 B/cycle, the 8-byte memory port's limit) |
+| Qwen3.5-0.8B (550 MB of weights per token) | **all 32 generated token ids identical to host emulation** (`1860 63393 3992 … 6103`): "On-device language models are useful because they allow models to learn language patterns directly from the user's own data without relying on expensive cloud infrastructure, which can be slow" | 25 tokens in 32.1 s | 0.36 tok/s (2.75 s = 138 M cycles per token: 4.0 B/cycle, the 8-byte memory port's limit) |
 
 | Qwen3.5-0.8B, MTP speculative decoding (k = 3) | 1.63 tokens per step (19 steps for 32 tokens) | 25 tokens in 36.0 s | 0.14 tok/s: on this small NPU the drafts and the 4-token verification GEMMs cost more than the weight stream they save |
 | Qwen3.5-2B / 4B / 9B | `NPU error status 2` (NPU_ERR_ENGINE) in the first prefill graph | — | — |
