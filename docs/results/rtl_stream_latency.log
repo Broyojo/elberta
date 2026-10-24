@@ -1,0 +1,13 @@
+# test_stream (W4A8 GEMV N=1024 K=2048: 1 MB INT4 weights + 64 KB fp16 scales, cold) on the product NPU tile
+# (NpuPerf1PortConfig: mt 4 x nt 8, 16 lanes, 512-bit system bus, 4 L2 banks, one 64-byte memory port, 3-line read skid)
+## zero-latency harness memory (NpuPerf1PortBConfig)
+  cold pass: 1179648 weight bytes in 23019 cycles = 51.24 B/cycle
+## +40 pipelined cycles each way (~112-cycle load latency, LPDDR5X-like at 1 GHz; NpuPerf1PortLat80Config), DMA request queue 4 per client
+  cold pass: 1179648 weight bytes in 56674 cycles = 20.81 B/cycle
+  second pass: 1179648 weight bytes in 53827 cycles = 21.91 B/cycle
+## same, L2 sized for a 60-cycle memory (62 MSHRs per bank instead of 42; NpuPerf1PortLat80M60Config): not the limit
+  cold pass: 1179648 weight bytes in 57480 cycles = 20.52 B/cycle
+  second pass: 1179648 weight bytes in 57414 cycles = 20.54 B/cycle
+## ~112-cycle latency, DMA request queue min(read slots, 32) per client (NpuPerf1PortLat80Config)
+  cold pass: 1179648 weight bytes in 23064 cycles = 51.14 B/cycle
+  second pass: 1179648 weight bytes in 23082 cycles = 51.10 B/cycle

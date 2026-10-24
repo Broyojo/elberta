@@ -71,7 +71,10 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
     }
     val rdQ = io.rd.map(r => Queue(r.req, 2))
     val rst = RegInit(VecInit(Seq.fill(nRead)(0.U.asTypeOf(new RdState))))
-    val metaQ = Seq.fill(nRead)(Module(new Queue(new RdMeta, 4)))
+    // one entry per request until its last byte is delivered, so this depth bounds the requests in flight per client:
+    // with 4, a GEMM B stream (512 B requests) kept 32 lines in flight and its scale stream (one-line requests) 4,
+    // which at a 112-cycle memory latency capped a W4A8 weight stream at ~21 B/cycle
+    val metaQ = Seq.fill(nRead)(Module(new Queue(new RdMeta, S min 32)))
     // Reorder buffer: one synchronous-read memory per read client (an SRAM macro in layout, instead of S x 512
     // flops behind a read mux, which post-route was the SoC's worst path). A read pointer prefetches valid lines
     // in order into a 2-entry skid queue that the realigner consumes. Lines whose translation faulted are not
