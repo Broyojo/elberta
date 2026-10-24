@@ -1,0 +1,20 @@
+[
+ {
+  "model": "qwen3.5-2b",
+  "measured_mcycles": 55.39103225806452,
+  "model_default_mcycles": 27.543472272167836,
+  "model_measured_stream_mcycles": 40.697449807521366
+ },
+ {
+  "model": "qwen3.5-4b",
+  "measured_mcycles": 128.85287096774195,
+  "model_default_mcycles": 57.60741942881119,
+  "model_measured_stream_mcycles": 84.49714225709403
+ },
+ {
+  "model": "qwen3.5-9b",
+  "measured_mcycles": 208.235870967742,
+  "model_default_mcycles": 99.45763848335666,
+  "model_measured_stream_mcycles": 149.29098119042737
+ }
+]

@@ -1,0 +1,7 @@
+# test_stream (W4A8 GEMV, 1 MB INT4 + 64 KB scales, operands outside the image) on NpuPerf1PortConfig, zero-latency harness memory
+## before (2-line read skid)
+  cold pass: 1179648 weight bytes in 33089 cycles = 35.65 B/cycle
+  second pass: 1179648 weight bytes in 33017 cycles = 35.72 B/cycle
+## after (3-line read skid)
+  cold pass: 1179648 weight bytes in 23019 cycles = 51.24 B/cycle
+  second pass: 1179648 weight bytes in 22812 cycles = 51.71 B/cycle

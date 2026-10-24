@@ -145,3 +145,23 @@ with a 45-cycle load latency on this build. 29 B/cycle × 45 cycles ≈ 1.3 KB �
 stream is limited by outstanding memory reads somewhere between the NPU DMA (128 read slots) and the memory
 port — at the product's LPDDR5X latency (~120 ns = 120 cycles at 1 GHz) the same window would give only
 ~11 B/cycle per tile, so this limiter decides the product's decode rate (investigated next).
+
+
+### Performance model against the board (`model/fpga_calib.py`)
+
+The analytic model (`model/hw.py`), set up as the FPGA tile (50 MHz, 4×8 MXU, 16 lanes, one 64-byte port),
+against the measured greedy decode cycles of the `socperf_v2` runs (`docs/results/fpga/model_vs_fpga.json`):
+
+| Model | Measured (M cycles / token) | Model, default efficiencies | Model at the measured 36 B/cycle stream |
+|---|---|---|---|
+| Qwen3.5-2B | 55.4 | 27.5 | 40.7 |
+| Qwen3.5-4B | 128.9 | 57.6 | 84.5 |
+| Qwen3.5-9B | 208.2 | 99.5 | 149.3 |
+
+The model's weight bytes per token agree with `npu-llm` (1,369 / 2,835 / 5,124 MB against 1,312 / 2,683 /
+4,972 MB). The model assumes one DMA port streams 0.83 × 64 B/cycle; the RTL of this build streamed 35.7 B/cycle
+even from a zero-latency memory, because the DMA read skid (ROB SRAM → realigner) held only two lines and so
+issued at most two reads every three cycles. With a three-line skid the same test streams **51.2 B/cycle
+(+44 %, 0.80 × 64)** (`docs/results/rtl_stream_skid_ab.log`), in line with the model's assumption. Beyond the
+stream rate, real decode on the board is a further 1.35–1.5× slower than the model; the fixed-RTL FPGA build
+(`socperf_v3`) measures how much of that remains before the model is recalibrated.
