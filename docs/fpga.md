@@ -261,6 +261,19 @@ The model, given only this build's measured weight stream (`model/fpga_calib.py 
 | Qwen3.5-4b | 83.0 / 79.2 (-4.6 %) | 15.9 / 13.7 | 42.7 / 40.8 | 23.2 / 23.1 | 0.3 / 0.2 | 0.9 / 1.4 | 49.2 |
 | Qwen3.5-9b | 145.4 / 141.8 (-2.4 %) | 29.1 / 25.3 | 91.3 / 91.2 | 23.4 / 23.1 | 0.3 / 0.2 | 1.3 / 2.0 | 42.7 |
 
+### Gemma-4-12B on `socperf_v4` (dense 12B, the top of the target range)
+
+Gemma-4-12B-it (Google's QAT q4_0 checkpoint) as Q4 weights + Q8 LM head is 8.6 GB with its bf16 embedding table,
+more than the 8 GB pmem region. `npu-llm-convert --embed head` stores no table: the engine gathers the token's row
+of the tied Q8 LM head and dequantises it on the VXU, so the model is **7.24 GB** (11.9 B linear parameters); on host
+emulation its 32 generated tokens equal those of the bf16-embedding model.
+
+| Item | Result (`docs/results/fpga/v4_models/gemma12b.log`) |
+|---|---|
+| Output | **32/32 and 8/8 tokens identical to host emulation**: "On-device language models provide enhanced privacy and security by ensuring that sensitive user data remains on the local hardware rather than being transmitted to a cloud" |
+| Decode | 156.0 M busy cycles per token (prefill 22 tokens 10.4 s at 50 MHz): **6.4 tok/s at 1 GHz** on one 64-byte port; 7.70 GB read per token at 49.4 B/cycle; 1,451 descriptors per step, one `npu.exec` |
+| Model (`model/hw.py` as the board, 49.4 B/cycle) | 150.3 M cycles per token (−3.7 %), without any Gemma-specific fitting |
+
 ### Batched decode on `socperf_v4` (the multi-agent operating point)
 
 `fpga/host/runs/batch.sh`: B chat sequences (four prompts, cycled) decoded together, one `npu.exec` per step for all
