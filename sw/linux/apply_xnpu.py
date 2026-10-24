@@ -6,6 +6,9 @@
   * switch_mm(): before changing address space, drain the NPU (npu.fence) and
     flush its TLB, so queued descriptors never execute under another process's
     page tables and stale translations never survive a switch.
+  * pte_mkdevmap() also sets _PAGE_SPECIAL (as on x86 and arm64): RISC-V 6.12 marks FS-DAX PTEs devmap only, so
+    vm_normal_page() treats ZONE_DEVICE pages as normal pages when a DAX mapping is torn down ("Bad page map",
+    negative MM_FILEPAGES; found with the FPGA's DAX-mapped model files)
 usage: apply_xnpu.py <linux-src>"""
 import sys
 
@@ -21,6 +24,15 @@ def edit(path, old, new, marker):
         raise SystemExit(f"anchor not found in {path}")
     open(p, "w").write(s.replace(old, new, 1))
 
+
+edit("arch/riscv/include/asm/pgtable.h",
+     "static inline pte_t pte_mkdevmap(pte_t pte)\n{\n\treturn __pte(pte_val(pte) | _PAGE_DEVMAP);\n}\n",
+     "static inline pte_t pte_mkdevmap(pte_t pte)\n{\n\t/* devmap PTEs are special (vm_normal_page() must skip them), as on x86 / arm64 */\n"
+     "\treturn __pte(pte_val(pte) | _PAGE_DEVMAP | _PAGE_SPECIAL);\n}\n", "devmap PTEs are special")
+edit("arch/riscv/include/asm/pgtable.h",
+     "static inline pmd_t pmd_mkdevmap(pmd_t pmd)\n{\n\treturn pte_pmd(pte_mkdevmap(pmd_pte(pmd)));\n}\n",
+     "static inline pmd_t pmd_mkdevmap(pmd_t pmd)\n{\n\treturn __pmd(pmd_val(pmd) | _PAGE_DEVMAP);\t/* (PMDs: devmap bit only) */\n}\n",
+     "(PMDs: devmap bit only)")
 
 edit("arch/riscv/Kconfig", "config 64BIT\n\tbool\n",
      "config RISCV_XNPU\n\tbool \"Xnpu custom-0 NPU (RoCC) support\"\n\thelp\n"
