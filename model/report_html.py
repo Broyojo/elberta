@@ -168,7 +168,7 @@ def build():
         "SPEC_BOM": f'${many["capex"]:.0f}' if many else "pending",
         "SPEC_BOM_S": (f'{many["die_mm2"]:.0f} mm² {many["design"]["node"]} die, {many["design"]["mxu"]} MXU, {many["design"]["vxu"]} VXU lanes; '
                        f'DRAM ${many["bom"]["dram"]:.0f} at $15/GB') if many else "",
-        "SPEC_NOTE": ("Speeds and costs come from the performance model, which is calibrated on our RTL and synthesis (within 3–14 %); see Method. "
+        "SPEC_NOTE": ("Speeds and costs come from the performance model, calibrated on our RTL, synthesis and the FPGA prototype (decode within 6 % of the board's measured cycles per token for Qwen3.5-2B/4B/9B); see Method. "
                       + (f'A faster single-agent variant with {one["design"]["bus"]}-bit memory reaches {one["design"]["tps_stream"]:.0f} tok/s '
                          f'(${one["capex"]:.0f} BOM).' if one and one["design"]["bus"] != (many or {}).get("design", {}).get("bus") else "")),
     }

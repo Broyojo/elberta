@@ -101,7 +101,23 @@ class HWConfig:
     # ~436 cycles per barrier beyond an even split: tp_barrier_cycles + tp_barrier_per_tile x tiles.
     tp_barrier_cycles: float = 45.0
     tp_barrier_per_tile: float = 98.0
-    epi_cols: int = 16  # CAL (RTL): GEMM epilogue, FP32 output columns per cycle (old-C read and alpha/beta FMA)
+    # GEMM epilogue of an accumulate (the DeltaNet rank-1 state update): per resident block of mres*mt rows x
+    # nt*fma_lat columns, epi_block_fixed + rows x steps (min(nt, 16) columns per step) + one memory latency.
+    # CAL (RTL unit tests, npu/rtl/unit, FPGA tile, old-C ring epilogue): 81 / 110 / 222 cycles per block at a
+    # 1 / 40 / 150-cycle latency (formula: 80 / 119 / 229; docs/results/rtl_gemm_epilogue_ring.log)
+    mres: int = 2
+    fma_lat: int = 4
+    epi_block_fixed: float = 47.0
+    # the state GEMM [k;q] S (M = 2 rows per token, FP32, B = the state in KN layout): CAL (RTL unit test
+    # gemm_alpha_vec_fp32_kn) ~2x its MXU issue steps ceil(M/mt) x ceil(dv/nt) x dk per head
+    state_gemm_factor: float = 2.0
+    # the old C of the rank-1 update was just read by the state GEMM: an L2 hit when a layer's state fits the L2
+    # (FPGA board, socperf_v3: ~20 cycles, from 38 cycles per row with the one-row-ahead epilogue)
+    l2_lat_cycles: int = 25
+    # the epilogue before the old-C ring (socperf_v3 and earlier): rows one after another, each 19.2 + 0.95 x the
+    # old-C latency (RTL unit tests at latency 1 / 150: 20.1 / 161.5 cycles per row)
+    epi_row_serial: bool = False
+    ports: int = 0  # NPU tiles / 64-byte DMA ports; 0: as many as the DRAM bandwidth needs at 0.83 x 64 B/cycle each
     usd_per_gb: float = 15.0
     volume: float = 1e6
 
@@ -116,6 +132,8 @@ class HWConfig:
 
     @property
     def npu_ports(self):
+        if self.ports:
+            return self.ports
         return max(1, math.ceil(self.peak_bw / (64 * self.f_ghz * 1e9 * 0.83)))
 
     @property
@@ -160,11 +178,20 @@ class HWConfig:
             cyc_mxu = op.macs / (self.macs_per_cycle * util)
             return max(cyc_mxu / f / self.mxu_eff + vx, op.dram_bytes / self.bw) + 6 * ov
         if op.kind == "state":
-            fm = op.fmacs / (self.mt * self.nt * f * self.mxu_eff)
-            # the rank-1 update S = g*S + k d^T rewrites the whole state through the GEMM epilogue (epi_cols FP32
-            # columns per cycle per tile, old-C read included); tiles split the heads, each with its own epilogue
-            epi = op.epi_elems / (self.epi_cols * P) / f
-            return max(fm + vx, op.dram_bytes / self.bw, epi) + 10 * ov
+            # descriptors run one after another: the state GEMM [u;p] = g [k;q] S, the VXU ops, then the rank-1 update
+            # S = g S + k d^T through the GEMM epilogue (old C read + write); tiles split the heads
+            heads, dk = op.N, int(round(math.sqrt(op.K)))
+            dv = op.K // max(dk, 1)
+            st = op.dram_bytes / 3  # bytes of state
+            up = heads * math.ceil(2 * op.M / self.mt) * math.ceil(dv / self.nt) * dk * self.state_gemm_factor / P / f
+            MR, NG = self.mres * self.mt, self.nt * self.fma_lat
+            blocks = heads * math.ceil(dk / MR) * math.ceil(dv / NG) * max(1, op.epi_elems // max(1, heads * dk * dv))
+            lat = self.l2_lat_cycles if st <= self.l2_mb * 2**20 else self.dram_lat_cycles
+            blk = self.epi_block_fixed + MR * NG / min(self.nt, 16) + lat
+            if self.epi_row_serial:
+                blk = MR * (19.2 + 0.95 * lat)
+            epi = blocks * blk / P / f
+            return max(up, st / self.bw) + vx + max(epi, 2 * st / self.bw) + 10 * ov
         if op.kind == "vec":
             return vx + 6 * ov
         raise ValueError(op.kind)

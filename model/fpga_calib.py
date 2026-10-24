@@ -1,33 +1,68 @@
 #!/usr/bin/env python3
-"""Check the performance model against the FPGA prototype: the product NPU tile (NpuFpgaPerfConfig) at 50 MHz
-with one 64-byte memory port, decoding Qwen3.5-2B / 4B / 9B (q4, greedy, ~40-token context) on Linux.
-Measured cycles per token: docs/results/fpga/qwen_runs_socperf_v2.json.
-   python3 model/fpga_calib.py [stream B/cycle measured for the build]   -> docs/results/fpga/model_vs_fpga.json"""
-import json, os, sys
+"""Check the performance model against the FPGA prototype, op category by op category: the product NPU tile
+(NpuFpgaPerfConfig: 4 x 8 MXU, 16 lanes, one 64-byte memory port) at 50 MHz decoding Qwen3.5-2B / 4B / 9B (q4,
+greedy, ~40-token context) on Linux, with the per-descriptor NPU profile of each decode step
+(docs/results/fpga/v3_models/profile_*.json: npu-llm NL_HWPROF, fpga/host/prof_analyze.py; socperf_v3, 2 MB pages).
+
+The model is set up as the board: the weight stream the build reaches (measured: B/cycle of its weight GEMMs), the
+board's memory latency, and the pre-ring GEMM epilogue of that RTL (rows one after another).
+   python3 model/fpga_calib.py        -> docs/results/fpga/model_vs_fpga.json"""
+import json, os
 from dataclasses import replace
-from hw import HWConfig, run_ops
+from hw import HWConfig
 from workloads import MODELS, decode_step_ops
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 F = 0.05  # GHz
-runs = json.load(open(os.path.join(ROOT, "docs/results/fpga/qwen_runs_socperf_v2.json")))
+PROF = os.path.join(ROOT, "docs/results/fpga/v3_models/profile_{}.json")
 # FPGA tile: 4 x 8 MXU (x 32), 16 vector lanes, 2 MB L2, one 64-byte memory port = 3.2 GB/s at 50 MHz
-base = HWConfig(name="fpga-perf-tile", node="N28", f_ghz=F, mt=4, nt=8, kt=32, vxu_lanes=16, sfu_lanes=4,
-                spm_mb=0.5, l2_mb=2.0, cpu_cores=1, bus_bits=512, dram_mtps=50, dram_gb=12)
-stream = float(sys.argv[1]) if len(sys.argv) > 1 else None
-out = []
-for key, tag in (("qwen3.5-2b", "qwen3.5-2b-q4"), ("qwen3.5-4b", "qwen3.5-4b-q4"), ("qwen3.5-9b", "qwen3.5-9b-q4")):
-    r = next(x for x in runs if x["model"] == tag and x["mode"] == "greedy")
-    meas = r["decode_s"] / r["steps"] * F * 1e9
-    ctx = r["prompt_tokens"] + r["gen_tokens"] // 2
-    m = MODELS[key]
-    row = {"model": key, "measured_mcycles": meas / 1e6}
-    for label, hw in (("model_default", base),
-                      ("model_measured_stream", replace(base, dram_eff=stream / 64) if stream else None)):
-        if hw is None: continue
-        t, _ = run_ops(hw, decode_step_ops(m, ctx))
-        row[label + "_mcycles"] = t * F * 1e9 / 1e6
-    out.append(row)
-    print(json.dumps(row))
-json.dump(out, open(os.path.join(ROOT, "docs/results/fpga/model_vs_fpga.json"), "w"), indent=1)
+BOARD = HWConfig(name="fpga-perf-tile", node="N28", f_ghz=F, mt=4, nt=8, kt=32, vxu_lanes=16, sfu_lanes=4,
+                 spm_mb=0.5, l2_mb=2.0, cpu_cores=1, bus_bits=512, dram_mtps=50, dram_gb=12,
+                 dram_lat_cycles=44, l2_lat_cycles=20, epi_row_serial=True, ports=1)
+
+# profile labels (npu-llm graph labels) -> categories; the model's ops -> the same categories
+CATS = {
+    "LM head": ["lm_head", "argmax"],
+    "weight GEMMs": ["mlp.gate_up", "mlp.down", "dn.in_proj", "dn.out_proj", "attn.qkv", "attn.o_proj"],
+    "DeltaNet": ["dn.recur", "dn.conv", "dn.gates", "dn.qk_l2norm", "dn.out_norm", "dn.conv_shift", "dn.regs"],
+    "attention": ["attn.qk", "attn.pv", "attn.softmax", "attn.q_quant", "attn.kv_write", "attn.rope", "attn.qk_norm",
+                  "attn.gate", "attn.regs"],
+}
+
+
+def model_cat(op):
+    if op.kind == "gemm":
+        return "LM head" if op.name == "lm_head" else "weight GEMMs"
+    return {"state": "DeltaNet", "attn": "attention"}.get(op.kind, "other VXU")
+
+
+def main():
+    out = []
+    for key, tag in (("qwen3.5-2b", "2b"), ("qwen3.5-4b", "4b"), ("qwen3.5-9b", "9b")):
+        prof = json.load(open(PROF.format(tag)))
+        lab = prof["by_label"]
+        meas = {c: 0.0 for c in list(CATS) + ["other VXU"]}
+        for name, v in lab.items():
+            c = next((k for k, ls in CATS.items() if name in ls), "other VXU")
+            meas[c] += v["busy"]
+        wl = [l for l in CATS["weight GEMMs"] if l in lab]
+        stream = sum(lab[l]["bytes_rd"] for l in wl) / sum(lab[l]["busy"] for l in wl)
+        hw = replace(BOARD, dram_eff=stream / 64)
+        ops = decode_step_ops(MODELS[key], 25 + 16 // 2)
+        mod = {c: 0.0 for c in meas}
+        for o in ops:
+            mod[model_cat(o)] += hw.op_time(o) * F * 1e9
+        row = {"model": key, "weight_stream_B_per_cycle": stream,
+               "measured_mcycles": prof["per_token"]["busy"] / 1e6, "model_mcycles": sum(mod.values()) / 1e6,
+               "by_category": {c: {"measured_mcycles": meas[c] / 1e6, "model_mcycles": mod[c] / 1e6} for c in meas}}
+        out.append(row)
+        print(f"{key}: measured {row['measured_mcycles']:.1f} M cycles/token, model {row['model_mcycles']:.1f} "
+              f"({row['model_mcycles'] / row['measured_mcycles'] - 1:+.1%}); weight stream {stream:.1f} B/cycle")
+        for c, v in row["by_category"].items():
+            print(f"   {c:<14} measured {v['measured_mcycles']:7.2f}  model {v['model_mcycles']:7.2f}")
+    json.dump(out, open(os.path.join(ROOT, "docs/results/fpga/model_vs_fpga.json"), "w"), indent=1)
+
+
+if __name__ == "__main__":
+    main()

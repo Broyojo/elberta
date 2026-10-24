@@ -149,22 +149,24 @@ port — at the product's LPDDR5X latency (~120 ns = 120 cycles at 1 GHz) the sa
 
 ### Performance model against the board (`model/fpga_calib.py`)
 
-The analytic model (`model/hw.py`), set up as the FPGA tile (50 MHz, 4×8 MXU, 16 lanes, one 64-byte port),
-against the measured greedy decode cycles of the `socperf_v2` runs (`docs/results/fpga/model_vs_fpga.json`):
+The analytic model (`model/hw.py`), set up as the board (50 MHz, 4×8 MXU, 16 lanes, one 64-byte port, the weight
+stream the build reaches, a 44-cycle memory latency and that RTL's row-serial GEMM epilogue), against the per-op
+decode profile of `socperf_v3` with 2 MB pages (`docs/results/fpga/model_vs_fpga.json`), M cycles per token,
+measured / model:
 
-| Model | Measured (M cycles / token) | Model, default efficiencies | Model at the measured 36 B/cycle stream |
-|---|---|---|---|
-| Qwen3.5-2B | 55.4 | 27.5 | 40.7 |
-| Qwen3.5-4B | 128.9 | 57.6 | 84.5 |
-| Qwen3.5-9B | 208.2 | 99.5 | 149.3 |
+| Model | Total | LM head | Weight GEMMs | DeltaNet | Attention | Other VXU |
+|---|---|---|---|---|---|---|
+| Qwen3.5-2b | 50.7 / 50.0 (-1.4 %) | 17.9 / 16.7 | 23.8 / 23.8 | 8.3 / 8.7 | 0.1 / 0.1 | 0.5 / 0.7 |
+| Qwen3.5-4b | 118.4 / 111.4 (-5.9 %) | 23.1 / 21.8 | 67.9 / 64.9 | 26.1 / 23.1 | 0.3 / 0.2 | 0.9 / 1.4 |
+| Qwen3.5-9b | 178.4 / 169.7 (-4.9 %) | 37.3 / 31.4 | 113.1 / 113.0 | 26.4 / 23.1 | 0.3 / 0.2 | 1.3 / 2.0 |
 
-The model's weight bytes per token agree with `npu-llm` (1,369 / 2,835 / 5,124 MB against 1,312 / 2,683 /
-4,972 MB). The model assumes one DMA port streams 0.83 × 64 B/cycle; the RTL of this build streamed 35.7 B/cycle
-even from a zero-latency memory, because the DMA read skid (ROB SRAM → realigner) held only two lines and so
-issued at most two reads every three cycles. With a three-line skid the same test streams **51.2 B/cycle
-(+44 %, 0.80 × 64)** (`docs/results/rtl_stream_skid_ab.log`), in line with the model's assumption. Beyond the
-stream rate, real decode on the board is a further 1.35–1.5× slower than the model; the fixed-RTL FPGA build
-(`socperf_v3`) measures how much of that remains before the model is recalibrated.
+What changed in the model to get here: the DeltaNet state op is no longer `max(...)` of its parts (the descriptors
+run one after another), its state GEMM `[k;q]·S` (M = 2) is charged its MXU issue steps (×2, RTL unit test), and the
+rank-1 update is charged per resident block of the GEMM epilogue (fixed cycles + rows × steps + the old-C latency,
+an L2 hit when a layer's state fits; RTL unit tests at latency 1 / 40 / 150 within 3 %); the board has one DMA port
+(the model had derived two from its bandwidth). The earlier comparison (`socperf_v2`, whole steps only) was off by
+1.35–2×: the TLB walks of 4 KB-mapped weights, the request-queue-bound stream and the DeltaNet epilogue, all
+three now measured and either fixed or modelled.
 
 ### Read-skid fix on the board (`socperf_v3`: the product tile with the 3-line DMA read skid; 50 MHz, met, WNS +0.015 ns)
 

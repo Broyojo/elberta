@@ -1,20 +1,86 @@
 [
  {
   "model": "qwen3.5-2b",
-  "measured_mcycles": 55.39103225806452,
-  "model_default_mcycles": 27.543472272167836,
-  "model_measured_stream_mcycles": 40.697449807521366
+  "weight_stream_B_per_cycle": 32.408877834371346,
+  "measured_mcycles": 50.677800266666665,
+  "model_mcycles": 49.98683322462252,
+  "by_category": {
+   "LM head": {
+    "measured_mcycles": 17.939589,
+    "model_mcycles": 16.67278537980121
+   },
+   "weight GEMMs": {
+    "measured_mcycles": 23.847545599999997,
+    "model_mcycles": 23.831485010975165
+   },
+   "DeltaNet": {
+    "measured_mcycles": 8.259431133333333,
+    "model_mcycles": 8.674300799999997
+   },
+   "attention": {
+    "measured_mcycles": 0.12366873333333336,
+    "model_mcycles": 0.06679643384615386
+   },
+   "other VXU": {
+    "measured_mcycles": 0.5075658000000001,
+    "model_mcycles": 0.7414656000000003
+   }
+  }
  },
  {
   "model": "qwen3.5-4b",
-  "measured_mcycles": 128.85287096774195,
-  "model_default_mcycles": 57.60741942881119,
-  "model_measured_stream_mcycles": 84.49714225709403
+  "weight_stream_B_per_cycle": 30.93772164736766,
+  "measured_mcycles": 118.37652466666667,
+  "model_mcycles": 111.38924547522502,
+  "by_category": {
+   "LM head": {
+    "measured_mcycles": 23.090003266666667,
+    "model_mcycles": 21.83199732552924
+   },
+   "weight GEMMs": {
+    "measured_mcycles": 67.93843373333333,
+    "model_mcycles": 64.90025072610605
+   },
+   "DeltaNet": {
+    "measured_mcycles": 26.101446000000003,
+    "model_mcycles": 23.11706879999999
+   },
+   "attention": {
+    "measured_mcycles": 0.313942,
+    "model_mcycles": 0.1752438235897436
+   },
+   "other VXU": {
+    "measured_mcycles": 0.9326996666666666,
+    "model_mcycles": 1.3646847999999996
+   }
+  }
  },
  {
   "model": "qwen3.5-9b",
-  "measured_mcycles": 208.235870967742,
-  "model_default_mcycles": 99.45763848335666,
-  "model_measured_stream_mcycles": 149.29098119042737
+  "weight_stream_B_per_cycle": 34.42749080031021,
+  "measured_mcycles": 178.37097973333331,
+  "model_mcycles": 169.69581549603663,
+  "by_category": {
+   "LM head": {
+    "measured_mcycles": 37.280334800000006,
+    "model_mcycles": 31.390341861327588
+   },
+   "weight GEMMs": {
+    "measured_mcycles": 113.09448366666668,
+    "model_mcycles": 113.04743941111929
+   },
+   "DeltaNet": {
+    "measured_mcycles": 26.364389666666668,
+    "model_mcycles": 23.11706879999999
+   },
+   "attention": {
+    "measured_mcycles": 0.3140058,
+    "model_mcycles": 0.1752438235897436
+   },
+   "other VXU": {
+    "measured_mcycles": 1.3177658,
+    "model_mcycles": 1.965721600000001
+   }
+  }
  }
 ]
