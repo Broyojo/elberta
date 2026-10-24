@@ -80,7 +80,8 @@ class Gemma4 : public Engine {
 
   void alloc_seq(Seq &s);
   void fill_table(Seq &s, int T);
-  void set_regs(int b, Seq &s, int T);
+  bool banked_ = false;  // building a graph of more than 6 sequences: one shared scalar register bank
+  void set_regs(int b, Seq &s, int T, bool regs = true);
   Act norm_act(Graph &g, const float *src, int64_t M, const float *w);
   void emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq *> &ss);
 };
@@ -101,7 +102,7 @@ Gemma4::Gemma4(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   arch = "gemma4";
   vocab = c.V;
   hidden = c.H;
-  if (o_.max_seqs > 6) throw std::runtime_error("gemma4: at most 6 sequences");
+  if (o_.max_seqs > 64) throw std::runtime_error("gemma4: at most 64 sequences");
   // KV sharing: shared layers read the cache of the last non-shared layer of the same type
   const int64_t first_shared = c.nshared > 0 ? c.L - c.nshared : c.L;
   c.src.resize((size_t)c.L);
@@ -232,7 +233,8 @@ Gemma4::Gemma4(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
 
 void Gemma4::alloc_seq(Seq &s) {
   s.k = arena_.alloc((size_t)cache_bytes_);
-  s.dn = static_cast<float *>(arena_.alloc((size_t)(c.L * TAB * 8)));  // address table
+  // address table, then the scalar registers {len, cofs, wn, whi, wlo} (LOADed by graphs of > 6 sequences)
+  s.dn = static_cast<float *>(arena_.alloc((size_t)((c.L * TAB + 8) * 8)));
 }
 
 void Gemma4::reset(int si) {
@@ -280,13 +282,16 @@ void Gemma4::fill_table(Seq &s, int T) {
   (void)T;
 }
 
-void Gemma4::set_regs(int b, Seq &s, int T) {
+void Gemma4::set_regs(int b, Seq &s, int T, bool regs) {
   const int64_t pos = s.pos, s0 = std::max<int64_t>(0, pos - c.W + 1);
-  psetr(sreg(b, R_LEN), (uint64_t)(pos + T));
-  psetr(sreg(b, R_COFS), (uint64_t)npu_f2u((float)pos));
-  psetr(sreg(b, R_WN), (uint64_t)(pos + T - s0));
-  psetr(sreg(b, R_WHI), (uint64_t)npu_f2u((float)(pos - s0)));
-  psetr(sreg(b, R_WLO), (uint64_t)npu_f2u((float)(pos - c.W + 1 - s0)));
+  uint64_t *sc = reinterpret_cast<uint64_t *>(s.dn) + c.L * TAB;
+  sc[R_LEN] = (uint64_t)(pos + T);
+  sc[R_COFS] = (uint64_t)npu_f2u((float)pos);
+  sc[R_WN] = (uint64_t)(pos + T - s0);
+  sc[R_WHI] = (uint64_t)npu_f2u((float)(pos - s0));
+  sc[R_WLO] = (uint64_t)npu_f2u((float)(pos - c.W + 1 - s0));
+  if (regs)
+    for (int k = 0; k < 5; k++) psetr(sreg(b, k), sc[k]);
   fill_table(s, T);
 }
 
@@ -399,7 +404,12 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
     Seq &s = *ss[b];
     const uint64_t *tab = reinterpret_cast<const uint64_t *>(s.dn) + l * TAB;
     const int64_t r0 = (int64_t)b * T;
-    const int rlen = sreg((int)b, full ? R_LEN : R_WN);
+    const int rb = banked_ ? 0 : (int)b;  // > 6 sequences: this sequence's scalars LOADed into bank 0
+    if (banked_) {
+      const uint64_t *sc = reinterpret_cast<const uint64_t *>(s.dn) + c.L * TAB;
+      for (int k = 0; k < 5; k++) g.loadr(sreg(0, k), sc + k);
+    }
+    const int rlen = sreg(rb, full ? R_LEN : R_WN);
     if (!w.shared) {
       g.label("attn.kv_write", l);
       g.loadr(P_KW, tab + 0); g.loadr(P_VW, tab + 2);
@@ -478,10 +488,10 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
       if (full) {
         v.fn = NPU_V_SOFTMAX; v.imm2 = -1.f;
         v.ind = {{3, rlen}};
-        if (T > 1) v.ind.push_back({24, sreg((int)b, R_COFS)});
+        if (T > 1) v.ind.push_back({24, sreg(rb, R_COFS)});
       } else {
         v.fn = NPU_V_SOFTMAX_WIN;
-        v.ind = {{3, rlen}, {24, sreg((int)b, R_WHI)}, {23, sreg((int)b, R_WLO)}};
+        v.ind = {{3, rlen}, {24, sreg(rb, R_WHI)}, {23, sreg(rb, R_WLO)}};
       }
       g.vec(v);
     }
@@ -580,7 +590,13 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
 Graph &Gemma4::step_graph(const std::vector<int> &seq_ids, int T, int mode) {
   const int B = (int)seq_ids.size();
   int key_b = 0;
-  for (int s : seq_ids) key_b = key_b * 8 + s + 1;
+  const bool banked = seq_ids.size() > 6;
+  if (banked) {
+    for (size_t b = 1; b < seq_ids.size(); b++)
+      if (seq_ids[b] != seq_ids[0] + (int)b) throw std::runtime_error("gemma4: > 6 sequences must be consecutive");
+    key_b = -(seq_ids[0] * 256 + (int)seq_ids.size());
+  } else
+    for (int s : seq_ids) key_b = key_b * 8 + s + 1;
   StepKey key{key_b, T, mode};
   auto it = graphs_.find(key);
   if (it != graphs_.end()) return *it->second;
@@ -591,6 +607,7 @@ Graph &Gemma4::step_graph(const std::vector<int> &seq_ids, int T, int mode) {
   const int64_t M = (int64_t)B * T, H = c.H;
   std::vector<Seq *> ss;
   for (int s : seq_ids) ss.push_back(&seqs_[(size_t)s]);
+  banked_ = banked;
   g->label("embed");
   if (embed_) g->gather(M, H * 2, embed_, tok_, emb_, H * 2, H * 2);
   else {  // the token's Q8 LM-head row and its block-32 scales, dequantised block by block (q x s, exact in f32)
@@ -653,6 +670,7 @@ Graph &Gemma4::step_graph(const std::vector<int> &seq_ids, int T, int mode) {
     if (mode & 4) emit_head(*g, lm_head_, hf_, M, H * 4, amax_, logits_, (float)c.softcap);
     else emit_head(*g, lm_head_, hf_, B, H * 4, amax_, logits_, (float)c.softcap);
   }
+  banked_ = false;
   g->finalize();
   Graph &ref = *g;
   graphs_[key] = std::move(g);
@@ -694,7 +712,7 @@ std::vector<int32_t> Gemma4::decode(const std::vector<int> &sids, const std::vec
     if (s.pos + 1 > Lmax_) throw std::runtime_error("context overflow");
     tok_[b] = toks[(size_t)b];
     posb_[b] = s.pos;
-    set_regs(b, s, 1);
+    set_regs(b, s, 1, B <= 6);
   }
   run(g);
   std::vector<int32_t> out(amax_, amax_ + B);
