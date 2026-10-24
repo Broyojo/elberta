@@ -199,6 +199,15 @@ client, i.e. 32 lines of weights and 4 lines of scales), found with the product-
 The stream now matches the product-latency RTL simulation (51.1 B/cycle, `docs/results/rtl_stream_latency.log`)
 and the performance model's port assumption.
 
+### GEMM epilogue ring on the board (`socperf_v5`: v4 + old-C ring epilogue + DMA hit under miss; 50 MHz, met, WNS +0.038 ns)
+
+| Item | v4 | v5 |
+|---|---|---|
+| Bare-metal regression | PASS | **PASS**, tiny Qwen3.5 tokens identical |
+| tiny Qwen3.5 decode (1 GHz-equivalent) | 6,458 tok/s | **7,253 tok/s (+12.3 %**; the SoC RTL regression showed +12 %) |
+| GEMM M=8 / MLP block T=4 | 978 / 15,941 cycles | 887 / 15,458 cycles |
+| cold W4A8 stream / cold GEMV (`test_stream`, `test_tpcold1`) | 51.3 / 40.1 B/cycle | 51.5 / 40.0 B/cycle (unchanged) |
+
 ### Decode on `socperf_v3`: 2 MB pages and a per-op NPU profile
 
 `npu-llm` now reports the NPU performance counters per decode (busy cycles, bytes, TLB-miss cycles), and with
