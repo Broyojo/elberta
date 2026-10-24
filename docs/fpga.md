@@ -106,3 +106,15 @@ pages when a mapping is torn down: `BUG: Bad page map` (mapcount −1), `Bad rss
 changed results: the MTP run that followed the greedy run on the unpatched kernel diverged from host
 emulation at token 21 (19 steps); with `pte_mkdevmap()` also setting `_PAGE_SPECIAL`
 (`sw/linux/apply_xnpu.py`) both runs are bit-exact and `dmesg` is clean.
+
+
+### Product-size NPU tile (`NpuFpgaPerfConfig`: mt 4 × nt 8, 16 vector lanes, 512-bit system bus, 4 L2 banks / 2 MB, one 64-byte memory port, 12 GB; 50 MHz)
+
+| Item | Result |
+|---|---|
+| Timing / resources | met at 50 MHz (WNS +0.020 ns); 775k LUTs (59.5 %), 283k FFs, 252 BRAM tiles, 128 URAM |
+| Bare-metal regression | **all PASS**, tiny Qwen3.5 tokens identical (`docs/results/fpga/regress_socperf_v2.log`) |
+| cold GEMV 256×1024 (W4A8, from HBM) | 4,295 cycles: **34.3 weight bytes/cycle** (small NPU: 7.4) |
+| warm GEMV / GEMM M=8 | 3,343 cycles (44.1 B/cycle) / 1,271 cycles (206 MACs/cycle) |
+| MLP block T=4 | 24,890 cycles (small NPU: 81,823) |
+| tiny Qwen3.5 decode | 6,028 tok/s at 1 GHz-equivalent |
