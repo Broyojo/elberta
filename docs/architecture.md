@@ -256,7 +256,10 @@ quantisation, fused SwiGLU/GeGLU/sigmoid-gate + Q8) use `exp(x) = EXP2(x·log2 e
   is). Its worst endpoints are the DMA's two realignment shifters (write-data register → 1024-bit shift →
   TileLink A buffer; read skid-queue head → shift → response queue) plus the VXU SEG32MAX stack
   (≤ −0.05 ns); the next RTL registers the realigned write line one cycle ahead and heads the read skid with
-  a register.
+  a register. v5, with those two registers (`docs/results/pnr/soc_linux_v5.json`), reaches **−0.05 ns reg→reg**
+  (TNS −1.42 ns, 166 violators; ~950 MHz as is) at the same area and power (680 mW vectorless), with 1,514 route
+  DRCs (v4: 14,085). No DMA path remains; the rest is a VRF SRAM address input and the speculative SEG32MAX
+  accumulator in the VXU, a few GEMM epilogue FP registers and the Rocket divider.
   The VXU alone with the fixed RTL (`vxu_l8_v2`) reaches −0.02 ns reg→reg at 1 GHz (was −0.21 ns). The
   congestion flow (`FC_CONG=1`: pin-density-aware placement, high-effort routing, a final incremental
   detail route; `vxu_l8_v2c`) cuts its route DRCs from 4,149 to 1,517 (−63 %) for +1 % standard-cell

@@ -1,0 +1,35 @@
+{
+ "label": "Whole SoC, DMA realignment paths registered (prepared write line, register-headed read skid)",
+ "_note": "Same flow as soc_linux_v4 after the DMA fixes for its two worst path families (write line realigned into a register one cycle before issue; read skid headed by a register). MEM_FLOP_DEPTH=8 bash npu/syn/fc/run_soc.sh NpuLinuxConfig 1.0 soc_linux_v5. Areas in um^2.",
+ "memories": {
+  "macros": 300,
+  "macro_area_um2": 2855803,
+  "keepout_um2": 152160
+ },
+ "core_area_um2": 8466529,
+ "std_cell_area_um2": {
+  "total": 1092426,
+  "combinational": 576374,
+  "buf_inv": 47822,
+  "noncombinational": 516053
+ },
+ "std_cell_density_outside_macros": 0.2,
+ "route": {
+  "drc_after_route_opt": 1514
+ },
+ "timing_1ghz_primetime": {
+  "reg2reg_wns_ns": -0.05,
+  "reg2reg_tns_ns": -1.42,
+  "reg2reg_violators": 166,
+  "worst_reg2reg_paths": "VXU: a VRF SRAM address input (-0.05 ns), the speculative SEG32MAX accumulator / stack registers (<= -0.04 ns); GEMM epilogue FP operand registers (<= -0.03 ns); a few Rocket core divider / store-data paths. No DMA path remains.",
+  "reg2out_wns_ns": -0.93
+ },
+ "power_mw_vectorless_primetime": {
+  "total": 679.8,
+  "internal": 578.6,
+  "switching": 86.2,
+  "leakage": 14.9
+ },
+ "runtime_h": 12.6,
+ "finding": "The DMA register stages remove both v4 path families: reg-to-reg WNS -0.10 -> -0.05 ns, TNS -19.9 -> -1.42 ns, 796 -> 166 violators; the SoC closes at ~950 MHz as is, with the same area and power. Route DRCs 14,085 -> 1,514. What is left is spread over the VXU's speculative accumulator and one VRF SRAM input, a few GEMM epilogue FP registers and the Rocket divider: a useful-skew or one-register fix each."
+}
