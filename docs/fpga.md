@@ -67,3 +67,24 @@ Cycle counts against the Verilator harness (fixed-latency memory model, same RTL
 
 The read-streaming GEMVs match; the write-heavy work (GEMM output, MLP) is slower on the board, so the
 FPGA memory path costs more SoC cycles per write-back than the simulator's model — investigated below.
+
+### Real models on the board (`NpuFpgaBigConfig`, 8 GB HBM + 4 GB DDR4, 50 MHz)
+
+`socbig_v2`: the first HBM build took the HBM clocks from the board's 300 MHz sysclk1 and never reported
+HBM ready (the SmartConnect then stalled every port; DDR4 calibration, read over JTAG from the lab server's
+Vivado through an ssh reverse tunnel to the laptop's hw_server, had passed). With the HBM reference / APB
+clocks from the DDR4 IP's MMCM (100 MHz) and its AXI port on the DDR4 UI clock (300 MHz), both stacks come up;
+4 MB random-data DMA checks pass at the bottom and top of the HBM and of the DDR4 window.
+
+Linux gets 4 GB of RAM; the other 8 GB are a device-tree `pmem-region` holding an ext4 image of the model
+(`fpga/host/mkmodels.sh`), mounted with `dax=always` on `/models`, so `npu-llm` maps the weights in place
+(no page-cache copy; the NPU reads them through its TLB). `/init` waits for the asynchronously probed
+`pmem0` (5 s: the 8 GB of ZONE_DEVICE struct pages) and runs `/models/run.sh`
+(`fpga/host/runs/chat.sh`: greedy chat generation, then MTP speculative decoding).
+
+| Model (q4, 1 NPU of the small P&R'd configuration, 64-bit memory port) | Output | Prefill | Decode |
+|---|---|---|---|
+| Qwen3.5-0.8B (550 MB of weights per token) | **text identical to host emulation**: "On-device language models are useful because they allow models to learn language patterns directly from the user's own data without relying on expensive cloud infrastructure, which can be slow" | 25 tokens in 32.1 s | 0.36 tok/s (2.75 s = 138 M cycles per token: 4.0 B/cycle, the 8-byte memory port's limit) |
+
+At 1 GHz the same cycle counts give 7.3 tok/s for this smallest NPU / narrowest memory port; the
+product-size tile with a 64-byte port (`NpuFpgaPerfConfig`) is the next build.
