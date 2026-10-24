@@ -108,6 +108,9 @@ class VxuMemoEnt extends Bundle {
   *    store converter / packer and the write ports. */
 class VxuEngine(np: NpuParams) extends Module {
   val io = IO(new EngineIO(4, 2))
+  // npu.cfg TLB_FLUSH (address-space switch, any kernel TLB flush): resident programs are tagged by virtual
+  // address, so they are dropped with the translations
+  val progFlush = IO(Input(Bool()))
   EngineIO.idle(io)
   import VxuFp._
   val VL = np.vlanes
@@ -819,4 +822,8 @@ class VxuEngine(np: NpuParams) extends Module {
     io.done := true.B
     state := sIdle
   }
+  // program-cache flush, after every fill (last connect wins): a program cached under one address space must never
+  // hit under another, where the same virtual address holds other data (suspected cause of PyTorch kernels going
+  // wrong on the FPGA SoC after other NPU processes had run)
+  when(progFlush) { progValid.foreach(_ := false.B) }
 }

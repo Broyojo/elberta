@@ -112,6 +112,7 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
 
   val flushTlb = WireDefault(false.B)
   dma.io.flushTlb := flushTlb
+  vxuE.progFlush := flushTlb
   val perfReset = WireDefault(false.B)
 
   val seqBusy = Wire(Bool())
