@@ -184,6 +184,21 @@ client, i.e. 32 lines of weights and 4 lines of scales), found with the product-
 (`docs/results/rtl_stream_latency.log`: at ~112 cycles the stream fell to 20.8 B/cycle, and to 51.1 B/cycle with a
 32-entry queue). `socperf_v4` carries that fix and raises the shell's memory-port acceptance to 32 reads.
 
+### Request-queue fix on the board (`socperf_v4`: v3 + 32-entry DMA request queues + VXU program-cache flush; 50 MHz, met, WNS +0.031 ns)
+
+| Item | v3 | v4 |
+|---|---|---|
+| Bare-metal regression | PASS | **PASS**, tiny Qwen3.5 tokens identical (6,458 tok/s at 1 GHz-equivalent) |
+| cold W4A8 stream (`test_stream`, 1.1 MB from HBM) | 35.9 B/cycle | **51.3 B/cycle (+43 %, 0.80 × 64)** |
+| cold W4A8 GEMV (`test_tpcold1`, 4.7 MB) | 28.9 B/cycle | **40.1 B/cycle** (52.1 split by columns) |
+| cold GEMV 256×1024 (`test_gemm`) | — | 3,144 cycles (46.9 B/cycle) |
+| MLP block T=4 | — | 15,941 cycles |
+| npu copy2d 2 MB | 23.6 B/kcycle | 23.8 B/kcycle each way |
+| Resources | 775k LUTs | 771k LUTs (59 %), 288k FFs, 252 BRAM tiles |
+
+The stream now matches the product-latency RTL simulation (51.1 B/cycle, `docs/results/rtl_stream_latency.log`)
+and the performance model's port assumption.
+
 ### Decode on `socperf_v3`: 2 MB pages and a per-op NPU profile
 
 `npu-llm` now reports the NPU performance counters per decode (busy cycles, bytes, TLB-miss cycles), and with
