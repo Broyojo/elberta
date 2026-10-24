@@ -83,11 +83,16 @@ MMap::MMap(const std::string &path) {
   struct stat st;
   fstat(fd, &st);
   size = (size_t)st.st_size;
+  // read-only shared mapping: on a DAX file system (the FPGA's pmem model region) the weights are mapped in place;
+  // RISC-V Linux 6.12 mis-accounts private DAX mappings ("Bad page map" when they are torn down). The proxy kernel
+  // only maps files MAP_PRIVATE, hence the fallback.
 #ifdef MAP_POPULATE
-  base = mmap(nullptr, size, PROT_READ, MAP_PRIVATE | MAP_POPULATE, fd, 0);
+  const int pop = MAP_POPULATE;
 #else
-  base = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);  // (macOS host emulation)
+  const int pop = 0;  // (macOS host emulation)
 #endif
+  base = mmap(nullptr, size, PROT_READ, MAP_SHARED | pop, fd, 0);
+  if (base == MAP_FAILED) base = mmap(nullptr, size, PROT_READ, MAP_PRIVATE | pop, fd, 0);
   if (base == MAP_FAILED) throw std::runtime_error("mmap failed: " + path);
 #if defined(__riscv)
   // the NPU reads weights in place but cannot take page faults: make every page present even where the
