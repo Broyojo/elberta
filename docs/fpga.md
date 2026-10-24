@@ -165,3 +165,50 @@ issued at most two reads every three cycles. With a three-line skid the same tes
 (+44 %, 0.80 × 64)** (`docs/results/rtl_stream_skid_ab.log`), in line with the model's assumption. Beyond the
 stream rate, real decode on the board is a further 1.35–1.5× slower than the model; the fixed-RTL FPGA build
 (`socperf_v3`) measures how much of that remains before the model is recalibrated.
+
+### Read-skid fix on the board (`socperf_v3`: the product tile with the 3-line DMA read skid; 50 MHz, met, WNS +0.015 ns)
+
+| Item | v2 | v3 |
+|---|---|---|
+| Bare-metal regression | PASS | **PASS**, tiny Qwen3.5 tokens identical |
+| tiny Qwen3.5 decode (1 GHz-equivalent) | 6,028 tok/s | 6,595 tok/s (+9 %) |
+| warm GEMV 256×1024 | 44.1 B/cycle | 47.6 B/cycle |
+| cold W4A8 stream (`test_stream`, 1.1 MB from HBM) | 36.0 B/cycle | 35.9 B/cycle |
+| cold W4A8 GEMV (`test_tpcold1`, 4.7 MB) | 29.1 B/cycle | 28.9 B/cycle |
+| load latency (dependent misses) | 45 cycles | 44 cycles |
+
+The cold stream does not move: on the board the limit is the DMA request queue (4 requests in flight per read
+client, i.e. 32 lines of weights and 4 lines of scales), found with the product-latency simulation
+(`docs/results/rtl_stream_latency.log`: at ~112 cycles the stream fell to 20.8 B/cycle, and to 51.1 B/cycle with a
+32-entry queue). `socperf_v4` carries that fix and raises the shell's memory-port acceptance to 32 reads.
+
+### PyTorch on the FPGA SoC
+
+Debian riscv64 (python3-torch 2.12.1) with the riscv64 `torch_npu` build runs from the pmem region: the ext4 image
+(`fpga/host/mktorch.sh`) holds the Debian tree, `/models/run.sh` chroots into it (DAX mount, read-only, tmpfs `/tmp`),
+and `fpga/host/torch/run_tests.sh` runs the tests. The kernel adds what CPython expects and an `rng-seed`
+(`sw/linux/build_fpga.sh NpuFpgaPerfConfig torch`). At 50 MHz `import torch, torch_npu` takes 301 s.
+
+| Test | Result (`socperf_v3`, `docs/results/fpga/torch_fpga_v3.log`) |
+|---|---|
+| NPU matmul 128×256×96 (fp32) vs CPU | max \|err\| = 0, PASS |
+| `bitexact.py`: 27 native kernels (fp32, bf16, W4A8: mm, linear, softmax, norms, activations, SDPA-GQA, embedding, cumsum ...) | **27/27 SHA-256 digests and descriptor counts identical to host emulation** (functional model) |
+| `opdiff.py`: 24 single ops, element by element | 24/24 identical |
+
+Getting there found three bugs that neither host emulation, QEMU, Spike nor bare-metal RTL simulation could show:
+
+1. **`npu.fence` did not wait** (software). A RoCC instruction does not stall Rocket: the hart waits for `rd` only
+   when a later instruction reads it. `Cmd::submit` kept the fence status for later, so it freed scratch buffers and
+   constant blocks while the NPU still read them, and the caller read results before the last lines were written.
+   The first run gave 21/27 digests: e.g. `x.abs() + 1` was right up to a timing-dependent element (2,048-2,816 of
+   3,584) and `abs(x)` after it (the constant block, freed and reused, read as zero). Descriptor tracing or any slow
+   CPU work after the fence hid it; bare-metal tests hide it because they use the status right away.
+   `npu_fence()` now reads `rd` at once and fences (`sw/libnpu/npu_rocc.h`), as does the kernel's `switch_mm` drain.
+2. **NPU translations survived `munmap`** (kernel). The NPU TLB and the DMA's per-client page cache were flushed only
+   on `switch_mm`; every kernel TLB flush now flushes them on the harts in the mask (`sw/linux/apply_xnpu.py`).
+3. **VXU resident programs survived an address-space switch** (RTL). Programs are cached by virtual address and were
+   never invalidated, so a process could run another process's program at a reused address; `npu.cfg TLB_FLUSH` now
+   also drops them (in `socperf_v4`).
+
+Tools: `sw/libnpu/bmtest/kern_test` (torch_npu's kernel sequences with output digests, for host emulation, bare metal
+and Linux), `NPU_TRACE_DESCS=1` (descriptor trace from libnpu), `fpga/host/torch/{opdiff,readback,history}.py`.
