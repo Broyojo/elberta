@@ -118,3 +118,30 @@ emulation at token 21 (19 steps); with `pte_mkdevmap()` also setting `_PAGE_SPEC
 | warm GEMV / GEMM M=8 | 3,343 cycles (44.1 B/cycle) / 1,271 cycles (206 MACs/cycle) |
 | MLP block T=4 | 24,890 cycles (small NPU: 81,823) |
 | tiny Qwen3.5 decode | 6,028 tok/s at 1 GHz-equivalent |
+
+**Qwen3.5 0.8B → 9B on the product tile, Linux 6.12, weights DAX-mapped from the pmem region**
+(`fpga/host/runs/chat.sh`: chat prompt "Explain in two sentences why on-device language models are useful.",
+32 tokens greedy, then MTP k = 3). **All eight runs produce token ids identical to host emulation**, including
+the MTP step counts (`docs/results/fpga/qwen_runs_socperf_v2.json`, `..._vs_host.json`).
+
+| Model (q4) | Mode | Prefill 25 tok @ 50 MHz | Decode 32 tok @ 50 MHz | Steps | Tokens / step | M cycles / token | Weight B / cycle (per step) | tok/s at 1 GHz (same cycles) |
+|---|---|---|---|---|---|---|---|---|
+| Qwen3.5-0.8B | greedy | 2.6 s | 16.8 s | 31 | 1.00 | 27.1 | 20.3 | 36.9 |
+| Qwen3.5-0.8B | mtp | 3.3 s | 23.4 s | 17 | 1.82 | 37.8 | 8.0 | 26.5 |
+| Qwen3.5-2B | greedy | 4.3 s | 34.3 s | 31 | 1.00 | 55.4 | 23.7 | 18.1 |
+| Qwen3.5-2B | mtp | 5.8 s | 36.7 s | 14 | 2.21 | 59.2 | 10.0 | 16.9 |
+| Qwen3.5-4B | greedy | 11.6 s | 79.9 s | 31 | 1.00 | 128.9 | 20.8 | 7.8 |
+| Qwen3.5-4B | mtp | 13.7 s | 68.8 s | 14 | 2.21 | 110.9 | 10.9 | 9.0 |
+| Qwen3.5-9B | greedy | 17.3 s | 129.1 s | 31 | 1.00 | 208.2 | 23.9 | 4.8 |
+| Qwen3.5-9B | mtp | 20.6 s | 108.2 s | 14 | 2.21 | 174.5 | 12.9 | 5.7 |
+
+9B greedy text: "On-device language models eliminate the need for constant internet connectivity, ensuring
+that sensitive data remains private and processing continues seamlessly even in offline environments. By
+running locally, they".
+
+The decode step streams the weights at 24–27 B/cycle, well below the 64-byte port (and below the 34 B/cycle
+of the short `test_gemm` GEMV); `test_tpcold` with one NPU measures 29.1 B/cycle cold (4.7 MB W4A8 GEMV)
+with a 45-cycle load latency on this build. 29 B/cycle × 45 cycles ≈ 1.3 KB ≈ 20 lines in flight: the
+stream is limited by outstanding memory reads somewhere between the NPU DMA (128 read slots) and the memory
+port — at the product's LPDDR5X latency (~120 ns = 120 cycles at 1 GHz) the same window would give only
+~11 B/cycle per tile, so this limiter decides the product's decode rate (investigated next).

@@ -134,3 +134,13 @@ class NpuFpgaPerfConfig extends Config(
   new freechips.rocketchip.subsystem.WithNBanks(4) ++
   new freechips.rocketchip.rocket.WithNHugeCores(1) ++
   new chipyard.config.AbstractConfig)
+
+// NpuFpgaPerfConfig's SoC for RTL simulation (default harness memory, serial-tl): the same NPU, L2 and one 64-byte
+// memory port, to separate SoC-internal bandwidth limits from the FPGA memory path
+class NpuPerf1PortConfig extends Config(
+  new WithMemoryBusWidth(64) ++
+  new WithNpu(NpuParams(mt = 4, nt = 8, fmaLat = 4, mres = 2, vlanes = 16, dmaReadSlots = 128, dmaWriteSlots = 16)) ++
+  new chipyard.config.WithSystemBusWidth(512) ++
+  new freechips.rocketchip.subsystem.WithNBanks(4) ++
+  new freechips.rocketchip.rocket.WithNHugeCores(1) ++
+  new chipyard.config.AbstractConfig)

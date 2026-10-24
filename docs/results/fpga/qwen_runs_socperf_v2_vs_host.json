@@ -1,0 +1,66 @@
+[
+ {
+  "model": "qwen3.5-0.8b-q4",
+  "mode": "greedy",
+  "identical": true,
+  "first_diff": null,
+  "steps_fpga": 31,
+  "steps_ref": 31
+ },
+ {
+  "model": "qwen3.5-0.8b-q4",
+  "mode": "mtp",
+  "identical": true,
+  "first_diff": null,
+  "steps_fpga": 17,
+  "steps_ref": 17
+ },
+ {
+  "model": "qwen3.5-2b-q4",
+  "mode": "greedy",
+  "identical": true,
+  "first_diff": null,
+  "steps_fpga": 31,
+  "steps_ref": 31
+ },
+ {
+  "model": "qwen3.5-2b-q4",
+  "mode": "mtp",
+  "identical": true,
+  "first_diff": null,
+  "steps_fpga": 14,
+  "steps_ref": 14
+ },
+ {
+  "model": "qwen3.5-4b-q4",
+  "mode": "greedy",
+  "identical": true,
+  "first_diff": null,
+  "steps_fpga": 31,
+  "steps_ref": 31
+ },
+ {
+  "model": "qwen3.5-4b-q4",
+  "mode": "mtp",
+  "identical": true,
+  "first_diff": null,
+  "steps_fpga": 14,
+  "steps_ref": 14
+ },
+ {
+  "model": "qwen3.5-9b-q4",
+  "mode": "greedy",
+  "identical": true,
+  "first_diff": null,
+  "steps_fpga": 31,
+  "steps_ref": 31
+ },
+ {
+  "model": "qwen3.5-9b-q4",
+  "mode": "mtp",
+  "identical": true,
+  "first_diff": null,
+  "steps_fpga": 14,
+  "steps_ref": 14
+ }
+]
