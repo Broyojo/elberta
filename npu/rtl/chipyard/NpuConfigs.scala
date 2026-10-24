@@ -144,3 +144,6 @@ class NpuPerf1PortConfig extends Config(
   new freechips.rocketchip.subsystem.WithNBanks(4) ++
   new freechips.rocketchip.rocket.WithNHugeCores(1) ++
   new chipyard.config.AbstractConfig)
+
+// identical to NpuPerf1PortConfig (a second simulator binary for A/B RTL comparisons)
+class NpuPerf1PortBConfig extends Config(new NpuPerf1PortConfig)

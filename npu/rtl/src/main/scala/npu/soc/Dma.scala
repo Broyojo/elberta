@@ -302,13 +302,15 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
       val beatsOut = RegInit(0.U(32.W))
       // in-order prefetch of valid ROB lines (1-cycle SRAM read) into the skid queue
       val rdPtr = RegInit(0.U(log2Ceil(S).W))
-      // two chained one-entry stages, so the realigner reads its head line from a register (no entry mux before
-      // the 1024-bit shift; post-route, skid head -> shift -> respQ was at -0.09 ns)
-      val skidIn = Module(new Queue(UInt(Dma.lineBits.W), 1, pipe = true))
+      // a two-entry queue into a one-entry head register, so the realigner reads its head line from a register (no
+      // entry mux before the 1024-bit shift; post-route, skid head -> shift -> respQ was at -0.09 ns). Three lines of
+      // storage cover head + SRAM read in flight + one more, so a line can be read every cycle (with room for only
+      // two, a read issued at most every other cycle: one read client was capped near 32-43 B/cycle)
+      val skidIn = Module(new Queue(UInt(Dma.lineBits.W), 2))
       val skid = Module(new Queue(UInt(Dma.lineBits.W), 1, pipe = true))
       skid.io.enq <> skidIn.io.deq
       val inflight = RegInit(false.B)
-      val issueRd = robValid(c)(rdPtr) && (skidIn.io.count +& skid.io.count +& inflight.asUInt) < 2.U
+      val issueRd = robValid(c)(rdPtr) && (skidIn.io.count +& skid.io.count +& inflight.asUInt) < 3.U
       val rdData = robData(c).read(rdPtr, issueRd)
       val rdZero = RegNext(robZero(c)(rdPtr))
       when(issueRd) { rdPtr := rdPtr + 1.U }
