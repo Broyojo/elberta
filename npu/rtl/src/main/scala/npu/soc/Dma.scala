@@ -221,7 +221,10 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
     tl.a.valid := translated && !tlbFault
     tl.a.bits := Mux(isRd, getMsg, Mux(wrFull, putFull, putPart))
     val issued = (tl.a.fire) || (translated && tlbFault) // faulting lines are dropped (reads -> zeros)
-    when(issued) { rr := Mux(selIdx === (nReq - 1).U, 0.U, selIdx + 1.U) }
+    // hit under miss: a client whose translation misses also passes its turn on, so while the TLB walks (and answers
+    // hits meanwhile) the other clients keep issuing; with priority kept, the whole DMA waited out every page walk
+    // (v3 FPGA: 9-21 % of decode busy cycles with 4 KB-mapped weights)
+    when(issued || (tlb.io.req.valid && tlb.io.resp.miss)) { rr := Mux(selIdx === (nReq - 1).U, 0.U, selIdx + 1.U) }
 
     val bytesRd = RegInit(0.U(64.W))
     val bytesWr = RegInit(0.U(64.W))
