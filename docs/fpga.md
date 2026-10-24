@@ -236,6 +236,31 @@ waits on a walk the DMA issues nothing. `fpga/host/mkmodels.sh` now builds the i
   row only one row ahead. The performance model assumed 16 columns per cycle for it (calibrated in RTL simulation
   with a near-zero memory latency).
 
+### Decode on `socperf_v4` (32-entry DMA request queues)
+
+The same runs as on v3 (2 MB pages, `linux-prof.elf`), all 12 token-identical to host emulation, MTP step counts
+included (`docs/results/fpga/v4_models/`). M busy cycles per generated token:
+
+| Model (q4) | Greedy v3 | Greedy v4 | Change | MTP k = 3 v3 | MTP k = 3 v4 | tok/s at 1 GHz (v4 greedy / MTP) |
+|---|---|---|---|---|---|---|
+| Qwen3.5-0.8B | 25.51 | 18.73 | −26.6 % | 35.42 | 26.90 | 53.4 / 37.2 |
+| Qwen3.5-2B | 50.62 | 36.49 | −27.9 % | 53.76 | 40.27 | 27.4 / 24.8 |
+| Qwen3.5-4B | 118.30 | 82.92 | −29.9 % | 101.21 | 74.33 | 12.1 / 13.5 |
+| Qwen3.5-9B | 178.33 | 145.28 | −18.5 % | 149.09 | 121.95 | 6.9 / 8.2 |
+
+The weight GEMMs now stream at 49–51 B/cycle (v3: 31–35), the 9B model's at 43: its 7.6 GB image runs past the
+first 4 GB of the pmem region, which is HBM, into the DDR4 part. The DeltaNet recurrence gains only 12–15 % (its
+state GEMM's 128-byte KN requests were the queue-bound part; the rank-1 update is the epilogue `socperf_v5` fixes).
+
+The model, given only this build's measured weight stream (`model/fpga_calib.py v4`,
+`docs/results/fpga/model_vs_fpga_v4.json`), M cycles per token, measured / model:
+
+| Model | Total | LM head | Weight GEMMs | DeltaNet | Attention | Other VXU | Weight stream (B/cycle) |
+|---|---|---|---|---|---|---|---|
+| Qwen3.5-2b | 36.6 / 36.6 (+0.1 %) | 12.8 / 11.2 | 16.0 / 16.0 | 7.1 / 8.7 | 0.1 / 0.1 | 0.5 / 0.7 | 48.4 |
+| Qwen3.5-4b | 83.0 / 79.2 (-4.6 %) | 15.9 / 13.7 | 42.7 / 40.8 | 23.2 / 23.1 | 0.3 / 0.2 | 0.9 / 1.4 | 49.2 |
+| Qwen3.5-9b | 145.4 / 141.8 (-2.4 %) | 29.1 / 25.3 | 91.3 / 91.2 | 23.4 / 23.1 | 0.3 / 0.2 | 1.3 / 2.0 | 42.7 |
+
 ### PyTorch on the FPGA SoC
 
 Debian riscv64 (python3-torch 2.12.1) with the riscv64 `torch_npu` build runs from the pmem region: the ext4 image
