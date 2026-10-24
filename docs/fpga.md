@@ -182,6 +182,43 @@ client, i.e. 32 lines of weights and 4 lines of scales), found with the product-
 (`docs/results/rtl_stream_latency.log`: at ~112 cycles the stream fell to 20.8 B/cycle, and to 51.1 B/cycle with a
 32-entry queue). `socperf_v4` carries that fix and raises the shell's memory-port acceptance to 32 reads.
 
+### Decode on `socperf_v3`: 2 MB pages and a per-op NPU profile
+
+`npu-llm` now reports the NPU performance counters per decode (busy cycles, bytes, TLB-miss cycles), and with
+`NL_HWPROF` it runs every graph one descriptor per `npu.exec` and records them per descriptor
+(`fpga/host/runs/chat.sh` adds a profiled 16-token run; `fpga/host/prof_analyze.py` groups it by op). All 20 runs
+below produce token ids identical to host emulation, MTP step counts included (`docs/results/fpga/v3_models/`).
+
+**2 MB pages.** The model images' ext4 extents were not 2 MB-aligned (`mke2fs -d` ignores the stripe hints), so DAX
+mapped the weights with 4 KB pages and the NPU walked a page table entry every 4 KB of weights; while one client
+waits on a walk the DMA issues nothing. `fpga/host/mkmodels.sh` now builds the images with bigalloc (2 MB clusters):
+
+| Model (q4, greedy) | 4 KB pages: M busy cycles / token (TLB-miss cycles) | 2 MB pages | Change | MB read / token | B / cycle | tok/s at 1 GHz (same cycles) |
+|---|---|---|---|---|---|---|
+| Qwen3.5-0.8B | 26.82 (8.9 %) | 25.51 (0.3 %) | −4.9 % | 624 | 24.4 | 39.2 |
+| Qwen3.5-2B | 54.64 (19.0 %) | 50.62 (0.3 %) | −7.4 % | 1,400 | 27.6 | 19.8 |
+| Qwen3.5-4B | 127.99 (20.7 %) | 118.30 (0.2 %) | −7.6 % | 2,955 | 25.0 | 8.5 |
+| Qwen3.5-9B | 206.76 (31.7 %) | 178.33 (0.2 %) | −13.8 % | 5,178 | 29.0 | 5.6 |
+
+(The miss counter counts cycles a request waited, so it overstates the loss where walks overlapped other work.)
+
+**Where a decode step goes** (share of NPU busy cycles, 2 MB pages):
+
+| Model | LM head | MLP | DeltaNet proj. | Attention proj. | DeltaNet recurrence | VXU ops | Weight GEMM stream |
+|---|---|---|---|---|---|---|---|
+| Qwen3.5-0.8B | 32.3 % | 18.1 % | 12.7 % | 2.9 % | **29.0 %** | 4.7 % | 32.8 B/cycle |
+| Qwen3.5-2B | 35.3 % | 30.9 % | 13.1 % | 3.0 % | 14.7 % | 2.8 % | 32.4 B/cycle |
+| Qwen3.5-4B | 19.5 % | 36.0 % | 16.6 % | 4.7 % | 20.5 % | 2.5 % | 30.9 B/cycle |
+| Qwen3.5-9B | 20.9 % | 44.2 % | 15.0 % | 4.2 % | 13.6 % | 2.0 % | 34.4 B/cycle |
+
+- Every weight GEMM streams at 31–35 B/cycle, the cold-stream limit of this build (the DMA request queue; fixed in
+  `socperf_v4`). The LM head (vocabulary 248,320, Q8) is 570–1,140 MB per token.
+- The DeltaNet recurrence (MXU mapping) moves little data but takes 7.4 M (0.8B, 2B) and 24.3 M (4B, 9B) cycles per
+  token: per layer the state GEMM `[k;q]·S` (M = 2) takes ~105k cycles and the rank-1 update `S += k δᵀ` (K = 1,
+  accumulate) ~310k, i.e. ~38 cycles per 32-column output row, one memory latency: the GEMM epilogue reads the old C
+  row only one row ahead. The performance model assumed 16 columns per cycle for it (calibrated in RTL simulation
+  with a near-zero memory latency).
+
 ### PyTorch on the FPGA SoC
 
 Debian riscv64 (python3-torch 2.12.1) with the riscv64 `torch_npu` build runs from the pmem region: the ext4 image

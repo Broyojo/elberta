@@ -1,0 +1,215 @@
+[host] files/linux-perf3.elf: 12.5 MB at 0x80000000 (0.03 s)
+[host] files/models-4b.img: 4511.0 MB at 0x180000000 (3.97 s)
+
+OpenSBI v1.6
+   ____                    _____ ____ _____
+  / __ \                  / ____|  _ \_   _|
+ | |  | |_ __   ___ _ __ | (___ | |_) || |
+ | |  | | '_ \ / _ \ '_ \ \___ \|  _ < | |
+ | |__| | |_) |  __/ | | |____) | |_) || |_
+  \____/| .__/ \___|_| |_|_____/|____/_____|
+        | |
+        |_|
+
+Platform Name               : ucb-bar,chipyard
+Platform Features           : medeleg
+Platform HART Count         : 1
+Platform IPI Device         : aclint-mswi
+Platform Timer Device       : aclint-mtimer @ 50000Hz
+Platform Console Device     : sifive_uart
+Platform HSM Device         : ---
+Platform PMU Device         : ---
+Platform Reboot Device      : ---
+Platform Shutdown Device    : ---
+Platform Suspend Device     : ---
+Platform CPPC Device        : ---
+Firmware Base               : 0x80000000
+Firmware Size               : 325 KB
+Firmware RW Offset          : 0x40000
+Firmware RW Size            : 69 KB
+Firmware Heap Offset        : 0x48000
+Firmware Heap Size          : 37 KB (total), 2 KB (reserved), 13 KB (used), 21 KB (free)
+Firmware Scratch Size       : 4096 B (total), 440 B (used), 3656 B (free)
+Runtime SBI Version         : 2.0
+Standard SBI Extensions     : time,rfnc,ipi,base,hsm,pmu,dbcn,legacy
+Experimental SBI Extensions : fwft,dbtr,sse
+
+Domain0 Name                : root
+Domain0 Boot HART           : 0
+Domain0 HARTs               : 0*
+Domain0 Region00            : 0x0000000002000000-0x000000000200ffff M: (I,R,W) S/U: ()
+Domain0 Region01            : 0x0000000080040000-0x000000008005ffff M: (R,W) S/U: ()
+Domain0 Region02            : 0x0000000080000000-0x000000008003ffff M: (R,X) S/U: ()
+Domain0 Region03            : 0x000000000c000000-0x000000000fffffff M: (I,R,W) S/U: (R,W)
+Domain0 Region04            : 0x0000000000000000-0xffffffffffffffff M: () S/U: (R,W,X)
+Domain0 Next Address        : 0x0000000080200000
+Domain0 Next Arg1           : 0x0000000082200000
+Domain0 Next Mode           : S-mode
+Domain0 SysReset            : yes
+Domain0 SysSuspend          : yes
+
+Boot HART ID                : 0
+Boot HART Domain            : root
+Boot HART Priv Version      : v1.12
+Boot HART Base ISA          : rv64imafdcx
+Boot HART ISA Extensions    : zihpm,sdtrig
+Boot HART PMP Count         : 8
+Boot HART PMP Granularity   : 2 bits
+Boot HART PMP Address Bits  : 32
+Boot HART MHPM Info         : 0 (0x00000000)
+Boot HART Debug Triggers    : 1 triggers
+Boot HART MIDELEG           : 0x0000000000000222
+Boot HART MEDELEG           : 0x000000000000b109
+Linux version 6.12.48 (<user>@<host>) (riscv64-buildroot-linux-gnu-gcc.br_real (Buildroot 2021.11-12449-g1bef613319) 13.3.0, GNU ld (GNU Binutils) 2.41) #3 SMP Sat Oct 24 07:54:09 EDT 2026
+Machine model: ucb-bar,chipyard
+Forcing kernel command line to: earlycon=sbi console=hvc0 loglevel=5
+SBI specification v2.0 detected
+SBI implementation ID=0x1 Version=0x10006
+SBI TIME extension detected
+SBI IPI extension detected
+SBI RFENCE extension detected
+SBI DBCN extension detected
+earlycon: sbi0 at I/O port 0x0 (options '')
+printk: legacy bootconsole [sbi0] enabled
+Vendor extensions are ignored in riscv,isa. Use riscv,isa-extensions instead.
+nd_pmem namespace0.0: unable to guarantee persistence of writes
+Kernel memory protection not selected by kernel config.
+=== edge-llm-soc Linux up: Linux (none) 6.12.48 #3 SMP Sat Oct 24 07:54:09 EDT 2026 riscv64 GNU/Linux
+processor	: 0
+hart		: 0
+isa		: rv64imafdc_zicntr_zicsr_zifencei_zihpm_zfh_zca_zcd_zba_zbb_zbs
+mmu		: sv39
+uarch		: sifive,rocket0
+mvendorid	: 0x0
+marchid		: 0x1
+mimpid		: 0x20181004
+hart isa	: rv64imafdc_zicntr_zicsr_zifencei_zihpm_zfh_zca_zcd_zba_zbb_zbs
+
+              total        used        free      shared  buff/cache   available
+Mem:        4044372      129980     3905504        8888        8888     3830056
+Swap:             0           0           0
+=== running /bin/npu_gemm
+gemv M=1 N=256 K=1024: ok status=0 cycles=4727  weight-bytes/cycle=31.19  MACs/cycle=55
+gemv_warm M=1 N=256 K=1024: ok status=0 cycles=4252  weight-bytes/cycle=34.67  MACs/cycle=61
+gemm M=8 N=64 K=512: ok status=0 cycles=1366  weight-bytes/cycle=13.49  MACs/cycle=191
+TEST PASSED
+=== /bin/npu_gemm exit 0
+=== running /bin/npu_mlp
+mlp block T=4 H=256 I=512: ok status=0 cycles=25927 descs=9 macs=3932160 vec_lane_ops=165888
+TEST PASSED
+=== /bin/npu_mlp exit 0
+=== running /bin/npu_vec
+issuing VEC ADD
+vec add: ok status=0 cycles=614
+TEST PASSED
+=== /bin/npu_vec exit 0
+pmem0 after 5 s (uptime 8.99 s)
+/dev/pmem0 /models ext4 ro,relatime,stripe=512,dax=always 0 0
+=== running /models/run.sh
+=== qwen3.5-4b-q4.npullm greedy
+npu-llm: qwen3.5-4b-q4.npullm
+  Qwen3.5 H=2560 L=32 (attn 8, deltanet 24) V=248320 heads 16/4 x 256, lin 16/32 x 128, MTP
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=2683.0 MB  arena=307.4 MB  load 199.30s  (NPU)
+prompt (25 tokens): <|im_start|>user
+Explain in two sentences why on-device language models are useful.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+---
+On-device language models enable real-time, private interactions by processing data locally without sending it to external servers, thereby enhancing user privacy and reducing latency. They also eliminate
+---
+prompt 25 tok, generated 32 tok; prefill 11.77s; decode 80.26s (0.39 tok/s wall clock); steps 31, tokens/step 1.000, descriptors/step 712, npu.exec/step 1.00
+npu (decode): busy 3967685422 cycles, read 91614319552 B, written 1996534812 B, 22072 descriptors, 819336808 TLB misses
+real	5m 1.17s
+user	1m 20.89s
+sys	3m 38.46s
+{
+ "model": "qwen3.5-4b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 25,
+ "gen_tokens": 32,
+ "steps": 31,
+ "descs": 22072,
+ "execs": 31,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 11.76804,
+ "decode_s": 80.26252,
+ "npu_decode": {
+  "busy_cycles": 3967685422,
+  "bytes_rd": 91614319552,
+  "bytes_wr": 1996534812,
+  "macs": 523459624960,
+  "fmacs": 0,
+  "vec_elems": 2460453632,
+  "descs": 22072,
+  "tlb_misses": 819336808
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 7056, 1865, 7019, 11, 843, 21207, 539, 8427, 795, 22756, 1973, 11293, 424, 310, 8976, 15814, 11, 26600, 44941, 1156, 11992, 321, 17191, 37972, 13, 2302, 1048, 21054]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models enable real-time, private interactions by processing data locally without sending it to external servers, thereby enhancing user privacy and reducing latency. They also eliminate"]
+}
+=== qwen3.5-4b-q4.npullm mtp k=3
+npu-llm: qwen3.5-4b-q4.npullm
+  Qwen3.5 H=2560 L=32 (attn 8, deltanet 24) V=248320 heads 16/4 x 256, lin 16/32 x 128, MTP
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=2683.0 MB  arena=558.2 MB  load 204.23s  (NPU)
+prompt (25 tokens): <|im_start|>user
+Explain in two sentences why on-device language models are useful.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+---
+On-device language models enable real-time, private processing of data by running AI directly on user hardware, eliminating the need to send sensitive information to external servers. This
+---
+prompt 25 tok, generated 32 tok; prefill 13.78s; decode 68.92s (0.45 tok/s wall clock); steps 14, tokens/step 2.214, descriptors/step 1435, npu.exec/step 2.93
+npu (decode): busy 3410504610 cycles, read 75033115840 B, written 1591299324 B, 20090 descriptors, 782125224 TLB misses
+speculation (mtp, k=3): drafted 42 accepted 17 (40.5%), accept histogram: 6 3 1 4
+real	4m 56.95s
+user	1m 25.22s
+sys	3m 30.18s
+{
+ "model": "qwen3.5-4b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 25,
+ "gen_tokens": 32,
+ "steps": 14,
+ "descs": 20090,
+ "execs": 41,
+ "draft_tokens": 42,
+ "accepted": 17,
+ "accept_hist": [6, 3, 1, 4],
+ "prefill_s": 13.7815,
+ "decode_s": 68.92362,
+ "npu_decode": {
+  "busy_cycles": 3410504610,
+  "bytes_rd": 75033115840,
+  "bytes_wr": 1591299324,
+  "macs": 361618735104,
+  "fmacs": 0,
+  "vec_elems": 4102772224,
+  "descs": 20090,
+  "tlb_misses": 782125224
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 7056, 1865, 7019, 11, 843, 8427, 314, 795, 539, 4162, 14791, 5774, 383, 1156, 11436, 11, 38192, 279, 1144, 310, 3502, 15739, 1928, 310, 8976, 15814, 13, 1061]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models enable real-time, private processing of data by running AI directly on user hardware, eliminating the need to send sensitive information to external servers. This"]
+}
+=== /models/run.sh exit 0
+=== init done

@@ -2,7 +2,7 @@
 """Per-op NPU profile of a decode step on the FPGA SoC, from a board log of fpga/host/runs/chat.sh (the CSV that
 npu-llm writes with NL_HWPROF, printed between "=== prof.csv begin" / "end"), or from the CSV itself.
 
-   prof_analyze.py <board log | prof.csv> [--graph SUBSTR] [--json out.json]
+   prof_analyze.py <board log | prof.csv> [--block N] [--graph SUBSTR] [--json out.json]
 
 The decode graph is the one-token step (name with "_T1_"); its descriptors ran once per generated token.  Rows are
 grouped by label (layer stripped): busy cycles per token, share, bytes read per token, read B/cycle, TLB-miss cycles
@@ -14,10 +14,11 @@ OPS = {0x10: "GEMM", 0x20: "VEC", 0x30: "GATHER", 0x31: "COPY2D"}
 PERF = ["busy", "bytes_rd", "bytes_wr", "macs", "fmacs", "vec_elems", "descs", "tlb"]
 
 
-def load_rows(path):
+def load_rows(path, block=0):
+    """block: which CSV of the log (fpga/host/runs/gdn.sh prints one per run)"""
     text = open(path, errors="replace").read().replace("\r", "")
-    m = re.search(r"=== prof\.csv begin\n(.*?)=== prof\.csv end", text, re.S)
-    body = m.group(1) if m else text
+    blocks = re.findall(r"=== prof\.csv begin[^\n]*\n(.*?)=== prof\.csv end", text, re.S)
+    body = blocks[block] if blocks else text
     return list(csv.DictReader(io.StringIO(body[body.index("graph,idx"):])))
 
 
@@ -70,11 +71,14 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     graph = "_T1_"
     jout = None
+    block = 0
+    if "--block" in args:
+        i = args.index("--block"); block = int(args[i + 1]); del args[i:i + 2]
     if "--graph" in args:
         i = args.index("--graph"); graph = args[i + 1]; del args[i:i + 2]
     if "--json" in args:
         i = args.index("--json"); jout = args[i + 1]; del args[i:i + 2]
-    a = analyze(load_rows(args[0]), graph)
+    a = analyze(load_rows(args[0], block), graph)
     show(a)
     if jout:
         json.dump(a, open(jout, "w"), indent=1)
