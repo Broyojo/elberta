@@ -86,7 +86,7 @@ Linux gets 4 GB of RAM; the other 8 GB are a device-tree `pmem-region` holding a
 |---|---|---|---|
 | Qwen3.5-0.8B (550 MB of weights per token) | **all 32 generated token ids identical to host emulation** (`1860 63393 3992 … 6103`): "On-device language models are useful because they allow models to learn language patterns directly from the user's own data without relying on expensive cloud infrastructure, which can be slow" | 25 tokens in 32.1 s | 0.36 tok/s (2.75 s = 138 M cycles per token: 4.0 B/cycle, the 8-byte memory port's limit) |
 
-| Qwen3.5-0.8B, MTP speculative decoding (k = 3) | 1.63 tokens per step (19 steps for 32 tokens) | 25 tokens in 36.0 s | 0.14 tok/s: on this small NPU the drafts and the 4-token verification GEMMs cost more than the weight stream they save |
+| Qwen3.5-0.8B, MTP speculative decoding (k = 3) | **all 32 token ids identical to host emulation's MTP run** (1.82 tokens per step, 17 steps, as there) | 25 tokens in 36.1 s | 0.15 tok/s: on this small NPU the drafts and the 4-token verification GEMMs cost more than the weight stream they save |
 | Qwen3.5-2B / 4B / 9B | `NPU error status 2` (NPU_ERR_ENGINE) in the first prefill graph | — | — |
 
 At 1 GHz the same cycle counts give 7.3 tok/s for this smallest NPU / narrowest memory port; the
@@ -99,5 +99,10 @@ a command whose A row (K × element size) does not fit, and the 2B model's FP32 
 model (hidden size 1024: exactly 4 KB) fits. The product configuration (16 KB, `NpuFpgaPerfConfig`) runs
 them; software K-splitting for small A buffers, driven by a capability register, is an open item.
 
-Linux 6.12 prints `BUG: Bad page map` (mapcount −1 on the ZONE_DEVICE pages of the DAX-mapped model) for
-each model run; the run's results are unaffected (0.8B text identical), but it taints the kernel.
+**Kernel bug found and fixed.** RISC-V Linux 6.12's `pte_mkdevmap()` sets only `_PAGE_DEVMAP`; x86 and
+arm64 also set the special bit. Without it `vm_normal_page()` treats FS-DAX (ZONE_DEVICE) pages as normal
+pages when a mapping is torn down: `BUG: Bad page map` (mapcount −1), `Bad rss-counter state MM_FILEPAGES`
+(−65,536 for four 64 MB mappings, `sw/linux/apps/dax_probe.c`), and the page accounting is corrupted. It
+changed results: the MTP run that followed the greedy run on the unpatched kernel diverged from host
+emulation at token 21 (19 steps); with `pte_mkdevmap()` also setting `_PAGE_SPECIAL`
+(`sw/linux/apply_xnpu.py`) both runs are bit-exact and `dmesg` is clean.
