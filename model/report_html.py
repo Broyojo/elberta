@@ -174,7 +174,7 @@ def build():
     }
     for k, v in spec.items():
         body = body.replace("{{" + k + "}}", esc(v))
-    for k in ("SILICON", "VERIFY", "SOFTWARE", "METHOD"):
+    for k in ("SILICON", "VERIFY", "FPGA", "SOFTWARE", "METHOD"):
         p = os.path.join(HERE, f"report_{k.lower()}.html")
         body = body.replace("{{" + k + "}}", open(p).read() if os.path.exists(p) else f'<h2>{k.title()}</h2><p class="note">pending</p>')
     for k in ("NPU_LLM", "QUALITY"):  # sub-sections of SOFTWARE, written once their studies finish

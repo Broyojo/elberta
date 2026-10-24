@@ -5137,6 +5137,33 @@ details.tv { margin-top: 10px; } details.tv summary { cursor: pointer; color: va
 <p class="note">Bugs found by this flow include: a TileLink source-ID reuse in the DMA (caught by the protocol monitor), a prefetch-slot reuse race in the GEMM engine, firtool silently dropping memory write masks, an encoding Rocket cannot decode (RoCC <code>funct3={xd,xs2}</code>), a microprogram reading back its own output across passes while the VXU prefetched ahead (fixed with a new <code>WFENCE</code> uop), a GATHER that reused the previous GATHER&#39;s leftover indices and then hung, found by running the LLM engine on the RTL; softmax P′ block scales stored as fp16 that sink into the subnormal range at long context (2–4 % error per block at 300 tokens), found when a new test dequantised P′; and a per-batch α/β fetch that blocked every GEMM epilogue, found because the RTL decode step got slower, not faster. Synthesis exposed multiplier-deep DMA address arithmetic, a three-operation FP epilogue and single-cycle FMAs in the GEMM engine; all are now pipelined, and the engine meets 1 GHz in a single-pass compile. All are fixed and covered by regression tests.</p>
 
 
+<h2 id="fpga">FPGA prototype</h2>
+<p class="prose">The SoC RTL runs on an AMD VCU128 board (Virtex UltraScale+ VU37P with 8 GB of HBM and 4 GB of DDR4) at 50 MHz. A laptop loads programs and model images over PCIe, serves the bare-metal tests' console through a coherent port into the SoC, and talks to Linux over the UART. Two builds: the small NPU that went through place and route, and the product-size NPU tile (4×8 MXU, 16 vector lanes, 2 MB L2, one 64-byte memory port) with 12 GB of memory.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Item</th><th>Result</th></tr></thead>
+<tbody>
+<tr><th scope="row">Bare-metal regression</th><td><span class="pill ok">all pass</span> on both builds; tiny Qwen3.5 tokens identical to RTL simulation and host emulation</td></tr>
+<tr><th scope="row">Linux</th><td><span class="pill ok">boots</span> OpenSBI + Linux 6.12; NPU tests and npu-llm run from user space with the NPU on Sv39 virtual addresses</td></tr>
+<tr><th scope="row">Model loading</th><td>Weights live in a device-tree pmem region mounted ext4 with DAX and are mapped in place, no copy. A RISC-V kernel bug (<code>pte_mkdevmap</code> without <code>_PAGE_SPECIAL</code>) corrupted page accounting when such mappings were torn down; fixed in our kernel patch</td></tr>
+<tr><th scope="row">Resources (product tile)</th><td>775k LUTs (59 %), 283k flip-flops, 252 BRAM, 128 URAM; timing met at 50 MHz</td></tr>
+</tbody></table></div>
+<p class="prose">Qwen3.5 on the product tile: a 25-token chat prompt, then 32 generated tokens. Every run's token ids match host emulation of the same model. Cycles are measured on the board; the last column runs those cycles at 1 GHz.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Model (q4)</th><th>Decoding</th><th class="num">Tokens / step</th><th class="num">Cycles / token</th><th class="num">Weight B / cycle</th><th class="num">tok/s at 1 GHz</th><th>vs host emulation</th></tr></thead>
+<tbody>
+<tr><th scope="row">Qwen3.5-0.8B</th><td>greedy</td><td class="num">1.00</td><td class="num">27 M</td><td class="num">20</td><td class="num">36.9</td><td><span class="pill ok">identical</span></td></tr>
+<tr><th scope="row">Qwen3.5-0.8B</th><td>MTP k=3</td><td class="num">1.82</td><td class="num">38 M</td><td class="num">8</td><td class="num">26.5</td><td><span class="pill ok">identical</span></td></tr>
+<tr><th scope="row">Qwen3.5-2B</th><td>greedy</td><td class="num">1.00</td><td class="num">55 M</td><td class="num">24</td><td class="num">18.1</td><td><span class="pill ok">identical</span></td></tr>
+<tr><th scope="row">Qwen3.5-2B</th><td>MTP k=3</td><td class="num">2.21</td><td class="num">59 M</td><td class="num">10</td><td class="num">16.9</td><td><span class="pill ok">identical</span></td></tr>
+<tr><th scope="row">Qwen3.5-4B</th><td>greedy</td><td class="num">1.00</td><td class="num">129 M</td><td class="num">21</td><td class="num">7.8</td><td><span class="pill ok">identical</span></td></tr>
+<tr><th scope="row">Qwen3.5-4B</th><td>MTP k=3</td><td class="num">2.21</td><td class="num">111 M</td><td class="num">11</td><td class="num">9.0</td><td><span class="pill ok">identical</span></td></tr>
+<tr><th scope="row">Qwen3.5-9B</th><td>greedy</td><td class="num">1.00</td><td class="num">208 M</td><td class="num">24</td><td class="num">4.8</td><td><span class="pill ok">identical</span></td></tr>
+<tr><th scope="row">Qwen3.5-9B</th><td>MTP k=3</td><td class="num">2.21</td><td class="num">174 M</td><td class="num">13</td><td class="num">5.7</td><td><span class="pill ok">identical</span></td></tr>
+</tbody></table></div>
+<p class="prose">Qwen3.5-9B on the board: “On-device language models eliminate the need for constant internet connectivity, ensuring that sensitive data remains private and processing continues seamlessly even in offline environments. By running locally, they…”</p>
+<p class="note">The decode steps stream weights at 20–27 B/cycle against a 64-byte port. A one-NPU cold GEMV measures 29 B/cycle at a 45-cycle load latency, about 20 lines in flight, so outstanding reads, not the port, set this rate. The same window at LPDDR5X latency would give about 11 B/cycle per tile, so sizing it is the next RTL change.</p>
+
+
 <h2 id="software">Software</h2>
 <p class="prose">The NPU is programmed with ordinary pointers. PyTorch's <code>npu</code> device hands <code>tensor.data_ptr()</code> straight to descriptors, because CPU and NPU share one coherent virtual address space. Nothing is copied or pinned beyond what the OS already does. The same C++ runtime (<code>sw/libnpu</code>) runs in three places: on a host, where the instructions are emulated by the functional model; on riscv64 Linux, where it issues the real custom-0 instructions; and in a native LLM engine that records whole decode steps as command buffers.</p>
 
