@@ -1,0 +1,18 @@
+[
+ {
+  "model": "gemma-4-12b",
+  "B": 1,
+  "identical": true,
+  "mcyc_step": 155.73824446666666,
+  "agg_tps_1ghz": 6.4210303861106794,
+  "model_mcyc": 150.2850791637247
+ },
+ {
+  "model": "gemma-4-12b",
+  "B": 4,
+  "identical": true,
+  "mcyc_step": 172.82295006666666,
+  "agg_tps_1ghz": 23.14507418405365,
+  "model_mcyc": 163.70109341603236
+ }
+]

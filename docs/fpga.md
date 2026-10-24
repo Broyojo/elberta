@@ -291,6 +291,10 @@ Batched decode (B sequences, 16 tokens each; all token-identical):
 | Qwen3.5-2B | 4 | 70.8 | 47.2 | 56.5 → 84.7 | 48.8 |
 | Qwen3.5-2B | 16 | 228.5 | 135.6 | 70.0 → **118.0 (+69 %)** | 126.7 (−6.6 %) |
 
+Gemma-4-12B (dense, no recurrent state; 6 sequences at most in npu-llm): B = 1 155.7 M cycles / step, **B = 4
+172.8 M (aggregate 6.4 → 23.1 tok/s at 1 GHz, 3.60×)**, tokens identical to host emulation, model 150.3 / 163.7 M
+(`v5_batch/batch_g12.log`): with only a KV cache per sequence, batching a dense model is nearly free.
+
 The model predicted the 2B B = 16 step at 127 M cycles before the build; the board measures 136 M. Against the
 single-sequence profiles (`model/fpga_calib.py v5`, `docs/results/fpga/model_vs_fpga_v5.json`), M cycles per token,
 measured / model:

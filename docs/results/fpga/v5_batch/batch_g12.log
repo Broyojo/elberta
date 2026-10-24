@@ -1,0 +1,222 @@
+[host] files/linux-prof4.elf: 12.5 MB at 0x80000000 (0.01 s)
+[host] files/models4-g12.img: 8027.9 MB at 0x180000000 (6.73 s)
+
+OpenSBI v1.6
+   ____                    _____ ____ _____
+  / __ \                  / ____|  _ \_   _|
+ | |  | |_ __   ___ _ __ | (___ | |_) || |
+ | |  | | '_ \ / _ \ '_ \ \___ \|  _ < | |
+ | |__| | |_) |  __/ | | |____) | |_) || |_
+  \____/| .__/ \___|_| |_|_____/|____/_____|
+        | |
+        |_|
+
+Platform Name               : ucb-bar,chipyard
+Platform Features           : medeleg
+Platform HART Count         : 1
+Platform IPI Device         : aclint-mswi
+Platform Timer Device       : aclint-mtimer @ 50000Hz
+Platform Console Device     : sifive_uart
+Platform HSM Device         : ---
+Platform PMU Device         : ---
+Platform Reboot Device      : ---
+Platform Shutdown Device    : ---
+Platform Suspend Device     : ---
+Platform CPPC Device        : ---
+Firmware Base               : 0x80000000
+Firmware Size               : 325 KB
+Firmware RW Offset          : 0x40000
+Firmware RW Size            : 69 KB
+Firmware Heap Offset        : 0x48000
+Firmware Heap Size          : 37 KB (total), 2 KB (reserved), 13 KB (used), 21 KB (free)
+Firmware Scratch Size       : 4096 B (total), 440 B (used), 3656 B (free)
+Runtime SBI Version         : 2.0
+Standard SBI Extensions     : time,rfnc,ipi,base,hsm,pmu,dbcn,legacy
+Experimental SBI Extensions : fwft,dbtr,sse
+
+Domain0 Name                : root
+Domain0 Boot HART           : 0
+Domain0 HARTs               : 0*
+Domain0 Region00            : 0x0000000002000000-0x000000000200ffff M: (I,R,W) S/U: ()
+Domain0 Region01            : 0x0000000080040000-0x000000008005ffff M: (R,W) S/U: ()
+Domain0 Region02            : 0x0000000080000000-0x000000008003ffff M: (R,X) S/U: ()
+Domain0 Region03            : 0x000000000c000000-0x000000000fffffff M: (I,R,W) S/U: (R,W)
+Domain0 Region04            : 0x0000000000000000-0xffffffffffffffff M: () S/U: (R,W,X)
+Domain0 Next Address        : 0x0000000080200000
+Domain0 Next Arg1           : 0x0000000082200000
+Domain0 Next Mode           : S-mode
+Domain0 SysReset            : yes
+Domain0 SysSuspend          : yes
+
+Boot HART ID                : 0
+Boot HART Domain            : root
+Boot HART Priv Version      : v1.12
+Boot HART Base ISA          : rv64imafdcx
+Boot HART ISA Extensions    : zihpm,sdtrig
+Boot HART PMP Count         : 8
+Boot HART PMP Granularity   : 2 bits
+Boot HART PMP Address Bits  : 32
+Boot HART MHPM Info         : 0 (0x00000000)
+Boot HART Debug Triggers    : 1 triggers
+Boot HART MIDELEG           : 0x0000000000000222
+Boot HART MEDELEG           : 0x000000000000b109
+Linux version 6.12.48 (<user>@<host>) (riscv64-buildroot-linux-gnu-gcc.br_real (Buildroot 2021.11-12449-g1bef613319) 13.3.0, GNU ld (GNU Binutils) 2.41) #7 SMP Sat Oct 24 16:51:58 EDT 2026
+Machine model: ucb-bar,chipyard
+Forcing kernel command line to: earlycon=sbi console=hvc0 loglevel=5
+SBI specification v2.0 detected
+SBI implementation ID=0x1 Version=0x10006
+SBI TIME extension detected
+SBI IPI extension detected
+SBI RFENCE extension detected
+SBI DBCN extension detected
+earlycon: sbi0 at I/O port 0x0 (options '')
+printk: legacy bootconsole [sbi0] enabled
+Vendor extensions are ignored in riscv,isa. Use riscv,isa-extensions instead.
+nd_pmem namespace0.0: unable to guarantee persistence of writes
+Kernel memory protection not selected by kernel config.
+=== edge-llm-soc Linux up: Linux (none) 6.12.48 #7 SMP Sat Oct 24 16:51:58 EDT 2026 riscv64 GNU/Linux
+processor	: 0
+hart		: 0
+isa		: rv64imafdc_zicntr_zicsr_zifencei_zihpm_zfh_zca_zcd_zba_zbb_zbs
+mmu		: sv39
+uarch		: sifive,rocket0
+mvendorid	: 0x0
+marchid		: 0x1
+mimpid		: 0x20181004
+hart isa	: rv64imafdc_zicntr_zicsr_zifencei_zihpm_zfh_zca_zcd_zba_zbb_zbs
+
+              total        used        free      shared  buff/cache   available
+Mem:        4044376      129476     3906008        8892        8892     3830560
+Swap:             0           0           0
+=== running /bin/npu_gemm
+gemv M=1 N=256 K=1024: ok status=0 cycles=3400  weight-bytes/cycle=43.36  MACs/cycle=77
+gemv_warm M=1 N=256 K=1024: ok status=0 cycles=3281  weight-bytes/cycle=44.94  MACs/cycle=79
+gemm M=8 N=64 K=512: ok status=0 cycles=1004  weight-bytes/cycle=18.35  MACs/cycle=261
+TEST PASSED
+=== /bin/npu_gemm exit 0
+=== running /bin/npu_mlp
+mlp block T=4 H=256 I=512: ok status=0 cycles=244355 descs=9 macs=3932160 vec_lane_ops=165888
+TEST PASSED
+=== /bin/npu_mlp exit 0
+=== running /bin/npu_vec
+issuing VEC ADD
+vec add: ok status=0 cycles=535
+TEST PASSED
+=== /bin/npu_vec exit 0
+pmem0 after 5 s (uptime 9.02 s)
+/dev/pmem0 /models ext4 ro,relatime,dax=always 0 0
+=== running /models/run.sh
+=== gemma-4-12b-q4-eh.npullm batch 1
+npu-llm: gemma-4-12b-q4-eh.npullm
+  Gemma4 H=3840 L=48 (8 global, 40 sliding W=1024) V=262144 heads 16 kv 8 D 256/512, k_eq_v
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=7200.8 MB  arena=856.9 MB  load 171.31s  (NPU)
+prompt (22 tokens): <bos><|turn>user
+Explain in two sentences why on-device language models are useful.<turn|>
+<|turn>model
+
+---
+<|channel>thought
+<channel|>On-device language models provide enhanced privacy and security by ensuring
+---
+prompt 22 tok, generated 16 tok; prefill 10.28s; decode 47.52s (0.32 tok/s wall clock); steps 15, tokens/step 1.000, descriptors/step 1451, npu.exec/step 1.00
+npu (decode): busy 2336073667 cycles, read 115521125952 B, written 286154700 B, 21765 descriptors, 6886245 TLB misses
+real	4m 1.61s
+user	2m 50.70s
+sys	1m 8.56s
+{
+ "model": "gemma-4-12b-q4-eh.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 22,
+ "gen_tokens": 16,
+ "steps": 15,
+ "descs": 21765,
+ "execs": 15,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 10.27622,
+ "decode_s": 47.51964,
+ "npu_decode": {
+  "busy_cycles": 2336073667,
+  "bytes_rd": 115521125952,
+  "bytes_wr": 286154700,
+  "macs": 714898145280,
+  "fmacs": 0,
+  "vec_elems": 1490549760,
+  "descs": 21765,
+  "tlb_misses": 6886245
+ },
+ "outputs": [
+  [100, 45518, 107, 101, 2791, 236772, 10212, 5192, 4681, 2847, 16595, 15603, 532, 5052, 684, 17096]
+ ],
+ "prompt_ids": [
+  [2, 105, 2364, 107, 155122, 528, 1156, 23974, 3217, 580, 236772, 10212, 5192, 4681, 659, 6684, 236761, 106, 107, 105, 4368, 107],
+  [2, 105, 2364, 107, 1613, 1806, 6555, 531, 15862, 496, 26929, 4360, 1594, 236761, 106, 107, 105, 4368, 107],
+  [2, 105, 2364, 107, 6974, 496, 2822, 11411, 4991, 600, 18558, 506, 4463, 528, 784, 17856, 5734, 236761, 106, 107, 105, 4368, 107],
+  [2, 105, 2364, 107, 3689, 563, 506, 5279, 529, 8187, 236764, 532, 3217, 691, 625, 9949, 236881, 106, 107, 105, 4368, 107]
+ ],
+ "texts": ["<|channel>thought\n<channel|>On-device language models provide enhanced privacy and security by ensuring"]
+}
+=== gemma-4-12b-q4-eh.npullm batch 4
+npu-llm: gemma-4-12b-q4-eh.npullm
+  Gemma4 H=3840 L=48 (8 global, 40 sliding W=1024) V=262144 heads 16 kv 8 D 256/512, k_eq_v
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=7200.8 MB  arena=3045.0 MB  load 263.39s  (NPU)
+[0] <|channel>thought
+<channel|>On-device language models provide enhanced privacy and security by ensuring
+[1] <|channel>thought
+<channel|>Here are three fundamental steps to debug a failing unit test effectively
+[2] <|channel>thought
+<channel|>Depending on your operating system and how you want to handle sub
+[3] <|channel>thought
+<channel|>The capital of Australia is **Canberra**.
+
+The story
+
+---
+prompt 86 tok, generated 64 tok; prefill 40.93s; decode 52.72s (1.14 tok/s wall clock); steps 15, tokens/step 4.000, descriptors/step 3323, npu.exec/step 1.00
+npu (decode): busy 2592344251 cycles, read 117313254208 B, written 1144491312 B, 49845 descriptors, 16801122 TLB misses
+real	6m 10.39s
+user	3m 54.11s
+sys	2m 12.58s
+{
+ "model": "gemma-4-12b-q4-eh.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 86,
+ "gen_tokens": 64,
+ "steps": 15,
+ "descs": 49845,
+ "execs": 15,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 40.92642,
+ "decode_s": 52.71966,
+ "npu_decode": {
+  "busy_cycles": 2592344251,
+  "bytes_rd": 117313254208,
+  "bytes_wr": 1144491312,
+  "macs": 716357763072,
+  "fmacs": 0,
+  "vec_elems": 5962199040,
+  "descs": 49845,
+  "tlb_misses": 16801122
+ },
+ "outputs": [
+  [100, 45518, 107, 101, 2791, 236772, 10212, 5192, 4681, 2847, 16595, 15603, 532, 5052, 684, 17096],
+  [100, 45518, 107, 101, 8291, 659, 1806, 11001, 6555, 531, 15862, 496, 26929, 4360, 1594, 11974],
+  [100, 45518, 107, 101, 79629, 580, 822, 8172, 1458, 532, 1217, 611, 1461, 531, 6060, 1159],
+  [100, 45518, 107, 101, 818, 5279, 529, 8187, 563, 5213, 8574, 65228, 84750, 108, 818, 3925]
+ ],
+ "prompt_ids": [
+  [2, 105, 2364, 107, 155122, 528, 1156, 23974, 3217, 580, 236772, 10212, 5192, 4681, 659, 6684, 236761, 106, 107, 105, 4368, 107],
+  [2, 105, 2364, 107, 1613, 1806, 6555, 531, 15862, 496, 26929, 4360, 1594, 236761, 106, 107, 105, 4368, 107],
+  [2, 105, 2364, 107, 6974, 496, 2822, 11411, 4991, 600, 18558, 506, 4463, 528, 784, 17856, 5734, 236761, 106, 107, 105, 4368, 107],
+  [2, 105, 2364, 107, 3689, 563, 506, 5279, 529, 8187, 236764, 532, 3217, 691, 625, 9949, 236881, 106, 107, 105, 4368, 107]
+ ],
+ "texts": ["<|channel>thought\n<channel|>On-device language models provide enhanced privacy and security by ensuring", "<|channel>thought\n<channel|>Here are three fundamental steps to debug a failing unit test effectively", "<|channel>thought\n<channel|>Depending on your operating system and how you want to handle sub", "<|channel>thought\n<channel|>The capital of Australia is **Canberra**.\n\nThe story"]
+}
+=== /models/run.sh exit 0
+=== init done
+QUEUE10_DONE
