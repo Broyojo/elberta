@@ -49,7 +49,7 @@ connect_bd_net [get_bd_pins irq0/dout] [get_bd_pins xdma_0/usr_irq_req]
 # ---- GPIO on the AXI-Lite BAR
 set gpio [create_bd_cell -type ip -vlnv xilinx.com:ip:axi_gpio gpio_0]
 set_property -dict [list CONFIG.C_GPIO_WIDTH 8 CONFIG.C_ALL_OUTPUTS 1 CONFIG.C_DOUT_DEFAULT 0x00000001 \
-  CONFIG.C_IS_DUAL 1 CONFIG.C_GPIO2_WIDTH 8 CONFIG.C_ALL_INPUTS_2 1] $gpio
+  CONFIG.C_IS_DUAL 1 CONFIG.C_GPIO2_WIDTH 16 CONFIG.C_ALL_INPUTS_2 1] $gpio
 # AXI-Lite: GPIO at 0x0, the DDR4 ECC control registers at 0x10000
 set scl [create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect scl_0]
 set_property -dict [list CONFIG.NUM_SI 1 CONFIG.NUM_MI 2 CONFIG.NUM_CLKS 2] $scl
@@ -62,7 +62,7 @@ connect_bd_net [get_bd_pins xdma_0/axi_aresetn] [get_bd_pins scl_0/aresetn]
 connect_bd_net [get_bd_pins xdma_0/axi_aclk] [get_bd_pins gpio_0/s_axi_aclk]
 connect_bd_net [get_bd_pins xdma_0/axi_aresetn] [get_bd_pins gpio_0/s_axi_aresetn]
 create_bd_port -dir O -from 7 -to 0 ctrl
-create_bd_port -dir I -from 7 -to 0 status
+create_bd_port -dir I -from 15 -to 0 status
 connect_bd_net [get_bd_pins gpio_0/gpio_io_o] [get_bd_ports ctrl]
 connect_bd_net [get_bd_ports status] [get_bd_pins gpio_0/gpio2_io_i]
 
@@ -71,15 +71,9 @@ create_bd_port -dir O -type clk soc_clk
 connect_bd_net [get_bd_pins ddr4_0/addn_ui_clkout1] [get_bd_ports soc_clk]
 create_bd_port -dir O ddr_ready
 if {$mem eq "hbm"} {
-  # HBM reference / APB clock (100 MHz) and AXI clock (300 MHz) from the board's 300 MHz sysclk1
-  create_bd_intf_port -mode Slave -vlnv xilinx.com:interface:diff_clock_rtl:1.0 sysclk1_300
-  set_property CONFIG.FREQ_HZ 300000000 [get_bd_intf_ports sysclk1_300]
-  set cw [create_bd_cell -type ip -vlnv xilinx.com:ip:clk_wiz clk_hbm]
-  set_property -dict [list CONFIG.PRIM_SOURCE Differential_clock_capable_pin CONFIG.PRIM_IN_FREQ 300 \
-    CONFIG.CLKOUT2_USED true CONFIG.CLKOUT1_REQUESTED_OUT_FREQ 100 CONFIG.CLKOUT2_REQUESTED_OUT_FREQ 300 \
-    CONFIG.RESET_TYPE ACTIVE_HIGH] $cw
-  connect_bd_intf_net [get_bd_intf_ports sysclk1_300] [get_bd_intf_pins clk_hbm/CLK_IN1_D]
-  connect_bd_net [get_bd_ports reset] [get_bd_pins clk_hbm/reset]
+  # HBM clocks from the DDR4 IP's MMCM (whose 100 MHz board clock is known to run): reference / APB 100 MHz from
+  # the second additional UI clock, AXI port 0 on the DDR4 UI clock (300 MHz)
+  set_property CONFIG.ADDN_UI_CLKOUT2_FREQ_HZ 100 $ddr
   set hbm [create_bd_cell -type ip -vlnv xilinx.com:ip:hbm hbm_0]
   set cfg [list CONFIG.USER_HBM_DENSITY 8GB CONFIG.USER_HBM_STACK 2 CONFIG.USER_SWITCH_ENABLE_00 TRUE \
     CONFIG.USER_SWITCH_ENABLE_01 TRUE CONFIG.USER_APB_EN false CONFIG.USER_AXI_CLK_FREQ 300 \
@@ -87,16 +81,15 @@ if {$mem eq "hbm"} {
     CONFIG.USER_CLK_SEL_LIST1 AXI_16_ACLK CONFIG.USER_SAXI_00 true]
   for {set i 1} {$i < 32} {incr i} { lappend cfg CONFIG.USER_SAXI_[format %02d $i] false }
   set_property -dict $cfg $hbm
-  foreach c {HBM_REF_CLK_0 HBM_REF_CLK_1} { connect_bd_net [get_bd_pins clk_hbm/clk_out1] [get_bd_pins hbm_0/$c] }
-  foreach c [get_bd_pins -quiet hbm_0/APB_*_PCLK] { connect_bd_net [get_bd_pins clk_hbm/clk_out1] $c }
-  connect_bd_net [get_bd_pins clk_hbm/clk_out2] [get_bd_pins hbm_0/AXI_00_ACLK]
-  set rst_hbm [create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset rst_hbm]
-  connect_bd_net [get_bd_pins clk_hbm/clk_out2] [get_bd_pins rst_hbm/slowest_sync_clk]
-  connect_bd_net [get_bd_pins clk_hbm/locked] [get_bd_pins rst_hbm/dcm_locked]
-  connect_bd_net [get_bd_ports reset] [get_bd_pins rst_hbm/ext_reset_in]
-  connect_bd_net [get_bd_pins rst_hbm/peripheral_aresetn] [get_bd_pins hbm_0/AXI_00_ARESET_N]
-  foreach c [get_bd_pins -quiet hbm_0/APB_*_PRESET_N] { connect_bd_net [get_bd_pins rst_hbm/peripheral_aresetn] $c }
-  # memory ready = DDR4 calibrated and both HBM stacks initialised
+  foreach c {HBM_REF_CLK_0 HBM_REF_CLK_1} { connect_bd_net [get_bd_pins ddr4_0/addn_ui_clkout2] [get_bd_pins hbm_0/$c] }
+  foreach c [get_bd_pins -quiet hbm_0/APB_*_PCLK] { connect_bd_net [get_bd_pins ddr4_0/addn_ui_clkout2] $c }
+  connect_bd_net [get_bd_pins ddr4_0/c0_ddr4_ui_clk] [get_bd_pins hbm_0/AXI_00_ACLK]
+  connect_bd_net [get_bd_pins rst_ddr/peripheral_aresetn] [get_bd_pins hbm_0/AXI_00_ARESET_N]
+  set rst_apb [create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset rst_apb]
+  connect_bd_net [get_bd_pins ddr4_0/addn_ui_clkout2] [get_bd_pins rst_apb/slowest_sync_clk]
+  connect_bd_net [get_bd_pins ddr4_0/c0_ddr4_ui_clk_sync_rst] [get_bd_pins rst_apb/ext_reset_in]
+  foreach c [get_bd_pins -quiet hbm_0/APB_*_PRESET_N] { connect_bd_net [get_bd_pins rst_apb/peripheral_aresetn] $c }
+  # memory ready = DDR4 calibrated and both HBM stacks initialised; the three also go to status[10:8]
   set rdy [create_bd_cell -type ip -vlnv xilinx.com:ip:xlconcat rdy_cat]
   set_property CONFIG.NUM_PORTS 3 $rdy
   connect_bd_net [get_bd_pins ddr4_0/c0_init_calib_complete] [get_bd_pins rdy_cat/In0]
@@ -106,6 +99,8 @@ if {$mem eq "hbm"} {
   set_property -dict [list CONFIG.C_SIZE 3 CONFIG.C_OPERATION and] $rdya
   connect_bd_net [get_bd_pins rdy_cat/dout] [get_bd_pins rdy_and/Op1]
   connect_bd_net [get_bd_pins rdy_and/Res] [get_bd_ports ddr_ready]
+  create_bd_port -dir O -from 2 -to 0 mem_detail
+  connect_bd_net [get_bd_pins rdy_cat/dout] [get_bd_ports mem_detail]
 } else {
   connect_bd_net [get_bd_pins ddr4_0/c0_init_calib_complete] [get_bd_ports ddr_ready]
 }
@@ -122,7 +117,7 @@ set_property CONFIG.FREQ_HZ [expr {int($soc_mhz * 1000000)}] [get_bd_ports soc_c
 
 # ---- SmartConnect: {XDMA, SoC memory port} -> {DDR4, SoC front bus}
 set sc [create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect sc_0]
-set_property -dict [list CONFIG.NUM_SI 2 CONFIG.NUM_MI [expr {$mem eq "hbm" ? 3 : 2}] CONFIG.NUM_CLKS [expr {$mem eq "hbm" ? 4 : 3}]] $sc
+set_property -dict [list CONFIG.NUM_SI 2 CONFIG.NUM_MI [expr {$mem eq "hbm" ? 3 : 2}] CONFIG.NUM_CLKS 3] $sc
 connect_bd_intf_net [get_bd_intf_pins xdma_0/M_AXI] [get_bd_intf_pins sc_0/S00_AXI]
 connect_bd_intf_net [get_bd_intf_ports S_SOCMEM] [get_bd_intf_pins sc_0/S01_AXI]
 connect_bd_intf_net [get_bd_intf_pins sc_0/M00_AXI] [get_bd_intf_pins ddr4_0/C0_DDR4_S_AXI]
@@ -133,7 +128,6 @@ connect_bd_net [get_bd_pins ddr4_0/c0_ddr4_ui_clk] [get_bd_pins sc_0/aclk2]
 connect_bd_net [get_bd_pins rst_ddr/interconnect_aresetn] [get_bd_pins sc_0/aresetn]
 if {$mem eq "hbm"} {
   connect_bd_intf_net [get_bd_intf_pins sc_0/M02_AXI] [get_bd_intf_pins hbm_0/SAXI_00]
-  connect_bd_net [get_bd_pins clk_hbm/clk_out2] [get_bd_pins sc_0/aclk3]
 }
 
 # ---- address map

@@ -18,9 +18,6 @@ module top (
   output wire [3:0]  pcie_mgt_txp, pcie_mgt_txn,
   output wire        uart0_tx,
   input  wire        uart0_rx,
-`ifdef BIG_MEM
-  input  wire        sysclk1_300_clk_p, sysclk1_300_clk_n,
-`endif
   output wire [7:0]  led
 );
 `ifdef WIDE_MEM
@@ -34,7 +31,9 @@ module top (
   localparam AW = 32, LAYOUT = 3'd1;
 `endif
   wire soc_clk, ddr_ready, pcie_link_up;
-  wire [7:0] ctrl, status;
+  wire [7:0] ctrl;
+  wire [15:0] status;
+  wire [2:0] mem_detail;
 
   // SoC memory port (S_SOCMEM) and front-bus window (M_FBUS)
   wire        sm_awvalid, sm_awready, sm_wvalid, sm_wready, sm_wlast, sm_bvalid, sm_bready;
@@ -63,7 +62,7 @@ module top (
     .default_100mhz_clk_clk_p(default_100mhz_clk_clk_p), .default_100mhz_clk_clk_n(default_100mhz_clk_clk_n),
     .reset(reset),
 `ifdef BIG_MEM
-    .sysclk1_300_clk_p(sysclk1_300_clk_p), .sysclk1_300_clk_n(sysclk1_300_clk_n),
+    .mem_detail(mem_detail),
 `endif
     .pcie_refclk_clk_p(pcie_refclk_clk_p), .pcie_refclk_clk_n(pcie_refclk_clk_n), .pcie_perstn(pcie_perstn),
     .pcie_mgt_0_rxp(pcie_mgt_rxp), .pcie_mgt_0_rxn(pcie_mgt_rxn), .pcie_mgt_0_txp(pcie_mgt_txp), .pcie_mgt_0_txn(pcie_mgt_txn),
@@ -170,6 +169,10 @@ module top (
 
   // status (GPIO channel 2): [0] memory ready, [1] PCIe link up, [2] SoC in reset, [3] custom_boot, [4] UART TX line,
   // [7:5] address layout (1: DDR4 only, 2: HBM + DDR4; 0: the first builds, front-bus window at 0x1_0000_0000)
-  assign status = {LAYOUT, uart0_tx, boot_sync[1], soc_reset, pcie_link_up, ddr_ready};
+  // [10:8] (hbm layout) DDR4 calibrated, HBM stack 0 / stack 1 initialised
+`ifndef BIG_MEM
+  assign mem_detail = {2'b11, ddr_ready};
+`endif
+  assign status = {5'b0, mem_detail, LAYOUT, uart0_tx, boot_sync[1], soc_reset, pcie_link_up, ddr_ready};
   assign led = {ctrl[7:4], soc_reset, pcie_link_up, ddr_ready, beat[25]};
 endmodule

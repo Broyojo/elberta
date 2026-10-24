@@ -38,7 +38,7 @@ class Soc:
         self.c2h = os.open(DEV + "_c2h_0", os.O_RDONLY)
         fd = os.open(DEV + "_user", os.O_RDWR | os.O_SYNC)
         self.bar = mmap.mmap(fd, 1 << 20, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE)
-        self.layout = self.r32(0x8) >> 5
+        self.layout = self.r32(0x8) >> 5 & 7
         self.fbus = 0x1_0000_0000 if self.layout == 0 else 0x4_0000_0000
 
     # ---- control GPIO
@@ -52,7 +52,7 @@ class Soc:
     def status(self):
         s = self.r32(0x8)
         return {"mem_ready": s & 1, "pcie_up": s >> 1 & 1, "soc_reset": s >> 2 & 1, "custom_boot": s >> 3 & 1,
-                "uart_tx": s >> 4 & 1, "layout": s >> 5}
+                "uart_tx": s >> 4 & 1, "layout": s >> 5 & 7, "ddr_cal": s >> 8 & 1, "hbm0": s >> 9 & 1, "hbm1": s >> 10 & 1}
 
     # ---- memory
     def write(self, axi, data, chunk=8 << 20):
