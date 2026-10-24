@@ -108,7 +108,7 @@ create_bd_port -dir O pcie_link_up
 connect_bd_net [get_bd_pins xdma_0/user_lnk_up] [get_bd_ports pcie_link_up]
 set sm [create_bd_intf_port -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 S_SOCMEM]
 set_property -dict [list CONFIG.PROTOCOL AXI4 CONFIG.DATA_WIDTH $socmem_w CONFIG.ADDR_WIDTH 34 CONFIG.ID_WIDTH 4 \
-  CONFIG.HAS_REGION 0 CONFIG.NUM_READ_OUTSTANDING 16 CONFIG.NUM_WRITE_OUTSTANDING 16] $sm
+  CONFIG.HAS_REGION 0 CONFIG.NUM_READ_OUTSTANDING 32 CONFIG.NUM_WRITE_OUTSTANDING 32] $sm
 set fb [create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 M_FBUS]
 set_property -dict [list CONFIG.PROTOCOL AXI4 CONFIG.DATA_WIDTH 64 CONFIG.ADDR_WIDTH 64 \
   CONFIG.HAS_REGION 0 CONFIG.HAS_QOS 0 CONFIG.NUM_READ_OUTSTANDING 1 CONFIG.NUM_WRITE_OUTSTANDING 1] $fb

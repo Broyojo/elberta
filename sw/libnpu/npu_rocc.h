@@ -20,9 +20,14 @@ static inline uint64_t npu_getr(unsigned idx) {
   asm volatile(".insn r CUSTOM_0, 6, 2, %0, %1, x0" : "=r"(r) : "r"((uint64_t)idx) : "memory");
   return r;
 }
+/* npu.fence returns once all earlier NPU work is done, but a RoCC instruction does not stall the hart: Rocket only
+ * waits for rd when a later instruction reads it.  The mv reads rd at once, so the hart waits for the reply here;
+ * the fence then orders the hart's later loads and stores after it.  (Without the mv, Cmd::submit freed scratch and
+ * constants while the NPU still read them and callers read results before the last lines were written: PyTorch on
+ * the FPGA SoC, 6 of 27 bit-exactness kernels wrong, results correct up to a timing-dependent element.) */
 static inline uint64_t npu_fence(void) {
   uint64_t r;
-  asm volatile(".insn r CUSTOM_0, 4, 3, %0, x0, x0" : "=r"(r)::"memory");
+  asm volatile(".insn r CUSTOM_0, 4, 3, %0, x0, x0\n\tmv %0, %0\n\tfence rw, rw" : "=r"(r)::"memory");
   return r;
 }
 static inline uint64_t npu_status(void) {

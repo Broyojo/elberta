@@ -6,6 +6,11 @@
   * switch_mm(): before changing address space, drain the NPU (npu.fence) and
     flush its TLB, so queued descriptors never execute under another process's
     page tables and stale translations never survive a switch.
+  * every CPU TLB flush (__flush_tlb_range: munmap, mprotect, migration, unmap batches; flush_tlb_all) also
+    flushes the NPU TLB and DMA page cache of the harts in the mask (npu.cfg TLB_FLUSH, an immediate instruction).
+    Without it the NPU kept translations of unmapped buffers within a process: when the allocator unmapped a block
+    and the next mmap reused its virtual addresses, NPU reads and writes went to the old physical pages (PyTorch on
+    the FPGA SoC: scalar operands read as stale data, VXU-written GEMM inputs lost)
   * pte_mkdevmap() also sets _PAGE_SPECIAL (as on x86 and arm64): RISC-V 6.12 marks FS-DAX PTEs devmap only, so
     vm_normal_page() treats ZONE_DEVICE pages as normal pages when a DAX mapping is torn down ("Bad page map",
     negative MM_FILEPAGES; found with the FPGA's DAX-mapped model files)
@@ -49,10 +54,35 @@ edit("arch/riscv/mm/context.c", "\tmembarrier_arch_switch_mm(prev, next, task);\
      "\tif (prev) {\n"
      "\t\tunsigned long st;\n"
      "\t\tcsr_set(CSR_STATUS, SR_XS_INITIAL);\n"
-     "\t\tasm volatile(\".insn r CUSTOM_0, 4, 3, %0, x0, x0\" : \"=r\"(st) :: \"memory\");\n"
+     "\t\tasm volatile(\".insn r CUSTOM_0, 4, 3, %0, x0, x0\\n\\tmv %0, %0\\n\\tfence rw, rw\" : \"=r\"(st) :: \"memory\");"
+     "\t/* mv: wait for the reply */\n"
      "\t\tasm volatile(\".insn r CUSTOM_0, 3, 5, x0, %0, %1\" :: \"r\"(0UL), \"r\"(2UL) : \"memory\");\n"
      "\t\t(void)st;\n"
      "\t}\n#endif\n", "Xnpu: drain")
+edit("arch/riscv/mm/tlbflush.c", "#include <asm/mmu_context.h>\n",
+     "#include <asm/mmu_context.h>\n\n#ifdef CONFIG_RISCV_XNPU\n"
+     "/* Xnpu: the NPU caches translations of the hart's page tables (DMA TLB + per-client page cache); drop them\n"
+     " * with every CPU TLB flush (npu.cfg TLB_FLUSH is an immediate instruction: it does not wait for queued work) */\n"
+     "static void xnpu_local_flush(void *unused)\n{\n"
+     "\tcsr_set(CSR_STATUS, SR_XS_INITIAL);\n"
+     "\tasm volatile(\".insn r CUSTOM_0, 3, 5, x0, %0, %1\" :: \"r\"(0UL), \"r\"(2UL) : \"memory\");\n}\n"
+     "#endif\n", "Xnpu: the NPU caches translations")
+edit("arch/riscv/mm/tlbflush.c",
+     "\t\ton_each_cpu_mask(cmask, __ipi_flush_tlb_range_asid, &ftd, 1);\n\t}\n\n\tput_cpu();\n",
+     "\t\ton_each_cpu_mask(cmask, __ipi_flush_tlb_range_asid, &ftd, 1);\n\t}\n"
+     "#ifdef CONFIG_RISCV_XNPU\n\tif (cpumask_any_but(cmask, cpu) >= nr_cpu_ids)\n\t\txnpu_local_flush(NULL);\n"
+     "\telse\n\t\ton_each_cpu_mask(cmask, xnpu_local_flush, NULL, 1);\t/* Xnpu: NPU TLBs */\n#endif\n\n\tput_cpu();\n",
+     "Xnpu: NPU TLBs")
+edit("arch/riscv/mm/tlbflush.c",
+     "\telse\n\t\ton_each_cpu(__ipi_flush_tlb_all, NULL, 1);\n}\n",
+     "\telse\n\t\ton_each_cpu(__ipi_flush_tlb_all, NULL, 1);\n"
+     "#ifdef CONFIG_RISCV_XNPU\n\ton_each_cpu(xnpu_local_flush, NULL, 1);\t/* Xnpu: all NPU TLBs */\n#endif\n}\n",
+     "Xnpu: all NPU TLBs")
+# trees patched before the drain waited for the fence reply
+edit("arch/riscv/mm/context.c",
+     "\t\tasm volatile(\".insn r CUSTOM_0, 4, 3, %0, x0, x0\" : \"=r\"(st) :: \"memory\");\n",
+     "\t\tasm volatile(\".insn r CUSTOM_0, 4, 3, %0, x0, x0\\n\\tmv %0, %0\\n\\tfence rw, rw\" : \"=r\"(st) :: \"memory\");"
+     "\t/* mv: wait for the reply */\n", "mv: wait for the reply")
 # RTL simulation: the RISC-V timer's 100-tick minimum delta makes every idle wait cost ~100k cycles,
 # which dominates boot time in a 15k cycles/s simulator.  1 tick is still a valid programming.
 import os

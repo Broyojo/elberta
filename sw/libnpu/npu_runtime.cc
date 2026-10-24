@@ -169,8 +169,28 @@ void Cmd::submit() {
   if (n_) {
     pin_process();
     Guard<SubmitMutex> g(submit_mu());
+    static const bool trace = getenv("NPU_TRACE_DESCS") != nullptr;  // debugging: every descriptor to stderr
+    if (trace)
+      for (size_t i = 0; i < n_; i++) {
+        const uint64_t *w = reinterpret_cast<const uint64_t *>(&descs_[i]);
+        fprintf(stderr, "desc %zu @%p:", i, (const void *)&descs_[i]);
+        for (size_t j = 0; j < sizeof(npu_desc_t) / 8; j++) fprintf(stderr, " %016llx", (unsigned long long)w[j]);
+        fprintf(stderr, "\n");
+      }
+    // debugging knobs (FPGA bring-up): NPU_DBG_PRE / NPU_DBG_POST = spin iterations before exec / after the fence,
+    // NPU_DBG_REFENCE = a second fence, NPU_DBG_STATUS = report when npu.status still shows work after the fence
+    static const long dbg_pre = getenv("NPU_DBG_PRE") ? atol(getenv("NPU_DBG_PRE")) : 0;
+    static const long dbg_post = getenv("NPU_DBG_POST") ? atol(getenv("NPU_DBG_POST")) : 0;
+    static const bool dbg_refence = getenv("NPU_DBG_REFENCE") != nullptr, dbg_status = getenv("NPU_DBG_STATUS") != nullptr;
+    for (volatile long i = 0; i < dbg_pre; i = i + 1) {}
     npu_exec(descs_, n_);
     err = npu_fence();
+    if (dbg_status) {
+      uint64_t st = npu_status();
+      if (st & 0xffffffffffffull) fprintf(stderr, "npu: status 0x%llx after fence (%zu descriptors)\n", (unsigned long long)st, n_);
+    }
+    if (dbg_refence) err |= npu_fence();
+    for (volatile long i = 0; i < dbg_post; i = i + 1) {}
   }
   n_ = 0;
   for (void *p : scratch_) free64(p);

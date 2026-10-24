@@ -12,6 +12,7 @@ cd $REPO
 make -s -C sw/linux/apps >/dev/null
 APPS="sw/linux/apps/build/npu_gemm sw/linux/apps/build/npu_mlp sw/linux/apps/build/npu_vec sw/npu_llm/build/riscv/npu-llm"
 if [ "$2" = torch ]; then
+  make -s -C sw/libnpu/bmtest linux && APPS="$APPS sw/libnpu/bmtest/build/npu_kern_test"
   # PyTorch build: the pmem image holds a Debian riscv64 tree (fpga/host/mktorch.sh) that /models/run.sh chroots into;
   # the kernel gains what CPython/PyTorch expect (as sw/linux/spike_torch.sh)
   KX="$(grep -v '^#' sw/linux/fpga_pmem.config)
