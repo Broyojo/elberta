@@ -3,7 +3,8 @@
 #   build_fpga.sh NpuFpgaConfig       2 GB DDR4 build: NPU tests + npu-llm + the tiny Qwen3.5 model in the initramfs
 #   build_fpga.sh NpuFpgaBigConfig    12 GB build: 4 GB RAM + 8 GB pmem region at 0x1_8000_0000 for model images
 #                                     (fpga/host/mkmodels.sh), mounted with DAX on /models; runs /models/run.sh
-#   build_fpga.sh NpuFpgaPerfConfig torch  the same with the kernel options PyTorch needs (fpga/host/mktorch.sh image)
+#   build_fpga.sh NpuFpgaPerfConfig torch  the same with the kernel options PyTorch needs (fpga/host/mktorch.sh image);
+#                                     TORCH_RAM_GB=8 moves the pmem region to 0x2_8000_0000 (4 GB)
 set -e
 CONFIG=${1:-NpuFpgaConfig}
 REPO=$HOME/edge-llm-soc
@@ -15,7 +16,9 @@ if [ "$2" = torch ]; then
   # the kernel gains what CPython/PyTorch expect (as sw/linux/spike_torch.sh)
   KX="$(grep -v '^#' sw/linux/fpga_pmem.config)
 $(sed -n "/^  KX='/,/'\$/p" sw/linux/spike_torch.sh | sed "s/^  KX='//; s/'\$//" | grep -v INITRAMFS)"
-  OUTSUFFIX=-torch INIT_SHELL=1 KLOGLEVEL=5 RNG_SEED=1 KCONFIG_EXTRA="$KX" PMEM="0x180000000 0x200000000" \
+  # TORCH_RAM_GB=8: 8 GB of RAM and a 4 GB pmem region (end-to-end transformers generation needs > 4 GB)
+  R=${TORCH_RAM_GB:-4}; PB=$(printf 0x%x $(( 0x80000000 + (R << 30) ))); PS=$(printf 0x%x $(( (12 - R) << 30 )))
+  OUTSUFFIX=-torch$([ $R = 4 ] || echo ${R}g) INIT_SHELL=1 KLOGLEVEL=5 RNG_SEED=1 KCONFIG_EXTRA="$KX" PMEM="$PB $PS" \
     exec bash sw/linux/build.sh $CONFIG $APPS
 fi
 case $CONFIG in

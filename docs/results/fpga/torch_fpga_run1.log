@@ -1,0 +1,205 @@
+[host] files/linux-torch.elf: 12.7 MB at 0x80000000 (0.01 s)
+[host] files/torch-e2e.img: 3796.9 MB at 0x180000000 (2.85 s)
+
+OpenSBI v1.6
+   ____                    _____ ____ _____
+  / __ \                  / ____|  _ \_   _|
+ | |  | |_ __   ___ _ __ | (___ | |_) || |
+ | |  | | '_ \ / _ \ '_ \ \___ \|  _ < | |
+ | |__| | |_) |  __/ | | |____) | |_) || |_
+  \____/| .__/ \___|_| |_|_____/|____/_____|
+        | |
+        |_|
+
+Platform Name               : ucb-bar,chipyard
+Platform Features           : medeleg
+Platform HART Count         : 1
+Platform IPI Device         : aclint-mswi
+Platform Timer Device       : aclint-mtimer @ 50000Hz
+Platform Console Device     : sifive_uart
+Platform HSM Device         : ---
+Platform PMU Device         : ---
+Platform Reboot Device      : ---
+Platform Shutdown Device    : ---
+Platform Suspend Device     : ---
+Platform CPPC Device        : ---
+Firmware Base               : 0x80000000
+Firmware Size               : 325 KB
+Firmware RW Offset          : 0x40000
+Firmware RW Size            : 69 KB
+Firmware Heap Offset        : 0x48000
+Firmware Heap Size          : 37 KB (total), 2 KB (reserved), 13 KB (used), 21 KB (free)
+Firmware Scratch Size       : 4096 B (total), 440 B (used), 3656 B (free)
+Runtime SBI Version         : 2.0
+Standard SBI Extensions     : time,rfnc,ipi,base,hsm,pmu,dbcn,legacy
+Experimental SBI Extensions : fwft,dbtr,sse
+
+Domain0 Name                : root
+Domain0 Boot HART           : 0
+Domain0 HARTs               : 0*
+Domain0 Region00            : 0x0000000002000000-0x000000000200ffff M: (I,R,W) S/U: ()
+Domain0 Region01            : 0x0000000080040000-0x000000008005ffff M: (R,W) S/U: ()
+Domain0 Region02            : 0x0000000080000000-0x000000008003ffff M: (R,X) S/U: ()
+Domain0 Region03            : 0x000000000c000000-0x000000000fffffff M: (I,R,W) S/U: (R,W)
+Domain0 Region04            : 0x0000000000000000-0xffffffffffffffff M: () S/U: (R,W,X)
+Domain0 Next Address        : 0x0000000080200000
+Domain0 Next Arg1           : 0x0000000082200000
+Domain0 Next Mode           : S-mode
+Domain0 SysReset            : yes
+Domain0 SysSuspend          : yes
+
+Boot HART ID                : 0
+Boot HART Domain            : root
+Boot HART Priv Version      : v1.12
+Boot HART Base ISA          : rv64imafdcx
+Boot HART ISA Extensions    : zihpm,sdtrig
+Boot HART PMP Count         : 8
+Boot HART PMP Granularity   : 2 bits
+Boot HART PMP Address Bits  : 32
+Boot HART MHPM Info         : 0 (0x00000000)
+Boot HART Debug Triggers    : 1 triggers
+Boot HART MIDELEG           : 0x0000000000000222
+Boot HART MEDELEG           : 0x000000000000b109
+Linux version <redacted> 13.3.0, GNU ld (GNU Binutils) 2.41) #1 SMP Sat Oct 24 04:13:55 EDT 2026
+random: crng init done
+Machine model: ucb-bar,chipyard
+Forcing kernel command line to: earlycon=sbi console=hvc0 loglevel=5
+SBI specification v2.0 detected
+SBI implementation ID=0x1 Version=0x10006
+SBI TIME extension detected
+SBI IPI extension detected
+SBI RFENCE extension detected
+SBI DBCN extension detected
+earlycon: sbi0 at I/O port 0x0 (options '')
+printk: legacy bootconsole [sbi0] enabled
+Vendor extensions are ignored in riscv,isa. Use riscv,isa-extensions instead.
+nd_pmem namespace0.0: unable to guarantee persistence of writes
+Kernel memory protection not selected by kernel config.
+=== edge-llm-soc Linux up: Linux (none) 6.12.48 #1 SMP Sat Oct 24 04:13:55 EDT 2026 riscv64 GNU/Linux
+processor	: 0
+hart		: 0
+isa		: rv64imafdc_zicntr_zicsr_zifencei_zihpm_zfh_zca_zcd_zba_zbb_zbs
+mmu		: sv39
+uarch		: sifive,rocket0
+mvendorid	: 0x0
+marchid		: 0x1
+mimpid		: 0x20181004
+hart isa	: rv64imafdc_zicntr_zicsr_zifencei_zihpm_zfh_zca_zcd_zba_zbb_zbs
+
+              total        used        free      shared  buff/cache   available
+Mem:        4043280      131052     3904152        8076        8076     3828704
+Swap:             0           0           0
+=== running /bin/npu_gemm
+gemv M=1 N=256 K=1024: ok status=0 cycles=4712  weight-bytes/cycle=31.29  MACs/cycle=55
+gemv_warm M=1 N=256 K=1024: ok status=0 cycles=4051  weight-bytes/cycle=36.39  MACs/cycle=64
+gemm M=8 N=64 K=512: ok status=0 cycles=1486  weight-bytes/cycle=12.40  MACs/cycle=176
+TEST PASSED
+=== /bin/npu_gemm exit 0
+=== running /bin/npu_mlp
+mlp block T=4 H=256 I=512: ok status=0 cycles=25076 descs=9 macs=3932160 vec_lane_ops=165888
+TEST PASSED
+=== /bin/npu_mlp exit 0
+=== running /bin/npu_vec
+issuing VEC ADD
+vec add: ok status=0 cycles=544
+TEST PASSED
+=== /bin/npu_vec exit 0
+pmem0 after 5 s (uptime 9.11 s)
+/dev/pmem0 /models ext4 ro,relatime,stripe=512,dax=always 0 0
+=== running /models/run.sh
+=== [10.21 s] riscv64 Python 3.14.8
+MemTotal:        4043280 kB
+MemFree:         3903640 kB
+=== [10.42 s] import torch, torch_npu
+torch 2.12.1+debian torch_npu ok 301.6 s
+=== [363.62 s] matmul
+npu matmul 128x256x96: max|err| vs CPU = 0.00e+00  (16.92 s wall) PASS
+stats: {'_total': {'calls': 7, 'descs': 4, 'bytes_rd': 1982976, 'bytes_wr': 327680, 'macs': 3145728, 'fmacs': 0, 'vec_elems': 0}}
+=== [730.81 s] bitexact
+mm_float32                   759e6eaa10e04cad  descs=  3  fallback=[]
+linear_float32               083b544ee0fe99fe  descs=  4  fallback=[]
+softmax_float32              101e519f1d81b52b  descs=  2  fallback=[]
+log_softmax_float32          9a21c5402ae9a99c  descs=  2  fallback=[]
+layer_norm_float32           f48fd9268f113b39  descs=  5  fallback=[]
+rms_norm_float32             48a25dea0820c867  descs=  3  fallback=[]
+silu_exp_tanh_float32        1fd0adb8d0fdc90d  descs=  8  fallback=[]
+gelu_sigmoid_rsqrt_float32   5302be7c3237fb75  descs= 10  fallback=[]
+div_pow_float32              9b1b1f93fde322b7  descs=  8  fallback=[]
+sum_mean_amax_float32        1c64bf66d454e657  descs=  9  fallback=[]
+sdpa_gqa_causal_float32      a9fe5be4f3547d12  descs=  9  fallback=[]
+embedding_float32            b2e671b2513ba2a9  descs=  3  fallback=[]
+cumsum_float32               324ff8a43faaa39e  descs=  2  fallback=[]
+mm_bfloat16                  485b04c633e358d1  descs=  3  fallback=[]
+linear_bfloat16              d390ac1ae6f8e2b2  descs=  5  fallback=[]
+softmax_bfloat16             00996f0f13b176f7  descs=  2  fallback=[]
+log_softmax_bfloat16         215076ebced97fcb  descs=  2  fallback=[]
+layer_norm_bfloat16          bd0fbe6187781584  descs=  5  fallback=[]
+rms_norm_bfloat16            fbc5266056a66e91  descs=  3  fallback=[]
+silu_exp_tanh_bfloat16       688139af0ea364d8  descs=  8  fallback=[]
+gelu_sigmoid_rsqrt_bfloat16  d76a087608b003c6  descs= 10  fallback=[]
+div_pow_bfloat16             9c6fdbedc79fac3b  descs=  8  fallback=[]
+sum_mean_amax_bfloat16       ae552a6314e54118  descs=  9  fallback=[]
+sdpa_gqa_causal_bfloat16     783aad773689aa01  descs=  9  fallback=[]
+embedding_bfloat16           782782b572362a1d  descs=  3  fallback=[]
+cumsum_bfloat16              b892a6f8566ca53e  descs=  3  fallback=[]
+w4a8_linear_bf16             6b3b5b70f059097f  descs=  6  fallback=[]
+{'machine': 'riscv64', 'torch': '2.12.1+debian'}
+=== [1090.67 s] e2e Qwen3.5-0.8B w4a8 8 tokens
+machine=riscv64 torch=2.12.1+debian transformers=5.19.0 import torch+torch_npu 297.8s
+
+python3 invoked oom-killer: gfp_mask=0x140cca(GFP_HIGHUSER_MOVABLE|__GFP_COMP), order=0, oom_score_adj=0
+CPU: 0 UID: 0 PID: 69 Comm: python3 Not tainted 6.12.48 #1
+Hardware name: ucb-bar,chipyard (DT)
+Call Trace:
+[<ffffffff80004ab2>] 0xffffffff80004ab2
+[<ffffffff802b8c4e>] 0xffffffff802b8c4e
+[<ffffffff802b6850>] 0xffffffff802b6850
+[<ffffffff802abf8e>] 0xffffffff802abf8e
+[<ffffffff8006254c>] 0xffffffff8006254c
+[<ffffffff80062a1e>] 0xffffffff80062a1e
+[<ffffffff80095930>] 0xffffffff80095930
+[<ffffffff80095a8a>] 0xffffffff80095a8a
+[<ffffffff80095c90>] 0xffffffff80095c90
+[<ffffffff80081700>] 0xffffffff80081700
+[<ffffffff80081d76>] 0xffffffff80081d76
+[<ffffffff8007aa10>] 0xffffffff8007aa10
+[<ffffffff8007be20>] 0xffffffff8007be20
+[<ffffffff8007c030>] 0xffffffff8007c030
+[<ffffffff80070290>] 0xffffffff80070290
+[<ffffffff80083b10>] 0xffffffff80083b10
+[<ffffffff802b914c>] 0xffffffff802b914c
+[<ffffffff802be418>] 0xffffffff802be418
+Mem-Info:
+active_anon:437 inactive_anon:430491 isolated_anon:0
+ active_file:0 inactive_file:2 isolated_file:0
+ unevictable:530351 dirty:0 writeback:0
+ slab_reclaimable:0 slab_unreclaimable:2012
+ mapped:419 shmem:2019 pagetables:2261
+ sec_pagetables:0 bounce:0
+ kernel_misc_reclaimable:0
+ free:12620 free_pcp:2706 free_cma:0
+Node 0 active_anon:1748kB inactive_anon:1721964kB active_file:0kB inactive_file:8kB unevictable:2121404kB isolated(anon):0kB isolated(file):0kB mapped:1676kB dirty:0kB writeback:0kB shmem:8076kB shmem_thp:0kB shmem_pmdmapped:0kB anon_thp:1630208kB writeback_tmp:0kB kernel_stack:576kB pagetables:9044kB sec_pagetables:0kB all_unreclaimable? yes
+DMA32 free:29800kB boost:0kB min:22540kB low:28172kB high:33804kB reserved_highatomic:0KB active_anon:0kB inactive_anon:374512kB active_file:0kB inactive_file:0kB unevictable:1607692kB writepending:0kB present:2097152kB managed:2026880kB mlocked:1607692kB bounce:0kB free_pcp:8060kB local_pcp:8060kB free_cma:0kB
+lowmem_reserve[]: 0 1969 1969 1969
+Normal free:20680kB boost:0kB min:22512kB low:28140kB high:33768kB reserved_highatomic:0KB active_anon:1748kB inactive_anon:1347452kB active_file:0kB inactive_file:8kB unevictable:513712kB writepending:0kB present:2097152kB managed:2016400kB mlocked:513712kB bounce:0kB free_pcp:2764kB local_pcp:2764kB free_cma:0kB
+lowmem_reserve[]: 0 0 0 0
+DMA32: 0*4kB 1*8kB (M) 2*16kB (U) 2*32kB (U) 2*64kB (U) 1*128kB (U) 1*256kB (M) 3*512kB (UM) 3*1024kB (UM) 2*2048kB (U) 5*4096kB (UM) = 29800kB
+Normal: 190*4kB (UM) 176*8kB (U) 133*16kB (UM) 102*32kB (UM) 63*64kB (U) 27*128kB (UM) 6*256kB (UM) 4*512kB (UM) 2*1024kB (UM) 0*2048kB 0*4096kB = 20680kB
+2021 total pagecache pages
+0 pages in swap cache
+Free swap  = 0kB
+Total swap = 0kB
+1048576 pages RAM
+0 pages HighMem/MovableOnly
+37756 pages reserved
+Out of memory: Killed process 69 (python3) total-vm:4587344kB, anon-rss:3836732kB, file-rss:0kB, shmem-rss:0kB, UID:0 pgtables:8168kB oom_score_adj:0
+Killed
+=== [2424.55 s] e2e json
+Traceback (most recent call last):
+  File "/opt/tests/show_e2e.py", line 2, in <module>
+    r = json.load(open("/tmp/e2e.json"))
+                  ~~~~^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/e2e.json'
+=== [2435.61 s] torch done
+=== /models/run.sh exit 0
+=== init done

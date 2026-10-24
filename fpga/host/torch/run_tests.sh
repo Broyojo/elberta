@@ -9,6 +9,7 @@ t "import torch, torch_npu"
 python3 -c 'import time; t=time.time(); import torch, torch_npu; print("torch", torch.__version__, "torch_npu ok", round(time.time()-t,1), "s")'
 t "matmul"; python3 /opt/tests/matmul.py
 t "bitexact"; python3 /opt/tests/bitexact.py
+t "opdiff"; (cd /opt/tests && python3 opdiff.py)
 if [ -d /opt/model ]; then
   t "e2e Qwen3.5-0.8B w4a8 ${E2E_TOKENS:-8} tokens"
   PYTHONPATH=/opt/py-tf519:/opt/torch_npu HF_HUB_OFFLINE=1 python3 /opt/tests/e2e_riscv.py --model /opt/model --runs w4a8 \

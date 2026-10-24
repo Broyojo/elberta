@@ -16,7 +16,7 @@ tar -C $QW/rootfs --exclude=./usr/share/doc --exclude=./usr/share/man --exclude=
     --exclude=./proc --exclude=./sys --exclude=./dev -cf - . | tar -C $D/deb -xf -
 mkdir -p $D/deb/{proc,sys,dev,tmp,root,opt/tests}
 cp -a $QW/src/sw/torch_npu $D/deb/opt/torch_npu
-cp $REPO/sw/qemu/tests/bitexact.py $H/matmul.py $H/run_tests.sh $D/deb/opt/tests/
+cp $REPO/sw/qemu/tests/bitexact.py $H/matmul.py $H/opdiff.py $H/run_tests.sh $D/deb/opt/tests/
 if [ "$E2E" = e2e ]; then
   mkdir -p $D/deb/opt/model $D/deb/opt/ref
   cp -L $HOME/.cache/huggingface/hub/models--Qwen--Qwen3.5-0.8B/snapshots/*/* $D/deb/opt/model/

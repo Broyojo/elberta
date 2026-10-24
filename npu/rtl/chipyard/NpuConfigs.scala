@@ -153,3 +153,10 @@ class NpuPerf1PortBConfig extends Config(new NpuPerf1PortConfig)
 class NpuPerf1PortLat80Config extends Config(
   new chipyard.harness.WithBlackBoxSimMem(40) ++
   new NpuPerf1PortConfig)
+
+// the same with the L2 sized for a 60-cycle memory round trip (InclusiveCache MSHRs per bank = 2 + memCycles; more
+// overflows the 8 source bits of the simulation serial-TL port)
+class NpuPerf1PortLat80M60Config extends Config(
+  new chipyard.harness.WithBlackBoxSimMem(40) ++
+  new freechips.rocketchip.subsystem.WithInclusiveCache(outerLatencyCycles = 60) ++
+  new NpuPerf1PortConfig)
