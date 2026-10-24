@@ -1,0 +1,68 @@
+[
+ {
+  "model": "0.8b",
+  "B": 1,
+  "identical": true,
+  "mcyc_step": 18.731665933333332,
+  "agg_tps_1ghz": 53.38553461069804,
+  "per_seq_tps_1ghz": 53.38553461069804,
+  "speedup": 1.0,
+  "bytes_per_step": 623.6339072000001,
+  "model_mcyc": null
+ },
+ {
+  "model": "0.8b",
+  "B": 4,
+  "identical": true,
+  "mcyc_step": 52.218260799999996,
+  "agg_tps_1ghz": 76.6015554466724,
+  "per_seq_tps_1ghz": 19.1503888616681,
+  "speedup": 1.434874746600778,
+  "bytes_per_step": 786.268544,
+  "model_mcyc": null
+ },
+ {
+  "model": "0.8b",
+  "B": 16,
+  "identical": true,
+  "mcyc_step": 188.23379086666668,
+  "agg_tps_1ghz": 85.00067881719188,
+  "per_seq_tps_1ghz": 5.312542426074493,
+  "speedup": 1.5922043197102014,
+  "bytes_per_step": 2006.066816,
+  "model_mcyc": null
+ },
+ {
+  "model": "2b",
+  "B": 1,
+  "identical": true,
+  "mcyc_step": 36.513305333333335,
+  "agg_tps_1ghz": 27.38727679871509,
+  "per_seq_tps_1ghz": 27.38727679871509,
+  "speedup": 1.0,
+  "bytes_per_step": 1400.2140672,
+  "model_mcyc": 36.60743748904005
+ },
+ {
+  "model": "2b",
+  "B": 4,
+  "identical": true,
+  "mcyc_step": 70.82331306666666,
+  "agg_tps_1ghz": 56.47857784109537,
+  "per_seq_tps_1ghz": 14.119644460273843,
+  "speedup": 2.0622195575043496,
+  "bytes_per_step": 1567.097472,
+  "model_mcyc": 76.08194016442468
+ },
+ {
+  "model": "2b",
+  "B": 16,
+  "identical": true,
+  "mcyc_step": 228.5413267333333,
+  "agg_tps_1ghz": 70.00921990213668,
+  "per_seq_tps_1ghz": 4.375576243883542,
+  "speedup": 2.5562680224351935,
+  "bytes_per_step": 3579.05472,
+  "model_mcyc": 234.4360166398983
+ }
+]

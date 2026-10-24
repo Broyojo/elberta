@@ -261,6 +261,27 @@ The model, given only this build's measured weight stream (`model/fpga_calib.py 
 | Qwen3.5-4b | 83.0 / 79.2 (-4.6 %) | 15.9 / 13.7 | 42.7 / 40.8 | 23.2 / 23.1 | 0.3 / 0.2 | 0.9 / 1.4 | 49.2 |
 | Qwen3.5-9b | 145.4 / 141.8 (-2.4 %) | 29.1 / 25.3 | 91.3 / 91.2 | 23.4 / 23.1 | 0.3 / 0.2 | 1.3 / 2.0 | 42.7 |
 
+### Batched decode on `socperf_v4` (the multi-agent operating point)
+
+`fpga/host/runs/batch.sh`: B chat sequences (four prompts, cycled) decoded together, one `npu.exec` per step for all
+of them, 16 tokens each. Qwen3.5 batches stopped at 7 sequences (8 P-registers per sequence); batched-static decode
+now shares one register bank and LOADs each sequence's attention registers per layer from a table
+(`docs/results/fpga/v4_batch/`, every run token-identical to host emulation):
+
+| Model (q4) | B | M cycles / step | Aggregate tok/s at 1 GHz | Per sequence | vs B = 1 | MB read / step | Model (M cycles) | vs host |
+|---|---|---|---|---|---|---|---|---|
+| Qwen3.5-0.8B | 1 | 18.7 | 53.4 | 53.4 | 1.00× | 624 | — | identical |
+| Qwen3.5-0.8B | 4 | 52.2 | 76.6 | 19.2 | 1.43× | 786 | — | identical |
+| Qwen3.5-0.8B | 16 | 188.2 | 85.0 | 5.3 | 1.59× | 2,006 | — | identical |
+| Qwen3.5-2B | 1 | 36.5 | 27.4 | 27.4 | 1.00× | 1,400 | 36.6 | identical |
+| Qwen3.5-2B | 4 | 70.8 | 56.5 | 14.1 | 2.06× | 1,567 | 76.1 | identical |
+| Qwen3.5-2B | 16 | 228.5 | 70.0 | 4.4 | 2.56× | 3,579 | 234.4 | identical |
+
+The weights are read once per step for all sequences, but every sequence adds its own DeltaNet state update: in the
+model of this build 183 of the 234 M cycles of a 2B step at B = 16 (78 %), the rank-1 updates through the row-serial
+GEMM epilogue. With the old-C ring epilogue (`socperf_v5`) the model predicts 127 M cycles (126 tok/s aggregate at
+1 GHz, +80 %). The model tracks the measured batches within 1–7 %.
+
 ### PyTorch on the FPGA SoC
 
 Debian riscv64 (python3-torch 2.12.1) with the riscv64 `torch_npu` build runs from the pmem region: the ext4 image
