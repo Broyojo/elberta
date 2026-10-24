@@ -26,7 +26,7 @@ fi
 R=$OUT/rootfs
 rm -rf $R && mkdir -p $R/{bin,sbin,etc,proc,sys,dev,tmp,root}
 cp $W/busybox-1.36.1/busybox $R/bin/
-for a in sh ls cat echo head tail grep wc mount dmesg uname free top ps sleep poweroff date time df mkdir; do ln -sf busybox $R/bin/$a; done
+for a in sh ls cat echo head tail grep wc mount dmesg uname free top ps sleep poweroff date time df mkdir cut; do ln -sf busybox $R/bin/$a; done
 for f in "$@"; do cp $f $R/bin/; done
 cat > $R/init <<'INIT'
 #!/bin/sh
@@ -39,6 +39,11 @@ free
 for t in /bin/npu_*; do [ -x "$t" ] && { echo "=== running $t"; $t; echo "=== $t exit $?"; }; done
 # FPGA: a pmem region (device tree) holding an ext4 image written by the host -> /models, mapped with DAX;
 # its run.sh, if any, runs next
+# (the NVDIMM bus probes asynchronously; the struct pages of a large region take a while on a slow core)
+if [ -d /sys/bus/nd/devices/region0 ]; then
+  n=0; while [ ! -b /dev/pmem0 ] && [ $n -lt 600 ]; do sleep 1; n=$((n + 1)); done
+  echo "pmem0 after $n s (uptime $(cut -d' ' -f1 /proc/uptime) s)"
+fi
 if [ -b /dev/pmem0 ]; then
   mkdir -p /models
   mount -t ext4 -o dax,ro /dev/pmem0 /models 2>/dev/null || mount -t ext4 -o ro /dev/pmem0 /models

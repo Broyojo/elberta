@@ -264,7 +264,16 @@ def cmd_boot(a):
         print(f"[host] {f}: {sum(len(d) for _, d in segs) / 1e6:.1f} MB at {segs[0][0]:#x} ({time.time() - t:.2f} s)", file=sys.stderr)
     uart = uart_open(a.baud)
     soc.release()
-    return console(uart, a.until, a.timeout)
+    rc = console(uart, a.until, a.timeout)
+    # --send: commands typed into the console after --until matched, each followed by a marker it waits for
+    for i, c in enumerate(a.send):
+        # typed slowly: console input is polled through SBI getchar from an 8-entry UART receive FIFO
+        # (the hvc driver slows its polling while input is idle: one character, a pause, then the rest)
+        line = (c + f'; echo __do""ne{i}__\n').encode()   # the echoed line does not match the marker
+        for k, ch in enumerate(line):
+            os.write(uart, bytes([ch])); time.sleep(2.5 if k == 0 else 0.02)
+        rc = console(uart, f"__done{i}__\r?\n", a.send_timeout)
+    return rc
 
 def console(uart, until=None, timeout=None):
     t0 = time.time(); buf = b""
@@ -300,6 +309,8 @@ def main():
     x.add_argument("--baud", type=int, default=115200); x.add_argument("--no-uart", action="store_true"); x.set_defaults(f=cmd_run)
     x = s.add_parser("boot"); x.add_argument("bin"); x.add_argument("--at", default="0x80000000")
     x.add_argument("--load", action="append", default=[]); x.add_argument("--until"); x.add_argument("-t", "--timeout", type=float)
+    x.add_argument("--send", action="append", default=[], help="shell command to run after --until (repeatable)")
+    x.add_argument("--send-timeout", type=float, default=7200)
     x.add_argument("--baud", type=int, default=115200); x.set_defaults(f=cmd_boot)
     x = s.add_parser("uart"); x.add_argument("--until"); x.add_argument("-t", "--timeout", type=float)
     x.add_argument("--baud", type=int, default=115200); x.set_defaults(f=cmd_uart)
