@@ -26,7 +26,7 @@ fi
 R=$OUT/rootfs
 rm -rf $R && mkdir -p $R/{bin,sbin,etc,proc,sys,dev,tmp,root}
 cp $W/busybox-1.36.1/busybox $R/bin/
-for a in sh ls cat echo head tail grep wc mount dmesg uname free top ps sleep poweroff date time df mkdir cut; do ln -sf busybox $R/bin/$a; done
+for a in sh ls cat echo head tail grep wc mount dmesg uname free top ps sleep poweroff date time df mkdir cut chroot; do ln -sf busybox $R/bin/$a; done
 for f in "$@"; do cp $f $R/bin/; done
 cat > $R/init <<'INIT'
 #!/bin/sh
@@ -100,6 +100,17 @@ s = s[:m.start(1)] + cells(0x80000000, n) + " " + cells(base - 0x80000000, n) + 
 node = "\tpmem@%x {\n\t\tcompatible = \"pmem-region\";\n\t\treg = <%s %s>;\n\t};\n" % (base, cells(base, n), cells(size, n))
 i = s.rindex("};")
 s = s[:i] + node + s[i:]
+open(p, "w").write(s)
+PY
+fi
+# RNG_SEED=1: a bootloader-provided seed in /chosen initialises the kernel CRNG at boot (getrandom(), i.e.
+# CPython's os.urandom, would otherwise wait for jitter entropy from a 1 MHz timebase on a 50 MHz FPGA core)
+if [ -n "$RNG_SEED" ]; then python3 - $OUT/soc.dts <<'PY'
+import os, re, sys
+p = sys.argv[1]; s = open(p).read()
+seed = "\trng-seed = <%s>;\n" % " ".join("0x%08x" % int.from_bytes(os.urandom(4), "little") for _ in range(16))
+if re.search(r"chosen \{", s): s = re.sub(r"(chosen \{\n)", lambda m: m.group(1) + "\t" + seed, s, count=1)
+else: i = s.rindex("};"); s = s[:i] + "\tchosen {\n\t" + seed + "\t};\n" + s[i:]
 open(p, "w").write(s)
 PY
 fi

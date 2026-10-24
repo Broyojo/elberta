@@ -332,6 +332,11 @@ int main(int argc, char **argv) {
            decode_tokens / std::max(1e-9, st.decode_s), npu_host_is_emulated() ? "host emulation" : "wall clock", st.steps,
            (double)decode_tokens / std::max(1, st.steps), (double)st.descs / std::max(1, st.steps),
            (double)st.execs / std::max(1, st.steps));
+    if (!npu_host_is_emulated())
+      printf("npu (decode): busy %llu cycles, read %llu B, written %llu B, %llu descriptors, %llu TLB misses\n",
+             (unsigned long long)st.npu_perf[NPU_PERF_CYCLES_BUSY], (unsigned long long)st.npu_perf[NPU_PERF_BYTES_RD],
+             (unsigned long long)st.npu_perf[NPU_PERF_BYTES_WR], (unsigned long long)st.npu_perf[NPU_PERF_DESCS],
+             (unsigned long long)st.npu_perf[NPU_PERF_TLB_MISSES]);
     if (spec != "none" && batch == 1) {
       printf("speculation (%s, k=%d): drafted %d accepted %d (%.1f%%), accept histogram:", spec.c_str(), k,
              st.draft_tokens, st.accepted, 100.0 * st.accepted / std::max(1, st.draft_tokens));
@@ -350,6 +355,13 @@ int main(int argc, char **argv) {
     res.set("accept_hist", ah);
     res.set("prefill_s", Json(st.prefill_s));
     res.set("decode_s", Json(st.decode_s));
+    {  // the NPU's own counters over decode (zero under host emulation except bytes / MACs / descriptors)
+      static const char *names[NPU_PERF_NUM] = {"busy_cycles", "bytes_rd", "bytes_wr", "macs", "fmacs",
+                                                "vec_elems", "descs", "tlb_misses"};
+      Json pj = Json::object();
+      for (int i = 0; i < NPU_PERF_NUM; i++) pj.set(names[i], Json((double)st.npu_perf[i]));
+      res.set("npu_decode", pj);
+    }
     Json oj = Json::array();
     for (auto &o : outs) {
       Json a = Json::array();

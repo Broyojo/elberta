@@ -7,6 +7,8 @@
 #include <cstring>
 #include <stdexcept>
 
+#include "npu_runtime.h"
+
 namespace nl {
 
 static double now_s() {
@@ -28,6 +30,7 @@ std::vector<int32_t> gen_greedy(Engine &e, int si, const std::vector<int32_t> &p
   int32_t y = e.prefill(si, prompt);
   st.prompt_tokens += (int)prompt.size();
   double t1 = now_s();
+  const npurt::Perf p0 = npurt::perf_read();
   st.prefill_s += t1 - t0;
   const uint64_t e0 = e.exec_count, d0 = e.desc_count;
   while ((int)out.size() < n) {
@@ -39,6 +42,7 @@ std::vector<int32_t> gen_greedy(Engine &e, int si, const std::vector<int32_t> &p
     y = r[0];
   }
   st.decode_s += now_s() - t1;
+  st.add_npu_perf(npurt::perf_read() - p0);
   st.execs += e.exec_count - e0;
   st.descs += e.desc_count - d0;
   st.gen_tokens += (int)out.size();
@@ -68,6 +72,7 @@ std::vector<int32_t> gen_spec_mtp(Qwen35 &e, int si, const std::vector<int32_t> 
     e.run(e.mtp_graph(0, true, k));
   }
   double t1 = now_s();
+  const npurt::Perf p0 = npurt::perf_read();
   st.prefill_s += t1 - t0;
   const uint64_t e0 = e.exec_count, d0 = e.desc_count;
   out.push_back(y);
@@ -113,6 +118,7 @@ std::vector<int32_t> gen_spec_mtp(Qwen35 &e, int si, const std::vector<int32_t> 
     s.mtp_pos = s.pos;
   }
   st.decode_s += now_s() - t1;
+  st.add_npu_perf(npurt::perf_read() - p0);
   st.execs += e.exec_count - e0;
   st.descs += e.desc_count - d0;
   if ((int)out.size() > n) out.resize((size_t)n);
@@ -147,6 +153,7 @@ std::vector<int32_t> gen_spec_ngram(Engine &e, int si, const std::vector<int32_t
   int32_t y = e.prefill(si, prompt);
   st.prompt_tokens += (int)prompt.size();
   double t1 = now_s();
+  const npurt::Perf p0 = npurt::perf_read();
   st.prefill_s += t1 - t0;
   const uint64_t e0 = e.exec_count, d0 = e.desc_count;
   out.push_back(y);
@@ -178,6 +185,7 @@ std::vector<int32_t> gen_spec_ngram(Engine &e, int si, const std::vector<int32_t
     if (stop) break;
   }
   st.decode_s += now_s() - t1;
+  st.add_npu_perf(npurt::perf_read() - p0);
   st.execs += e.exec_count - e0;
   st.descs += e.desc_count - d0;
   if ((int)out.size() > n) out.resize((size_t)n);
@@ -199,6 +207,7 @@ std::vector<std::vector<int32_t>> gen_batch(Engine &e, const std::vector<std::ve
     st.prompt_tokens += (int)prompts[(size_t)b].size();
   }
   double t1 = now_s();
+  const npurt::Perf p0 = npurt::perf_read();
   st.prefill_s += t1 - t0;
   const uint64_t e0 = e.exec_count, d0 = e.desc_count;
   e.trace_tag = "decode";
@@ -217,6 +226,7 @@ std::vector<std::vector<int32_t>> gen_batch(Engine &e, const std::vector<std::ve
     st.steps++;
   }
   st.decode_s += now_s() - t1;
+  st.add_npu_perf(npurt::perf_read() - p0);
   st.execs += e.exec_count - e0;
   st.descs += e.desc_count - d0;
   for (auto &o : out) st.gen_tokens += (int)o.size();

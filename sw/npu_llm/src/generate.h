@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "engine.h"
+#include "npu_runtime.h"
 
 namespace nl {
 
@@ -19,6 +20,10 @@ struct GenStats {
   double prefill_s = 0, decode_s = 0;
   uint64_t descs = 0;       // descriptors executed in decode (all graphs)
   uint64_t execs = 0;       // npu.exec calls in decode
+  uint64_t npu_perf[NPU_PERF_NUM] = {};  // NPU performance counters (NPU_PERF_*) accumulated over decode
+  void add_npu_perf(const npurt::Perf &d) {
+    for (int i = 0; i < NPU_PERF_NUM; i++) npu_perf[i] += d.v[i];
+  }
 };
 
 using TokenCb = std::function<void(int32_t)>;

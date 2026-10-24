@@ -147,3 +147,9 @@ class NpuPerf1PortConfig extends Config(
 
 // identical to NpuPerf1PortConfig (a second simulator binary for A/B RTL comparisons)
 class NpuPerf1PortBConfig extends Config(new NpuPerf1PortConfig)
+
+// NpuPerf1PortConfig behind 40 extra pipelined cycles each way in the harness memory (~110-cycle load latency,
+// LPDDR5X-like at 1 GHz): measures whether the SoC keeps enough reads in flight to stream at product latency
+class NpuPerf1PortLat80Config extends Config(
+  new chipyard.harness.WithBlackBoxSimMem(40) ++
+  new NpuPerf1PortConfig)
