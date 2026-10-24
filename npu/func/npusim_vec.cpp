@@ -47,6 +47,19 @@ void Sim::vec(const npu_desc_t &d, DescStats &st) {
   out[1].rs = in[2].rs; out[1].cs = in[2].cs; out[1].bs = in[2].bs;
   float imm[4] = {npu_u2f(slot(d, 22)), npu_u2f(slot(d, 23)), npu_u2f(slot(d, 24)), npu_u2f(slot(d, 29))};
   const uint64_t pa = addr(d, 30);
+  // descriptors the RTL rejects with NPU_ERR_ENGINE (VxuEngine sStart): column strides other than 0 and 1 (as
+  // unsigned 32-bit slots), int4 inputs, packed int4 outputs other than unit-stride with an even column count
+  {
+    auto dt_ok = [](unsigned t) { return t != NPU_DT_I4 && t <= NPU_DT_I64; };
+    bool bad = false;
+    for (int k = 0; k < 3; k++)
+      if (in[k].base && ((uint32_t)in[k].cs > 1 || !dt_ok(in[k].dt))) bad = true;
+    for (int o = 0; o < 2; o++)
+      if (out[o].base && ((uint32_t)out[o].cs > 1 ||
+                          (out[o].dt == NPU_DT_I4 ? (out[o].cs != 1 || (Cols & 1)) : !dt_ok(out[o].dt))))
+        bad = true;
+    if (bad) { error |= NPU_ERR_ENGINE; return; }
+  }
   st.fn = slot(d, 4); st.M = R; st.N = Cols; st.batch = batch;
 
   std::vector<uint64_t> prog(NPU_UPROG_MAX);

@@ -205,6 +205,11 @@ void Sim::gemm(const npu_desc_t &d, DescStats &st) {
   const bool intmode = (dtA == NPU_DT_I8);
   if (intmode && !(dtB == NPU_DT_I8 || dtB == NPU_DT_I4)) { error |= 2; return; }
   if (!intmode && (dtB == NPU_DT_I4 || dtB == NPU_DT_I8)) { error |= 2; return; }
+  // the rest of the RTL's descriptor check (GemmEngine cOk): float A unless int8, float C, float or no scales,
+  // 0 < K * elemsize(A) <= A-buffer row
+  auto fp = [](unsigned t) { return t == NPU_DT_F32 || t == NPU_DT_BF16 || t == NPU_DT_F16; };
+  if ((!intmode && !fp(dtA)) || !fp(dtC) || !(fp(dtS) || dtS == NPU_DT_NONE) || K == 0 ||
+      (uint64_t)K * npu_dtype_bits(dtA) / 8 > abuf_bytes) { error |= 2; return; }
   const int64_t nblk = (K + NPU_QBLK - 1) / NPU_QBLK;
 
   st.M = M; st.N = N; st.K = K; st.batch = batch; st.dtA = dtA; st.dtB = dtB; st.dtC = dtC;

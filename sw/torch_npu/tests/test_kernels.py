@@ -255,6 +255,34 @@ def test_matmul_k0_and_big_n():
     check(torch.mm, torch.randn(1, 64), torch.randn(64, 3000), native=["aten::mm"], tol=dict(rtol=1e-4, atol=1e-4))
 
 
+KSPLIT = r"""
+import torch, torch.nn.functional as F, torch_npu
+torch.manual_seed(1)
+for dt, tol in ((torch.float32, 1e-4), (torch.bfloat16, 2e-2)):
+    a, b, c = torch.randn(5, 300, dtype=dt), torch.randn(300, 7, dtype=dt), torch.randn(5, 7, dtype=dt)
+    A, B = torch.randn(3, 4, 300, dtype=dt), torch.randn(3, 300, 6, dtype=dt)
+    for f, args in ((torch.mm, (a, b)), (lambda x, y: x @ y.t().contiguous().t(), (a, b)),
+                    (lambda z, x, y: torch.addmm(z, x, y, beta=0.5, alpha=2), (c, a, b)),
+                    (lambda x, y, z: F.linear(x, y.t().contiguous(), z[0]), (a, b, c)),
+                    (torch.bmm, (A, B))):
+        ref = f(*args)
+        nargs = [t.to("npu") for t in args]
+        torch_npu.reset_stats()
+        out = f(*nargs).cpu()
+        assert not torch_npu.fallback_stats(), (dt, torch_npu.fallback_stats())
+        torch.testing.assert_close(out, ref, rtol=tol, atol=tol)
+print("ok")
+"""
+
+
+def test_gemm_k_split():
+    # an NPU with a 256-byte A row: K = 300 runs as K chunks (fp32: 64 per chunk, bf16: 128), C accumulated in fp32
+    import os, subprocess, sys
+    env = dict(os.environ, NPU_ABUF_BYTES="256")
+    r = subprocess.run([sys.executable, "-c", KSPLIT], env=env, capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.strip() == "ok", r.stderr[-2000:]
+
+
 # ------------------------------------------------------- data movement ----
 def test_embedding_index_select():
     W = torch.randn(100, 16)

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <cstdlib>
 #include <cstring>
 #include <vector>
 
@@ -78,6 +79,10 @@ struct Dim {
   int64_t n = 1;
   int64_t st[MAXOP] = {};
 };
+
+// the RTL VXU streams a row at column stride 1 or broadcasts one element (0); other strides are rejected
+// (NPU_ERR_ENGINE, npu_isa.h), so plans move another dim to the columns, run one element per row, or stage
+inline bool cs_ok(int64_t cs) { return cs == 0 || cs == 1; }
 
 inline bool fits_i32(int64_t v) { return v >= INT32_MIN && v <= INT32_MAX; }
 inline bool fits_u32(int64_t v) { return v >= 0 && v <= (int64_t)UINT32_MAX; }
@@ -219,7 +224,7 @@ bool emit_plan(Cmd &c, unsigned fn, const Plan &P, const TV *ops[MAXOP], const f
       v[k].p = bp(ops[k]->p, off[k], es);
       v[k].dt = ops[k]->dt;
       v[k].rs = P.rows > 1 ? P.rs[k] * es : 0;
-      v[k].cs = P.cs[k];
+      v[k].cs = P.cols > 1 ? P.cs[k] : 1;  // a single column: any stride reads the same element
       v[k].bs = P.batch > 1 ? P.bs[k] * es : 0;
     }
     return vec_desc(c, fn, P.rows, P.cols, P.batch, v[1], v[2], v[0], v[3], imm);
@@ -275,12 +280,30 @@ bool elementwise(Cmd &c, unsigned fn, const TV &dst, const TV *s0, const TV *s1,
     dims[i].n = dst.sz[i];
     for (int k = 0; k < MAXOP; k++) dims[i].st[k] = ops[k] ? ops[k]->st[i] : 0;
   }
-  Plan P = assign(collapse(dims, MAXOP), true);
+  std::vector<Dim> cd = collapse(dims, MAXOP);
+  // the innermost dim becomes the columns: elementwise ops may use any dim every operand streams at stride 0 or 1,
+  // and without one (a transposing copy) run one element per row
+  auto dim_ok = [&](const Dim &d) {
+    for (int k = 0; k < MAXOP; k++)
+      if (ops[k] && ops[k]->p && !cs_ok(d.st[k])) return false;
+    return true;
+  };
+  if (!cd.empty() && !dim_ok(cd.back())) {
+    auto it = std::find_if(cd.rbegin(), cd.rend(), dim_ok);
+    if (it != cd.rend()) {
+      Dim d = *it;
+      cd.erase(std::next(it).base());
+      cd.push_back(d);
+    }
+  }
+  Plan P = assign(cd, cd.empty() || dim_ok(cd.back()));
   float imm[4] = {imm0, imm1, imm2, imm3};
   return emit_plan(c, fn, P, ops, imm);
 }
 
 // --------------------------------------------------------------- row ops --
+static bool rowop_staged(Cmd &c, unsigned fn, int dim, const TV *ops[], const float imm[4]);
+
 bool rowop(Cmd &c, unsigned fn, int dim, const TV &dst, const TV *s0, const TV *s1, const TV *s2, const float imm[4]) {
   const TV *ops[MAXOP] = {&dst, s0, s1, s2};
   for (int k = 0; k < MAXOP; k++) {
@@ -302,7 +325,44 @@ bool rowop(Cmd &c, unsigned fn, int dim, const TV &dst, const TV *s0, const TV *
   Plan P = assign(collapse(dims, MAXOP), false);
   P.cols = dst.sz[dim];
   for (int k = 0; k < MAXOP; k++) P.cs[k] = ops[k] ? ops[k]->st[dim] : 0;
+  bool staged = false;
+  for (int k = 0; k < MAXOP; k++)
+    if (P.cols > 1 && ops[k] && ops[k]->p && !cs_ok(P.cs[k])) staged = true;
+  if (staged) return rowop_staged(c, fn, dim, ops, imm);
   return emit_plan(c, fn, P, ops, imm);
+}
+
+// rowop along a dim some operand does not stream at stride 0 or 1: with that dim moved last, such operands go
+// through contiguous scratch copies (dst and the aux stream, which programs may write, are copied back)
+static bool rowop_staged(Cmd &c, unsigned fn, int dim, const TV *ops[], const float imm[4]) {
+  const TV &dst = *ops[0];
+  int perm[MAXD], np = 0;
+  for (int i = 0; i < dst.nd; i++)
+    if (i != dim) perm[np++] = i;
+  perm[np++] = dim;
+  size_t mark = c.size();
+  TV t[MAXOP];
+  const TV *sp[MAXOP] = {};
+  bool back[MAXOP] = {};
+  for (int k = 0; k < MAXOP; k++) {
+    if (!ops[k]) continue;
+    t[k] = tv_permute(*ops[k], perm);
+    sp[k] = &t[k];
+    if (!ops[k]->p || cs_ok(ops[k]->st[dim])) continue;
+    TV v = t[k];
+    if (k == 0) {
+      void *buf = c.scratch((size_t)v.numel() * v.es);
+      t[k] = tv_contig(buf, v.dt, v.nd, v.sz);
+      back[k] = true;
+    } else {
+      if (!compact_copy(c, v, &t[k])) { c.truncate(mark); return false; }
+      back[k] = k == 3;
+    }
+  }
+  if (!rowop(c, fn, dst.nd - 1, *sp[0], sp[1], sp[2], sp[3], imm)) { c.truncate(mark); return false; }
+  for (int k = 0; k < MAXOP; k++)
+    if (back[k] && !copy(c, tv_permute(*ops[k], perm), t[k])) { c.truncate(mark); return false; }
+  return true;
 }
 
 bool reduce(Cmd &c, unsigned fn, const TV &dst0, const TV &src0, uint64_t mask, float imm0) {
@@ -562,7 +622,7 @@ struct GemmDesc {
   float alpha = 1.f, beta = 0.f;
 };
 
-bool gemm_desc(Cmd &c, const GemmDesc &g) {
+bool gemm_desc1(Cmd &c, const GemmDesc &g) {
   for (int64_t v : {g.M, g.N, g.K, g.batch, g.bdiv, g.lda, g.ldb, g.ldc, g.ldsa, g.ldsb, g.bsA, g.bsB, g.bsC, g.bsSA, g.bsSB})
     if (!fits_u32(v)) return false;
   npu_gemm_args_t a;
@@ -578,6 +638,54 @@ bool gemm_desc(Cmd &c, const GemmDesc &g) {
   d.s[28] = npu_f2u(g.alpha);  // npu_d_gemm maps alpha=beta=0 to alpha=1
   return true;
 }
+
+// The GEMM engine holds one A row (K * elemsize(A) <= NpuParams.abufBytes, 16 KiB in the product and FPGA
+// configurations; NPU_ABUF_BYTES overrides it for others) and rejects longer ones, so a longer reduction runs as
+// K chunks of whole scale blocks: the first applies beta and the bias, later ones add onto C (ACCUM, beta 1).  A
+// C narrower than fp32 accumulates in fp32 scratch and is rounded once at the end.
+int64_t abuf_bytes() {
+  static const int64_t v = getenv("NPU_ABUF_BYTES") ? atoll(getenv("NPU_ABUF_BYTES")) : 16384;
+  return v;
+}
+
+bool gemm_desc(Cmd &c, const GemmDesc &g) {
+  const int64_t ebA = npu_dtype_bits((unsigned)g.dtA) / 8;
+  int64_t kc = ebA ? abuf_bytes() / ebA / NPU_QBLK * NPU_QBLK : 0;
+  if (g.K <= kc) return gemm_desc1(c, g);
+  if (kc <= 0 || (g.flags & (NPU_GF_ALPHA_VEC | NPU_GF_BETA_VEC))) return false;
+  const bool accum = g.flags & NPU_GF_ACCUM;
+  const int64_t sb = npu_dtype_bits((unsigned)(g.dtS == NPU_DT_NONE ? NPU_DT_F16 : g.dtS)) / 8;
+  GemmDesc h = g;
+  TV cv;  // the caller's C as a [batch, M, N] view
+  {
+    int64_t sz[3] = {g.batch, g.M, g.N}, st[3] = {g.bsC, g.ldc, 1};
+    const int64_t ebC = npu_dtype_bits((unsigned)g.dtC) / 8;
+    st[0] /= ebC; st[1] /= ebC;
+    cv = tv(g.C, g.dtC, 3, sz, st);
+  }
+  const bool wide = g.dtC != NPU_DT_F32;
+  if (wide) {
+    TV t = tv_contig(c.scratch((size_t)(g.batch * g.M * g.N * 4)), NPU_DT_F32, {g.batch, g.M, g.N});
+    if (accum && !copy(c, t, cv)) return false;
+    h.C = t.p; h.dtC = NPU_DT_F32; h.ldc = g.M > 1 ? g.N * 4 : 0; h.bsC = g.batch > 1 ? g.M * g.N * 4 : 0;
+  }
+  for (int64_t k0 = 0; k0 < g.K; k0 += kc) {
+    GemmDesc p = h;
+    p.K = std::min(kc, g.K - k0);
+    p.A = static_cast<const char *>(g.A) + k0 * ebA;
+    if (g.flags & NPU_GF_B_KN) p.B = static_cast<const char *>(g.B) + k0 * g.ldb;
+    else p.B = static_cast<const char *>(g.B) + k0 * npu_dtype_bits((unsigned)g.dtB) / 8;
+    if (g.SA && !(g.flags & NPU_GF_SA_ROW)) p.SA = static_cast<const char *>(g.SA) + k0 / NPU_QBLK * sb;
+    if (g.SB && !(g.flags & NPU_GF_SB_ROW)) p.SB = static_cast<const char *>(g.SB) + k0 / NPU_QBLK * sb;
+    if (k0) {
+      p.flags |= NPU_GF_ACCUM;
+      p.beta = 1.f;
+      p.bias = nullptr;
+    }
+    if (!gemm_desc1(c, p)) return false;
+  }
+  return !wide || copy(c, cv, tv_contig(h.C, NPU_DT_F32, 3, cv.sz));
+}
 }  // namespace
 
 bool matmul(Cmd &c, const TV &out, const TV &a, const TV &bm, const float *bias, float alpha, float beta, bool accum,
@@ -590,6 +698,12 @@ bool matmul(Cmd &c, const TV &out, const TV &a, const TV &bm, const float *bias,
     if (!(bdiv == 1 && bm.sz[0] == batch)) return false;
   }
   if (batch == 0 || M == 0 || N == 0) return true;
+  if (K == 0) {  // the engine rejects K = 0: an empty sum is 0, but beta * C and the bias are left to the CPU
+    if (accum || bias) return false;
+    const float zero = 0.f;
+    TV z = tv_scalar(c.konst(zero), NPU_DT_F32, out);
+    return elementwise(c, NPU_V_COPY, out, &z);
+  }
   size_t mark = c.size();
   auto fail = [&] { c.truncate(mark); return false; };
 

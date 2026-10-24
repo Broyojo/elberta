@@ -39,6 +39,9 @@ class Sim {
   uint64_t perf[NPU_PERF_NUM] = {};
   uint64_t error = 0;
   int threads = 0;  // 0 = OpenMP default
+  // A-buffer bytes per row of the modelled NPU (NpuParams.abufBytes): a GEMM with K * elemsize(A) above it is
+  // rejected with NPU_ERR_ENGINE, as by the RTL
+  uint32_t abuf_bytes = 16384;
   std::function<void(const npu_desc_t &, const DescStats &)> trace;
 
   void exec(const npu_desc_t &d);

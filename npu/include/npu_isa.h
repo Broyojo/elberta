@@ -123,6 +123,8 @@ enum npu_err_bits {
  *  A missing scale pointer (0) means scale 1.0.  FP mode (A,B in F32/BF16/F16):
  *     acc = fma(a_k, b_k, acc) sequentially over ascending k (no scales).
  *  g(b) = b / bdiv  (bdiv = slot 30, 0 treated as 1): grouped-query attention.
+ *  Limits (else NPU_ERR_ENGINE): 0 < K * elemsize(A) <= the A-buffer row (NpuParams.abufBytes, 16 KiB in the
+ *  product configurations; libnpu splits longer reductions), C float, scales float or NPU_DT_NONE.
  * Slots:
  *  0 op|flags|(dtA | dtB<<4 | dtC<<8 | dtS<<12)
  *  1 indirect mask   2 M   3 N   4 K   5 batch
@@ -148,7 +150,7 @@ enum npu_gemm_flags {
  * batch) of up to three input streams and two output streams.  Element (r,c)
  * of stream X lives at  X + b*bsX + r*rsX + c*csX*elemsize(dtX)
  * (rsX in bytes; csX in elements, 0 = broadcast, 1 = contiguous; other values
- * are executed by the functional model but rejected by the RTL v1).
+ * are rejected with NPU_ERR_ENGINE, by the RTL and the functional model).
  * Streams: in0 = src0, in1 = src1, in2 / out1 = src2 (aux), out0 = dst.
  * Slots:
  *  0 op|flags|(dt0 | dt1<<4 | dtD<<8 | dt2<<12)
