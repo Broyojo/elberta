@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
@@ -188,6 +189,43 @@ void Graph::finalize() {
   }
 }
 
+// ------------------------------------------------------ hardware profile ----
+// NL_HWPROF=<file>: graphs run one descriptor per npu.exec with the NPU performance counters read around each, and
+// the per-(graph, descriptor) totals go to <file> (CSV) at exit.  Order and results are unchanged; what is lost is
+// the overlap of a descriptor's fetch with the previous one's tail (a few hundred cycles per descriptor).
+namespace {
+struct ProfRow {
+  std::string label;
+  int layer = -1;
+  uint32_t s0 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0;
+  uint64_t calls = 0;
+  npurt::Perf sum;
+};
+struct HwProf {
+  std::string path;
+  std::map<std::pair<std::string, size_t>, ProfRow> rows;
+  ~HwProf() {
+    FILE *f = fopen(path.c_str(), "w");
+    if (!f) return;
+    fprintf(f, "graph,idx,layer,label,opcode,flags,x,s2,s3,s4,s5,calls,busy,bytes_rd,bytes_wr,macs,fmacs,vec_elems,descs,tlb\n");
+    for (auto &kv : rows) {
+      const ProfRow &r = kv.second;
+      fprintf(f, "%s,%zu,%d,%s,%u,%u,%u,%u,%u,%u,%u,%llu", kv.first.first.c_str(), kv.first.second, r.layer,
+              r.label.c_str(), NPU_D_OPCODE(r.s0), NPU_D_FLAGS(r.s0), NPU_D_X(r.s0), r.s2, r.s3, r.s4, r.s5,
+              (unsigned long long)r.calls);
+      for (int k = 0; k < NPU_PERF_NUM; k++) fprintf(f, ",%llu", (unsigned long long)r.sum.v[k]);
+      fprintf(f, "\n");
+    }
+    fclose(f);
+  }
+};
+HwProf *hwprof() {
+  static HwProf *p = getenv("NL_HWPROF") ? new HwProf{getenv("NL_HWPROF"), {}} : nullptr;
+  static struct Dump { ~Dump() { delete p; } } dump;  // written at exit
+  return p;
+}
+}  // namespace
+
 void Graph::run() {
   if (!buf_) finalize();
   if (!tbuf_.empty()) {
@@ -196,6 +234,27 @@ void Graph::run() {
     return;
   }
   npurt::pin_process();
+  if (HwProf *hp = hwprof()) {
+    npurt::Perf a = npurt::perf_read();
+    for (size_t i = 0; i < d_.size(); i++) {
+      npu_exec(buf_ + i, 1);
+      uint64_t e = npu_fence();
+      if (e) throw std::runtime_error("NPU error status " + std::to_string(e) + " in graph " + name_ + " (profiled)");
+      npurt::Perf b = npurt::perf_read();
+      ProfRow &r = hp->rows[{name_, i}];
+      if (!r.calls) {
+        r.label = labels_[lab_[i]];
+        std::replace(r.label.begin(), r.label.end(), ',', ';');  // CSV field
+        r.layer = lay_[i];
+        r.s0 = d_[i].s[0]; r.s2 = d_[i].s[2]; r.s3 = d_[i].s[3]; r.s4 = d_[i].s[4]; r.s5 = d_[i].s[5];
+      }
+      r.calls++;
+      npurt::Perf dlt = b - a;
+      for (int k = 0; k < NPU_PERF_NUM; k++) r.sum.v[k] += dlt.v[k];
+      a = b;
+    }
+    return;
+  }
   npu_exec(buf_, d_.size());
   uint64_t e = npu_fence();
   if (e) throw std::runtime_error("NPU error status " + std::to_string(e) + " in graph " + name_);

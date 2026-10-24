@@ -209,6 +209,16 @@ Getting there found three bugs that neither host emulation, QEMU, Spike nor bare
 3. **VXU resident programs survived an address-space switch** (RTL). Programs are cached by virtual address and were
    never invalidated, so a process could run another process's program at a reused address; `npu.cfg TLB_FLUSH` now
    also drops them (in `socperf_v4`).
+4. **The lowering emitted descriptors the RTL rejects** (software + functional model). Qwen3.5-0.8B W4A8 generation
+   stopped in its first `aten::copy_` with `NPU_ERR_ENGINE` (`docs/results/fpga/torch_fpga_v3_e2e.log`). The VXU
+   streams a row at column stride 1 or broadcasts one element (0); the kernel lowering put any innermost stride
+   there (transposing copies, reductions and softmax over a non-last dim, transposed matmul operands), and the
+   functional model executed them, so host emulation passed. The functional model now rejects exactly what
+   `VxuEngine` / `GemmEngine` reject (also GEMM K = 0 and K × elemsize(A) above the A row), and the lowering
+   avoids them: elementwise ops move another dim to the columns (or run one element per row), row ops stage those
+   operands through contiguous scratch, GEMMs longer than the A row (16 KiB) are split along K into whole scale
+   blocks (fp32 accumulation), K = 0 is a fill. With the old lowering 20 of torch_npu's 134 tests fail on the
+   strict model; with the new one 135/135 (plus a K-split test) pass and host W4A8 generation is unchanged.
 
 Tools: `sw/libnpu/bmtest/kern_test` (torch_npu's kernel sequences with output digests, for host emulation, bare metal
 and Linux), `NPU_TRACE_DESCS=1` (descriptor trace from libnpu), `fpga/host/torch/{opdiff,readback,history}.py`.

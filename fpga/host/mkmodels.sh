@@ -3,7 +3,9 @@
 # mounted with DAX; /init runs /models/run.sh).
 #   mkmodels.sh <image> <run.sh> <files...>
 #   vcu128.py boot linux-big.elf --load <image>@0x180000000 --until "init done"
-# 2 MB stripe hints keep file extents 2 MB-aligned so DAX can map the weights with 2 MB pages (fewer NPU TLB walks).
+# bigalloc with 2 MB clusters: every file extent starts on a 2 MB boundary of the (2 MB-aligned) pmem region, so DAX
+# maps the weights with 2 MB pages and the NPU walks one page table entry per 2 MB, not per 4 KB.  (The earlier stripe
+# hints, -E stride=512,stripe_width=512, are ignored by mke2fs -d: a 2B model's extents were 359 blocks off.)
 set -e
 IMG=$1; RUN=$2; shift 2
 D=$(mktemp -d); trap "rm -rf $D" EXIT
@@ -12,5 +14,5 @@ cp "$RUN" $D/run.sh; chmod +x $D/run.sh
 MB=$(( $(du -Lsm $D | cut -f1) * 11 / 10 + 64 ))
 [ $MB -le 8192 ] || { echo "image $MB MB > 8 GB pmem region"; exit 1; }
 rm -f $IMG
-mke2fs -q -t ext4 -b 4096 -O ^has_journal -E stride=512,stripe_width=512 -d $D $IMG ${MB}M
+mke2fs -q -t ext4 -b 4096 -O ^has_journal,bigalloc -C 2M -d $D $IMG ${MB}M
 echo "$IMG: $MB MB"
