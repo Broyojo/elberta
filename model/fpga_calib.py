@@ -6,7 +6,7 @@ greedy, ~40-token context) on Linux, with the per-descriptor NPU profile of each
 
 The model is set up as the board: the weight stream the build reaches (measured: B/cycle of its weight GEMMs), the
 board's memory latency, and the pre-ring GEMM epilogue of that RTL (rows one after another).
-   python3 model/fpga_calib.py [v3|v4]   -> docs/results/fpga/model_vs_fpga[_v4].json"""
+   python3 model/fpga_calib.py [v3|v4|v5]   -> docs/results/fpga/model_vs_fpga[_v4|_v5].json"""
 import json, os, sys
 from dataclasses import replace
 from hw import HWConfig
@@ -49,7 +49,7 @@ def main():
             meas[c] += v["busy"]
         wl = [l for l in CATS["weight GEMMs"] if l in lab]
         stream = sum(lab[l]["bytes_rd"] for l in wl) / sum(lab[l]["busy"] for l in wl)
-        hw = replace(BOARD, dram_eff=stream / 64)
+        hw = replace(BOARD, dram_eff=stream / 64, epi_row_serial=BUILD in ("v3", "v4"))  # v5: old-C ring epilogue
         ops = decode_step_ops(MODELS[key], 25 + 16 // 2)
         mod = {c: 0.0 for c in meas}
         for o in ops:

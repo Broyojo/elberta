@@ -1,0 +1,333 @@
+[host] files/linux-prof4.elf: 12.5 MB at 0x80000000 (0.01 s)
+[host] files/models4-2b.img: 2682.3 MB at 0x180000000 (2.51 s)
+
+OpenSBI v1.6
+   ____                    _____ ____ _____
+  / __ \                  / ____|  _ \_   _|
+ | |  | |_ __   ___ _ __ | (___ | |_) || |
+ | |  | | '_ \ / _ \ '_ \ \___ \|  _ < | |
+ | |__| | |_) |  __/ | | |____) | |_) || |_
+  \____/| .__/ \___|_| |_|_____/|____/_____|
+        | |
+        |_|
+
+Platform Name               : ucb-bar,chipyard
+Platform Features           : medeleg
+Platform HART Count         : 1
+Platform IPI Device         : aclint-mswi
+Platform Timer Device       : aclint-mtimer @ 50000Hz
+Platform Console Device     : sifive_uart
+Platform HSM Device         : ---
+Platform PMU Device         : ---
+Platform Reboot Device      : ---
+Platform Shutdown Device    : ---
+Platform Suspend Device     : ---
+Platform CPPC Device        : ---
+Firmware Base               : 0x80000000
+Firmware Size               : 325 KB
+Firmware RW Offset          : 0x40000
+Firmware RW Size            : 69 KB
+Firmware Heap Offset        : 0x48000
+Firmware Heap Size          : 37 KB (total), 2 KB (reserved), 13 KB (used), 21 KB (free)
+Firmware Scratch Size       : 4096 B (total), 440 B (used), 3656 B (free)
+Runtime SBI Version         : 2.0
+Standard SBI Extensions     : time,rfnc,ipi,base,hsm,pmu,dbcn,legacy
+Experimental SBI Extensions : fwft,dbtr,sse
+
+Domain0 Name                : root
+Domain0 Boot HART           : 0
+Domain0 HARTs               : 0*
+Domain0 Region00            : 0x0000000002000000-0x000000000200ffff M: (I,R,W) S/U: ()
+Domain0 Region01            : 0x0000000080040000-0x000000008005ffff M: (R,W) S/U: ()
+Domain0 Region02            : 0x0000000080000000-0x000000008003ffff M: (R,X) S/U: ()
+Domain0 Region03            : 0x000000000c000000-0x000000000fffffff M: (I,R,W) S/U: (R,W)
+Domain0 Region04            : 0x0000000000000000-0xffffffffffffffff M: () S/U: (R,W,X)
+Domain0 Next Address        : 0x0000000080200000
+Domain0 Next Arg1           : 0x0000000082200000
+Domain0 Next Mode           : S-mode
+Domain0 SysReset            : yes
+Domain0 SysSuspend          : yes
+
+Boot HART ID                : 0
+Boot HART Domain            : root
+Boot HART Priv Version      : v1.12
+Boot HART Base ISA          : rv64imafdcx
+Boot HART ISA Extensions    : zihpm,sdtrig
+Boot HART PMP Count         : 8
+Boot HART PMP Granularity   : 2 bits
+Boot HART PMP Address Bits  : 32
+Boot HART MHPM Info         : 0 (0x00000000)
+Boot HART Debug Triggers    : 1 triggers
+Boot HART MIDELEG           : 0x0000000000000222
+Boot HART MEDELEG           : 0x000000000000b109
+Linux version 6.12.48 (<user>@<host>) (riscv64-buildroot-linux-gnu-gcc.br_real (Buildroot 2021.11-12449-g1bef613319) 13.3.0, GNU ld (GNU Binutils) 2.41) #7 SMP Sat Oct 24 16:51:58 EDT 2026
+Machine model: ucb-bar,chipyard
+Forcing kernel command line to: earlycon=sbi console=hvc0 loglevel=5
+SBI specification v2.0 detected
+SBI implementation ID=0x1 Version=0x10006
+SBI TIME extension detected
+SBI IPI extension detected
+SBI RFENCE extension detected
+SBI DBCN extension detected
+earlycon: sbi0 at I/O port 0x0 (options '')
+printk: legacy bootconsole [sbi0] enabled
+Vendor extensions are ignored in riscv,isa. Use riscv,isa-extensions instead.
+nd_pmem namespace0.0: unable to guarantee persistence of writes
+Kernel memory protection not selected by kernel config.
+=== edge-llm-soc Linux up: Linux (none) 6.12.48 #7 SMP Sat Oct 24 16:51:58 EDT 2026 riscv64 GNU/Linux
+processor	: 0
+hart		: 0
+isa		: rv64imafdc_zicntr_zicsr_zifencei_zihpm_zfh_zca_zcd_zba_zbb_zbs
+mmu		: sv39
+uarch		: sifive,rocket0
+mvendorid	: 0x0
+marchid		: 0x1
+mimpid		: 0x20181004
+hart isa	: rv64imafdc_zicntr_zicsr_zifencei_zihpm_zfh_zca_zcd_zba_zbb_zbs
+
+              total        used        free      shared  buff/cache   available
+Mem:        4044376      129476     3906008        8892        8892     3830560
+Swap:             0           0           0
+=== running /bin/npu_gemm
+gemv M=1 N=256 K=1024: ok status=0 cycles=3393  weight-bytes/cycle=43.45  MACs/cycle=77
+gemv_warm M=1 N=256 K=1024: ok status=0 cycles=3261  weight-bytes/cycle=45.21  MACs/cycle=80
+gemm M=8 N=64 K=512: ok status=0 cycles=1055  weight-bytes/cycle=17.47  MACs/cycle=248
+TEST PASSED
+=== /bin/npu_gemm exit 0
+=== running /bin/npu_mlp
+mlp block T=4 H=256 I=512: ok status=0 cycles=16473 descs=9 macs=3932160 vec_lane_ops=165888
+TEST PASSED
+=== /bin/npu_mlp exit 0
+=== running /bin/npu_vec
+issuing VEC ADD
+vec add: ok status=0 cycles=479
+TEST PASSED
+=== /bin/npu_vec exit 0
+pmem0 after 5 s (uptime 9.02 s)
+/dev/pmem0 /models ext4 ro,relatime,dax=always 0 0
+=== running /models/run.sh
+=== qwen3.5-2b-q4.npullm batch 1
+npu-llm: qwen3.5-2b-q4.npullm
+  Qwen3.5 H=2048 L=24 (attn 6, deltanet 18) V=248320 heads 8/2 x 256, lin 16/16 x 128, MTP
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=1312.5 MB  arena=172.7 MB  load 62.95s  (NPU)
+prompt (25 tokens): <|im_start|>user
+Explain in two sentences why on-device language models are useful.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+---
+On-device language models are useful because they process data locally, ensuring that sensitive information
+---
+prompt 25 tok, generated 16 tok; prefill 3.12s; decode 10.17s (1.48 tok/s wall clock); steps 15, tokens/step 1.000, descriptors/step 500, npu.exec/step 1.00
+npu (decode): busy 494320481 cycles, read 21003211008 B, written 395032692 B, 7500 descriptors, 2186960 TLB misses
+real	1m 24.40s
+user	1m 3.61s
+sys	0m 20.29s
+{
+ "model": "qwen3.5-2b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 25,
+ "gen_tokens": 16,
+ "steps": 15,
+ "descs": 7500,
+ "execs": 15,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 3.12356,
+ "decode_s": 10.1692,
+ "npu_decode": {
+  "busy_cycles": 494320481,
+  "bytes_rd": 21003211008,
+  "bytes_wr": 395032692,
+  "macs": 113248567296,
+  "fmacs": 0,
+  "vec_elems": 514210560,
+  "descs": 7500,
+  "tlb_misses": 2186960
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 1817, 795, 22756, 11, 21873, 421, 15739, 1928]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models are useful because they process data locally, ensuring that sensitive information"]
+}
+=== qwen3.5-2b-q4.npullm batch 4
+npu-llm: qwen3.5-2b-q4.npullm
+  Qwen3.5 H=2048 L=24 (attn 6, deltanet 18) V=248320 heads 8/2 x 256, lin 16/16 x 128, MTP
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=1312.5 MB  arena=396.4 MB  load 71.33s  (NPU)
+[0] On-device language models are useful because they process data locally, ensuring that sensitive information
+[1] Here are three essential steps to debug a failing unit test:
+
+1. 
+[2] ```bash
+find . -name "*.py" -exec grep -l ''
+[3] The capital of Australia is **Canberra**.
+
+Canberra was chosen not by
+
+---
+prompt 98 tok, generated 64 tok; prefill 12.30s; decode 14.68s (4.09 tok/s wall clock); steps 15, tokens/step 4.000, descriptors/step 644, npu.exec/step 1.00
+npu (decode): busy 708690933 cycles, read 23506462080 B, written 1580122800 B, 9660 descriptors, 3674875 TLB misses
+real	1m 46.66s
+user	1m 17.48s
+sys	0m 28.36s
+{
+ "model": "qwen3.5-2b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 98,
+ "gen_tokens": 64,
+ "steps": 15,
+ "descs": 9660,
+ "execs": 15,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 12.30454,
+ "decode_s": 14.68058,
+ "npu_decode": {
+  "busy_cycles": 708690933,
+  "bytes_rd": 23506462080,
+  "bytes_wr": 1580122800,
+  "macs": 114362941440,
+  "fmacs": 0,
+  "vec_elems": 2056842240,
+  "descs": 9660,
+  "tlb_misses": 3674875
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 1817, 795, 22756, 11, 21873, 421, 15739, 1928],
+  [8160, 513, 2250, 7326, 7123, 310, 7156, 264, 20738, 4821, 1228, 25, 271, 16, 13, 220],
+  [71093, 44675, 198, 3772, 641, 471, 591, 57129, 3181, 1, 471, 11411, 20049, 471, 75, 3246],
+  [760, 6511, 314, 8071, 369, 2972, 6503, 60241, 159034, 271, 6503, 60241, 557, 11543, 524, 539]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models are useful because they process data locally, ensuring that sensitive information", "Here are three essential steps to debug a failing unit test:\n\n1. ", "```bash\nfind . -name \"*.py\" -exec grep -l ''", "The capital of Australia is **Canberra**.\n\nCanberra was chosen not by"]
+}
+=== qwen3.5-2b-q4.npullm batch 16
+npu-llm: qwen3.5-2b-q4.npullm
+  Qwen3.5 H=2048 L=24 (attn 6, deltanet 18) V=248320 heads 8/2 x 256, lin 16/16 x 128, MTP
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=1312.5 MB  arena=1291.1 MB  load 110.22s  (NPU)
+[0] On-device language models are useful because they process data locally, ensuring that sensitive information
+[1] Here are three essential steps to debug a failing unit test:
+
+1. 
+[2] ```bash
+find . -name "*.py" -exec grep -l ''
+[3] The capital of Australia is **Canberra**.
+
+Canberra was chosen not by
+[4] On-device language models are useful because they process data locally, ensuring that sensitive information
+[5] Here are three essential steps to debug a failing unit test:
+
+1. 
+[6] ```bash
+find . -name "*.py" -exec grep -l ''
+[7] The capital of Australia is **Canberra**.
+
+Canberra was chosen not by
+[8] On-device language models are useful because they process data locally, ensuring that sensitive information
+[9] Here are three essential steps to debug a failing unit test:
+
+1. 
+[10] ```bash
+find . -name "*.py" -exec grep -l ''
+[11] The capital of Australia is **Canberra**.
+
+Canberra was chosen not by
+[12] On-device language models are useful because they process data locally, ensuring that sensitive information
+[13] Here are three essential steps to debug a failing unit test:
+
+1. 
+[14] ```bash
+find . -name "*.py" -exec grep -l ''
+[15] The capital of Australia is **Canberra**.
+
+Canberra was chosen not by
+
+---
+prompt 392 tok, generated 256 tok; prefill 48.95s; decode 42.28s (5.68 tok/s wall clock); steps 15, tokens/step 16.000, descriptors/step 1868, npu.exec/step 1.00
+npu (decode): busy 2033623937 cycles, read 53685820800 B, written 6320491200 B, 28020 descriptors, 34707093 TLB misses
+real	3m 30.67s
+user	2m 15.00s
+sys	1m 13.75s
+{
+ "model": "qwen3.5-2b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 392,
+ "gen_tokens": 256,
+ "steps": 15,
+ "descs": 28020,
+ "execs": 15,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 48.95354,
+ "decode_s": 42.28358,
+ "npu_decode": {
+  "busy_cycles": 2033623937,
+  "bytes_rd": 53685820800,
+  "bytes_wr": 6320491200,
+  "macs": 457451765760,
+  "fmacs": 0,
+  "vec_elems": 8227368960,
+  "descs": 28020,
+  "tlb_misses": 34707093
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 1817, 795, 22756, 11, 21873, 421, 15739, 1928],
+  [8160, 513, 2250, 7326, 7123, 310, 7156, 264, 20738, 4821, 1228, 25, 271, 16, 13, 220],
+  [71093, 44675, 198, 3772, 641, 471, 591, 57129, 3181, 1, 471, 11411, 20049, 471, 75, 3246],
+  [760, 6511, 314, 8071, 369, 2972, 6503, 60241, 159034, 271, 6503, 60241, 557, 11543, 524, 539],
+  [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 1817, 795, 22756, 11, 21873, 421, 15739, 1928],
+  [8160, 513, 2250, 7326, 7123, 310, 7156, 264, 20738, 4821, 1228, 25, 271, 16, 13, 220],
+  [71093, 44675, 198, 3772, 641, 471, 591, 57129, 3181, 1, 471, 11411, 20049, 471, 75, 3246],
+  [760, 6511, 314, 8071, 369, 2972, 6503, 60241, 159034, 271, 6503, 60241, 557, 11543, 524, 539],
+  [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 1817, 795, 22756, 11, 21873, 421, 15739, 1928],
+  [8160, 513, 2250, 7326, 7123, 310, 7156, 264, 20738, 4821, 1228, 25, 271, 16, 13, 220],
+  [71093, 44675, 198, 3772, 641, 471, 591, 57129, 3181, 1, 471, 11411, 20049, 471, 75, 3246],
+  [760, 6511, 314, 8071, 369, 2972, 6503, 60241, 159034, 271, 6503, 60241, 557, 11543, 524, 539],
+  [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 1817, 795, 22756, 11, 21873, 421, 15739, 1928],
+  [8160, 513, 2250, 7326, 7123, 310, 7156, 264, 20738, 4821, 1228, 25, 271, 16, 13, 220],
+  [71093, 44675, 198, 3772, 641, 471, 591, 57129, 3181, 1, 471, 11411, 20049, 471, 75, 3246],
+  [760, 6511, 314, 8071, 369, 2972, 6503, 60241, 159034, 271, 6503, 60241, 557, 11543, 524, 539]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models are useful because they process data locally, ensuring that sensitive information", "Here are three essential steps to debug a failing unit test:\n\n1. ", "```bash\nfind . -name \"*.py\" -exec grep -l ''", "The capital of Australia is **Canberra**.\n\nCanberra was chosen not by", "On-device language models are useful because they process data locally, ensuring that sensitive information", "Here are three essential steps to debug a failing unit test:\n\n1. ", "```bash\nfind . -name \"*.py\" -exec grep -l ''", "The capital of Australia is **Canberra**.\n\nCanberra was chosen not by", "On-device language models are useful because they process data locally, ensuring that sensitive information", "Here are three essential steps to debug a failing unit test:\n\n1. ", "```bash\nfind . -name \"*.py\" -exec grep -l ''", "The capital of Australia is **Canberra**.\n\nCanberra was chosen not by", "On-device language models are useful because they process data locally, ensuring that sensitive information", "Here are three essential steps to debug a failing unit test:\n\n1. ", "```bash\nfind . -name \"*.py\" -exec grep -l ''", "The capital of Australia is **Canberra**.\n\nCanberra was chosen not by"]
+}
+=== /models/run.sh exit 0
+=== init done
+QUEUE9_DONE

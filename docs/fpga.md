@@ -270,6 +270,40 @@ The model, given only this build's measured weight stream (`model/fpga_calib.py 
 | Qwen3.5-4b | 83.0 / 79.2 (-4.6 %) | 15.9 / 13.7 | 42.7 / 40.8 | 23.2 / 23.1 | 0.3 / 0.2 | 0.9 / 1.4 | 49.2 |
 | Qwen3.5-9b | 145.4 / 141.8 (-2.4 %) | 29.1 / 25.3 | 91.3 / 91.2 | 23.4 / 23.1 | 0.3 / 0.2 | 1.3 / 2.0 | 42.7 |
 
+### Decode on `socperf_v5` (old-C ring epilogue)
+
+The same runs as on v4 (`docs/results/fpga/v5_models/`, `v5_batch/`), all token-identical to host emulation, MTP step
+counts included. M busy cycles per generated token:
+
+| Model (q4) | Greedy v4 | Greedy v5 | Change | MTP k = 3 v4 → v5 | DeltaNet recurrence v4 → v5 | tok/s at 1 GHz (v5 greedy / MTP) |
+|---|---|---|---|---|---|---|
+| Qwen3.5-0.8B | 18.73 | 15.20 | −18.8 % | 26.90 → 23.38 | 6.31 → 2.79 (−56 %) | 65.8 / 42.8 |
+| Qwen3.5-2B | 36.49 | 32.96 | −9.7 % | 40.27 → 37.28 | 6.32 → 2.79 (−56 %) | 30.3 / 26.8 |
+| Qwen3.5-4B | 82.92 | 69.25 | −16.5 % | 74.33 → 66.43 | 21.35 → 7.72 (−64 %) | 14.4 / 15.1 |
+| Qwen3.5-9B | 145.28 | 131.62 | −9.4 % | 121.95 → 114.16 | 21.34 → 7.72 (−64 %) | 7.6 / 8.8 |
+
+Batched decode (B sequences, 16 tokens each; all token-identical):
+
+| Model | B | v4 M cycles / step | v5 M cycles / step | Aggregate tok/s at 1 GHz v4 → v5 | Model, v5 (M cycles) |
+|---|---|---|---|---|---|
+| Qwen3.5-0.8B | 4 | 52.2 | 28.7 | 76.6 → 139.3 | – |
+| Qwen3.5-0.8B | 16 | 188.2 | 95.8 | 85.0 → **167.0 (+96 %)** | – |
+| Qwen3.5-2B | 4 | 70.8 | 47.2 | 56.5 → 84.7 | 48.8 |
+| Qwen3.5-2B | 16 | 228.5 | 135.6 | 70.0 → **118.0 (+69 %)** | 126.7 (−6.6 %) |
+
+The model predicted the 2B B = 16 step at 127 M cycles before the build; the board measures 136 M. Against the
+single-sequence profiles (`model/fpga_calib.py v5`, `docs/results/fpga/model_vs_fpga_v5.json`), M cycles per token,
+measured / model:
+
+| Model | Total | LM head | Weight GEMMs | DeltaNet | Attention | Other VXU |
+|---|---|---|---|---|---|---|
+| Qwen3.5-2b | 33.0 / 32.7 (-0.7 %) | 12.8 / 11.1 | 15.9 / 15.9 | 3.6 / 4.9 | 0.1 / 0.1 | 0.5 / 0.7 |
+| Qwen3.5-4b | 69.3 / 68.9 (-0.5 %) | 15.9 / 13.7 | 42.6 / 40.7 | 9.5 / 13.0 | 0.3 / 0.2 | 0.9 / 1.4 |
+| Qwen3.5-9b | 131.7 / 131.6 (-0.1 %) | 29.1 / 25.3 | 91.2 / 91.2 | 9.8 / 13.0 | 0.3 / 0.2 | 1.3 / 2.0 |
+
+Totals within 0.7 %; the per-category residuals partly cancel (DeltaNet modelled ~30 % high, the Q8 LM head ~13 %
+low: it streams at 45 B/cycle against the others' 49–51).
+
 ### Gemma-4-12B on `socperf_v4` (dense 12B, the top of the target range)
 
 Gemma-4-12B-it (Google's QAT q4_0 checkpoint) as Q4 weights + Q8 LM head is 8.6 GB with its bf16 embedding table,
