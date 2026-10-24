@@ -64,6 +64,7 @@ class Gemma4 : public Engine {
   std::vector<LW> lw_;
   Lin lm_head_, ple_mproj_;
   const void *embed_ = nullptr, *ple_embed_ = nullptr;
+  float *embf_ = nullptr;  // dequantised embedding rows (embedding from the Q8 head)
   const float *final_norm_ = nullptr, *ple_pnorm_ = nullptr;
   int64_t Tmax_ = 0, Lmax_ = 0, Pmax_ = 0, Dmax_ = 0;
   float *h_, *proj_, *qn_, *kn_, *vn_, *ao_, *ot_, *hf_, *S_, *plp_, *pg_, *rope_s_, *rope_f_, *cs_s_, *cs_f_;
@@ -131,8 +132,12 @@ Gemma4::Gemma4(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   wfmt = lw_[0].gu.fmt;
   lm_head_ = lin("lm_head");
   final_norm_ = f32("final_norm");
-  embed_ = m.get("embed").data;
-  if (m.get("embed").dtype != "bf16") throw std::runtime_error("gemma4: bf16 embedding expected");
+  if (m.has("embed")) {
+    embed_ = m.get("embed").data;
+    if (m.get("embed").dtype != "bf16") throw std::runtime_error("gemma4: bf16 embedding expected");
+  } else if (lm_head_.fmt != WF_Q8 || c.H % 32) {
+    throw std::runtime_error("gemma4: an embedding from the head needs a Q8 LM head");
+  }
   if (c.ple) {
     ple_embed_ = m.get("ple_embed").data;
     ple_mproj_ = lin("ple_model_proj");
@@ -149,7 +154,8 @@ Gemma4::Gemma4(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   Pmax_ = std::max(maxW, 2 * maxI);
   alloc_common(M, std::max<int64_t>({H, maxI, c.Hq * Dmax_, c.ple * c.L}), M);
   h_ = arena_.alloc_t<float>((size_t)(M * H));
-  emb_ = arena_.alloc_t<uint16_t>((size_t)(M * H));
+  emb_ = arena_.alloc_t<uint16_t>((size_t)(M * H));  // bf16 rows, or int8 rows + fp16 block scales (embedding from head)
+  if (!embed_) embf_ = arena_.alloc_t<float>((size_t)(M * H));
   proj_ = arena_.alloc_t<float>((size_t)(M * Pmax_));
   qn_ = arena_.alloc_t<float>((size_t)(M * c.Hq * Dmax_));
   kn_ = arena_.alloc_t<float>((size_t)(M * c.Hq * Dmax_));
@@ -586,11 +592,24 @@ Graph &Gemma4::step_graph(const std::vector<int> &seq_ids, int T, int mode) {
   std::vector<Seq *> ss;
   for (int s : seq_ids) ss.push_back(&seqs_[(size_t)s]);
   g->label("embed");
-  g->gather(M, H * 2, embed_, tok_, emb_, H * 2, H * 2);
+  if (embed_) g->gather(M, H * 2, embed_, tok_, emb_, H * 2, H * 2);
+  else {  // the token's Q8 LM-head row and its block-32 scales, dequantised block by block (q x s, exact in f32)
+    int8_t *q = reinterpret_cast<int8_t *>(emb_);
+    uint16_t *sc = reinterpret_cast<uint16_t *>(q + M * H);
+    g->gather(M, H, lm_head_.w, tok_, q, H, H);
+    g->gather(M, H / 32 * 2, lm_head_.s, tok_, sc, H / 32 * 2, H / 32 * 2);
+    VecOp v;
+    v.fn = NPU_V_MUL; v.rows = M * H / 32; v.cols = 32;
+    v.s0 = q; v.dt0 = NPU_DT_I8; v.rs0 = 32;
+    v.s1 = sc; v.dt1 = NPU_DT_F16; v.rs1 = 2; v.cs1 = 0;
+    v.d = embf_; v.rsD = 32 * 4;
+    g->vec(v);
+  }
   {
     VecOp v;
     v.fn = NPU_V_AXPBY; v.rows = M; v.cols = H;
     v.s0 = emb_; v.dt0 = NPU_DT_BF16; v.rs0 = H * 2;
+    if (!embed_) { v.s0 = embf_; v.dt0 = NPU_DT_F32; v.rs0 = H * 4; }
     v.d = h_; v.rsD = H * 4;
     v.imm0 = (float)c.embed_scale; v.imm1 = 0.f;
     g->vec(v);

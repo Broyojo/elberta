@@ -104,8 +104,11 @@ void convert_gemma4(const std::string &dir, const Json &hf, NlWriter &w, const s
          (long long)nshared, (long long)ple, keqv);
 
   // embeddings / head
+  // --embed head: no embedding table; the engine gathers the token's rows of the (tied) Q8 LM head and dequantises
+  // them (saves the 2 GB bf16 table of a 12B model)
+  if (embed == "head" && lm_head != "q8") throw std::runtime_error("--embed head needs --lm-head q8");
   if (embed == "bf16") put_bf16_raw("embed", pre + "embed_tokens.weight");
-  else w.add("embed", "f32", {V, H}, f32b(f32v(pre + "embed_tokens.weight")));
+  else if (embed != "head") w.add("embed", "f32", {V, H}, f32b(f32v(pre + "embed_tokens.weight")));
   if (lm_head == embed) w.alias("lm_head", "embed");
   else {
     const StTensor &t = st.get(pre + "embed_tokens.weight");
