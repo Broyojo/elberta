@@ -164,11 +164,21 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
     when(io.flushTlb) { l0Valid.foreach(_ := false.B) }
 
     val rdWant = VecInit((0 until nRead).map(c => rst(c).active && robCount(c) =/= S.U))
+    // each write client realigns its next line into a register (data, mask, virtual address) one cycle before it
+    // can issue: the 1024-bit byte shift and the A-channel / TileLink buffer are in different cycles (post-route,
+    // write-data register -> shift -> A buffer was the SoC's worst path, -0.10 ns at 1 GHz)
+    class PrepLine extends Bundle {
+      val data = UInt(Dma.lineBits.W)
+      val mask = UInt(Dma.lineBytes.W)
+      val vaddr = UInt(64.W)
+    }
+    val plValid = RegInit(VecInit(Seq.fill(nWrite)(false.B)))
+    val pl = Reg(Vec(nWrite, new PrepLine))
     val wrInfo = (0 until nWrite).map(wrLine)
     val wrFree = (0 until nWrite).map(c => !wInUse(c).andR)
-    val wrWant = VecInit((0 until nWrite).map(c => wrInfo(c)._1 && wrFree(c)))
+    val wrWant = VecInit((0 until nWrite).map(c => plValid(c) && wrFree(c)))
     val want = VecInit(rdWant ++ wrWant)
-    val vaddr = VecInit((0 until nRead).map(c => rst(c).vline) ++ (0 until nWrite).map(c => wst(c).vline + (wst(c).line << 6)))
+    val vaddr = VecInit((0 until nRead).map(c => rst(c).vline) ++ (0 until nWrite).map(c => pl(c).vaddr))
 
     val rr = RegInit(0.U(log2Ceil(nReq max 2).W))
     val order = VecInit((0 until nReq).map(i => ((rr +& i.U) % nReq.U)(log2Ceil(nReq max 2) - 1, 0)))
@@ -199,8 +209,8 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
     val rdSource = (rdc * S.U) + robTail(rdc)
     val wrSlot = PriorityEncoder(~wInUse(wrc))
     val wrSource = readSources.U + wrc * W.U + wrSlot
-    val wrData = VecInit(wrInfo.map(_._2))(wrc)
-    val wrMask = VecInit(wrInfo.map(_._3))(wrc)
+    val wrData = pl(wrc).data
+    val wrMask = pl(wrc).mask
     val wrFull = wrMask.andR
     val getMsg = edge.Get(rdSource, paddr, log2Ceil(Dma.lineBytes).U)._2
     val putFull = edge.Put(wrSource, paddr, log2Ceil(Dma.lineBytes).U, wrData)._2
@@ -227,14 +237,21 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
     }
     for (c <- 0 until nWrite) {
       val fire = issued && !isRd && wrc === c.U
-      val needBeat = wrInfo(c)._4
-      wdQ(c).ready := fire && needBeat
-      when(fire) {
+      when(fire) { bytesWr := bytesWr + PopCount(wrMask) }
+      // prepare the next line when the register is empty or issues now
+      val (lineOk, lineData, lineMask, needBeat) = wrInfo(c)
+      val prep = lineOk && (!plValid(c) || fire)
+      wdQ(c).ready := prep && needBeat
+      when(fire) { plValid(c) := false.B }
+      when(prep) {
         val s = wst(c)
+        plValid(c) := true.B
+        pl(c).data := lineData
+        pl(c).mask := lineMask
+        pl(c).vaddr := s.vline + (s.line << 6)
         when(needBeat) { s.prev := wdQ(c).bits.data; s.consumed := s.consumed + 1.U }
         s.line := s.line + 1.U
         when(s.line === s.lines - 1.U) { s.active := false.B }
-        bytesWr := bytesWr + PopCount(wrMask)
       }
     }
 
@@ -285,15 +302,19 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
       val beatsOut = RegInit(0.U(32.W))
       // in-order prefetch of valid ROB lines (1-cycle SRAM read) into the skid queue
       val rdPtr = RegInit(0.U(log2Ceil(S).W))
-      val skid = Module(new Queue(UInt(Dma.lineBits.W), 2))
+      // two chained one-entry stages, so the realigner reads its head line from a register (no entry mux before
+      // the 1024-bit shift; post-route, skid head -> shift -> respQ was at -0.09 ns)
+      val skidIn = Module(new Queue(UInt(Dma.lineBits.W), 1, pipe = true))
+      val skid = Module(new Queue(UInt(Dma.lineBits.W), 1, pipe = true))
+      skid.io.enq <> skidIn.io.deq
       val inflight = RegInit(false.B)
-      val issueRd = robValid(c)(rdPtr) && (skid.io.count +& inflight.asUInt) < 2.U
+      val issueRd = robValid(c)(rdPtr) && (skidIn.io.count +& skid.io.count +& inflight.asUInt) < 2.U
       val rdData = robData(c).read(rdPtr, issueRd)
       val rdZero = RegNext(robZero(c)(rdPtr))
       when(issueRd) { rdPtr := rdPtr + 1.U }
       inflight := issueRd
-      skid.io.enq.valid := inflight
-      skid.io.enq.bits := Mux(rdZero, 0.U, rdData)
+      skidIn.io.enq.valid := inflight
+      skidIn.io.enq.bits := Mux(rdZero, 0.U, rdData)
       val headValid = skid.io.deq.valid
       val headData = skid.io.deq.bits
       val needNext = linesTaken < linesInReq
@@ -344,7 +365,7 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
       robCount(c) := robCount(c) + alloc.asUInt - pops(c).asUInt
     }
 
-    for (c <- 0 until nWrite) io.wr(c).done := !wst(c).active && !wrQ(c).valid && wInUse(c) === 0.U
+    for (c <- 0 until nWrite) io.wr(c).done := !wst(c).active && !plValid(c) && !wrQ(c).valid && wInUse(c) === 0.U
     io.writesIdle := io.wr.map(_.done).foldLeft(true.B)(_ && _)
     for (c <- 0 until nRead) io.readIdle(c) := !rst(c).active && !rdQ(c).valid && !metaQ(c).io.deq.valid && !respBusy(c)
     io.readsIdle := io.readIdle.asUInt.andR

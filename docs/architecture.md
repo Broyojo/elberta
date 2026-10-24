@@ -252,7 +252,11 @@ quantisation, fused SwiGLU/GeGLU/sigmoid-gate + Q8) use `exp(x) = EXP2(x·log2 e
     A buffer. The realignment now reads a one-entry pipe register.
   VXU unit tests pass 219/219 at 8, 16 and 64 lanes, for +0.35–0.63 % cycles. The SoC regression
   (`scripts/rtl_regress`, `docs/results/rtl_regression_timing4.log`) passes with identical tiny2 tokens, at
-  −0.3 % tok/s, +1.8 % warm-GEMV cycles and +0.1 % MLP-block cycles. v4 is the P&R re-run.
+  −0.3 % tok/s, +1.8 % warm-GEMV cycles and +0.1 % MLP-block cycles. v4, the P&R re-run, reaches −0.10 ns reg→reg (TNS −19.9 ns, 796 violators; ~910 MHz as
+  is). Its worst endpoints are the DMA's two realignment shifters (write-data register → 1024-bit shift →
+  TileLink A buffer; read skid-queue head → shift → response queue) plus the VXU SEG32MAX stack
+  (≤ −0.05 ns); the next RTL registers the realigned write line one cycle ahead and heads the read skid with
+  a register.
   The VXU alone with the fixed RTL (`vxu_l8_v2`) reaches −0.02 ns reg→reg at 1 GHz (was −0.21 ns). The
   congestion flow (`FC_CONG=1`: pin-density-aware placement, high-effort routing, a final incremental
   detail route; `vxu_l8_v2c`) cuts its route DRCs from 4,149 to 1,517 (−63 %) for +1 % standard-cell
