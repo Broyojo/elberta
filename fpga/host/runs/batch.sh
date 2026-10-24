@@ -10,7 +10,7 @@ List three steps to debug a failing unit test.
 Write a short shell command that counts the lines in all Python files.
 What is the capital of Australia, and why was it chosen?
 P
-for B in 1 4 16; do
+for B in ${BATCHES:-1 4 16}; do
   echo "=== $M batch $B"
   time /bin/npu-llm $M --prompts-file /tmp/prompts.txt --chat --batch $B -n $N --json /tmp/b$B.json; cat /tmp/b$B.json; echo
 done
