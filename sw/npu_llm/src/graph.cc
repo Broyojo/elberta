@@ -204,7 +204,8 @@ struct ProfRow {
 struct HwProf {
   std::string path;
   std::map<std::pair<std::string, size_t>, ProfRow> rows;
-  ~HwProf() {
+  ~HwProf() { dump(); }
+  void dump() const {
     FILE *f = fopen(path.c_str(), "w");
     if (!f) return;
     fprintf(f, "graph,idx,layer,label,opcode,flags,x,s2,s3,s4,s5,calls,busy,bytes_rd,bytes_wr,macs,fmacs,vec_elems,descs,tlb\n");
@@ -225,6 +226,10 @@ HwProf *hwprof() {
   return p;
 }
 }  // namespace
+
+void hwprof_dump() {
+  if (HwProf *p = hwprof()) p->dump();
+}
 
 void Graph::run() {
   if (!buf_) finalize();

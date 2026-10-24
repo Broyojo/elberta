@@ -7,5 +7,5 @@ N=${N:-32}
 PROF_N=${PROF_N:-8}
 echo "=== $M greedy"; time /bin/npu-llm $M --prompt "$P" --chat -n $N --json /tmp/greedy.json; cat /tmp/greedy.json; echo
 echo "=== $M greedy profiled"
-NL_HWPROF=/tmp/prof.csv /bin/npu-llm $M --prompt "$P" --chat -n $PROF_N --json /tmp/prof.json; cat /tmp/prof.json; echo
+NL_HWPROF=/tmp/prof.csv /bin/npu-llm $M --prompt "$P" --chat -n $PROF_N --json /tmp/prof.json; echo "npu-llm exit $?"; cat /tmp/prof.json; echo
 echo "=== prof.csv begin"; cat /tmp/prof.csv; echo "=== prof.csv end"

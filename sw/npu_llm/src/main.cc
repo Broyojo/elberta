@@ -384,6 +384,7 @@ int main(int argc, char **argv) {
     }
     write_traces(e, trace_dir, spec);
     if (!json_out.empty()) write_file(json_out, res.dump(1));
+    hwprof_dump();  // before the engine is torn down
   } catch (std::exception &ex) {
     fprintf(stderr, "error: %s\n", ex.what());
     return 1;

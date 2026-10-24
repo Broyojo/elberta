@@ -107,6 +107,9 @@ class Graph {
   std::vector<size_t> tn_;
 };
 
+// NL_HWPROF: write the per-descriptor NPU profile now (also written at exit)
+void hwprof_dump();
+
 // ------------------------------------------------------------ tracing -------
 // Per-descriptor statistics of one executed graph run.  Under host emulation
 // the run is executed by a private functional-model instance whose memory map
