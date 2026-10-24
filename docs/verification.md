@@ -42,7 +42,7 @@ device all execute the same code.
 | engine | configurations | cases | default | stress `+lat=200 +bw=0.3 +stall=30` |
 |---|---|---|---|---|
 | GEMM / MXU | (mt, nt, fmaLat) = (2,4,4), (1,4,2), (4,8,4), (8,8,4) for the current set; earlier sets also (2,32,4); 4 prefetch slots | 18 regression (incl. KN INT4 with odd N / padded stride / two K chunks / row scales, and per-batch α/β vectors) + 9 directed debug + 6 performance | all bit-exact | all bit-exact (earlier set) |
-| GEMM, old-C ring epilogue | (4,8,4), mres 2 (the FPGA tile) at `+lat=1 / 40 / 150` | 22 (3 new: a decode-shaped rank-1 update 128×128, accumulates ending in a partial block with f32 / bf16 C, bias + accumulate) | all bit-exact; no case slower than the previous epilogue, rank-1 2.0× / 3.5× / 5.8× faster (`docs/results/rtl_gemm_epilogue_ring.log`) | – |
+| GEMM, old-C ring epilogue | (4,8,4) mres 2 (the FPGA tile) at `+lat=1 / 40 / 150` and stress; (2,4,4), (1,4,2) mres 1, (8,8,4), (4,8,4) mres 1 at `+lat=1 / 150` and stress | 22 (3 new: a decode-shaped rank-1 update 128×128, accumulates ending in a partial block with f32 / bf16 C, bias + accumulate) | all bit-exact; no case slower than the previous epilogue, rank-1 2.0× / 3.5× / 5.8× faster (`docs/results/rtl_gemm_epilogue_ring.log`) | – |
 | VXU | vlanes 8, 16, 64 for the current set (earlier sets also 32) | 219 (incl. the EXP2 uop over its full range and specials, packed INT4 stores, INT4 quantisers, and the npu-llm programs on their engine stream layouts) | all bit-exact | all bit-exact (earlier set; also `+lat=7 +bw=2 +stall=60`) |
 | COPY / GATHER | – | 5 (incl. back-to-back GATHERs that leave indices unused in a beat) | pass | pass |
 
