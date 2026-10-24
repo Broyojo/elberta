@@ -1,0 +1,35 @@
+EXIT 0
+prompt (5 tokens): 
+---
+73 489 503 405 782 509 490 889 
+---
+prompt 5 tok, generated 8 tok; prefill 0.00s; decode 0.00s (5119.80 tok/s wall clock); steps 7, tokens/step 1.000, descriptors/step 90, npu.exec/step 1.00
+npu-llm bare metal: exit 0
+[UART] UART0 is here (stdin/stdout).
+- <chipyard>/sims/verilator/generated-src/chipyard.harness.TestHarness.NpuRocketFastMemConfig/gen-collateral/TestDriver.v:158: Verilog $finish
+== test_hello
+hello from rocket
+rocc enabled
+setr done
+getr = 42
+== test_copy
+copy2d: 233 cycles
+copy 4KB: 947 cycles (432 B/cycle x100)
+perf: busy=1469 rd=6784 wr=5297 descs=7
+TEST PASSED
+== test_gemm
+gemv M=1 N=256 K=1024: ok status=0 cycles=19469  weight-bytes/cycle=7.57  MACs/cycle=13
+gemv_warm M=1 N=256 K=1024: ok status=0 cycles=6495  weight-bytes/cycle=22.70  MACs/cycle=40
+gemm M=8 N=64 K=512: ok status=0 cycles=4282  weight-bytes/cycle=4.30  MACs/cycle=61
+TEST PASSED
+== test_vec
+issuing VEC ADD
+vec add: ok status=0 cycles=1094
+TEST PASSED
+== test_mlp
+mlp block T=4 H=256 I=512: ok status=0 cycles=48817 descs=6 macs=1572864 vec_lane_ops=165888
+TEST PASSED
+== test_waitr
+wait released by the CPU after 33434 cycles; 4-read timeout after 191 cycles
+TEST PASSED
+
