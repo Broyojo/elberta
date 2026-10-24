@@ -228,11 +228,13 @@ Debian riscv64 (python3-torch 2.12.1) with the riscv64 `torch_npu` build runs fr
 and `fpga/host/torch/run_tests.sh` runs the tests. The kernel adds what CPython expects and an `rng-seed`
 (`sw/linux/build_fpga.sh NpuFpgaPerfConfig torch`). At 50 MHz `import torch, torch_npu` takes 301 s.
 
-| Test | Result (`socperf_v3`, `docs/results/fpga/torch_fpga_v3.log`) |
+| Test | Result (`socperf_v3`, `docs/results/fpga/torch_fpga_v3.log`, `torch_fpga_v3_e2e2.log`) |
 |---|---|
 | NPU matmul 128×256×96 (fp32) vs CPU | max \|err\| = 0, PASS |
 | `bitexact.py`: 27 native kernels (fp32, bf16, W4A8: mm, linear, softmax, norms, activations, SDPA-GQA, embedding, cumsum ...) | **27/27 SHA-256 digests and descriptor counts identical to host emulation** (functional model) |
 | `opdiff.py`: 24 single ops, element by element | 24/24 identical |
+| torch_npu kernel unit tests (`tests/test_kernels.py`, on the NPU; `torch_fpga_v3_e2e2.log`) | **131/133 pass** (1,008 s); the two failures were host-only checks (the MAC counter counts the MXU's padded slots on hardware; descriptor records come from the functional model), both now hardware-aware |
+| **Qwen3.5-0.8B W4A8 greedy generation, transformers 5.19 on device `npu`** | **8/8 tokens identical to host emulation and to the CPU W4A8 reference** (" of its ability to run on a single"); load 120 s, prefill + 8 tokens 1,831 s at 50 MHz; in the last step every op runs natively except 18 depthwise convolutions and 4 copies (CPU fallback); 24,445 descriptors, 14.3 GB read by the NPU |
 
 Getting there found three bugs that neither host emulation, QEMU, Spike nor bare-metal RTL simulation could show:
 
@@ -258,6 +260,7 @@ Getting there found three bugs that neither host emulation, QEMU, Spike nor bare
    operands through contiguous scratch, GEMMs longer than the A row (16 KiB) are split along K into whole scale
    blocks (fp32 accumulation), K = 0 is a fill. With the old lowering 20 of torch_npu's 134 tests fail on the
    strict model; with the new one 135/135 (plus a K-split test) pass and host W4A8 generation is unchanged.
+   On the board the end-to-end generation then runs through, token-identical (table above).
 
 Tools: `sw/libnpu/bmtest/kern_test` (torch_npu's kernel sequences with output digests, for host emulation, bare metal
 and Linux), `NPU_TRACE_DESCS=1` (descriptor trace from libnpu), `fpga/host/torch/{opdiff,readback,history}.py`.

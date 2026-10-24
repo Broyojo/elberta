@@ -172,6 +172,10 @@ Kernel findings:
 * **FPGA SoC, Qwen3.5 0.8B–9B (npu-llm, Linux, `socperf_v3`):** 20 runs (greedy, MTP k = 3 and a profiled
   greedy run per model, 4 KB- and 2 MB-mapped weights) all token-identical to host emulation, MTP step counts
   included; the fused-VXU DeltaNet mapping (`--gdn vxu`) too (`docs/results/fpga/v3_models/`).
+* **PyTorch on the FPGA SoC (real NPU, `socperf_v3`, Debian riscv64 PyTorch 2.12 + transformers 5.19):**
+  27/27 kernels bit-exact against host emulation, 24/24 single ops identical, torch_npu kernel tests 131/133
+  (the two host-only checks fixed), and Qwen3.5-0.8B W4A8 greedy generation 8/8 tokens identical to host
+  emulation and the CPU W4A8 reference (`docs/results/fpga/torch_fpga_v3_e2e2.log`).
 * **End to end, Qwen3.5-0.8B (host emulation):**
   * fp32 tokens identical to CPU (32/32);
   * W4A8 identical to the CPU reference of the same quantised model (32/32);
