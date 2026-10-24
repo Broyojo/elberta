@@ -196,6 +196,7 @@ class Qwen35 : public Engine {
   // MTP speculative decoding (generate.cc)
   Graph &mtp_graph(int R, bool chain_verify, int k);
   void set_seq_regs(int b, Seq &s, int T);
+  void set_seq_table(int b, Seq &s);
   void set_mtp_batch_regs(Seq &s, int pos, int R);
   void set_mtp_chain_regs(Seq &s, int pos);
   int32_t *vtok_buf() { return vtok_; }
@@ -245,6 +246,11 @@ class Qwen35 : public Engine {
 
   // per-sequence memory geometry
   int64_t k_layer_ = 0, ks_layer_ = 0, v_layer_ = 0, vs_layer_ = 0;  // bytes per attention layer
+  // batched decode of more sequences than the P-register file holds (> 7): every sequence shares register bank 0
+  // and its attention starts with LOADRs of {len, cofs, kw, ksw, vw, vsw} for that layer from this table
+  // [max_seqs][n_attn][6], which decode() fills each step; set while such a graph is built
+  uint64_t *rtab_ = nullptr;
+  bool rtab_emit_ = false;
   int64_t dn_layer_ = 0, dn_slot_ = 0, dn_state_ = 0, win_layer_ = 0;
   int n_slots_ = 1;
   char *dn_all_ = nullptr, *win_all_ = nullptr;

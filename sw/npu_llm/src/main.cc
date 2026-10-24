@@ -153,7 +153,8 @@ int main(int argc, char **argv) {
       prompts.push_back(tok->encode(chat ? tok->chat(prompt) : prompt));
     } else if (!serve) throw std::runtime_error("no input (--prompt / --prompt-ids / --ids-file / --prompts-file)");
     if (prompts.empty()) prompts.push_back({});
-    while ((int)prompts.size() < batch) prompts.push_back(prompts[prompts.size() % prompts.size()]);
+    const size_t n0 = prompts.size();  // fewer prompts than sequences: cycle through them
+    while ((int)prompts.size() < batch) prompts.push_back(prompts[prompts.size() % n0]);
     if (batch > 1) prompts.resize((size_t)batch);
 
     EngineOpts eo;
