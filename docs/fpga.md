@@ -273,6 +273,10 @@ emulation its 32 generated tokens equal those of the bf16-embedding model.
 | Output | **32/32 and 8/8 tokens identical to host emulation**: "On-device language models provide enhanced privacy and security by ensuring that sensitive user data remains on the local hardware rather than being transmitted to a cloud" |
 | Decode | 156.0 M busy cycles per token (prefill 22 tokens 10.4 s at 50 MHz): **6.4 tok/s at 1 GHz** on one 64-byte port; 7.70 GB read per token at 49.4 B/cycle; 1,451 descriptors per step, one `npu.exec` |
 | Model (`model/hw.py` as the board, 49.4 B/cycle) | 150.3 M cycles per token (−3.7 %), without any Gemma-specific fitting |
+| Per-op profile (`profile_gemma12b.json`) | **96.6 % weight GEMMs at 50.9 B/cycle** (MLP gate/up 41.3 % at 53.9, down 19.8 % at 51.6, LM head 16.8 % at 44.7, attention projections 18.7 %); all VXU work 3.4 %; page walks 0.4 % |
+
+A dense 12B decode step is the weight stream and nothing else: the next factors are memory bandwidth (ports,
+LPDDR5X in the product) and the LM head's bytes (Q4 head: −0.5 GB per token).
 
 ### Batched decode on `socperf_v4` (the multi-agent operating point)
 
