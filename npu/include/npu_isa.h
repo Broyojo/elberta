@@ -39,7 +39,8 @@ enum npu_perf_ctr {
   NPU_PERF_CYCLES_BUSY = 0,
   NPU_PERF_BYTES_RD    = 1,
   NPU_PERF_BYTES_WR    = 2,
-  NPU_PERF_MACS        = 3, /* int MACs (BF16 MACs counted in NPU_PERF_FMACS) */
+  NPU_PERF_MACS        = 3, /* int MACs (BF16 MACs counted in NPU_PERF_FMACS); the functional model counts the
+                               * descriptor's MACs, the RTL the MXU slots it issued (M padded to whole m-tiles) */
   NPU_PERF_FMACS       = 4,
   NPU_PERF_VEC_ELEMS   = 5,
   NPU_PERF_DESCS       = 6,

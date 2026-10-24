@@ -365,7 +365,11 @@ def test_w4a8_linear():
     torch_npu.reset_stats()
     out = torch.ops.npu.linear_w4a8(x.to(NPU), qw.to(NPU), sw.to(NPU), b.to(NPU)).cpu()
     st = torch_npu.stats()
-    assert st["npu::linear_w4a8"]["macs"] == 5 * N * K
+    macs = st["npu::linear_w4a8"]["macs"]
+    if torch_npu._C._is_emulated():
+        assert macs == 5 * N * K
+    else:  # the RTL counts the MXU's issued MAC slots: M rows padded to whole m-tiles
+        assert macs >= 5 * N * K and macs % (N * K) == 0
     torch.testing.assert_close(out, ref, rtol=1e-3, atol=1e-3)
     # close to the float linear
     rel = (out - F.linear(x, deq, b)).norm() / F.linear(x, deq, b).norm()
@@ -447,6 +451,7 @@ def test_addr_rank1():
               native=["aten::addr"])
 
 
+@pytest.mark.skipif(not torch_npu._C._is_emulated(), reason="descriptor records come from the functional model")
 def test_descriptor_trace():
     recs = []
     a, b = torch.randn(8, 64, device=NPU), torch.randn(64, 16, device=NPU)
