@@ -738,6 +738,35 @@ def gemm_cases():
         P.gemm(Dk, Dv, 1, kv, dl, S2, P.NPU_DT_F32, P.NPU_DT_F32, P.NPU_DT_F32, 4, Dv * 4, Dv * 4,
                flags=P.NPU_GF_B_KN | P.NPU_GF_ACCUM | P.NPU_GF_BETA_VEC, batch=H, bsA=Dk * 4, bsB=Dv * 4,
                bsC=Dk * Dv * 4, bias=sc, sstride=16)).out(S2))
+    # the epilogue's old-C ring: a decode-shaped rank-1 update (a DeltaNet layer's heads, Dk = Dv = 128: many
+    # resident blocks per head, old C read during compute), accumulates whose rows end in a partial block (f32 and
+    # bf16 C), and bias + accumulate (old C read from the epilogue start only)
+    H3 = 2
+    S3 = arr(rng.standard_normal((H3, 128, 128)).astype(np.float32))
+    k3 = arr(rng.standard_normal((H3, 128)).astype(np.float32))
+    d3 = arr(rng.standard_normal((H3, 128)).astype(np.float32))
+    sc3 = arr(np.zeros((H3, 4), np.float32)); sc3[:, 0] = rng.random(H3).astype(np.float32) * 0.9 + 0.05
+    cases.append(Case("gemm_rank1_decode_128").inp(S3, k3, d3, sc3).run(
+        P.gemm(128, 128, 1, k3, d3, S3, P.NPU_DT_F32, P.NPU_DT_F32, P.NPU_DT_F32, 4, 128 * 4, 128 * 4,
+               flags=P.NPU_GF_B_KN | P.NPU_GF_ACCUM | P.NPU_GF_BETA_VEC, batch=H3, bsA=128 * 4, bsB=128 * 4,
+               bsC=128 * 128 * 4, bias=sc3, sstride=16)).out(S3))
+    for dtC in (P.NPU_DT_F32, P.NPU_DT_BF16):
+        M, N, K = 13, 70, 33
+        a = arr(rng.integers(-127, 128, (M, K), dtype=np.int8))
+        B = arr(rng.integers(-127, 128, (N, K), dtype=np.int8))
+        c0 = rng.standard_normal((M, N)).astype(np.float32)
+        C = arr(c0 if dtC == P.NPU_DT_F32 else (c0.view(np.uint32) >> 16).astype(np.uint16))
+        cases.append(Case(f"gemm_accum_13x70x33_c{dtC}").inp(a, B, C).run(
+            P.gemm(M, N, K, a, B, C, P.NPU_DT_I8, P.NPU_DT_I8, dtC, K, K, N * C.itemsize, beta=0.5,
+                   flags=P.NPU_GF_ACCUM)).out(C))
+    M, N, K = 11, 50, 64
+    a = arr(rng.integers(-127, 128, (M, K), dtype=np.int8))
+    B = arr(rng.integers(-127, 128, (N, K), dtype=np.int8))
+    bias = arr(rng.standard_normal(N).astype(np.float32))
+    C = arr(rng.standard_normal((M, N)).astype(np.float32))
+    cases.append(Case("gemm_bias_accum_11x50x64").inp(a, B, bias, C).run(
+        P.gemm(M, N, K, a, B, C, P.NPU_DT_I8, P.NPU_DT_I8, P.NPU_DT_F32, K, K, N * 4, bias=bias, beta=1.0,
+               flags=P.NPU_GF_ACCUM)).out(C))
     M, N, K = 3, 72, 128
     a = arr(rng.integers(-127, 128, (2, M, K), dtype=np.int8))
     B = arr(rng.integers(-127, 128, (N, K), dtype=np.int8))

@@ -1,0 +1,147 @@
+# GEMM unit tests (npu/rtl/unit, PARAMS="4 8 4 16 2" = the FPGA tile: mt 4, nt 8, fmaLat 4, mres 2), bit-exact vs the functional model,
+# at DMA latencies of 1 / 40 / 150 cycles: "new" = the old-C ring + pipelined epilogue rows, "base" = the previous epilogue.
+== new lat=1
+gemm_1x64x256_b4_c0                  ok   cycles=291       rdB=9488      wrB=256       macs=65536      vec=0        
+gemm_3x40x128_b4_c1                  ok   cycles=184       rdB=3288      wrB=240       macs=32768      vec=0        
+gemm_7x33x96_b3_c0                   ok   cycles=273       rdB=4080      wrB=924       macs=49152      vec=0        
+gemm_16x64x512_b4_c2_sarow_sbrow     ok   cycles=1380      rdB=41248     wrB=2048      macs=524288     vec=0        
+gemm_5x100x1056_b4_c0                ok   cycles=2102      rdB=65010     wrB=2000      macs=1081344    vec=0        
+gemm_2x17x4096_b3_c0_sarow           ok   cycles=1503      rdB=82180     wrB=136       macs=524288     vec=0        
+gemm_bias_alpha_beta                 ok   cycles=156       rdB=4456      wrB=800       macs=16384      vec=0        
+gemm_kn_batched_gqa                  ok   cycles=676       rdB=11008     wrB=1920      macs=65536      vec=0        
+gemm_kn_i4_2x1x40x100                ok   cycles=459       rdB=4200      wrB=320       macs=65536      vec=0        
+gemm_kn_i4_4x3x101x70_scaled         ok   cycles=1894      rdB=15952     wrB=4848      macs=196608     vec=0        
+gemm_kn_i4_1x2x33x1100               ok   cycles=2332      rdB=20900     wrB=264       macs=286720     vec=0        
+gemm_alpha_vec_fp32_kn               ok   cycles=2469      rdB=43024     wrB=1280      macs=65536      vec=0        
+gemm_beta_vec_rank1_accum            ok   cycles=4387      rdB=47120     wrB=40960     macs=16384      vec=0        
+gemm_rank1_decode_128                ok   cycles=10403     rdB=148488    wrB=131072    macs=32768      vec=0        
+gemm_accum_13x70x33_c0               ok   cycles=532       rdB=8689      wrB=3640      macs=98304      vec=0        
+gemm_accum_13x70x33_c1               ok   cycles=484       rdB=6869      wrB=1820      macs=98304      vec=0        
+gemm_bias_accum_11x50x64             ok   cycles=365       rdB=9704      wrB=2200      macs=49152      vec=0        
+gemm_ab_vec_int                      ok   cycles=583       rdB=20936     wrB=1728      macs=98304      vec=0        
+gemm_fp1                             ok   cycles=685       rdB=3360      wrB=380       macs=17920      vec=0        
+gemm_fp0                             ok   cycles=733       rdB=6720      wrB=380       macs=17920      vec=0        
+gemm_fp2                             ok   cycles=685       rdB=3360      wrB=380       macs=17920      vec=0        
+gemm_fp_bf16_kn_batched              ok   cycles=1241      rdB=9216      wrB=396       macs=32768      vec=0        
+PASSED: 0/22 cases failed
+== new lat=40
+gemm_1x64x256_b4_c0                  ok   cycles=355       rdB=9488      wrB=256       macs=65536      vec=0        
+gemm_3x40x128_b4_c1                  ok   cycles=224       rdB=3288      wrB=240       macs=32768      vec=0        
+gemm_7x33x96_b3_c0                   ok   cycles=335       rdB=4080      wrB=924       macs=49152      vec=0        
+gemm_16x64x512_b4_c2_sarow_sbrow     ok   cycles=1178      rdB=41248     wrB=2048      macs=524288     vec=0        
+gemm_5x100x1056_b4_c0                ok   cycles=1861      rdB=65010     wrB=2000      macs=1081344    vec=0        
+gemm_2x17x4096_b3_c0_sarow           ok   cycles=1682      rdB=82180     wrB=136       macs=524288     vec=0        
+gemm_bias_alpha_beta                 ok   cycles=376       rdB=4456      wrB=800       macs=16384      vec=0        
+gemm_kn_batched_gqa                  ok   cycles=1373      rdB=11008     wrB=1920      macs=65536      vec=0        
+gemm_kn_i4_2x1x40x100                ok   cycles=1099      rdB=4200      wrB=320       macs=65536      vec=0        
+gemm_kn_i4_4x3x101x70_scaled         ok   cycles=2965      rdB=15952     wrB=4848      macs=196608     vec=0        
+gemm_kn_i4_1x2x33x1100               ok   cycles=5744      rdB=20900     wrB=264       macs=286720     vec=0        
+gemm_alpha_vec_fp32_kn               ok   cycles=2655      rdB=43024     wrB=1280      macs=65536      vec=0        
+gemm_beta_vec_rank1_accum            ok   cycles=6470      rdB=47120     wrB=40960     macs=16384      vec=0        
+gemm_rank1_decode_128                ok   cycles=14091     rdB=148488    wrB=131072    macs=32768      vec=0        
+gemm_accum_13x70x33_c0               ok   cycles=642       rdB=8689      wrB=3640      macs=98304      vec=0        
+gemm_accum_13x70x33_c1               ok   cycles=607       rdB=6869      wrB=1820      macs=98304      vec=0        
+gemm_bias_accum_11x50x64             ok   cycles=751       rdB=9704      wrB=2200      macs=49152      vec=0        
+gemm_ab_vec_int                      ok   cycles=588       rdB=20936     wrB=1728      macs=98304      vec=0        
+gemm_fp1                             ok   cycles=724       rdB=3360      wrB=380       macs=17920      vec=0        
+gemm_fp0                             ok   cycles=772       rdB=6720      wrB=380       macs=17920      vec=0        
+gemm_fp2                             ok   cycles=724       rdB=3360      wrB=380       macs=17920      vec=0        
+gemm_fp_bf16_kn_batched              ok   cycles=1394      rdB=9216      wrB=396       macs=32768      vec=0        
+PASSED: 0/22 cases failed
+== new lat=150
+gemm_1x64x256_b4_c0                  ok   cycles=723       rdB=9488      wrB=256       macs=65536      vec=0        
+gemm_3x40x128_b4_c1                  ok   cycles=534       rdB=3288      wrB=240       macs=32768      vec=0        
+gemm_7x33x96_b3_c0                   ok   cycles=571       rdB=4080      wrB=924       macs=49152      vec=0        
+gemm_16x64x512_b4_c2_sarow_sbrow     ok   cycles=1618      rdB=41248     wrB=2048      macs=524288     vec=0        
+gemm_5x100x1056_b4_c0                ok   cycles=2524      rdB=65010     wrB=2000      macs=1081344    vec=0        
+gemm_2x17x4096_b3_c0_sarow           ok   cycles=2136      rdB=82180     wrB=136       macs=524288     vec=0        
+gemm_bias_alpha_beta                 ok   cycles=1036      rdB=4456      wrB=800       macs=16384      vec=0        
+gemm_kn_batched_gqa                  ok   cycles=4891      rdB=11008     wrB=1920      macs=65536      vec=0        
+gemm_kn_i4_2x1x40x100                ok   cycles=3849      rdB=4200      wrB=320       macs=65536      vec=0        
+gemm_kn_i4_4x3x101x70_scaled         ok   cycles=10659     rdB=15952     wrB=4848      macs=196608     vec=0        
+gemm_kn_i4_1x2x33x1100               ok   cycles=20924     rdB=20900     wrB=264       macs=286720     vec=0        
+gemm_alpha_vec_fp32_kn               ok   cycles=5194      rdB=43024     wrB=1280      macs=65536      vec=0        
+gemm_beta_vec_rank1_accum            ok   cycles=13950     rdB=47120     wrB=40960     macs=16384      vec=0        
+gemm_rank1_decode_128                ok   cycles=28391     rdB=148488    wrB=131072    macs=32768      vec=0        
+gemm_accum_13x70x33_c0               ok   cycles=1619      rdB=8689      wrB=3640      macs=98304      vec=0        
+gemm_accum_13x70x33_c1               ok   cycles=1614      rdB=6869      wrB=1820      macs=98304      vec=0        
+gemm_bias_accum_11x50x64             ok   cycles=1956      rdB=9704      wrB=2200      macs=49152      vec=0        
+gemm_ab_vec_int                      ok   cycles=1619      rdB=20936     wrB=1728      macs=98304      vec=0        
+gemm_fp1                             ok   cycles=939       rdB=3360      wrB=380       macs=17920      vec=0        
+gemm_fp0                             ok   cycles=957       rdB=6720      wrB=380       macs=17920      vec=0        
+gemm_fp2                             ok   cycles=939       rdB=3360      wrB=380       macs=17920      vec=0        
+gemm_fp_bf16_kn_batched              ok   cycles=2731      rdB=9216      wrB=396       macs=32768      vec=0        
+PASSED: 0/22 cases failed
+== base lat=1
+gemm_1x64x256_b4_c0                  ok   cycles=293       rdB=9488      wrB=256       macs=65536      vec=0        
+gemm_3x40x128_b4_c1                  ok   cycles=230       rdB=3288      wrB=240       macs=32768      vec=0        
+gemm_7x33x96_b3_c0                   ok   cycles=407       rdB=4080      wrB=924       macs=49152      vec=0        
+gemm_16x64x512_b4_c2_sarow_sbrow     ok   cycles=1647      rdB=41248     wrB=2048      macs=524288     vec=0        
+gemm_5x100x1056_b4_c0                ok   cycles=2258      rdB=65010     wrB=2000      macs=1081344    vec=0        
+gemm_2x17x4096_b3_c0_sarow           ok   cycles=1515      rdB=82180     wrB=136       macs=524288     vec=0        
+gemm_bias_alpha_beta                 ok   cycles=222       rdB=4456      wrB=800       macs=16384      vec=0        
+gemm_kn_batched_gqa                  ok   cycles=745       rdB=11008     wrB=1920      macs=65536      vec=0        
+gemm_kn_i4_2x1x40x100                ok   cycles=460       rdB=4200      wrB=320       macs=65536      vec=0        
+gemm_kn_i4_4x3x101x70_scaled         ok   cycles=2049      rdB=15952     wrB=4848      macs=196608     vec=0        
+gemm_kn_i4_1x2x33x1100               ok   cycles=2344      rdB=20900     wrB=264       macs=286720     vec=0        
+gemm_alpha_vec_fp32_kn               ok   cycles=2565      rdB=43024     wrB=1280      macs=65536      vec=0        
+gemm_beta_vec_rank1_accum            ok   cycles=9475      rdB=47120     wrB=40960     macs=16384      vec=0        
+gemm_rank1_decode_128                ok   cycles=20643     rdB=148488    wrB=131072    macs=32768      vec=0        
+gemm_accum_13x70x33_c0               ok   cycles=874       rdB=8689      wrB=3640      macs=98304      vec=0        
+gemm_accum_13x70x33_c1               ok   cycles=832       rdB=6869      wrB=1820      macs=98304      vec=0        
+gemm_bias_accum_11x50x64             ok   cycles=552       rdB=9704      wrB=2200      macs=49152      vec=0        
+gemm_ab_vec_int                      ok   cycles=731       rdB=20936     wrB=1728      macs=98304      vec=0        
+gemm_fp1                             ok   cycles=730       rdB=3360      wrB=380       macs=17920      vec=0        
+gemm_fp0                             ok   cycles=778       rdB=6720      wrB=380       macs=17920      vec=0        
+gemm_fp2                             ok   cycles=730       rdB=3360      wrB=380       macs=17920      vec=0        
+gemm_fp_bf16_kn_batched              ok   cycles=1333      rdB=9216      wrB=396       macs=32768      vec=0        
+PASSED: 0/22 cases failed
+== base lat=40
+gemm_1x64x256_b4_c0                  ok   cycles=356       rdB=9488      wrB=256       macs=65536      vec=0        
+gemm_3x40x128_b4_c1                  ok   cycles=270       rdB=3288      wrB=240       macs=32768      vec=0        
+gemm_7x33x96_b3_c0                   ok   cycles=469       rdB=4080      wrB=924       macs=49152      vec=0        
+gemm_16x64x512_b4_c2_sarow_sbrow     ok   cycles=1558      rdB=41248     wrB=2048      macs=524288     vec=0        
+gemm_5x100x1056_b4_c0                ok   cycles=1951      rdB=65010     wrB=2000      macs=1081344    vec=0        
+gemm_2x17x4096_b3_c0_sarow           ok   cycles=1694      rdB=82180     wrB=136       macs=524288     vec=0        
+gemm_bias_alpha_beta                 ok   cycles=595       rdB=4456      wrB=800       macs=16384      vec=0        
+gemm_kn_batched_gqa                  ok   cycles=1394      rdB=11008     wrB=1920      macs=65536      vec=0        
+gemm_kn_i4_2x1x40x100                ok   cycles=1100      rdB=4200      wrB=320       macs=65536      vec=0        
+gemm_kn_i4_4x3x101x70_scaled         ok   cycles=2990      rdB=15952     wrB=4848      macs=196608     vec=0        
+gemm_kn_i4_1x2x33x1100               ok   cycles=5756      rdB=20900     wrB=264       macs=286720     vec=0        
+gemm_alpha_vec_fp32_kn               ok   cycles=2751      rdB=43024     wrB=1280      macs=65536      vec=0        
+gemm_beta_vec_rank1_accum            ok   cycles=25091     rdB=47120     wrB=40960     macs=16384      vec=0        
+gemm_rank1_decode_128                ok   cycles=49283     rdB=148488    wrB=131072    macs=32768      vec=0        
+gemm_accum_13x70x33_c0               ok   cycles=2055      rdB=8689      wrB=3640      macs=98304      vec=0        
+gemm_accum_13x70x33_c1               ok   cycles=2010      rdB=6869      wrB=1820      macs=98304      vec=0        
+gemm_bias_accum_11x50x64             ok   cycles=1403      rdB=9704      wrB=2200      macs=49152      vec=0        
+gemm_ab_vec_int                      ok   cycles=1198      rdB=20936     wrB=1728      macs=98304      vec=0        
+gemm_fp1                             ok   cycles=769       rdB=3360      wrB=380       macs=17920      vec=0        
+gemm_fp0                             ok   cycles=817       rdB=6720      wrB=380       macs=17920      vec=0        
+gemm_fp2                             ok   cycles=769       rdB=3360      wrB=380       macs=17920      vec=0        
+gemm_fp_bf16_kn_batched              ok   cycles=1486      rdB=9216      wrB=396       macs=32768      vec=0        
+PASSED: 0/22 cases failed
+== base lat=150
+gemm_1x64x256_b4_c0                  ok   cycles=724       rdB=9488      wrB=256       macs=65536      vec=0        
+gemm_3x40x128_b4_c1                  ok   cycles=557       rdB=3288      wrB=240       macs=32768      vec=0        
+gemm_7x33x96_b3_c0                   ok   cycles=657       rdB=4080      wrB=924       macs=49152      vec=0        
+gemm_16x64x512_b4_c2_sarow_sbrow     ok   cycles=1798      rdB=41248     wrB=2048      macs=524288     vec=0        
+gemm_5x100x1056_b4_c0                ok   cycles=2570      rdB=65010     wrB=2000      macs=1081344    vec=0        
+gemm_2x17x4096_b3_c0_sarow           ok   cycles=2148      rdB=82180     wrB=136       macs=524288     vec=0        
+gemm_bias_alpha_beta                 ok   cycles=1915      rdB=4456      wrB=800       macs=16384      vec=0        
+gemm_kn_batched_gqa                  ok   cycles=4914      rdB=11008     wrB=1920      macs=65536      vec=0        
+gemm_kn_i4_2x1x40x100                ok   cycles=3850      rdB=4200      wrB=320       macs=65536      vec=0        
+gemm_kn_i4_4x3x101x70_scaled         ok   cycles=10682     rdB=15952     wrB=4848      macs=196608     vec=0        
+gemm_kn_i4_1x2x33x1100               ok   cycles=20936     rdB=20900     wrB=264       macs=286720     vec=0        
+gemm_alpha_vec_fp32_kn               ok   cycles=5206      rdB=43024     wrB=1280      macs=65536      vec=0        
+gemm_beta_vec_rank1_accum            ok   cycles=84931     rdB=47120     wrB=40960     macs=16384      vec=0        
+gemm_rank1_decode_128                ok   cycles=165443    rdB=148488    wrB=131072    macs=32768      vec=0        
+gemm_accum_13x70x33_c0               ok   cycles=6660      rdB=8689      wrB=3640      macs=98304      vec=0        
+gemm_accum_13x70x33_c1               ok   cycles=6630      rdB=6869      wrB=1820      macs=98304      vec=0        
+gemm_bias_accum_11x50x64             ok   cycles=4593      rdB=9704      wrB=2200      macs=49152      vec=0        
+gemm_ab_vec_int                      ok   cycles=3491      rdB=20936     wrB=1728      macs=98304      vec=0        
+gemm_fp1                             ok   cycles=984       rdB=3360      wrB=380       macs=17920      vec=0        
+gemm_fp0                             ok   cycles=1002      rdB=6720      wrB=380       macs=17920      vec=0        
+gemm_fp2                             ok   cycles=984       rdB=3360      wrB=380       macs=17920      vec=0        
+gemm_fp_bf16_kn_batched              ok   cycles=2749      rdB=9216      wrB=396       macs=32768      vec=0        
+PASSED: 0/22 cases failed
+UT_DONE

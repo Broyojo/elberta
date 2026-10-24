@@ -1,4 +1,4 @@
-# Unit simulation of one NPU engine:  make ENGINE=vxu|gemm|copy [PARAMS="mt nt fmaLat vlanes"] test
+# Unit simulation of one NPU engine:  make ENGINE=vxu|gemm|copy [PARAMS="mt nt fmaLat vlanes [mres]"] test
 # Runs on eic inside the Chipyard environment (sbt, verilator).
 ENGINE ?= vxu
 PARAMS ?= 2 4 4 8

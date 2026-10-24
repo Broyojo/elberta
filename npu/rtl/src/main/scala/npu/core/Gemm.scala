@@ -595,25 +595,28 @@ class GemmEngine(np: NpuParams) extends Module {
     when(io.rd(4).resp.fire) { sVal := io.rd(4).resp.bits.data(31, 0); sValB := sReqB; sHave := true.B; sReqOut := false.B }
   }
   val biasBuf = Reg(Vec(NG, UInt(32.W)))
-  // old C rows (accumulate) are double-buffered: while row r is computed and written, row r+1 is read into the
-  // other buffer, so a K-small accumulate GEMM (rank-1 state updates) is not bound by one read latency per row
-  val coldBufs = Reg(Vec(2, Vec(NG, UInt(32.W))))
-  val cb = RegInit(0.U(1.W))          // buffer of the row being computed
-  val pfReq = RegInit(false.B)        // next row's C read issued (into coldBufs(~cb))
-  val pfDone = RegInit(false.B)
-  val pfBeat = RegInit(0.U(8.W))
-  def coldWrite(buf: UInt, beat: UInt): Unit = {
+  // Old C rows (accumulate) go through a ring that holds the block's resident rows: rows are read in order, as far
+  // ahead as the ring has room, from the start of the block's compute when nothing else uses the epilogue read client
+  // (no bias, the batch's alpha/beta already here), else from the start of its epilogue.  A K-small accumulate GEMM
+  // (the DeltaNet rank-1 state update S += k d^T) so waits for about one memory latency per block, not per row
+  // (with one row read ahead, 38 cycles per 32-column row on the FPGA SoC).
+  val CQ = MR max 2
+  val cRing = Reg(Vec(CQ, Vec(NG, UInt(32.W))))
+  val cReqRow = RegInit(0.U(16.W))    // rows whose old-C read was issued
+  val cReqOff = RegInit(0.U(64.W))    // cReqRow * ldc
+  val cFillRow = RegInit(0.U(16.W))   // rows fully received
+  val cFillBeat = RegInit(0.U(8.W))
+  def coldWrite(slot: UInt, beat: UInt): Unit = {
     val per = 64.U >> shC
     for (i <- 0 until NG) {
       val rel = i.U - beat * per
       when(i.U >= beat * per && rel < per) {
         val raw = (io.rd(4).resp.bits.data >> (rel << (shC +& 3.U)))(31, 0)
-        coldBufs(buf)(i) := MxuFp.toF32(raw, dtC)
+        cRing(slot)(i) := MxuFp.toF32(raw, dtC)
       }
     }
   }
   val eBeat = RegInit(0.U(8.W))
-  val eReqSent = RegInit(false.B)
   val eWrReqSent = RegInit(false.B)
   val (cBase, cBaseOk) = slowBase(aC + cl.b * bsC + cl.m * ldc + (cl.n << shC), cl.b, cl.m, cl.n)
   val cRowOff = RegInit(0.U(64.W))  // eRow * ldc
@@ -622,12 +625,36 @@ class GemmEngine(np: NpuParams) extends Module {
   // packer
   val pk = Reg(Vec(128, UInt(8.W)))
   val pkCnt = RegInit(0.U(8.W))
-  val epiIssuedB = RegInit(0.U(32.W)) // bytes of this row's epilogue steps already issued
-  val pkSent = RegInit(0.U(32.W))      // bytes already emitted for the row
+  val epiIssuedB = RegInit(0.U(32.W)) // bytes of the issue row's epilogue steps already issued
+  val pkSent = RegInit(0.U(32.W))      // bytes already emitted for the emit row
+  val eRowE = RegInit(0.U(16.W))       // emit row: the packer completes rows in order behind the issue row eRow
+  // per block: ring and row counters (also before the block's compute, where the early old-C reads start)
+  def epiReset(): Unit = {
+    cReqRow := 0.U; cReqOff := 0.U; cFillRow := 0.U; cFillBeat := 0.U
+    eRow := 0.U; eRowE := 0.U; eS := 0.U; cRowOff := 0.U; epiIssuedB := 0.U; pkSent := 0.U; eWrReqSent := false.B
+  }
+  when(startRun) { epiReset() }
+  val rowsPhase = cstate === sEpi && ePhase === 2.U
+  // old-C reads into the ring
+  val earlyC = (cstate === sCompute || cstate === sDrain) && !hasBias && (!sVec || (sHave && sValB === cl.b && !sReqOut))
+  val cReqWant = accum && cBaseOk && cReqRow < aRowsRes && cReqRow < eRow +& CQ.U && (rowsPhase || earlyC)
+  when(cReqWant) {
+    io.rd(4).req.valid := true.B
+    io.rd(4).req.bits.addr := cBase + cReqOff
+    io.rd(4).req.bits.bytes := rowBytesC
+    when(io.rd(4).req.fire) { cReqRow := cReqRow + 1.U; cReqOff := cReqOff + ldc }
+  }
+  when(cFillRow < cReqRow && !sReqOut) {
+    io.rd(4).resp.ready := true.B
+    when(io.rd(4).resp.fire) {
+      coldWrite(cFillRow(log2Ceil(CQ) - 1, 0), cFillBeat)
+      cFillBeat := cFillBeat + 1.U
+      when(io.rd(4).resp.bits.last) { cFillRow := cFillRow + 1.U; cFillBeat := 0.U }
+    }
+  }
   when(cstate === sEpi) {
     switch(ePhase) {
       is(0.U) {
-        eRow := 0.U; eS := 0.U; cRowOff := 0.U
         when(sVec) {
           // the batch's scale (prefetched); no other rd(4) traffic may be in flight when the epilogue starts
           when(sHave && sValB === cl.b && !sReqOut) { ePhase := 2.U }
@@ -650,53 +677,15 @@ class GemmEngine(np: NpuParams) extends Module {
           when(io.rd(4).resp.bits.last) { ePhase := 2.U }
         }
       }
-      is(2.U) { // start a row: write request (+ C read when accumulating)
-        io.wr(0).req.valid := !eWrReqSent && cBaseOk
-        io.wr(0).req.bits.addr := rowAddrC
-        io.wr(0).req.bits.bytes := rowBytesC
-        when(io.wr(0).req.fire) { eWrReqSent := true.B }
-        val needCold = accum
-        val prefetched = pfReq             // this row's C read was issued during the previous row
-        io.rd(4).req.valid := needCold && !prefetched && !eReqSent && cBaseOk
-        io.rd(4).req.bits.addr := rowAddrC
-        io.rd(4).req.bits.bytes := rowBytesC
-        when(io.rd(4).req.fire) { eReqSent := true.B }
-        when((eWrReqSent || io.wr(0).req.fire) && (!needCold || prefetched || eReqSent || io.rd(4).req.fire)) {
-          eWrReqSent := false.B
-          eReqSent := false.B
-          eBeat := Mux(prefetched, pfBeat, 0.U)
-          eS := 0.U
-          pkCnt := 0.U
-          pkSent := 0.U
-          epiIssuedB := 0.U
-          pfReq := false.B
-          pfDone := false.B
-          ePhase := Mux(needCold && !(prefetched && pfDone), 3.U, 4.U)
-        }
-      }
-      is(3.U) { // C old row -> coldBufs(cb) (converted to f32 bits)
-        io.rd(4).resp.ready := true.B
-        when(io.rd(4).resp.fire) {
-          coldWrite(cb, eBeat)
-          eBeat := eBeat + 1.U
-          when(io.rd(4).resp.bits.last) { ePhase := 4.U }
-        }
-      }
-      is(4.U) { // compute + write this row; prefetch the next row's old C into the other buffer
-        val nextExists = eRow + 1.U < aRowsRes
-        io.rd(4).req.valid := accum && nextExists && !pfReq && cBaseOk
-        io.rd(4).req.bits.addr := rowAddrC + ldc
-        io.rd(4).req.bits.bytes := rowBytesC
-        when(io.rd(4).req.fire) { pfReq := true.B; pfDone := false.B; pfBeat := 0.U }
-        io.rd(4).resp.ready := pfReq && !pfDone
-        when(io.rd(4).resp.fire) {
-          coldWrite(~cb, pfBeat)
-          pfBeat := pfBeat + 1.U
-          when(io.rd(4).resp.bits.last) { pfDone := true.B }
-        }
-      }
     }
   }
+  // issue side: row eRow's write request, then its steps once its old C row is in the ring
+  val issuingRow = rowsPhase && eRow < aRowsRes
+  io.wr(0).req.valid := issuingRow && !eWrReqSent && cBaseOk
+  io.wr(0).req.bits.addr := rowAddrC
+  io.wr(0).req.bits.bytes := rowBytesC
+  when(io.wr(0).req.fire) { eWrReqSent := true.B }
+  val coldReady = !accum || cFillRow > eRow
   // Epilogue pipeline (one step = E output columns of row eRow):
   //   issue: capture acc lanes, C and bias columns -> alpha*acc, beta*C -> (+ beta*C) -> (+ bias)
   //   -> unrecode and round to dtC -> epiQ -> packer.
@@ -717,18 +706,25 @@ class GemmEngine(np: NpuParams) extends Module {
   class EpiStep extends Bundle { val data = Vec(E * 4, UInt(8.W)); val bytes = UInt(8.W) }
   val epiQ = Module(new Queue(new EpiStep, EPI_STAGES + 2))
   val epiInflight = RegInit(0.U(5.W))
-  val epiIssue = cstate === sEpi && ePhase === 4.U && epiIssuedB < totalRowBytes &&
+  val epiIssue = issuingRow && (eWrReqSent || io.wr(0).req.fire) && coldReady &&
     (epiInflight +& epiQ.io.count) < (EPI_STAGES + 2).U
   when(epiIssue) {
     eS := eS + 1.U
     epiIssuedB := epiIssuedB + stepBytes
+    when(epiIssuedB + stepBytes >= totalRowBytes) { // the row's last step: the next row may start at once
+      eS := 0.U
+      epiIssuedB := 0.U
+      eRow := eRow + 1.U
+      cRowOff := cRowOff + ldc
+      eWrReqSent := false.B
+    }
   }
   // stage 1: operands
   val av1 = RegEnable(VecInit((0 until E).map { c =>
     val lane = eGrp * E.U + c.U
     VecInit((0 until MT).map(r => accSel(r)(lane)))(if (MT > 1) rE else 0.U)
   }), epiIssue)
-  val cold1 = RegEnable(VecInit((0 until E).map(c => coldBufs(cb)(eS * E.U + c.U))), epiIssue)
+  val cold1 = RegEnable(VecInit((0 until E).map(c => cRing(eRow(log2Ceil(CQ) - 1, 0))(eS * E.U + c.U))), epiIssue)
   val bias1 = RegEnable(VecInit((0 until E).map(c => biasBuf(eS * E.U + c.U))), epiIssue)
   val ev1 = RegNext(epiIssue, false.B)
   val bytes1 = RegEnable(stepBytes, epiIssue)
@@ -768,12 +764,13 @@ class GemmEngine(np: NpuParams) extends Module {
   val tailLeft = totalRowBytes - pkSent
   val emitFull = pkCnt >= 64.U
   val emitTail = pkCnt =/= 0.U && pkCnt >= tailLeft
-  io.wr(0).data.valid := cstate === sEpi && ePhase === 4.U && (emitFull || emitTail)
+  val emitting = rowsPhase && eRowE < aRowsRes
+  io.wr(0).data.valid := emitting && (emitFull || emitTail)
   io.wr(0).data.bits.data := Cat((0 until 64).reverse.map(i => pk(i)))
   io.wr(0).data.bits.bytes := Mux(emitFull, 64.U, pkCnt)
   io.wr(0).data.bits.last := pkSent + 64.U >= totalRowBytes
   val emitted = io.wr(0).data.fire
-  val canAccept = cstate === sEpi && ePhase === 4.U && !(emitFull || emitTail) && epiQ.io.deq.valid
+  val canAccept = emitting && !(emitFull || emitTail) && epiQ.io.deq.valid
   epiQ.io.deq.ready := canAccept
   when(emitted) {
     val n = Mux(emitFull, 64.U, pkCnt)
@@ -798,14 +795,15 @@ class GemmEngine(np: NpuParams) extends Module {
     when(io.rd(2).resp.fire && kn) { printf(cf"[$cyc]   KN beat slot ${bm.slot} k ${bm.row} beatIdx $bBeatIdx d0=${io.rd(2).resp.bits.data(31,0)}%x\n") }
     when(io.rd(3).resp.fire) { printf(cf"[$cyc]   sb beat slot ${sm.slot} row ${sm.row}\n") }
   }
-  // row done when all bytes emitted
-  val rowDone = cstate === sEpi && ePhase === 4.U && pkSent === totalRowBytes
+  // emit row done when all its bytes were emitted; the block is done with its last row
+  val rowDone = emitting && pkSent === totalRowBytes
   when(rowDone) {
-    when(eRow === aRowsRes - 1.U) {
+    pkSent := 0.U
+    eRowE := eRowE + 1.U
+    when(eRowE === aRowsRes - 1.U) {
       // n-group finished: advance the compute loop
       ePhase := 0.U
-      eRow := 0.U
-      cRowOff := 0.U
+      epiReset()
       val lastN = cl.n + NG.U >= N
       val lastM = cl.m + MR.U >= M
       val lastB = cl.b === BATCH - 1.U
@@ -825,11 +823,6 @@ class GemmEngine(np: NpuParams) extends Module {
           when(lastB) { state := sDone }
         }
       }
-    }.otherwise {
-      eRow := eRow + 1.U
-      cRowOff := cRowOff + ldc
-      ePhase := 2.U
-      when(pfReq) { cb := ~cb }  // the prefetched row becomes the current one
     }
   }
 }
