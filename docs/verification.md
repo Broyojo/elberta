@@ -14,6 +14,7 @@ device all execute the same code.
 |---|---|---|
 | `sw/pynpu/tests/test_func.py` | GEMM (INT8×INT4 / INT8 block-scaled; bit-exact against an independent numpy fp32-FMA reference), KN/batched/GQA/bias/β, BF16 GEMM, Q8 quantiser, ~20 VEC functions against torch, reductions, ROPE, RMS/LayerNorm, GATHER/COPY2D, P-register indirection | 31 pass |
 | `sw/pynpu/tests/test_accuracy.py` | 2¹⁶-point sweeps of the microcoded transcendentals against float64; special values | 12 pass; see the table below |
+| descriptor validity (`npusim.cpp`, `npusim_vec.cpp`) | the model rejects exactly what the RTL engines reject (`NPU_ERR_ENGINE`): VEC column strides other than 0 / 1, int4 VEC inputs, packed-int4 output rules, GEMM K = 0 or K × elemsize(A) above the A row, non-float C / scales. Before this, host emulation executed descriptors the RTL rejects, and PyTorch end-to-end generation stopped on the FPGA SoC; with the old lowering 20 of torch_npu's 134 tests now fail on the model | the lowering never emits them: 135/135 torch_npu tests pass |
 
 | function | max rel. error | max ulp |
 |---|---|---|
@@ -41,6 +42,7 @@ device all execute the same code.
 | engine | configurations | cases | default | stress `+lat=200 +bw=0.3 +stall=30` |
 |---|---|---|---|---|
 | GEMM / MXU | (mt, nt, fmaLat) = (2,4,4), (1,4,2), (4,8,4), (8,8,4) for the current set; earlier sets also (2,32,4); 4 prefetch slots | 18 regression (incl. KN INT4 with odd N / padded stride / two K chunks / row scales, and per-batch α/β vectors) + 9 directed debug + 6 performance | all bit-exact | all bit-exact (earlier set) |
+| GEMM, old-C ring epilogue | (4,8,4), mres 2 (the FPGA tile) at `+lat=1 / 40 / 150` | 22 (3 new: a decode-shaped rank-1 update 128×128, accumulates ending in a partial block with f32 / bf16 C, bias + accumulate) | all bit-exact; no case slower than the previous epilogue, rank-1 2.0× / 3.5× / 5.8× faster (`docs/results/rtl_gemm_epilogue_ring.log`) | – |
 | VXU | vlanes 8, 16, 64 for the current set (earlier sets also 32) | 219 (incl. the EXP2 uop over its full range and specials, packed INT4 stores, INT4 quantisers, and the npu-llm programs on their engine stream layouts) | all bit-exact | all bit-exact (earlier set; also `+lat=7 +bw=2 +stall=60`) |
 | COPY / GATHER | – | 5 (incl. back-to-back GATHERs that leave indices unused in a beat) | pass | pass |
 
@@ -166,6 +168,9 @@ Kernel findings:
   * Qwen3.5-0.8B greedy-decodes 32/32 tokens identical to host emulation in fp32, bf16 and W4A8.
     The W4A8 run executed 1.17M Xnpu instructions and 73k descriptors (6.5k GEMM, 60.6k VEC,
     6.1k COPY2D).
+* **FPGA SoC, Qwen3.5 0.8B–9B (npu-llm, Linux, `socperf_v3`):** 20 runs (greedy, MTP k = 3 and a profiled
+  greedy run per model, 4 KB- and 2 MB-mapped weights) all token-identical to host emulation, MTP step counts
+  included; the fused-VXU DeltaNet mapping (`--gdn vxu`) too (`docs/results/fpga/v3_models/`).
 * **End to end, Qwen3.5-0.8B (host emulation):**
   * fp32 tokens identical to CPU (32/32);
   * W4A8 identical to the CPU reference of the same quantised model (32/32);
