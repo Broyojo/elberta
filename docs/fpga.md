@@ -86,5 +86,18 @@ Linux gets 4 GB of RAM; the other 8 GB are a device-tree `pmem-region` holding a
 |---|---|---|---|
 | Qwen3.5-0.8B (550 MB of weights per token) | **text identical to host emulation**: "On-device language models are useful because they allow models to learn language patterns directly from the user's own data without relying on expensive cloud infrastructure, which can be slow" | 25 tokens in 32.1 s | 0.36 tok/s (2.75 s = 138 M cycles per token: 4.0 B/cycle, the 8-byte memory port's limit) |
 
+| Qwen3.5-0.8B, MTP speculative decoding (k = 3) | 1.63 tokens per step (19 steps for 32 tokens) | 25 tokens in 36.0 s | 0.14 tok/s: on this small NPU the drafts and the 4-token verification GEMMs cost more than the weight stream they save |
+| Qwen3.5-2B / 4B / 9B | `NPU error status 2` (NPU_ERR_ENGINE) in the first prefill graph | — | — |
+
 At 1 GHz the same cycle counts give 7.3 tok/s for this smallest NPU / narrowest memory port; the
 product-size tile with a 64-byte port (`NpuFpgaPerfConfig`) is the next build.
+
+The larger models stop because this SoC is NpuLinuxConfig's NPU, whose A buffer is 4 KB per row
+(`abufBytes = 4096`, chosen to keep the Linux RTL simulations small): the GEMM engine correctly rejects
+a command whose A row (K × element size) does not fit, and the 2B model's FP32 GEMMs over its hidden size
+(K = 2048 → 8 KB) are the first such. `npu-llm` assumes the default 16 KB and never splits K; the 0.8B
+model (hidden size 1024: exactly 4 KB) fits. The product configuration (16 KB, `NpuFpgaPerfConfig`) runs
+them; software K-splitting for small A buffers, driven by a capability register, is an open item.
+
+Linux 6.12 prints `BUG: Bad page map` (mapcount −1 on the ZONE_DEVICE pages of the DAX-mapped model) for
+each model run; the run's results are unaffected (0.8B text identical), but it taints the kernel.
