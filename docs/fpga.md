@@ -225,6 +225,25 @@ with the gated reads. A power fix must not change function or timing, and on the
 Bytes read and written and descriptor counts are identical; the busy-cycle differences are within run-to-run TLB-miss
 variation (2.49 M vs 2.55 M misses in the greedy run). Logs: `docs/results/fpga/v6/`.
 
+### GEMM operand-buffer read gating on the board (`socperf_v7`: v6 + A / SA / B / SB bank reads only on their own step; 50 MHz, met, WNS +0.019 ns)
+
+The NPU-active PrimeTime run put the GEMM B buffers at 96.5 mW of 0.50 W: every MXU step read all A / SA / B / SB banks.
+v7 reads a bank only on its row-tile / column-group step, for rows below M, and only when its 64-byte word changes
+(`Gemm.scala`; RTL regression cycle counts unchanged). On the board:
+
+| Item | v6 | v7 |
+|---|---|---|
+| Bare-metal regression | PASS | **PASS**, tiny Qwen3.5 tokens identical |
+| GEMM M=8 / MLP block T=4 | 881 / 15,471 cycles | 896 / 15,487 cycles |
+| cold W4A8 stream (`test_stream`) | 51.5 B/cycle | 51.5 B/cycle |
+| Qwen3.5-0.8B greedy, 32 tokens (Linux, `linux-prof5.elf`) | NPU busy 471.50 M cycles | 471.40 M (−0.02 %) |
+| the same with MTP k = 3 / the profiled run | 725.70 M / 228.59 M | 725.52 M (−0.02 %) / 228.66 M (+0.03 %) |
+| generated text, all three runs | – | **identical to v6** |
+
+Bytes, descriptors and steps are identical. The small bare-metal tests move by ±15 cycles between builds (v5 / v6 / v7 GEMM:
+887 / 881 / 896) with DRAM refresh and controller state at the start of the test; the RTL simulation of the same tests,
+which has a fixed memory model, gives identical cycle counts with and without the gating. Logs: `docs/results/fpga/v7/`.
+
 ### Decode on `socperf_v3`: 2 MB pages and a per-op NPU profile
 
 `npu-llm` now reports the NPU performance counters per decode (busy cycles, bytes, TLB-miss cycles), and with
