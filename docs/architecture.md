@@ -218,9 +218,12 @@ quantisation, fused SwiGLU/GeGLU/sigmoid-gate + Q8) use `exp(x) = EXP2(x·log2 e
   enters the repo). `mem_macros.py` replaces every black-boxed memory with the smallest-area tiling of one
   macro type (high-speed single-port 64×64 … 1024×36, dense 4096×64; columns across the width, banks across
   the depth, bit-write masks from the memory's mask granularity), or flops for arrays of ≤ 16 words. A
-  one-read/one-write memory on a single-port macro serves the write first, which makes it a physical
-  stand-in of the same shape; true two-port register files would be larger, so memory area is if anything
-  optimistic. `fc.tcl` places the macros with `create_placement -floorplan` and keepout halos, then
+  one-read/one-write memory reads and writes in the same cycle and must behave as the RTL's memory model (a
+  same-cycle or later write to the word being read shows on the read output): it becomes true dual-port macros
+  (precompiled TSMC 256×32 UHD dual-port SRAM, write on port A, read on port B) with a forwarding register, or
+  flops written as that model, whichever is smaller (`macro_tb_gen.py --ref`: every wrapper equivalent to the
+  behavioural memory it replaces). Up to P&R v7 such memories sat on single-port macros that served only the
+  write on a collision; the gate-level simulation showed that this breaks the NPU (`docs/verification.md`). `fc.tcl` places the macros with `create_placement -floorplan` and keepout halos, then
   optimises, routes and signs off as before; `fc_summary.tcl` reports core, macro and standard-cell areas.
   `run_engine_pnr.sh` runs the whole flow for one engine. The 8-lane GEMM engine (192 macros, 1.20 mm²) first
   routed with −0.33 ns on its SRAM-read → byte-select → 32-term adder-tree path, which DC never saw because it

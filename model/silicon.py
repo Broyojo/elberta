@@ -353,7 +353,8 @@ def render(r):
         p.append("<h4>Whole engines with their SRAMs</h4>")
         p.append('<p class="prose">The 8-lane GEMM engine (2×4 MXU, all operand and scale buffers) and the 8-lane VXU were placed and '
                  'routed with their memories as TSMC 28HPC+ SRAM macros: every black-boxed memory becomes the smallest tiling of a '
-                 'precompiled single-port macro (<code>mem_macros.py</code>), arrays of at most 16 words become flops.</p>')
+                 'precompiled single-port macro (<code>mem_macros.py</code>), arrays of at most 16 words become flops. (These engine runs put one-read/one-write '
+                 'buffers on single-port macros too; the SoC flow now uses dual-port macros or flops for them, see <em>Function at gate level</em> below.)</p>')
         rows = []
         for e in eng:
             core = e["core_area_um2"]
@@ -400,7 +401,7 @@ def render(r):
                      'the vector lanes, so the always-on reads would have cost watts in the product configurations.</p>')
             b, v = r.get("rtl_saif_plus_macro_enables_test_mlp"), r.get("rtl_saif_plus_macro_enables_test_mlp_vrf_gated")
             if b and v:
-                p.append('<p class="prose"><strong>Power with the NPU running.</strong> The gate-level core does not execute code, so the '
+                p.append('<p class="prose"><strong>Power with the NPU running.</strong> The gate-level core did not execute code at first (below), so the '
                          'NPU-active power comes from the RTL simulation instead: its SAIF records how often every memory wrapper is '
                          'enabled and written, and those wrappers are the macros&#x27; parents in the routed netlist. Put on all 300 '
                          'macros&#x27; enable pins, with the RTL SAIF on the logic, PrimeTime gives '
@@ -419,6 +420,15 @@ def render(r):
                          'not being accessed. A clock gate per macro bank, enabled with the access, removes an estimated '
                          f'{cg["saved_w"] * 1e3:.0f} mW (to ~{cg["total_w"] * 1e3:.0f} mW, about half the power before these fixes); '
                          'the wrappers are verified on the TSMC models and are in the next place-and-route run.</p>')
+            p.append('<p class="prose"><strong>Function at gate level.</strong> The gate-level simulation first stopped at the third '
+                     'boot-ROM instruction: the TSMC SRAM models keep stuck-at fault tables, and the simulator&#x27;s random register '
+                     'initialisation had filled them, so random bits of random words stuck on writes. With the tables cleared the '
+                     'netlist boots and runs the bare-metal tests, and that exposed a real netlist bug: every NPU test failed. '
+                     'Memories with one read and one write port had been put on single-port macros that dropped the read when a write '
+                     'came in the same cycle, which breaks the GEMM operand buffers, the vector register file and the DMA reorder '
+                     'buffer. They are now true dual-port macros with a forwarding register, or flops, each checked for equivalence '
+                     'with the RTL&#x27;s memory model (26 of 26; the old mapping fails with thousands of errors). Macro area grows '
+                     'from 1.88 to 1.92 mm&#x00b2; per SoC; the corrected netlist is in place and route as v8.</p>')
     # the same RTL at N7
     pairs = [("VXU, 8 lanes", "vxu_l8_gc", "vxu_l8_n7gc", "softmax", 21928, 272384, "lane-op"),
              ("GEMM engine, 8 lanes", "gemm_m2n4_gc", "gemm_m2n4_n7gc", "prefill", 84467, 16777216, "MAC")]

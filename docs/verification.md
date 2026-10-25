@@ -179,10 +179,17 @@ Kernel findings:
 * **SoC power from switching activity** (`docs/results/power/soc_v5_activity_power.json`): gate-level VCS simulation of the
   routed netlist (TSMC cell / SRAM models, flops and SRAMs initialised) gives a SAIF annotating 100 % of the nets (an RTL SAIF
   matched 4.8 %): 0.66 W at 1 GHz idle, 0.50 W of it the VXU register file read on every cycle (fixed in the RTL: VXU unit tests
-  219/219). Open: the gate-level simulation does not execute code (the third boot-ROM word arrives with bit 28 cleared; starting the
-  core in DRAM fails the same way), so NPU-active SoC power is not measured that way, and the routed netlist's functional
-  equivalence to the RTL is not shown (no Formality licence on the server; timing and power are signed off, function is verified
-  on the RTL, the FPGA prototype and the engine unit tests).
+  219/219). The gate-level simulation first failed to execute code (the third boot-ROM word arrived with bit 28
+  cleared). Cause: the TSMC SRAM Verilog models keep stuck-at fault tables that `+vcs+initreg+random` filled with random
+  addresses, so random bits of random words stuck at 0 / 1 on writes (the icache data macro stored 0x20451040 for
+  0x30551073). With the tables cleared (`npu/syn/gls/mem_hold.sh`) the netlist boots and runs every bare-metal test,
+  and that exposed a real netlist bug: **every NPU test failed** (COPY into CPU-dirty lines returned other lines'
+  data, GEMM / VEC / MLP results wrong) because `mem_macros.py` put one-read/one-write memories on single-port macros
+  that dropped a read when a write came in the same cycle. The mapping now follows the RTL memory model exactly
+  (dual-port macros with a forwarding register, or flops), checked wrapper by wrapper against the Chipyard behavioural
+  memories (`macro_tb_gen.py --ref`: 26/26 equivalent; the old mapping fails with thousands of errors), in P&R v8.
+  Equivalence of the whole routed netlist is not shown formally (no Formality licence); the gate-level runs of the
+  bare-metal tests are the check.
 * **NPU-active SoC power** (same file): the routed SoC's power is ~85 % SRAM macros, and a macro's power is set by how
   often it is enabled. The RTL SAIF of the NPU-active `test_mlp` window carries every memory wrapper's enable and write
   activity, and the wrapper paths are the macros' instance paths: `npu/syn/power/saif_mem_enables.py` extracts them,
@@ -196,7 +203,7 @@ Kernel findings:
   96.5 → 46.6 mW, enabled 17.5 → 3.9 % of cycles; RTL regression cycle counts unchanged). Most of the remaining SRAM power is clock-pin power of macros
   on cycles they are not accessed (all macros disabled: memory 0.145 of 0.230 W); a clock gate per macro bank
   (`mem_macros.py MEM_CLOCK_GATE=1`, wrapper testbenches 26/26 on the TSMC models) removes an estimated 129 mW → ~0.31 W,
-  in P&R v7. The logic
+  in P&R v8 (with the one-read/one-write memories corrected, below). The logic
   share (0.21 W) rests on a partial annotation (RTL names match ~5 % of nets; registers 24 %).
 * **FPGA SoC with the VRF read gating (`socperf_v6`):** bare-metal regression PASS (tiny Qwen3.5 tokens identical),
   stream unchanged, Qwen3.5-0.8B greedy / MTP / profiled runs on Linux generate text identical to `socperf_v5` with
