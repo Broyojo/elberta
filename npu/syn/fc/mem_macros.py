@@ -8,9 +8,13 @@ modules).  Port styles: one-read/one-write (R0_*, W0_*[, W0_mask]) and single re
 banks across the depth, bit-write masks expanded from the mask granularity); memories of at most FLOP_BITS
 bits or FLOP_DEPTH words become flops.
 
-A one-read/one-write memory on a single-port macro serves the write when both arrive in the same cycle
-(write priority): a physical stand-in for a two-port array of the same shape.  A two-port register file of
-these shapes is larger per bit, so the memory area is if anything optimistic.
+A one-read/one-write memory reads and writes in the same cycle, and its read port follows the Chipyard behavioural
+model (*.top.mems.v, what the RTL simulations and the FPGA run): the read address is registered and the array read
+after it, so a read of the word written in the same cycle returns the new data, and a later write to the word a held
+read output came from changes that output.  Such a memory becomes flops with exactly that model, or (no write mask)
+true dual-port macros (write on port A, read on port B) with a forwarding register for those two cases, whichever is
+smaller.  (Earlier versions put it on a single-port macro that served the write when both came in one cycle: the
+gate-level simulation showed that dropped reads break the GEMM, VXU and DMA buffers.)
 
     mem_macros.py <engine.sv | top.mems.v> <out.v> [--list-cells]
 """
@@ -28,11 +32,21 @@ MACROS = [
     ("TS1N28HPCPL2SVTB4096X64M4MWBASO", 4096, 64, 12, None,
      ("BIST", "AWT", "CEBM", "WEBM", "AM[11:0]", "DM[63:0]", "BWEBM[63:0]")),
 ]
+# dual-port macros (no bit-write mask; RTSEL / WTSEL / PTSEL tied 2'b00 as the model requires): cell, words, bits,
+# address bits, area (um^2, datasheet)
+DP_MACROS = [
+    ("SRAM_dpMemCluster_256x32", 256, 32, 8, None),
+    ("SRAM_dpMemCluster_512x32", 512, 32, 9, None),
+    ("SRAM_dpMemCluster_512x64", 512, 64, 9, None),
+    ("SRAM_dpMemCluster_512x128", 512, 128, 9, None),
+]
+FLOP_UM2_PER_BIT = 6.0  # a 28HPC+ flop with its write-enable mux and read-mux share
 LIBNAME = {"TEM5N28HPCPLVTA64X64M4SWSO": "tem5n28hpcplvta64x64m4swso_110a",
            "TEM5N28HPCPLVTA128X64M4SWSO": "tem5n28hpcplvta128x64m4swso_110a",
            "TEM5N28HPCPLVTA256X64M4SWSO": "tem5n28hpcplvta256x64m4swso_110a",
            "TEM5N28HPCPLVTA1024X36M4SWSO": "tem5n28hpcplvta1024x36m4swso_110a",
            "TS1N28HPCPL2SVTB4096X64M4MWBASO": "TS1N28HPCPL2SVTB4096X64M4MWBASO"}
+LIBNAME.update({c[0]: c[0] for c in DP_MACROS})
 FLOP_DEPTH = int(os.environ.get("MEM_FLOP_DEPTH", 16))  # e.g. 8: 16-deep wide buffers become macros
 FLOP_BITS = int(os.environ.get("MEM_FLOP_BITS", 2048))
 CLOCK_GATE = os.environ.get("MEM_CLOCK_GATE", "0") == "1"
@@ -77,6 +91,61 @@ def parse(src):
     return mems
 
 
+def gen_1r1w(name, w, hdr, abits, width, nmask, gran, depth):
+    """one read port + one write port, as the Chipyard behavioural model (see the module docstring)"""
+    ren = "R0_en" if "R0_en" in w else "1'b1"  # read port without an enable: read every cycle
+    mk = "W0_mask"
+    mbit = lambda i: mk if nmask == 1 else f"{mk}[{i}]"
+    body = f"  wire clk = R0_clk;\n  wire ren = {ren};\n  wire we = W0_en;\n"
+    dp = None
+    if not nmask and depth > FLOP_DEPTH and depth * width > FLOP_BITS:
+        for cell, md, mw, mab, marea in DP_MACROS:
+            banks, cols = math.ceil(depth / md), math.ceil(width / mw)
+            if dp is None or banks * cols * marea < dp[0]:
+                dp = (banks * cols * marea, cell, md, mw, mab, banks, cols)
+        if dp[0] >= depth * width * FLOP_UM2_PER_BIT:
+            dp = None
+    if dp is None:
+        bm = ("{" + ",".join(f"{{{gran}{{{mbit(i)}}}}}" for i in reversed(range(nmask))) + "}"
+              if nmask else f"{{{width}{{1'b1}}}}")
+        body += (f"  wire [{width-1}:0] bm = {bm};\n  reg [{width-1}:0] ram [0:{depth-1}];\n  reg [{abits-1}:0] ra;\n"
+                 f"  always @(posedge clk) begin\n"
+                 f"    if (we) ram[W0_addr] <= (ram[W0_addr] & ~bm) | (W0_data & bm);\n"
+                 f"    if (ren) ra <= R0_addr;\n  end\n  assign R0_data = ram[ra];\n")
+        return hdr + body + "endmodule\n", f"flops {depth}x{width}", None, 0, 0.0
+    area, cell, md, mw, mab, banks, cols = dp
+    W = cols * mw
+    lo = min(abits, mab)
+    pad = lambda a: f"{{{mab - lo}'b0, {a}[{lo-1}:0]}}" if mab > lo else f"{a}[{lo-1}:0]"
+    body += (f"  wire [{W-1}:0] wdp = {{{W - width}'b0, W0_data}};\n" if W > width else f"  wire [{W-1}:0] wdp = W0_data;\n")
+    # forwarding: fv / fd hold the newest write to the word the read output came from (same cycle or later)
+    body += (f"  reg [{abits-1}:0] ra;\n  reg fv;\n  reg [{width-1}:0] fd;\n"
+             f"  wire hit = we & (ren ? W0_addr == R0_addr : W0_addr == ra);\n"
+             f"  always @(posedge clk) begin\n    if (ren) ra <= R0_addr;\n"
+             f"    fv <= ren ? hit : (fv | hit);\n    if (hit) fd <= W0_data;\n  end\n")
+    body += f"  wire [{W-1}:0] q [0:{banks-1}];\n"
+    if banks > 1:
+        hb = abits - lo
+        body += (f"  wire [{hb-1}:0] rbank = R0_addr[{abits-1}:{lo}];\n  wire [{hb-1}:0] wbank = W0_addr[{abits-1}:{lo}];\n"
+                 f"  wire [{width-1}:0] mq = q[ra[{abits-1}:{lo}]][{width-1}:0];\n")
+        rsel, wsel = "(ren & (rbank == b))", "(we & (wbank == b))"
+    else:
+        body += f"  wire [{width-1}:0] mq = q[0][{width-1}:0];\n"
+        rsel, wsel = "ren", "we"
+    body += "  assign R0_data = fv ? fd : mq;\n"
+    body += "  genvar b, c;\n  generate for (b = 0; b < %d; b = b + 1) begin : bk\n" % banks
+    mclk = "clk"
+    if CLOCK_GATE:
+        body += f"    wire gclk;\n    {ICG} cg (.CP(clk), .E({rsel} | {wsel}), .TE(1'b0), .Q(gclk));\n"
+        mclk = "gclk"
+    body += "    for (c = 0; c < %d; c = c + 1) begin : col\n" % cols
+    body += (f"      {cell} m (.CLK({mclk}), .CEBA(~{wsel}), .WEBA(1'b0), .AA({pad('W0_addr')}), .DA(wdp[c*{mw} +: {mw}]),\n"
+             f"        .CEBB(~{rsel}), .WEBB(1'b1), .AB({pad('R0_addr')}), .DB({mw}'b0), .QA(), .QB(q[b][c*{mw} +: {mw}]),\n"
+             f"        .RTSEL(2'b00), .WTSEL(2'b00), .PTSEL(2'b00));\n")
+    body += "    end\n  end endgenerate\n"
+    return hdr + body + "endmodule\n", f"{banks}x{cols} {cell} ({depth}x{width})", cell, banks * cols, area
+
+
 def gen(name, w):
     rw = "RW0_addr" in w
     P = "RW0_" if rw else ""
@@ -96,10 +165,7 @@ def gen(name, w):
                 f"  wire [{abits-1}:0] addr = RW0_addr;\n  wire [{width-1}:0] wd = RW0_wdata;\n")
         rd = "RW0_rdata"
     else:
-        ren = "R0_en" if "R0_en" in w else "1'b1"  # read port without an enable: read every cycle
-        body = (f"  wire clk = R0_clk;\n  wire en = {ren} | W0_en;\n  wire we = W0_en;\n"
-                f"  wire [{abits-1}:0] addr = W0_en ? W0_addr : R0_addr;\n  wire [{width-1}:0] wd = W0_data;\n")
-        rd = "R0_data"
+        return gen_1r1w(name, w, hdr, abits, width, nmask, gran, depth)
     mbit = lambda i: mk if nmask == 1 else f"{mk}[{i}]"
     bm = ("{" + ",".join(f"{{{gran}{{{mbit(i)}}}}}" for i in reversed(range(nmask))) + "}"
           if nmask else f"{{{width}{{1'b1}}}}")

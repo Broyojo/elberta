@@ -2,10 +2,20 @@
 """Self-checking testbenches for the SRAM-macro wrappers that npu/syn/fc/mem_macros.py generates (soc_macros.v): each
 wrapper (a Chisel memory port interface over TSMC macros) is driven with random reads and masked writes and compared with
 a behavioural memory of the same depth and width (read data one cycle after an enabled read, as a SyncReadMem port).
-   macro_tb_gen.py <soc_macros.v> <out.sv>      -> one module per wrapper + a top that runs them all"""
+With --ref <top.mems.v>, every one-read/one-write wrapper is instead checked for equivalence with the Chipyard
+behavioural module it replaces (renamed ref_*, written to <out>.ref.v): independent random reads and writes, often to
+the same few words, so reads collide with same-cycle and later writes; the read outputs are compared on every cycle
+in which the reference output is known.
+   macro_tb_gen.py <soc_macros.v> <out.sv> [--ref <top.mems.v>]   -> one module per wrapper + a top that runs them all"""
 import re, sys
 
 src = open(sys.argv[1]).read()
+REF = sys.argv[sys.argv.index("--ref") + 1] if "--ref" in sys.argv else None
+if REF:  # the behavioural memories, renamed
+    ref = open(REF).read()
+    names = set(re.findall(r"module (\w+)", ref))
+    ref = re.sub(r"\b(" + "|".join(sorted(names, key=len, reverse=True)) + r")\b", r"ref_\1", ref)
+    open(sys.argv[2] + ".ref.v", "w").write(ref)
 mods = re.findall(r"module (\w+)\((.*?)\);", src, re.S)
 out = ["`timescale 1ns/1ps"]
 tops = []
@@ -28,6 +38,26 @@ for name, ports in mods:
     if rw:
         o.append(f"  {name} u(.RW0_addr(a), .RW0_clk(clk), .RW0_wdata(wd), .RW0_rdata(rd), .RW0_en(en), .RW0_wmode(wm)"
                  + (f", .RW0_wmask(m)" if nm else "") + ");")
+    elif REF:
+        en_r = ", .R0_en(re)" if "R0_en" in p else ""
+        conn = (f".R0_addr(ra), .R0_clk(clk){en_r}, .W0_addr(wa), .W0_clk(clk), .W0_data(wd), .W0_en(we)"
+                + (", .W0_mask(m)" if nm else ""))
+        o = [f"module {tb}(input clk, output reg [31:0] errs);",
+             f"  reg [{A-1}:0] ra, wa, rq; reg re, we; reg [{W-1}:0] wd; reg [{max(nm,1)-1}:0] m; wire [{W-1}:0] rd, rr;",
+             f"  reg wr [0:{(1 << A) - 1}]; integer i;",
+             f"  {name} u({conn}, .R0_data(rd));",
+             f"  ref_{name} r({conn}, .R0_data(rr));",
+             f"  initial begin errs = 0; ra = 0; wa = 0; rq = 0; re = 0; we = 0; wd = 0; m = 0; for (i = 0; i < {1 << A}; i = i + 1) wr[i] = 0; end",
+             # only words written since the start are compared (an unwritten macro word reads X, the reference random)
+             f"  always @(negedge clk) if (wr[rq] && ^rr !== 1'bx && rd !== rr) begin errs <= errs + 1;",
+             f"    if (errs < 4) $display(\"{name}: read %h expected %h at %t\", rd, rr, $time); end",
+             "  always @(posedge clk) begin",
+             "    if (re) rq <= ra; if (we) wr[wa] <= 1'b1;",
+             f"    ra <= #0.1 ($random & 1) ? ($random & 3) : $random; wa <= #0.1 ($random & 1) ? ($random & 3) : $random;",
+             f"    re <= #0.1 $random; we <= #0.1 $random; wd <= #0.1 {{{(W + 31) // 32}{{$random}}}}; m <= #0.1 $random;",
+             "  end", "endmodule"]
+        out += o
+        continue
     else:
         rport = ".R0_addr(a), .R0_clk(clk), .R0_data(rd)" + (", .R0_en(en & ~wm)" if "R0_en" in p else "")
         o.append(f"  {name} u({rport}, .W0_addr(a), .W0_clk(clk), .W0_data(wd), .W0_en(en & wm)"

@@ -83,6 +83,8 @@ if {[info exists env(FC_MACRO_NDMS)]} {
 }
 report_qor > $out/qor.1.compile.rpt
 save_block -as $out/$top.dlib:s1_compile
+# the compiled (placed, unrouted) netlist: a gate-level simulation can check function a day before routing ends
+write_verilog -exclude {pg_objects} $out/$top.compile.v
 # clock_opt in two parts with a checkpoint between: P&R v6 died of an internal FC error in clock_opt / final_opto
 # after ~2 days of CPU.  fc_resume.tcl (run_fc.sh with FC_FROM=s1_compile|s2_clock) continues from a checkpoint.
 clock_opt -to route_clock
