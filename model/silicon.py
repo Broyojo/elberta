@@ -385,6 +385,19 @@ def render(r):
         p.append(table(rows, ["Run", "Core", "SRAM macros", "Std cells", "Reg→reg WNS at 1 GHz", "DRCs",
                               "Power (vectorless)", "FC runtime"], set()))
         p.append('<p class="note">' + " ".join(esc(e.get("finding", "")) for e in socs) + '</p>')
+        ap = os.path.join(HERE, "..", "docs", "results", "power", "soc_v5_activity_power.json")
+        if os.path.exists(ap):
+            a = json.load(open(ap))
+            r, m = a["runs"], a["memory_breakdown_idle"]
+            g = r["gate_level_saif_idle"]
+            p.append('<p class="prose"><strong>Power from switching activity.</strong> A gate-level VCS simulation of the routed '
+                     'netlist (TSMC cell and SRAM models) gives PrimeTime a SAIF that annotates 100 % of the nets (an RTL SAIF '
+                     f'matched only {100 * r["rtl_saif_test_mlp"]["nets_annotated"]:.0f} % of them). With nothing executing the SoC '
+                     f'draws {g["total_w"] * 1e3:.0f} mW at 1 GHz, and {m["vxu_vrf_64_macros_w"] * 1e3:.0f} mW of that was the vector '
+                     'register file: its 16 banks were read on every cycle. The RTL now reads a bank only when a uop takes an operand '
+                     'from it; what remains is mostly the clock tree '
+                     f'({g["clock_network_w"] * 1e3:.0f} mW) and the instruction cache of the waiting core. The register file grows with '
+                     'the vector lanes, so the always-on reads would have cost watts in the product configurations.</p>')
     # the same RTL at N7
     pairs = [("VXU, 8 lanes", "vxu_l8_gc", "vxu_l8_n7gc", "softmax", 21928, 272384, "lane-op"),
              ("GEMM engine, 8 lanes", "gemm_m2n4_gc", "gemm_m2n4_n7gc", "prefill", 84467, 16777216, "MAC")]
