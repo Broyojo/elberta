@@ -1,0 +1,56 @@
+[
+ {
+  "model": "4b",
+  "B": 1,
+  "identical": true,
+  "mcyc_step": 69.20872133333333,
+  "agg_tps_1ghz": 14.449046026781096,
+  "speedup": 1.0,
+  "model_mcyc": 68.93580836576896
+ },
+ {
+  "model": "4b",
+  "B": 4,
+  "identical": true,
+  "mcyc_step": 106.37901966666666,
+  "agg_tps_1ghz": 37.601399341089994,
+  "speedup": 2.602344768740881,
+  "model_mcyc": 110.79092163346127
+ },
+ {
+  "model": "4b",
+  "B": 16,
+  "identical": true,
+  "mcyc_step": 315.07332153333334,
+  "agg_tps_1ghz": 50.781830470871114,
+  "speedup": 3.5145455538550943,
+  "model_mcyc": 334.2070346474354
+ },
+ {
+  "model": "9b",
+  "B": 1,
+  "identical": true,
+  "mcyc_step": 131.595132,
+  "agg_tps_1ghz": 7.5990652906522405,
+  "speedup": 1.0,
+  "model_mcyc": 131.56246589703716
+ },
+ {
+  "model": "9b",
+  "B": 4,
+  "identical": true,
+  "mcyc_step": 170.8411148,
+  "agg_tps_1ghz": 23.41356765719255,
+  "speedup": 3.0811115264391846,
+  "model_mcyc": 175.22068956472947
+ },
+ {
+  "model": "9b",
+  "B": 16,
+  "identical": true,
+  "mcyc_step": 452.4868062,
+  "agg_tps_1ghz": 35.36014703802871,
+  "speedup": 4.653223217008797,
+  "model_mcyc": 467.8748649099718
+ }
+]

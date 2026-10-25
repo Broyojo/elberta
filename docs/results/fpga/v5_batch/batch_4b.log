@@ -1,0 +1,327 @@
+[host] files/linux-prof5.elf: 12.5 MB at 0x80000000 (0.01 s)
+[host] files/models4-4b.img: 4511.0 MB at 0x180000000 (3.50 s)
+
+OpenSBI v1.6
+   ____                    _____ ____ _____
+  / __ \                  / ____|  _ \_   _|
+ | |  | |_ __   ___ _ __ | (___ | |_) || |
+ | |  | | '_ \ / _ \ '_ \ \___ \|  _ < | |
+ | |__| | |_) |  __/ | | |____) | |_) || |_
+  \____/| .__/ \___|_| |_|_____/|____/_____|
+        | |
+        |_|
+
+Platform Name               : ucb-bar,chipyard
+Platform Features           : medeleg
+Platform HART Count         : 1
+Platform IPI Device         : aclint-mswi
+Platform Timer Device       : aclint-mtimer @ 50000Hz
+Platform Console Device     : sifive_uart
+Platform HSM Device         : ---
+Platform PMU Device         : ---
+Platform Reboot Device      : ---
+Platform Shutdown Device    : ---
+Platform Suspend Device     : ---
+Platform CPPC Device        : ---
+Firmware Base               : 0x80000000
+Firmware Size               : 325 KB
+Firmware RW Offset          : 0x40000
+Firmware RW Size            : 69 KB
+Firmware Heap Offset        : 0x48000
+Firmware Heap Size          : 37 KB (total), 2 KB (reserved), 13 KB (used), 21 KB (free)
+Firmware Scratch Size       : 4096 B (total), 440 B (used), 3656 B (free)
+Runtime SBI Version         : 2.0
+Standard SBI Extensions     : time,rfnc,ipi,base,hsm,pmu,dbcn,legacy
+Experimental SBI Extensions : fwft,dbtr,sse
+
+Domain0 Name                : root
+Domain0 Boot HART           : 0
+Domain0 HARTs               : 0*
+Domain0 Region00            : 0x0000000002000000-0x000000000200ffff M: (I,R,W) S/U: ()
+Domain0 Region01            : 0x0000000080040000-0x000000008005ffff M: (R,W) S/U: ()
+Domain0 Region02            : 0x0000000080000000-0x000000008003ffff M: (R,X) S/U: ()
+Domain0 Region03            : 0x000000000c000000-0x000000000fffffff M: (I,R,W) S/U: (R,W)
+Domain0 Region04            : 0x0000000000000000-0xffffffffffffffff M: () S/U: (R,W,X)
+Domain0 Next Address        : 0x0000000080200000
+Domain0 Next Arg1           : 0x0000000082200000
+Domain0 Next Mode           : S-mode
+Domain0 SysReset            : yes
+Domain0 SysSuspend          : yes
+
+Boot HART ID                : 0
+Boot HART Domain            : root
+Boot HART Priv Version      : v1.12
+Boot HART Base ISA          : rv64imafdcx
+Boot HART ISA Extensions    : zihpm,sdtrig
+Boot HART PMP Count         : 8
+Boot HART PMP Granularity   : 2 bits
+Boot HART PMP Address Bits  : 32
+Boot HART MHPM Info         : 0 (0x00000000)
+Boot HART Debug Triggers    : 1 triggers
+Boot HART MIDELEG           : 0x0000000000000222
+Boot HART MEDELEG           : 0x000000000000b109
+Linux version 6.12.48 (<user>@<host>) (riscv64-buildroot-linux-gnu-gcc.br_real (Buildroot 2021.11-12449-g1bef613319) 13.3.0, GNU ld (GNU Binutils) 2.41) #8 SMP Sat Oct 24 19:38:40 EDT 2026
+Machine model: ucb-bar,chipyard
+Forcing kernel command line to: earlycon=sbi console=hvc0 loglevel=5
+SBI specification v2.0 detected
+SBI implementation ID=0x1 Version=0x10006
+SBI TIME extension detected
+SBI IPI extension detected
+SBI RFENCE extension detected
+SBI DBCN extension detected
+earlycon: sbi0 at I/O port 0x0 (options '')
+printk: legacy bootconsole [sbi0] enabled
+Vendor extensions are ignored in riscv,isa. Use riscv,isa-extensions instead.
+nd_pmem namespace0.0: unable to guarantee persistence of writes
+Kernel memory protection not selected by kernel config.
+=== edge-llm-soc Linux up: Linux (none) 6.12.48 #8 SMP Sat Oct 24 19:38:40 EDT 2026 riscv64 GNU/Linux
+processor	: 0
+hart		: 0
+isa		: rv64imafdc_zicntr_zicsr_zifencei_zihpm_zfh_zca_zcd_zba_zbb_zbs
+mmu		: sv39
+uarch		: sifive,rocket0
+mvendorid	: 0x0
+marchid		: 0x1
+mimpid		: 0x20181004
+hart isa	: rv64imafdc_zicntr_zicsr_zifencei_zihpm_zfh_zca_zcd_zba_zbb_zbs
+
+              total        used        free      shared  buff/cache   available
+Mem:        4044376      129476     3906008        8892        8892     3830560
+Swap:             0           0           0
+=== running /bin/npu_gemm
+gemv M=1 N=256 K=1024: ok status=0 cycles=3418  weight-bytes/cycle=43.14  MACs/cycle=76
+gemv_warm M=1 N=256 K=1024: ok status=0 cycles=3273  weight-bytes/cycle=45.05  MACs/cycle=80
+gemm M=8 N=64 K=512: ok status=0 cycles=1077  weight-bytes/cycle=17.11  MACs/cycle=243
+TEST PASSED
+=== /bin/npu_gemm exit 0
+=== running /bin/npu_mlp
+mlp block T=4 H=256 I=512: ok status=0 cycles=16536 descs=9 macs=3932160 vec_lane_ops=165888
+TEST PASSED
+=== /bin/npu_mlp exit 0
+=== running /bin/npu_vec
+issuing VEC ADD
+vec add: ok status=0 cycles=598
+TEST PASSED
+=== /bin/npu_vec exit 0
+pmem0 after 5 s (uptime 9.01 s)
+/dev/pmem0 /models ext4 ro,relatime,dax=always 0 0
+=== running /models/run.sh
+=== qwen3.5-4b-q4.npullm batch 1
+npu-llm: qwen3.5-4b-q4.npullm
+  Qwen3.5 H=2560 L=32 (attn 8, deltanet 24) V=248320 heads 16/4 x 256, lin 16/32 x 128, MTP
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=2683.0 MB  arena=226.9 MB  load 69.00s  (NPU)
+prompt (25 tokens): <|im_start|>user
+Explain in two sentences why on-device language models are useful.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+---
+On-device language models enable real-time, private interactions by processing data locally without sending
+---
+prompt 25 tok, generated 16 tok; prefill 7.66s; decode 21.06s (0.71 tok/s wall clock); steps 15, tokens/step 1.000, descriptors/step 712, npu.exec/step 1.00
+npu (decode): busy 1038130820 cycles, read 44326162368 B, written 965984732 B, 10680 descriptors, 3420150 TLB misses
+real	1m 46.06s
+user	1m 12.59s
+sys	0m 32.73s
+{
+ "model": "qwen3.5-4b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 25,
+ "gen_tokens": 16,
+ "steps": 15,
+ "descs": 10680,
+ "execs": 15,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 7.66344,
+ "decode_s": 21.05732,
+ "npu_decode": {
+  "busy_cycles": 1038130820,
+  "bytes_rd": 44326162368,
+  "bytes_wr": 965984732,
+  "macs": 253279338496,
+  "fmacs": 0,
+  "vec_elems": 1190542080,
+  "descs": 10680,
+  "tlb_misses": 3420150
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 7056, 1865, 7019, 11, 843, 21207, 539, 8427, 795, 22756, 1973, 11293]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models enable real-time, private interactions by processing data locally without sending"]
+}
+=== qwen3.5-4b-q4.npullm batch 4
+npu-llm: qwen3.5-4b-q4.npullm
+  Qwen3.5 H=2560 L=32 (attn 8, deltanet 24) V=248320 heads 16/4 x 256, lin 16/32 x 128, MTP
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=2683.0 MB  arena=562.0 MB  load 81.89s  (NPU)
+[0] On-device language models enable real-time, private interactions by processing data locally without sending
+[1] Here are three effective steps to debug a failing unit test:
+
+1. 
+[2] You can use `grep -c ''` to count lines in all Python files
+[3] The capital of Australia is **Canberra**.
+
+It was chosen as the capital
+
+---
+prompt 98 tok, generated 64 tok; prefill 29.74s; decode 32.64s (1.84 tok/s wall clock); steps 15, tokens/step 4.000, descriptors/step 904, npu.exec/step 1.00
+npu (decode): busy 1595685295 cycles, read 50578358400 B, written 3863917680 B, 13560 descriptors, 8930236 TLB misses
+real	2m 32.80s
+user	1m 41.14s
+sys	0m 50.48s
+{
+ "model": "qwen3.5-4b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 98,
+ "gen_tokens": 64,
+ "steps": 15,
+ "descs": 13560,
+ "execs": 15,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 29.73788,
+ "decode_s": 32.63522,
+ "npu_decode": {
+  "busy_cycles": 1595685295,
+  "bytes_rd": 50578358400,
+  "bytes_wr": 3863917680,
+  "macs": 256251002880,
+  "fmacs": 0,
+  "vec_elems": 4762168320,
+  "descs": 13560,
+  "tlb_misses": 8930236
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 7056, 1865, 7019, 11, 843, 21207, 539, 8427, 795, 22756, 1973, 11293],
+  [8160, 513, 2250, 7139, 7123, 310, 7156, 264, 20738, 4821, 1228, 25, 271, 16, 13, 220],
+  [2523, 628, 958, 1510, 36940, 471, 66, 3246, 63, 310, 1698, 4965, 303, 660, 12654, 3425],
+  [760, 6511, 314, 8071, 369, 2972, 6503, 60241, 159034, 271, 2064, 557, 11543, 430, 279, 6511]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models enable real-time, private interactions by processing data locally without sending", "Here are three effective steps to debug a failing unit test:\n\n1. ", "You can use `grep -c ''` to count lines in all Python files", "The capital of Australia is **Canberra**.\n\nIt was chosen as the capital"]
+}
+=== qwen3.5-4b-q4.npullm batch 16
+npu-llm: qwen3.5-4b-q4.npullm
+  Qwen3.5 H=2560 L=32 (attn 8, deltanet 24) V=248320 heads 16/4 x 256, lin 16/32 x 128, MTP
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=2683.0 MB  arena=1902.5 MB  load 140.08s  (NPU)
+[0] On-device language models enable real-time, private interactions by processing data locally without sending
+[1] Here are three effective steps to debug a failing unit test:
+
+1. 
+[2] You can use `grep -c ''` to count lines in all Python files
+[3] The capital of Australia is **Canberra**.
+
+It was chosen as the capital
+[4] On-device language models enable real-time, private interactions by processing data locally without sending
+[5] Here are three effective steps to debug a failing unit test:
+
+1. 
+[6] You can use `grep -c ''` to count lines in all Python files
+[7] The capital of Australia is **Canberra**.
+
+It was chosen as the capital
+[8] On-device language models enable real-time, private interactions by processing data locally without sending
+[9] Here are three effective steps to debug a failing unit test:
+
+1. 
+[10] You can use `grep -c ''` to count lines in all Python files
+[11] The capital of Australia is **Canberra**.
+
+It was chosen as the capital
+[12] On-device language models enable real-time, private interactions by processing data locally without sending
+[13] Here are three effective steps to debug a failing unit test:
+
+1. 
+[14] You can use `grep -c ''` to count lines in all Python files
+[15] The capital of Australia is **Canberra**.
+
+It was chosen as the capital
+
+---
+prompt 392 tok, generated 256 tok; prefill 119.48s; decode 97.47s (2.46 tok/s wall clock); steps 15, tokens/step 16.000, descriptors/step 2536, npu.exec/step 1.00
+npu (decode): busy 4726099823 cycles, read 117826208640 B, written 15455670720 B, 38040 descriptors, 22307863 TLB misses
+real	6m 6.31s
+user	3m 36.77s
+sys	2m 26.15s
+{
+ "model": "qwen3.5-4b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 392,
+ "gen_tokens": 256,
+ "steps": 15,
+ "descs": 38040,
+ "execs": 15,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 119.47632,
+ "decode_s": 97.4683,
+ "npu_decode": {
+  "busy_cycles": 4726099823,
+  "bytes_rd": 117826208640,
+  "bytes_wr": 15455670720,
+  "macs": 1025004011520,
+  "fmacs": 0,
+  "vec_elems": 19048673280,
+  "descs": 38040,
+  "tlb_misses": 22307863
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 7056, 1865, 7019, 11, 843, 21207, 539, 8427, 795, 22756, 1973, 11293],
+  [8160, 513, 2250, 7139, 7123, 310, 7156, 264, 20738, 4821, 1228, 25, 271, 16, 13, 220],
+  [2523, 628, 958, 1510, 36940, 471, 66, 3246, 63, 310, 1698, 4965, 303, 660, 12654, 3425],
+  [760, 6511, 314, 8071, 369, 2972, 6503, 60241, 159034, 271, 2064, 557, 11543, 430, 279, 6511],
+  [1860, 63393, 3992, 3983, 7056, 1865, 7019, 11, 843, 21207, 539, 8427, 795, 22756, 1973, 11293],
+  [8160, 513, 2250, 7139, 7123, 310, 7156, 264, 20738, 4821, 1228, 25, 271, 16, 13, 220],
+  [2523, 628, 958, 1510, 36940, 471, 66, 3246, 63, 310, 1698, 4965, 303, 660, 12654, 3425],
+  [760, 6511, 314, 8071, 369, 2972, 6503, 60241, 159034, 271, 2064, 557, 11543, 430, 279, 6511],
+  [1860, 63393, 3992, 3983, 7056, 1865, 7019, 11, 843, 21207, 539, 8427, 795, 22756, 1973, 11293],
+  [8160, 513, 2250, 7139, 7123, 310, 7156, 264, 20738, 4821, 1228, 25, 271, 16, 13, 220],
+  [2523, 628, 958, 1510, 36940, 471, 66, 3246, 63, 310, 1698, 4965, 303, 660, 12654, 3425],
+  [760, 6511, 314, 8071, 369, 2972, 6503, 60241, 159034, 271, 2064, 557, 11543, 430, 279, 6511],
+  [1860, 63393, 3992, 3983, 7056, 1865, 7019, 11, 843, 21207, 539, 8427, 795, 22756, 1973, 11293],
+  [8160, 513, 2250, 7139, 7123, 310, 7156, 264, 20738, 4821, 1228, 25, 271, 16, 13, 220],
+  [2523, 628, 958, 1510, 36940, 471, 66, 3246, 63, 310, 1698, 4965, 303, 660, 12654, 3425],
+  [760, 6511, 314, 8071, 369, 2972, 6503, 60241, 159034, 271, 2064, 557, 11543, 430, 279, 6511]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models enable real-time, private interactions by processing data locally without sending", "Here are three effective steps to debug a failing unit test:\n\n1. ", "You can use `grep -c ''` to count lines in all Python files", "The capital of Australia is **Canberra**.\n\nIt was chosen as the capital", "On-device language models enable real-time, private interactions by processing data locally without sending", "Here are three effective steps to debug a failing unit test:\n\n1. ", "You can use `grep -c ''` to count lines in all Python files", "The capital of Australia is **Canberra**.\n\nIt was chosen as the capital", "On-device language models enable real-time, private interactions by processing data locally without sending", "Here are three effective steps to debug a failing unit test:\n\n1. ", "You can use `grep -c ''` to count lines in all Python files", "The capital of Australia is **Canberra**.\n\nIt was chosen as the capital", "On-device language models enable real-time, private interactions by processing data locally without sending", "Here are three effective steps to debug a failing unit test:\n\n1. ", "You can use `grep -c ''` to count lines in all Python files", "The capital of Australia is **Canberra**.\n\nIt was chosen as the capital"]
+}
+=== /models/run.sh exit 0
+=== init done

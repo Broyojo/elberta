@@ -316,6 +316,32 @@ measured / model:
 Totals within 0.7 %; the per-category residuals partly cancel (DeltaNet modelled ~30 % high, the Q8 LM head ~13 %
 low: it streams at 45 B/cycle against the others' 49–51).
 
+### Batched decode across the range on `socperf_v5`
+
+Every sequence of every run token-identical to host emulation (`docs/results/fpga/v5_batch/`; 16 tokens per
+sequence, `--ctx 512` for 4B / 9B, `--ctx 256` for Gemma at B = 16; the model with the per-block weight re-stream):
+
+| Model (q4) | B | M cycles / step | Aggregate tok/s at 1 GHz | vs B = 1 | Model (M cycles) |
+|---|---|---|---|---|---|
+| Qwen3.5-0.8B | 1 | 15.2 | 65.8 | 1.00× | – |
+| Qwen3.5-0.8B | 4 | 28.7 | 139.3 | 2.12× | – |
+| Qwen3.5-0.8B | 16 | 95.8 | 167.0 | 2.54× | – |
+| Qwen3.5-2B | 1 | 33.0 | 30.3 | 1.00× | – |
+| Qwen3.5-2B | 4 | 47.2 | 84.7 | 2.79× | – |
+| Qwen3.5-2B | 16 | 135.6 | 118.0 | 3.89× | – |
+| Qwen3.5-4B | 1 | 69.2 | 14.4 | 1.00× | 68.9 (-0.4 %) |
+| Qwen3.5-4B | 4 | 106.4 | 37.6 | 2.60× | 110.8 (+4.1 %) |
+| Qwen3.5-4B | 16 | 315.1 | 50.8 | 3.51× | 334.2 (+6.1 %) |
+| Qwen3.5-9B | 1 | 131.6 | 7.6 | 1.00× | 131.6 (-0.0 %) |
+| Qwen3.5-9B | 4 | 170.8 | 23.4 | 3.08× | 175.2 (+2.6 %) |
+| Qwen3.5-9B | 16 | 452.5 | 35.4 | 4.65× | 467.9 (+3.4 %) |
+| Gemma-4-12B | 1 | 155.7 | 6.4 | 1.00× | 150.3 (-3.5 %) |
+| Gemma-4-12B | 4 | 172.8 | 23.1 | 3.60× | 163.7 (-5.3 %) |
+| Gemma-4-12B | 16 | 391.7 | 40.9 | 6.36× | 311.6 (-20.4 %) |
+
+The hybrid Qwen3.5 models add a DeltaNet state update per sequence; the dense Gemma adds only its KV cache, so it
+batches best (6.4× at B = 16). At 16 rows the 8-row resident block of this tile streams the weights twice.
+
 ### Gemma-4-12B on `socperf_v4` (dense 12B, the top of the target range)
 
 Gemma-4-12B-it (Google's QAT q4_0 checkpoint) as Q4 weights + Q8 LM head is 8.6 GB with its bf16 embedding table,
