@@ -721,7 +721,12 @@ class VxuEngine(np: NpuParams) extends Module {
 
   for (v <- 0 until 16) {
     val raddr = Mux(spec.io.busy, spec.io.rdAddr, s0.j)
-    bankOut(v) := vrf(v).read(raddr, true.B)
+    // a bank is read only for an issuing uop that takes an operand from it, or for the speculative unit: with the
+    // read always enabled the 16 banks' SRAMs were accessed every cycle (gate-level SAIF of the SoC: 0.50 of its
+    // 0.66 W at 1 GHz, VRF macros enabled 100 % of the time while the VXU had nothing to do)
+    val ren = (spec.io.busy && spec.io.rdV === v.U) ||
+      (!spec.io.busy && s0v && (0 until 3).map(o => s0.vec(o) && s0.sel(o)(3, 0) === v.U).reduce(_ || _))
+    bankOut(v) := vrf(v).read(raddr, ren)
     val wPipe = v6 && !wb6.uni && wb6.d === v.U
     val wSpec = spec.io.wrEn && spec.io.wrV === v.U
     when(wPipe || wSpec) {
