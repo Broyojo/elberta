@@ -411,6 +411,14 @@ def render(r):
                          'reads) for 2–32 of each word&#x27;s 64 bytes. It now reads a bank only for its own row tile and column group, '
                          'for rows that exist, and when the word changes (unit tests bit-exact at five configurations). On the chosen '
                          'product designs the earlier RTL would have cost 21–28 % more energy per token single-stream and 8 % batched.</p>')
+            g, cg = r.get("rtl_saif_plus_macro_enables_test_mlp_vrf_gemm_gated"), r.get("estimate_with_macro_clock_gates")
+            if g and cg:
+                p.append('<p class="prose">With the read gating in the RTL (cycle counts of the SoC regression unchanged) the same '
+                         f'window draws {g["total_w"] * 1e3:.0f} mW. Most of the SRAM power left is not accesses at all: with every '
+                         'macro disabled PrimeTime still gives the memories 145 of their 230 mW, the clock pins of macros that are '
+                         'not being accessed. A clock gate per macro bank, enabled with the access, removes an estimated '
+                         f'{cg["saved_w"] * 1e3:.0f} mW (to ~{cg["total_w"] * 1e3:.0f} mW, about half the power before these fixes); '
+                         'the wrappers are verified on the TSMC models and are in the next place-and-route run.</p>')
     # the same RTL at N7
     pairs = [("VXU, 8 lanes", "vxu_l8_gc", "vxu_l8_n7gc", "softmax", 21928, 272384, "lane-op"),
              ("GEMM engine, 8 lanes", "gemm_m2n4_gc", "gemm_m2n4_n7gc", "prefill", 84467, 16777216, "MAC")]
