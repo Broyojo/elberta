@@ -193,6 +193,9 @@ Kernel findings:
   read all A / SA / B / SB banks for 2–32 of their 64 bytes. Fixed (GEMM read gating, section 2): the model puts the
   cost of the earlier RTL at +21–28 % J/token single-stream (+8 % batched) on the chosen product designs. The logic
   share (0.21 W) rests on a partial annotation (RTL names match ~5 % of nets; registers 24 %).
+* **FPGA SoC with the VRF read gating (`socperf_v6`):** bare-metal regression PASS (tiny Qwen3.5 tokens identical),
+  stream unchanged, Qwen3.5-0.8B greedy / MTP / profiled runs on Linux generate text identical to `socperf_v5` with
+  NPU busy cycles within 0.14 % (`docs/results/fpga/v6/`, `docs/fpga.md`).
 * **Gemma-4-12B on the FPGA SoC** (Q4 + Q8 head, embedding from the head, 7.24 GB): 32 + 8 generated tokens
   identical to host emulation (`docs/results/fpga/v4_models/gemma12b.log`).
 * **PyTorch on the FPGA SoC (real NPU, `socperf_v3`, Debian riscv64 PyTorch 2.12 + transformers 5.19):**

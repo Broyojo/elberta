@@ -208,6 +208,23 @@ and the performance model's port assumption.
 | GEMM M=8 / MLP block T=4 | 978 / 15,941 cycles | 887 / 15,458 cycles |
 | cold W4A8 stream / cold GEMV (`test_stream`, `test_tpcold1`) | 51.3 / 40.1 B/cycle | 51.5 / 40.0 B/cycle (unchanged) |
 
+### VXU register-file read gating on the board (`socperf_v6`: v5 + VRF bank reads only for an issuing uop's operands; 50 MHz, met, WNS +0.057 ns)
+
+The gate-level power run showed the 16 VRF banks read on every cycle (0.50 of 0.66 W idle at 1 GHz); v6 is the same SoC
+with the gated reads. A power fix must not change function or timing, and on the board it does neither:
+
+| Item | v5 | v6 |
+|---|---|---|
+| Bare-metal regression | PASS | **PASS**, tiny Qwen3.5 tokens identical |
+| GEMM M=8 / MLP block T=4 | 887 / 15,458 cycles | 881 / 15,471 cycles |
+| cold W4A8 stream (`test_stream`) | 51.5 B/cycle | 51.5 B/cycle |
+| Qwen3.5-0.8B greedy, 32 tokens (Linux, `linux-prof5.elf`) | NPU busy 471.25 M cycles | 471.50 M (+0.05 %) |
+| the same with MTP k = 3 / the profiled run | 724.65 M / 228.55 M | 725.70 M (+0.14 %) / 228.59 M (+0.02 %) |
+| generated text, all three runs | – | **identical to v5** |
+
+Bytes read and written and descriptor counts are identical; the busy-cycle differences are within run-to-run TLB-miss
+variation (2.49 M vs 2.55 M misses in the greedy run). Logs: `docs/results/fpga/v6/`.
+
 ### Decode on `socperf_v3`: 2 MB pages and a per-op NPU profile
 
 `npu-llm` now reports the NPU performance counters per decode (busy cycles, bytes, TLB-miss cycles), and with
