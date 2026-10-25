@@ -15,11 +15,11 @@ for path, p in sorted(d.items()):
         r, w = p.get("R0_en", {}).get("duty", 0.0), p.get("W0_en", {}).get("duty", 0.0)
         en, we = min(1.0, r + w), w
         tr = p.get("R0_en", {}).get("toggles_per_s", 0.0) + p.get("W0_en", {}).get("toggles_per_s", 0.0)
-    trn = tr * 1e-9  # toggles per ns
+    trn = tr * 1e-9  # toggles per ns (library time unit)
     o.append(f'foreach_in_collection m [get_cells -quiet -hier -filter "is_memory_cell == true && full_name =~ {path}/*"] {{')
     o.append(f'  set n [get_object_name $m]')
-    o.append(f'  set_switching_activity [get_pins -quiet $n/CEB] -static_probability {1 - en:.6f} -toggle_rate {trn:.6g} -base_clock none')
-    o.append(f'  set_switching_activity [get_pins -quiet $n/WEB] -static_probability {1 - we:.6f} -toggle_rate {trn:.6g} -base_clock none')
+    o.append(f'  set_switching_activity [get_pins -quiet $n/CEB] -static_probability {1 - en:.6f} -toggle_rate {trn:.6g}')
+    o.append(f'  set_switching_activity [get_pins -quiet $n/WEB] -static_probability {1 - we:.6f} -toggle_rate {trn:.6g}')
     o.append("}")
 open(sys.argv[2], "w").write("\n".join(o) + "\n")
 print(len(d), "wrappers")
