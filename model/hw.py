@@ -66,6 +66,7 @@ _cal = os.path.join(os.path.dirname(__file__), "calib.json")
 if os.path.exists(_cal):
     UNIT28.update(json.load(open(_cal)).get("unit28", {}))
 
+MACRO_IDLE_MW_GHZ = 0.37  # CAL: disabled SRAM macro, clock-pin power per GHz at 28 nm (see static_w)
 CLK_MW_PER_MM2_GHZ = 30.0  # CAL: clock-network power per mm2 of 28 nm logic block per GHz (see static_w)
 DRAM_PJ_BIT = 5.0         # LPDDR5X total access energy incl. PHY+controller
 DRAM_IDLE_MW_PER_GB = 12.0  # self-refresh / standby
@@ -118,6 +119,10 @@ class HWConfig:
     # the epilogue before the old-C ring (socperf_v3 and earlier): rows one after another, each 19.2 + 0.95 x the
     # old-C latency (RTL unit tests at latency 1 / 150: 20.1 / 161.5 cycles per row)
     epi_row_serial: bool = False
+    # GEMM operand buffers: a bank is read only on its row tile / column group's step, for rows below M, and when its
+    # 64-byte word changes (Gemm.scala "stage 0"); False: the earlier RTL that read all mres*mt A / SA and nt*fma_lat
+    # B / SB banks on every step (CAL, PrimeTime with RTL macro activity: 96.5 mW of B-buffer reads in 0.50 W)
+    gemm_buf_gated: bool = True
     ports: int = 0  # NPU tiles / 64-byte DMA ports; 0: as many as the DRAM bandwidth needs at 0.83 x 64 B/cycle each
     usd_per_gb: float = 15.0
     volume: float = 1e6
@@ -212,7 +217,24 @@ class HWConfig:
         # SRAM energy per bit is per node from macro data (N28: TSMC 28HPC+ 4Kx64; N6: TSMC N7 HD 1Kx128 m4,
         # 0.05 pJ/bit read at 0.75 V, npu/syn/sram/sram_n7.json); interconnect scales with logic energy
         sram = onchip_bits * (self.node_p["spm_pj"] * 2 + u["noc_pj_bit"] * e)
+        if op.kind == "gemm":
+            # operand buffers: one write of every byte (above, instead of write + read) plus the 64-byte words the
+            # MXU reads per step (CAL, PrimeTime: 8.6-8.9 pJ per macro access on the 28 nm B / A buffers, the
+            # 11.7 pJ / 64 b datasheet read this per-bit price comes from)
+            sram -= onchip_bits * self.node_p["spm_pj"]
+            sram += self.gemm_buf_words(op) * 512 * self.node_p["spm_pj"]
         return (dram + mac + vec + sram) * 1e-12
+
+    def gemm_buf_words(self, op: Op) -> float:
+        """64-byte operand-buffer words the MXU reads for a GEMM"""
+        steps = math.ceil(op.M / self.mt) * math.ceil(op.N / self.nt) * math.ceil(op.K / self.kt)
+        if not self.gemm_buf_gated:
+            return steps * 2 * (self.mres * self.mt + self.nt * self.fma_lat)
+        rows = op.M / math.ceil(op.M / self.mt)  # valid rows of a tile
+        bpw = op.w_bytes / max(1, op.N * op.K)    # weight bytes per element (int4 + scales ~0.53)
+        a = rows * (self.kt / 64 + 1 / 32)        # int8 A, one fp16 scale per 32 K
+        b = self.nt * (self.kt * min(bpw, 1.0) / 64 + 1 / 32)
+        return steps * (a + b)
 
     @property
     def node_p(self):
@@ -272,7 +294,13 @@ class HWConfig:
         ab = self.area_breakdown()
         logic_blocks = ab["mxu"] + ab["vxu"] + ab["cpu"] + ab["npu_ctrl"]
         clk = logic_blocks / self.node_p["la"] * CLK_MW_PER_MM2_GHZ * self.f_ghz * self.node_p["en"] * 1e-3
-        return leak + clk + self.dram_gb * DRAM_IDLE_MW_PER_GB * 1e-3 + 0.3  # + always-on/PMIC losses
+        # SRAM macros draw clock-pin power every cycle, enabled or not.  CAL (PrimeTime, RTL macro activity on the
+        # routed 28 nm SoC): 0.37 mW per macro at 1 GHz with the macro disabled (icache arrays in an NPU-only window);
+        # here one macro per 32 KB of SPM / L2 / DMA buffering
+        dma_buf_mb = self.peak_bw / (self.f_ghz * 1e9) * self.dram_lat_cycles * 1.5 / 2**20
+        macros = (self.spm_mb + self.l2_mb + dma_buf_mb) * 32
+        mclk = macros * MACRO_IDLE_MW_GHZ * self.f_ghz * self.node_p["en"] * 1e-3
+        return leak + clk + mclk + self.dram_gb * DRAM_IDLE_MW_PER_GB * 1e-3 + 0.3  # + always-on/PMIC losses
 
     def peak_power_w(self):
         """Sustained power with the MXU busy at INT8 rate and DRAM streaming at full bandwidth (prefill)."""

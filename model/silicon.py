@@ -398,6 +398,19 @@ def render(r):
                      'from it; what remains is mostly the clock tree '
                      f'({g["clock_network_w"] * 1e3:.0f} mW) and the instruction cache of the waiting core. The register file grows with '
                      'the vector lanes, so the always-on reads would have cost watts in the product configurations.</p>')
+            b, v = r.get("rtl_saif_plus_macro_enables_test_mlp"), r.get("rtl_saif_plus_macro_enables_test_mlp_vrf_gated")
+            if b and v:
+                p.append('<p class="prose"><strong>Power with the NPU running.</strong> The gate-level core does not execute code, so the '
+                         'NPU-active power comes from the RTL simulation instead: its SAIF records how often every memory wrapper is '
+                         'enabled and written, and those wrappers are the macros&#x27; parents in the routed netlist. Put on all 300 '
+                         'macros&#x27; enable pins, with the RTL SAIF on the logic, PrimeTime gives '
+                         f'{b["total_w"] * 1e3:.0f} mW for the NPU-active window of the MLP-block test on the RTL before the register-file '
+                         f'fix and {v["total_w"] * 1e3:.0f} mW after it (memory {b["memory_w"] * 1e3:.0f} → {v["memory_w"] * 1e3:.0f} mW). '
+                         'Per macro access that is 8.6–13.9 pJ, in line with the 11.7 pJ datasheet read the energy model charges. '
+                         'It showed one more waste: the GEMM engine read every operand-buffer bank on every step (96.5 mW of B-buffer '
+                         'reads) for 2–32 of each word&#x27;s 64 bytes. It now reads a bank only for its own row tile and column group, '
+                         'for rows that exist, and when the word changes (unit tests bit-exact at five configurations). On the chosen '
+                         'product designs the earlier RTL would have cost 21–28 % more energy per token single-stream and 8 % batched.</p>')
     # the same RTL at N7
     pairs = [("VXU, 8 lanes", "vxu_l8_gc", "vxu_l8_n7gc", "softmax", 21928, 272384, "lane-op"),
              ("GEMM engine, 8 lanes", "gemm_m2n4_gc", "gemm_m2n4_n7gc", "prefill", 84467, 16777216, "MAC")]

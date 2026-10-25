@@ -125,8 +125,10 @@ cycle.
 | component | energy |
 |---|---|
 | DRAM | 5 pJ/bit total (LPDDR5X core + I/O + PHY + controller) |
-| on-chip SRAM | 0.18 pJ/bit (28 nm macro data), node-scaled |
+| on-chip SRAM | 0.18 pJ/bit (28 nm macro data), node-scaled: one write and one read of every byte moved, except GEMM operands, charged as the 64-byte buffer words the MXU reads per step (the gated RTL: active row tile / column group, rows below M, a new word only when it changes). PrimeTime on the routed SoC with RTL macro activity: 8.6–13.9 pJ per macro access, i.e. the datasheet price holds |
+| SRAM clock pins | 0.37 mW per disabled 28 nm macro at 1 GHz (PrimeTime), one macro per 32 KB, node-scaled, in static power |
 | MACs, FMAs, VXU lane-ops | from synthesis (`report_power` with SAIF activity of RTL simulation), node-scaled |
+| clock tree | 30 mW per mm² of logic block per GHz (PrimeTime, gate-level SAIF of the routed SoC), node-scaled |
 | static | leakage from synthesis + DRAM self-refresh 12 mW/GB + 0.3 W always-on/PMIC losses; CPU cluster 0.5 × 120 mW per core while orchestrating |
 
 ### 3.6 Design space (`dse.py`, `study.py`)

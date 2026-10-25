@@ -182,6 +182,17 @@ Kernel findings:
   core in DRAM fails the same way), so NPU-active SoC power is not measured that way, and the routed netlist's functional
   equivalence to the RTL is not shown (no Formality licence on the server; timing and power are signed off, function is verified
   on the RTL, the FPGA prototype and the engine unit tests).
+* **NPU-active SoC power** (same file): the routed SoC's power is ~85 % SRAM macros, and a macro's power is set by how
+  often it is enabled. The RTL SAIF of the NPU-active `test_mlp` window carries every memory wrapper's enable and write
+  activity, and the wrapper paths are the macros' instance paths: `npu/syn/power/saif_mem_enables.py` extracts them,
+  `mem_act_tcl.py` puts them on all 300 macros' CEB / WEB pins, and `pt_memact.tcl` reports power with the RTL SAIF on
+  the logic. Result at 1 GHz: 0.86 W on the RTL before the VRF gating, **0.50 W** after it (VRF reads 100 % → 0–7 % of
+  cycles; memory 0.64 → 0.29 W). Per macro access PrimeTime gives 8.6–8.9 pJ (GEMM A / B buffers), 13.2 pJ (DMA
+  reorder buffer), 13.9 pJ (L2 banks), against the 11.7 pJ / 64 b datasheet read the energy model uses; a disabled
+  macro still draws 0.37 mW (clock pin). The largest remaining item was the GEMM B buffers (96.5 mW): every MXU step
+  read all A / SA / B / SB banks for 2–32 of their 64 bytes. Fixed (GEMM read gating, section 2): the model puts the
+  cost of the earlier RTL at +21–28 % J/token single-stream (+8 % batched) on the chosen product designs. The logic
+  share (0.21 W) rests on a partial annotation (RTL names match ~5 % of nets; registers 24 %).
 * **Gemma-4-12B on the FPGA SoC** (Q4 + Q8 head, embedding from the head, 7.24 GB): 32 + 8 generated tokens
   identical to host emulation (`docs/results/fpga/v4_models/gemma12b.log`).
 * **PyTorch on the FPGA SoC (real NPU, `socperf_v3`, Debian riscv64 PyTorch 2.12 + transformers 5.19):**
