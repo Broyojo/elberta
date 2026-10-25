@@ -1,0 +1,38 @@
+== npu-llm tiny2
+  Qwen3.5 H=128 L=4 (attn 1, deltanet 3) V=1024 heads 2/1 x 64, lin 2/2 x 64
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=0.5 MB  arena=2.0 MB  load 0.00s  (NPU)
+prompt (5 tokens): 
+---
+73 489 503 405 782 509 490 889 
+---
+prompt 5 tok, generated 8 tok; prefill 0.00s; decode 0.00s (5937.83 tok/s wall clock); steps 7, tokens/step 1.000, descriptors/step 90, npu.exec/step 1.00
+npu (decode): busy 922864 cycles, read 9129344 B, written 1168580 B, 630 descriptors, 0 TLB misses
+npu-llm bare metal: exit 0
+[UART] UART0 is here (stdin/stdout).
+- <chipyard>/sims/verilator/generated-src/chipyard.harness.TestHarness.NpuRocketFastMemConfig/gen-collateral/TestDriver.v:158: Verilog $finish
+== test_hello
+hello from rocket
+rocc enabled
+setr done
+getr = 42
+== test_copy
+copy2d: 235 cycles
+copy 4KB: 968 cycles (423 B/cycle x100)
+perf: busy=1463 rd=6784 wr=5297 descs=7
+TEST PASSED
+== test_gemm
+gemv M=1 N=256 K=1024: ok status=0 cycles=19427  weight-bytes/cycle=7.59  MACs/cycle=13
+gemv_warm M=1 N=256 K=1024: ok status=0 cycles=6427  weight-bytes/cycle=22.94  MACs/cycle=40
+gemm M=8 N=64 K=512: ok status=0 cycles=4126  weight-bytes/cycle=4.46  MACs/cycle=63
+TEST PASSED
+== test_vec
+issuing VEC ADD
+vec add: ok status=0 cycles=1101
+TEST PASSED
+== test_mlp
+mlp block T=4 H=256 I=512: ok status=0 cycles=48480 descs=6 macs=1572864 vec_lane_ops=165888
+TEST PASSED
+== test_waitr
+wait released by the CPU after 33472 cycles; 4-read timeout after 218 cycles
+TEST PASSED
+
