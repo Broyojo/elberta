@@ -1,0 +1,29 @@
+#!/bin/bash
+# Gate-level VCS simulation: Chipyard harness (RTL) + the routed ChipTop netlist + TSMC cell / SRAM models (zero delay)
+#   build_gls.sh [tag]     (default soc_linux_v5) -> ~/work/gls/simv_gls_hold
+# cells_init.v: the TSMC standard-cell Verilog library with flops initialised (eic only, PDK-derived).
+# The SRAM models are mem_hold.sh copies (fault tables cleared, inputs delayed 50 ps).
+source ~/opt/miniforge3/etc/profile.d/conda.sh; cd ~/work/chipyard; source env.sh >/dev/null; source ~/work/vcsenv.sh
+TAG=${1:-soc_linux_v5}
+G=~/work/chipyard/sims/vcs/generated-src/chipyard.harness.TestHarness.NpuLinuxConfig
+cd ~/work/gls
+sort $G/chipyard.harness.TestHarness.NpuLinuxConfig.top.f | sed "s#^.*/##" | sort -u > top_names.txt
+grep -v -F -f <(sed "s#^#/#" top_names.txt) $G/sim_files.common.f > harness.f
+NET=~/edge-llm-soc/npu/syn/out/$TAG/fc/ChipTop.route.v
+CELL=$HOME/work/gls/cells_init.v
+SV=/path/to/TN28HPCP/ORG/tsmc/SRAM/temn28hpcphssrammacros_170a/temn28hpcphssrammacros_110a_vlg/TSMCHOME/sram/Front_End/verilog/temn28hpcphssrammacros_110a
+MH=~/work/gls/mems_hold
+bash ~/edge-llm-soc/npu/syn/gls/mem_hold.sh $MH $SV/tem5n28hpcplvta1024x36m4swso_110a/tem5n28hpcplvta1024x36m4swso_110a_tt0p9v25c.v \
+  $SV/tem5n28hpcplvta128x64m4swso_110a/tem5n28hpcplvta128x64m4swso_110a_tt0p9v25c.v $SV/tem5n28hpcplvta64x64m4swso_110a/tem5n28hpcplvta64x64m4swso_110a_tt0p9v25c.v \
+  /path/to/TN28HPCP/CAT/Memory/TS1N28HPCPL2SVTB4096X64M4MWBASO_tt0p9v25c.v
+MEMS="-v $MH/tem5n28hpcplvta1024x36m4swso_110a_tt0p9v25c.v -v $MH/tem5n28hpcplvta128x64m4swso_110a_tt0p9v25c.v -v $MH/tem5n28hpcplvta64x64m4swso_110a_tt0p9v25c.v -v $MH/TS1N28HPCPL2SVTB4096X64M4MWBASO_tt0p9v25c.v"
+CY=~/work/chipyard
+nice vcs -full64 -CFLAGS "-O3 -std=c++17 -I$CY/.conda-env/riscv-tools/include -I$CY/tools/DRAMSim2 -I$G/gen-collateral" \
+  -LDFLAGS "-L$CY/.conda-env/riscv-tools/lib -Wl,-rpath,$CY/.conda-env/riscv-tools/lib -L$CY/sims/vcs -L$CY/tools/DRAMSim2" -lriscv -lfesvr -ldramsim \
+  -notice -line -timescale=1ns/10ps -quiet +rad +vcs+lic+wait -sverilog +systemverilogext+.sv+.svi+.svh+.svt +libext+.sv+.v +v2k \
+  -f harness.f $NET -v $CELL $MEMS +nospecify +notimingcheck -debug_access+all -kdb -lca -top TestDriver \
+  +incdir+$G/gen-collateral +vcs+initreg+random \
+  +define+CLOCK_PERIOD=1.0 +define+RESET_DELAY=777.7 +define+PRINTF_COND=TestDriver.printf_cond +define+STOP_COND=!TestDriver.reset \
+  +define+MODEL=TestHarness +define+RANDOMIZE_MEM_INIT +define+RANDOMIZE_REG_INIT +define+RANDOMIZE_GARBAGE_ASSIGN \
+  +define+RANDOMIZE_INVALID_ASSIGN +define+SIMULATION +define+VCS +define+FSDB +define+DEBUG +define+TSMC_INITIALIZE_MEM +define+UNIT_DELAY +define+no_warning +define+TSMC_NO_TESTPINS_WARNING \
+  -o simv_gls_hold -Mdir=csrc_gls_hold > build_hold.log 2>&1 && echo GLS_OK || echo GLS_FAILED
