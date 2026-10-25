@@ -163,9 +163,9 @@ class HWConfig:
             # cycles: each cycle consumes one (nt x kt) weight block for one mt row-block
             m_tiles = math.ceil(op.M / self.mt)
             cyc = m_tiles * math.ceil(op.N / self.nt) * math.ceil(op.K / self.kt)
-            # prefill: weights re-streamed once per SPM-resident activation block
-            rows_spm = max(self.mt, int(self.spm_mb * 2**20 * 0.5 / max(op.K, 1)))
-            restream = math.ceil(op.M / rows_spm)
+            # the engine keeps mres x mt rows of A resident and streams the weights once per such block of rows
+            # (CAL, FPGA board: Gemma-4-12B decode reads 7.7 GB per step at B = 1 and 16.0 GB at B = 16 with 8 rows)
+            restream = math.ceil(op.M / (self.mres * self.mt))
             dram = op.w_bytes * restream + (op.M * op.K + op.M * op.N * 2 if op.M > 64 else 0)
             eff = self.mxu_eff if op.M > self.mt else 1.0
             return max(cyc / f / eff, dram / self.bw) + ov

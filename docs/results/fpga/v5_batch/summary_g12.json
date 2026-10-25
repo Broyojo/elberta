@@ -14,5 +14,16 @@
   "mcyc_step": 172.82295006666666,
   "agg_tps_1ghz": 23.14507418405365,
   "model_mcyc": 163.70109341603236
+ },
+ {
+  "model": "gemma-4-12b",
+  "B": 16,
+  "ctx": 256,
+  "identical": true,
+  "equals_b4_per_prompt": true,
+  "mcyc_step": 391.659838,
+  "agg_tps_1ghz": 40.851776076157186,
+  "model_mcyc": 311.5996832187854,
+  "bytes_per_step_mb": 15960.943351466667
  }
 ]

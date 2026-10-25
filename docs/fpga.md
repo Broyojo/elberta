@@ -293,7 +293,15 @@ Batched decode (B sequences, 16 tokens each; all token-identical):
 
 Gemma-4-12B (dense, no recurrent state; 6 sequences at most in npu-llm): B = 1 155.7 M cycles / step, **B = 4
 172.8 M (aggregate 6.4 → 23.1 tok/s at 1 GHz, 3.60×)**, tokens identical to host emulation, model 150.3 / 163.7 M
-(`v5_batch/batch_g12.log`): with only a KV cache per sequence, batching a dense model is nearly free.
+(`v5_batch/batch_g12.log`): with only a KV cache per sequence, batching a dense model is nearly free. At **B = 16**
+(npu-llm now shares Gemma's scalar P-registers beyond 6 sequences too; `--ctx 256`: 16 × 4,096-token caches did not
+fit the 4 GB of RAM) a step takes 391.7 M cycles, **40.9 tok/s aggregate (6.4×)**, tokens identical to host emulation
+and to B = 4 per prompt (`v5_batch/batch16_g12.log`). It reads 16.0 GB per step against 7.7 GB at B = 1: the GEMM
+engine keeps mres × mt = 8 rows of A resident and streams the weights once per such block, so 16 rows stream them
+twice. The model had charged re-streaming by scratchpad capacity (one pass, 311.6 M cycles, −20 %); it now charges one
+pass per block of mres × mt rows (363.1 M, −7.3 %; every measured batch, Qwen and Gemma, B = 1–16, within ±7.3 %).
+For the design study this is a real cost: multi-agent steps of 16 sequences × (k + 1) draft rows exceed 32 resident
+rows, so the multi-agent picks move to 32-row MXUs and their $/Mtok rises 13–39 %.
 
 The model predicted the 2B B = 16 step at 127 M cycles before the build; the board measures 136 M. Against the
 single-sequence profiles (`model/fpga_calib.py v5`, `docs/results/fpga/model_vs_fpga_v5.json`), M cycles per token,
