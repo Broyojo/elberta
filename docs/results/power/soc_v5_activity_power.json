@@ -21,7 +21,10 @@
    "combinational_w": 0.094,
    "register_w": 0.022,
    "leakage_w": 0.015,
-   "window_us_at_500mhz": [103.347, 257.147],
+   "window_us_at_500mhz": [
+    103.347,
+    257.147
+   ],
    "note": "NPU-active window of test_mlp (perfBusy 100 -> 77000, RTL VCS at 500 MHz, times scaled to 1 GHz by saif_scale.py). The RTL SAIF annotates the logic it can match by name; on top, every one of the 300 SRAM macros gets its wrapper's enable and write duty and toggle rate from the same RTL SAIF on its CEB / WEB pins (npu/syn/power/saif_mem_enables.py, mem_act_tcl.py, pt_memact.tcl). RTL before the VRF read gating: VRF banks enabled 100 % of cycles. Macro duties in this window: GEMM A / B / scale buffers read 15.5 %, L2 banks 15.2 % (writes 3.1 %), dcache data 0.8 %, VXU staging ~1 %, icache 0 (core waiting on the NPU)."
   },
   "rtl_saif_plus_macro_enables_test_mlp_vrf_gated": {
@@ -42,6 +45,15 @@
    "leakage_w": 0.015,
    "nets_annotated": 1.0,
    "note": "gate-level VCS of the routed netlist (TSMC cell / SRAM models, zero delay, flops and SRAMs initialised to 0), SAIF annotating 100 % of nets; the core stalls at gate level (execute PC constant from 2 to 100 us, NPU never started), so this is the SoC idle: clocks running, nothing executing"
+  },
+  "rtl_saif_plus_macro_enables_test_mlp_vrf_gemm_gated": {
+   "total_w": 0.442,
+   "memory_w": 0.2299,
+   "clock_network_w": 0.0964,
+   "combinational_w": 0.0934,
+   "register_w": 0.0221,
+   "leakage_w": 0.0151,
+   "note": "Same window on the RTL with the VRF and the GEMM operand-buffer read gating (identical NPU timing). GEMM B buffers 96.5 -> 46.6 mW (enabled 17.5 % -> 3.9 % of cycles), A buffers 11.1 -> 5.7 mW. What the B buffers and the VRF still draw is mostly clock-pin power of disabled macros (0.37 mW each at 1 GHz, ~100 mW over the SoC's 300 macros)."
   }
  },
  "memory_breakdown_idle": {
@@ -54,5 +66,38 @@
   "gemm_dma_dcache_l2_w": "< 0.001 each (enabled 0 %)"
  },
  "finding": "76 % of the idle SoC's power was the VXU vector register file: its 16 banks were read every cycle (read enable tied high in Vxu.scala). The RTL now enables a bank only for an issuing uop that takes an operand from it or for the speculative unit (VXU unit tests 219/219 at 8 / 16 / 64 lanes, also under stress). Expected idle power of this SoC after the fix ~0.16 W (clock tree 0.07 W, icache arrays 0.06 W while the core spins, logic, leakage). The VRF scales with VXU lanes (the product points have 256-1024), so the always-on reads would have cost watts there; the per-operation energy model never charged them.",
- "gate_level_status": "The gate-level core leaves reset, fetches the boot ROM (0x10000, 0x10004, 0x10008) and then takes an illegal-instruction trap (mcause 2) to mtvec = 0, followed by instruction access faults at 0 (no memory there). The visible bits of the icache response at 0x10008 show bit 28 cleared: the ROM word 0x30551073 (csrw mtvec, a0) arrives as 0x2055_1073 (csrw 0x205, a hypervisor CSR this core does not implement). Ruled out: initial values (the RTL with every register at 0 boots), the reset path, the tile clock gating, scan-enable ties, privilege (M-mode), zero-delay races (20 ps clock-to-Q on every flop changes nothing) and the SRAM wrappers on the fetch path (self-checking testbenches of all 13 wrappers the netlist uses, npu/syn/power/macro_tb_gen.py: icache tag/data, dcache, L2 directory, NPU buffers, VRF all pass; the 4096x64 macro reads X from never-written words, its preload not taking effect). Open: the bit's origin between the netlist's boot-ROM logic, the TileLink width converters and the icache data path. Further probing: the boot-ROM fragmenter's repeater clock gate opens on the request cycle and its saved address is correct (line 0x10000); net names of the flattened, optimised netlist do not reliably identify signals, so locating the bad bit needs a formal RTL-to-netlist equivalence check (Formality) or a cell-by-cell comparison against the RTL waveform; not done yet. Forcing the fetch PC to 0x80000000 at reset (test_mlp preloaded in DRAM) fails the same way, so the fault is not boot-ROM specific: every fetch path in the gate-level simulation goes wrong (icache refill / width conversion / decode, or a simulation artefact of the cell models). The SoC netlist's functional equivalence to the RTL is therefore not established by gate-level simulation; its timing and power are signed off, and function is verified on the RTL, the FPGA prototype and the engine unit tests."
+ "gate_level_status": "The gate-level core leaves reset, fetches the boot ROM (0x10000, 0x10004, 0x10008) and then takes an illegal-instruction trap (mcause 2) to mtvec = 0, followed by instruction access faults at 0 (no memory there). The visible bits of the icache response at 0x10008 show bit 28 cleared: the ROM word 0x30551073 (csrw mtvec, a0) arrives as 0x2055_1073 (csrw 0x205, a hypervisor CSR this core does not implement). Ruled out: initial values (the RTL with every register at 0 boots), the reset path, the tile clock gating, scan-enable ties, privilege (M-mode), zero-delay races (20 ps clock-to-Q on every flop changes nothing) and the SRAM wrappers on the fetch path (self-checking testbenches of all 13 wrappers the netlist uses, npu/syn/power/macro_tb_gen.py: icache tag/data, dcache, L2 directory, NPU buffers, VRF all pass; the 4096x64 macro reads X from never-written words, its preload not taking effect). Open: the bit's origin between the netlist's boot-ROM logic, the TileLink width converters and the icache data path. Further probing: the boot-ROM fragmenter's repeater clock gate opens on the request cycle and its saved address is correct (line 0x10000); net names of the flattened, optimised netlist do not reliably identify signals, so locating the bad bit needs a formal RTL-to-netlist equivalence check (Formality) or a cell-by-cell comparison against the RTL waveform; not done yet. Forcing the fetch PC to 0x80000000 at reset (test_mlp preloaded in DRAM) fails the same way, so the fault is not boot-ROM specific: every fetch path in the gate-level simulation goes wrong (icache refill / width conversion / decode, or a simulation artefact of the cell models). The SoC netlist's functional equivalence to the RTL is therefore not established by gate-level simulation; its timing and power are signed off, and function is verified on the RTL, the FPGA prototype and the engine unit tests.",
+ "macro_energy_npu_active": {
+  "note": "PrimeTime dynamic power per macro group over its enabled cycles (npu/syn/power/macro_energy.py), the gated RTL",
+  "gemm_b_buffers": {
+   "macros": 64,
+   "duty": 0.0388,
+   "mw": 46.6
+  },
+  "dma_reorder_buffer": {
+   "macros": 56,
+   "duty": 0.0663,
+   "mw": 49.0,
+   "pj_per_access": 13.2
+  },
+  "vxu_vrf": {
+   "macros": 64,
+   "duty": 0.0307,
+   "mw": 40.1
+  },
+  "l2_banks": {
+   "macros": 16,
+   "duty": 0.152,
+   "mw": 33.7,
+   "pj_per_access": 13.9
+  },
+  "icache_data_disabled": {
+   "macros": 32,
+   "duty": 0.0,
+   "mw": 11.7,
+   "mw_per_disabled_macro": 0.365
+  },
+  "gemm_a_buffers_before_gating_pj_per_access": 8.9,
+  "gemm_b_buffers_before_gating_pj_per_access": 8.6
+ }
 }
