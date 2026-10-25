@@ -54,6 +54,11 @@
    "register_w": 0.0221,
    "leakage_w": 0.0151,
    "note": "Same window on the RTL with the VRF and the GEMM operand-buffer read gating (identical NPU timing). GEMM B buffers 96.5 -> 46.6 mW (enabled 17.5 % -> 3.9 % of cycles), A buffers 11.1 -> 5.7 mW. What the B buffers and the VRF still draw is mostly clock-pin power of disabled macros (0.37 mW each at 1 GHz, ~100 mW over the SoC's 300 macros)."
+  },
+  "estimate_with_macro_clock_gates": {
+   "total_w": 0.313,
+   "saved_w": 0.129,
+   "note": "Clock gate on every macro bank (mem_macros.py MEM_CLOCK_GATE=1, in P&R v7): PrimeTime with all 300 macros disabled gives each macro group's clock-pin power (0.34-0.50 mW per macro at 1 GHz; memory 0.145 W of the 0.230 W with real activity); a gate removes it on the cycles the group is not accessed: 129 mW of 0.442 W (B buffers 30.6, VRF 28.0, DMA reorder buffer 26.1, icache 11.7 mW ...). npu/syn/power/clock_gate_saving.py. To be measured on the P&R v7 netlist."
   }
  },
  "memory_breakdown_idle": {

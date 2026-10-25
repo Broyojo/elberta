@@ -66,7 +66,7 @@ _cal = os.path.join(os.path.dirname(__file__), "calib.json")
 if os.path.exists(_cal):
     UNIT28.update(json.load(open(_cal)).get("unit28", {}))
 
-MACRO_IDLE_MW_GHZ = 0.37  # CAL: disabled SRAM macro, clock-pin power per GHz at 28 nm (see static_w)
+MACRO_IDLE_MW_GHZ = 0.37  # CAL: disabled SRAM macro without a clock gate, clock-pin power per GHz at 28 nm (static_w)
 CLK_MW_PER_MM2_GHZ = 30.0  # CAL: clock-network power per mm2 of 28 nm logic block per GHz (see static_w)
 DRAM_PJ_BIT = 5.0         # LPDDR5X total access energy incl. PHY+controller
 DRAM_IDLE_MW_PER_GB = 12.0  # self-refresh / standby
@@ -123,6 +123,9 @@ class HWConfig:
     # 64-byte word changes (Gemm.scala "stage 0"); False: the earlier RTL that read all mres*mt A / SA and nt*fma_lat
     # B / SB banks on every step (CAL, PrimeTime with RTL macro activity: 96.5 mW of B-buffer reads in 0.50 W)
     gemm_buf_gated: bool = True
+    # every SRAM macro bank's clock behind a clock gate enabled with its access (npu/syn/fc/mem_macros.py
+    # MEM_CLOCK_GATE=1); False: the clock-pin power of disabled macros is charged in static_w
+    macro_clock_gated: bool = True
     ports: int = 0  # NPU tiles / 64-byte DMA ports; 0: as many as the DRAM bandwidth needs at 0.83 x 64 B/cycle each
     usd_per_gb: float = 15.0
     volume: float = 1e6
@@ -299,7 +302,7 @@ class HWConfig:
         # here one macro per 32 KB of SPM / L2 / DMA buffering
         dma_buf_mb = self.peak_bw / (self.f_ghz * 1e9) * self.dram_lat_cycles * 1.5 / 2**20
         macros = (self.spm_mb + self.l2_mb + dma_buf_mb) * 32
-        mclk = macros * MACRO_IDLE_MW_GHZ * self.f_ghz * self.node_p["en"] * 1e-3
+        mclk = 0.0 if self.macro_clock_gated else macros * MACRO_IDLE_MW_GHZ * self.f_ghz * self.node_p["en"] * 1e-3
         return leak + clk + mclk + self.dram_gb * DRAM_IDLE_MW_PER_GB * 1e-3 + 0.3  # + always-on/PMIC losses
 
     def peak_power_w(self):

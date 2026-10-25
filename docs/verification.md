@@ -193,7 +193,10 @@ Kernel findings:
   macro still draws 0.37 mW (clock pin). The largest remaining item was the GEMM B buffers (96.5 mW): every MXU step
   read all A / SA / B / SB banks for 2–32 of their 64 bytes. Fixed (GEMM read gating, section 2): the model puts the
   cost of the earlier RTL at +21–28 % J/token single-stream (+8 % batched) on the chosen product designs. With the gating in the RTL the same window draws **0.442 W** (B buffers
-  96.5 → 46.6 mW, enabled 17.5 → 3.9 % of cycles; RTL regression cycle counts unchanged). The logic
+  96.5 → 46.6 mW, enabled 17.5 → 3.9 % of cycles; RTL regression cycle counts unchanged). Most of the remaining SRAM power is clock-pin power of macros
+  on cycles they are not accessed (all macros disabled: memory 0.145 of 0.230 W); a clock gate per macro bank
+  (`mem_macros.py MEM_CLOCK_GATE=1`, wrapper testbenches 26/26 on the TSMC models) removes an estimated 129 mW → ~0.31 W,
+  in P&R v7. The logic
   share (0.21 W) rests on a partial annotation (RTL names match ~5 % of nets; registers 24 %).
 * **FPGA SoC with the VRF read gating (`socperf_v6`):** bare-metal regression PASS (tiny Qwen3.5 tokens identical),
   stream unchanged, Qwen3.5-0.8B greedy / MTP / profiled runs on Linux generate text identical to `socperf_v5` with
