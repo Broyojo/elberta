@@ -1,0 +1,28 @@
+python3 hold_mem.py out/gemm_rg_2_4_4_8_2/GemmEngine.sv
+hold_mem: 4 read ports latch on enable, 4 outputs hold
+== 2 4 4 8 2 +lat=1: PASSED: 0/22 cases failed
+== 2 4 4 8 2 +lat=150: PASSED: 0/22 cases failed
+== 2 4 4 8 2 +lat=200 +bw=0.3 +stall=30: PASSED: 0/22 cases failed
+python3 hold_mem.py out/gemm_rg_1_4_2_8_1/GemmEngine.sv
+hold_mem: 4 read ports latch on enable, 4 outputs hold
+== 1 4 2 8 1 +lat=1: PASSED: 0/22 cases failed
+== 1 4 2 8 1 +lat=150: PASSED: 0/22 cases failed
+== 1 4 2 8 1 +lat=200 +bw=0.3 +stall=30: PASSED: 0/22 cases failed
+python3 hold_mem.py out/gemm_rg_8_8_4_16_2/GemmEngine.sv
+hold_mem: 4 read ports latch on enable, 4 outputs hold
+== 8 8 4 16 2 +lat=1: PASSED: 0/22 cases failed
+== 8 8 4 16 2 +lat=150: PASSED: 0/22 cases failed
+== 8 8 4 16 2 +lat=200 +bw=0.3 +stall=30: PASSED: 0/22 cases failed
+python3 hold_mem.py out/gemm_rg_4_8_4_16_1/GemmEngine.sv
+hold_mem: 4 read ports latch on enable, 4 outputs hold
+== 4 8 4 16 1 +lat=1: PASSED: 0/22 cases failed
+== 4 8 4 16 1 +lat=150: PASSED: 0/22 cases failed
+== 4 8 4 16 1 +lat=200 +bw=0.3 +stall=30: PASSED: 0/22 cases failed
+python3 hold_mem.py out/gemm_rg_4_8_4_16_2/GemmEngine.sv
+hold_mem: 4 read ports latch on enable, 4 outputs hold
+== 4 8 4 16 2 +lat=1: PASSED: 0/22 cases failed
+== 4 8 4 16 2 +lat=150: PASSED: 0/22 cases failed
+== 4 8 4 16 2 +lat=200 +bw=0.3 +stall=30: PASSED: 0/22 cases failed
+RG_DONE
+negative control (2 4 4 8 2, firtool's raw memory model: output X after a cycle without a read, i.e. no hold):
+FAILED: 22/22 cases failed

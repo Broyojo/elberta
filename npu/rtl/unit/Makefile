@@ -21,6 +21,7 @@ all: $(OUT)/tb
 $(OUT)/$(TOPNAME).sv: $(SRCS)
 	@mkdir -p $(OUT)
 	sbt -batch "runMain npu.Emit $(ENGINE) $(abspath $(OUT)) $(PARAMS)" > $(OUT)/sbt.log 2>&1 || (grep -E "error|Error" $(OUT)/sbt.log | head -30; false)
+	python3 hold_mem.py $@
 
 $(OUT)/tb: $(OUT)/$(TOPNAME).sv tb/engine_tb.cpp
 	cd $(OUT) && verilator --cc --exe $(VFLAGS) --top-module $(TOPNAME) \

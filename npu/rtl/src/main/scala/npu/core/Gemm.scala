@@ -456,14 +456,43 @@ class GemmEngine(np: NpuParams) extends Module {
 
   // ---------------------------------------------------- MXU datapath -----
   // stage 0: SRAM reads
-  val aWord = Mux(intMode, globalItem >> 1, (globalItem << shA) >> 6)
-  val aRd = aBank.map(_.read(aWord(log2Ceil(AW) - 1, 0), issue))
+  // A step uses one row tile (cT) of the MR A / SA banks and one column group (cS) of the NG B / SB banks, and a
+  // 64-byte word serves several steps (A: 2 int8 blocks, B: 4 int4 blocks, scales: 16-32 blocks).  A bank is read
+  // only on its tile / group's step, for rows below M, and when its word changes; between reads its output holds
+  // (macro Q, BRAM output, SyncReadMem with the enable low).  A held word stays valid while nothing writes it:
+  // A / SA are written only while loading the next row block, a B slot only after its chunk is consumed.
+  val aWord = Mux(intMode, globalItem >> 1, (globalItem << shA) >> 6)(log2Ceil(AW) - 1, 0)
   val saByte = Mux(saRow, 0.U, globalItem << shS)
-  val saRd = saBank.map(_.read((saByte >> 6)(log2Ceil(SAW) - 1, 0), issue))
+  val saWord = (saByte >> 6)(log2Ceil(SAW) - 1, 0)
   val bByteInChunk = Mux(intMode, Mux(bI4, cJ << 4, cJ << 5), cJ << shB)
-  val bRd = bBank.map(_.read((cSlot << log2Ceil(CHW)) +& (bByteInChunk >> 6), issue))
+  val bWord = (cSlot << log2Ceil(CHW)) +& (bByteInChunk >> 6)
   val sbByte = Mux(sbRow, 0.U, cJ << shS)
-  val sbRd = sbBank.map(_.read((cSlot << 1) +& (sbByte >> 6), issue))
+  val sbWord = (cSlot << 1) +& (sbByte >> 6)
+  def held[T <: Data](n: Int, w: T) = (Reg(Vec(n, chiselTypeOf(w))), RegInit(VecInit(Seq.fill(n)(false.B))))
+  val (lastA, hA) = held(R, aWord); val (lastSA, hSA) = held(R, saWord)
+  val (lastB, hB) = held(P, bWord); val (lastSB, hSB) = held(P, sbWord)
+  val rowOk = VecInit((0 until MR).map(i => i.U < aRowsRes))
+  val aRen = Wire(Vec(R, Bool())); val saRen = Wire(Vec(R, Bool()))
+  val bRen = Wire(Vec(P, Bool())); val sbRen = Wire(Vec(P, Bool()))
+  for (t <- 0 until R) {
+    val on = issue && cT === t.U
+    aRen(t) := on && !(hA(t) && lastA(t) === aWord)
+    saRen(t) := on && !(hSA(t) && lastSA(t) === saWord)
+    when(on) { lastA(t) := aWord; hA(t) := true.B; lastSA(t) := saWord; hSA(t) := true.B }
+  }
+  for (s <- 0 until P) {
+    val on = issue && cS === s.U
+    bRen(s) := on && !(hB(s) && lastB(s) === bWord)
+    sbRen(s) := on && !(hSB(s) && lastSB(s) === sbWord)
+    when(on) { lastB(s) := bWord; hB(s) := true.B; lastSB(s) := sbWord; hSB(s) := true.B }
+  }
+  when(aLoading || startRun) { hA.foreach(_ := false.B); hSA.foreach(_ := false.B) }
+  when((issue && lastStepOfChunk) || startRun) { hB.foreach(_ := false.B); hSB.foreach(_ := false.B) }
+  val aRd = aBank.zipWithIndex.map { case (m, i) => m.read(aWord, aRen(i / MT) && rowOk(i)) }
+  val saRd = saBank.zipWithIndex.map { case (m, i) => m.read(saWord, saRen(i / MT) && rowOk(i)) }
+  val bRd = bBank.zipWithIndex.map { case (m, i) => m.read(bWord, bRen(i / NT)) }
+  val sbRd = sbBank.zipWithIndex.map { case (m, i) => m.read(sbWord, sbRen(i / NT)) }
+  val rowOk1 = RegNext(VecInit((0 until MT).map(r => (cT << log2Ceil(MT)) +& r.U < aRowsRes)))
   // stage 1 control
   val v1 = RegNext(issue, false.B)
   val t1 = RegNext(cT)
@@ -488,9 +517,9 @@ class GemmEngine(np: NpuParams) extends Module {
     val blk = pick(rowBytes, aOff1, 32)
     for (e <- 0 until 32) {
       val kIdx = (item1 << 5) + e.U
-      laneA(r)(e) := Mux(kIdx < K, blk(e).asSInt, 0.S)
+      laneA(r)(e) := Mux(kIdx < K && rowOk1(r), blk(e).asSInt, 0.S)
     }
-    laneAf(r) := MxuFp.toF32(le(pick(rowBytes, aOff1, 4)), dtA)
+    laneAf(r) := Mux(rowOk1(r), MxuFp.toF32(le(pick(rowBytes, aOff1, 4)), dtA), 0.U)
     val saBytes = VecInit((0 until R).map(t => saRd(t * MT + r)))(t1)
     laneSA(r) := Mux(hasSA1, MxuFp.toF32(le(pick(saBytes, saOff1, 4)), dtS), "h3f800000".U)
   }

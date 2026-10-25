@@ -24,6 +24,15 @@
    "window_us_at_500mhz": [103.347, 257.147],
    "note": "NPU-active window of test_mlp (perfBusy 100 -> 77000, RTL VCS at 500 MHz, times scaled to 1 GHz by saif_scale.py). The RTL SAIF annotates the logic it can match by name; on top, every one of the 300 SRAM macros gets its wrapper's enable and write duty and toggle rate from the same RTL SAIF on its CEB / WEB pins (npu/syn/power/saif_mem_enables.py, mem_act_tcl.py, pt_memact.tcl). RTL before the VRF read gating: VRF banks enabled 100 % of cycles. Macro duties in this window: GEMM A / B / scale buffers read 15.5 %, L2 banks 15.2 % (writes 3.1 %), dcache data 0.8 %, VXU staging ~1 %, icache 0 (core waiting on the NPU)."
   },
+  "rtl_saif_plus_macro_enables_test_mlp_vrf_gated": {
+   "total_w": 0.4995,
+   "memory_w": 0.285,
+   "clock_network_w": 0.098,
+   "combinational_w": 0.094,
+   "register_w": 0.022,
+   "leakage_w": 0.015,
+   "note": "Same window (identical NPU timing, perfBusy 100 -> 77000 between 103.347 and 257.147 us) on the RTL with the VRF read gating: VRF banks read 0-6.7 % of cycles (from 100 %). The routed netlist is still v5 (gating logic not in it; its effect on the macros is what this annotates). Logic annotation is only partial (RTL names match ~5 % of nets), so the logic share is the less certain part; it is unchanged between the two runs."
+  },
   "gate_level_saif_idle": {
    "total_w": 0.66,
    "memory_w": 0.579,

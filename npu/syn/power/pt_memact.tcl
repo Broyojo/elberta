@@ -11,4 +11,5 @@ foreach_in_collection m [get_cells -hier -filter "is_memory_cell == true && full
 update_power
 report_power -nosplit > $env(PT_OUT)/pt_power_memact_$env(PT_TAG).rpt
 report_power -nosplit -hierarchy -levels 6 > $env(PT_OUT)/pt_power_memact_$env(PT_TAG)_hier.rpt
+report_power -nosplit -cell [get_cells -hier -filter "is_memory_cell == true"] > $env(PT_OUT)/pt_power_memact_$env(PT_TAG)_macros.rpt
 exit
