@@ -35,6 +35,8 @@ LIBNAME = {"TEM5N28HPCPLVTA64X64M4SWSO": "tem5n28hpcplvta64x64m4swso_110a",
            "TS1N28HPCPL2SVTB4096X64M4MWBASO": "TS1N28HPCPL2SVTB4096X64M4MWBASO"}
 FLOP_DEPTH = int(os.environ.get("MEM_FLOP_DEPTH", 16))  # e.g. 8: 16-deep wide buffers become macros
 FLOP_BITS = int(os.environ.get("MEM_FLOP_BITS", 2048))
+CLOCK_GATE = os.environ.get("MEM_CLOCK_GATE", "0") == "1"
+ICG = os.environ.get("MEM_ICG_CELL", "CKLNQD4BWP30P140")  # TSMC 28HPC+ latch-based integrated clock gate
 
 
 def tie(p):
@@ -128,9 +130,16 @@ def gen(name, w):
         body += f"  assign {rd} = q[bank_q][{width-1}:0];\n"
     else:
         body += f"  assign {rd} = q[0][{width-1}:0];\n"
-    body += "  genvar b, c;\n  generate for (b = 0; b < %d; b = b + 1) begin : bk\n    for (c = 0; c < %d; c = c + 1) begin : col\n" % (banks, cols)
-    ceb = "~en" if banks == 1 else "~(en & (bank == b))"
-    body += (f"      {cell} m (.CLK(clk), .CEB({ceb}), .WEB(~we), .A({a}), .D(wdp[c*{mw} +: {mw}]),\n"
+    sel = "en" if banks == 1 else "(en & (bank == b))"
+    # MEM_CLOCK_GATE=1: each bank's clock goes through an integrated clock gate enabled with the bank's access, so a
+    # macro that is not accessed sees no clock edge (PrimeTime: a disabled 28 nm macro still draws 0.37 mW at 1 GHz
+    # from its clock pin)
+    body += "  genvar b, c;\n  generate for (b = 0; b < %d; b = b + 1) begin : bk\n" % banks
+    if CLOCK_GATE:
+        body += f"    wire gclk;\n    {ICG} cg (.CP(clk), .E({sel}), .TE(1'b0), .Q(gclk));\n"
+    body += "    for (c = 0; c < %d; c = c + 1) begin : col\n" % cols
+    mclk = "gclk" if CLOCK_GATE else "clk"
+    body += (f"      {cell} m (.CLK({mclk}), .CEB(~{sel}), .WEB(~we), .A({a}), .D(wdp[c*{mw} +: {mw}]),\n"
              f"        .BWEB(bweb[c*{mw} +: {mw}]), .Q(q[b][c*{mw} +: {mw}]), .SD(1'b0), .SLP(1'b0){tie_s});\n")
     body += "    end\n  end endgenerate\n"
     return hdr + body + "endmodule\n", f"{banks}x{cols} {cell} ({depth}x{width})", cell, banks * cols, area
