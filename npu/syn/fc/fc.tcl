@@ -82,20 +82,10 @@ if {[info exists env(FC_MACRO_NDMS)]} {
   compile_fusion
 }
 report_qor > $out/qor.1.compile.rpt
-clock_opt
-report_qor > $out/qor.2.cts.rpt
-route_auto
-route_opt
-if {$cong} { route_detail -incremental true -initial_drc_from_input true -max_number_iterations 40 }
-report_qor > $out/qor.3.route.rpt
-report_timing -max_paths 5 -nosplit > $out/timing.route.rpt
-report_area -nosplit > $out/area.route.rpt
-report_utilization > $out/util.route.rpt
-report_power -nosplit > $out/power.route.rpt
-write_verilog -exclude {pg_objects} $out/$top.route.v
-write_parasitics -output $out/$top
-if {[info exists env(FC_SAIF_MAP)]} {
-  if {[catch {saif_map -write_map $out/$top.saif.map -type ptpx} e]} { puts "saif_map -write_map failed: $e" }
-}
-save_block -as $out/$top.dlib:done
-exit
+save_block -as $out/$top.dlib:s1_compile
+# clock_opt in two parts with a checkpoint between: P&R v6 died of an internal FC error in clock_opt / final_opto
+# after ~2 days of CPU.  fc_resume.tcl (run_fc.sh with FC_FROM=s1_compile|s2_clock) continues from a checkpoint.
+clock_opt -to route_clock
+save_block -as $out/$top.dlib:s2_clock
+clock_opt -from final_opto
+source $env(FC_DIR)/fc_finish.tcl
