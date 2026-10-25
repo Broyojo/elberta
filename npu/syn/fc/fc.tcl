@@ -22,6 +22,8 @@ read_parasitic_tech -name para_tt \
 analyze -f sverilog [split $env(FC_RTL)]
 elaborate $top
 set_top_module $top
+# FC_SAIF_MAP=1: record RTL -> gate name changes through the flow, so PrimeTime can annotate an RTL SAIF (pt.tcl PT_SAIF_MAP)
+if {[info exists env(FC_SAIF_MAP)]} { if {[catch {saif_map -start} e]} { puts "saif_map -start failed: $e" } }
 
 create_power_domain pd_top -scope {/}
 create_supply_port VDDIn -domain pd_top
@@ -92,5 +94,8 @@ report_utilization > $out/util.route.rpt
 report_power -nosplit > $out/power.route.rpt
 write_verilog -exclude {pg_objects} $out/$top.route.v
 write_parasitics -output $out/$top
+if {[info exists env(FC_SAIF_MAP)]} {
+  if {[catch {saif_map -write_map $out/$top.saif.map -type ptpx} e]} { puts "saif_map -write_map failed: $e" }
+}
 save_block -as $out/$top.dlib:done
 exit

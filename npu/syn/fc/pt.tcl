@@ -32,6 +32,7 @@ if {[info exists env(PT_FOCUS)]} {
 report_timing -from [all_registers -clock_pins] -to [all_registers -data_pins] -max_paths 400 -nworst 1 -path_type end \
   -slack_lesser_than 0.0 -nosplit > $out/pt_timing_r2r_ends.rpt
 if {[info exists env(PT_SAIF)]} {
+  if {[info exists env(PT_SAIF_MAP)]} { source $env(PT_SAIF_MAP) }  ;# RTL -> gate names written by fc.tcl (FC_SAIF_MAP)
   read_saif $env(PT_SAIF) -strip_path $env(PT_SAIF_INST)
   report_switching_activity > $out/pt_activity.rpt
 }
