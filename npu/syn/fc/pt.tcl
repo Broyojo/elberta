@@ -36,6 +36,7 @@ if {[info exists env(PT_SAIF)]} {
   report_switching_activity > $out/pt_activity.rpt
 }
 update_power
+if {[info exists env(PT_STOP_AFTER_POWER)]} { return }  ;# sourced by npu/syn/power/pt_mem.tcl
 report_power -nosplit > $out/pt_power.rpt
 report_power -hierarchy -levels 2 -nosplit > $out/pt_power_hier.rpt
 exit
