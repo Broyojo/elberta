@@ -173,6 +173,11 @@ Kernel findings:
 * **FPGA SoC, Qwen3.5 0.8B–9B (npu-llm, Linux, `socperf_v3`):** 20 runs (greedy, MTP k = 3 and a profiled
   greedy run per model, 4 KB- and 2 MB-mapped weights) all token-identical to host emulation, MTP step counts
   included; the fused-VXU DeltaNet mapping (`--gdn vxu`) too (`docs/results/fpga/v3_models/`).
+* **SoC power from switching activity** (`docs/results/power/soc_v5_activity_power.json`): gate-level VCS simulation of the
+  routed netlist (TSMC cell / SRAM models, flops and SRAMs initialised) gives a SAIF annotating 100 % of the nets (an RTL SAIF
+  matched 4.8 %): 0.66 W at 1 GHz idle, 0.50 W of it the VXU register file read on every cycle (fixed in the RTL: VXU unit tests
+  219/219). Open: the gate-level core does not leave reset (frontend PC never takes the reset vector), so NPU-active power at the
+  SoC level is not yet measured that way.
 * **Gemma-4-12B on the FPGA SoC** (Q4 + Q8 head, embedding from the head, 7.24 GB): 32 + 8 generated tokens
   identical to host emulation (`docs/results/fpga/v4_models/gemma12b.log`).
 * **PyTorch on the FPGA SoC (real NPU, `socperf_v3`, Debian riscv64 PyTorch 2.12 + transformers 5.19):**

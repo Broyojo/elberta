@@ -1,16 +1,39 @@
 {
  "design": "soc_linux_v5 (NpuLinuxConfig, routed, TSMC 28HPC+, 1 GHz sign-off, TT 0.9 V 25 C, PrimeTime with extracted parasitics)",
  "runs": {
-  "vectorless": {"total_w": 0.680, "memory_w": 0.570, "clock_network_w": 0.089, "combinational_w": 0.016, "register_w": 0.005, "leakage_w": 0.015},
-  "rtl_saif_test_mlp": {"total_w": 1.200, "nets_annotated": 0.048, "note": "RTL SAIF (VCS, NPU-active window of test_mlp): only 4.8 % of the routed netlist's nets (24 % of register outputs, no SRAM pins) match RTL names; not usable"},
-  "gate_level_saif_idle": {"total_w": 0.660, "memory_w": 0.579, "clock_network_w": 0.069, "combinational_w": 0.009, "register_w": 0.003, "leakage_w": 0.015, "nets_annotated": 1.0,
-    "note": "gate-level VCS of the routed netlist (TSMC cell / SRAM models, zero delay, flops and SRAMs initialised to 0), SAIF annotating 100 % of nets; the core stalls at gate level (execute PC constant from 2 to 100 us, NPU never started), so this is the SoC idle: clocks running, nothing executing"}
+  "vectorless": {
+   "total_w": 0.68,
+   "memory_w": 0.57,
+   "clock_network_w": 0.089,
+   "combinational_w": 0.016,
+   "register_w": 0.005,
+   "leakage_w": 0.015
+  },
+  "rtl_saif_test_mlp": {
+   "total_w": 1.2,
+   "nets_annotated": 0.048,
+   "note": "RTL SAIF (VCS, NPU-active window of test_mlp): only 4.8 % of the routed netlist's nets (24 % of register outputs, no SRAM pins) match RTL names; not usable"
+  },
+  "gate_level_saif_idle": {
+   "total_w": 0.66,
+   "memory_w": 0.579,
+   "clock_network_w": 0.069,
+   "combinational_w": 0.009,
+   "register_w": 0.003,
+   "leakage_w": 0.015,
+   "nets_annotated": 1.0,
+   "note": "gate-level VCS of the routed netlist (TSMC cell / SRAM models, zero delay, flops and SRAMs initialised to 0), SAIF annotating 100 % of nets; the core stalls at gate level (execute PC constant from 2 to 100 us, NPU never started), so this is the SoC idle: clocks running, nothing executing"
+  }
  },
  "memory_breakdown_idle": {
-  "vxu_vrf_64_macros_w": 0.505, "vxu_vrf_enabled_fraction": 1.0,
-  "icache_tag_w": 0.023, "icache_tag_enabled_fraction": 1.0,
-  "icache_data_w": 0.032, "icache_data_enabled_fraction": 0.2,
+  "vxu_vrf_64_macros_w": 0.505,
+  "vxu_vrf_enabled_fraction": 1.0,
+  "icache_tag_w": 0.023,
+  "icache_tag_enabled_fraction": 1.0,
+  "icache_data_w": 0.032,
+  "icache_data_enabled_fraction": 0.2,
   "gemm_dma_dcache_l2_w": "< 0.001 each (enabled 0 %)"
  },
- "finding": "76 % of the idle SoC's power was the VXU vector register file: its 16 banks were read every cycle (read enable tied high in Vxu.scala). The RTL now enables a bank only for an issuing uop that takes an operand from it or for the speculative unit (VXU unit tests 219/219 at 8 / 16 / 64 lanes, also under stress). Expected idle power of this SoC after the fix ~0.16 W (clock tree 0.07 W, icache arrays 0.06 W while the core spins, logic, leakage). The VRF scales with VXU lanes (the product points have 256-1024), so the always-on reads would have cost watts there; the per-operation energy model never charged them."
+ "finding": "76 % of the idle SoC's power was the VXU vector register file: its 16 banks were read every cycle (read enable tied high in Vxu.scala). The RTL now enables a bank only for an issuing uop that takes an operand from it or for the speculative unit (VXU unit tests 219/219 at 8 / 16 / 64 lanes, also under stress). Expected idle power of this SoC after the fix ~0.16 W (clock tree 0.07 W, icache arrays 0.06 W while the core spins, logic, leakage). The VRF scales with VXU lanes (the product points have 256-1024), so the always-on reads would have cost watts there; the per-operation energy model never charged them.",
+ "gate_level_status": "The gate-level core never fetches: tile flops are clocked (CP toggles with clock_uncore), the tile clock gater is enabled and its clear released after reset, but the frontend PC never takes the reset vector (s2_pc stays 0) and the tile issues no TileLink request. The RTL with every register zero-initialised (+vcs+initreg+0) runs test_mlp correctly, so initial values are not the cause; the netlist's reset path into the tile at gate level (reset synchroniser / tile reset setter) is the open suspect. The energy model therefore takes per-operation energy from the activity-annotated place-and-routed engines and only the SoC baseline (clock tree, idle SRAM) from this run."
 }
