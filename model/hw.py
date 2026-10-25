@@ -66,6 +66,7 @@ _cal = os.path.join(os.path.dirname(__file__), "calib.json")
 if os.path.exists(_cal):
     UNIT28.update(json.load(open(_cal)).get("unit28", {}))
 
+CLK_MW_PER_MM2_GHZ = 30.0  # CAL: clock-network power per mm2 of 28 nm logic block per GHz (see static_w)
 DRAM_PJ_BIT = 5.0         # LPDDR5X total access energy incl. PHY+controller
 DRAM_IDLE_MW_PER_GB = 12.0  # self-refresh / standby
 ELEC_USD_PER_KWH = 0.182
@@ -265,7 +266,13 @@ class HWConfig:
     def static_w(self):
         logic_mm2 = self.die_mm2 - self.area_breakdown()["dram_phy"]
         leak = logic_mm2 / self.node_p["la"] * UNIT28["leak_mw_mm2"] * self.node_p["la"] * 1e-3 * (self.node_p["en"] ** 0.5)
-        return leak + self.dram_gb * DRAM_IDLE_MW_PER_GB * 1e-3 + 0.3  # + always-on/PMIC losses
+        # clock tree: runs every cycle whatever the work.  CAL (PrimeTime, gate-level SAIF of the routed 28 nm SoC,
+        # docs/results/power/soc_v5_activity_power.json): 69 mW at 1 GHz for 1.09 mm2 of standard cells, i.e. ~2.3 mm2
+        # of logic as this model charges it (LOGIC_PNR, ~48 % density) -> per mm2 of logic block, x f, x node energy
+        ab = self.area_breakdown()
+        logic_blocks = ab["mxu"] + ab["vxu"] + ab["cpu"] + ab["npu_ctrl"]
+        clk = logic_blocks / self.node_p["la"] * CLK_MW_PER_MM2_GHZ * self.f_ghz * self.node_p["en"] * 1e-3
+        return leak + clk + self.dram_gb * DRAM_IDLE_MW_PER_GB * 1e-3 + 0.3  # + always-on/PMIC losses
 
     def peak_power_w(self):
         """Sustained power with the MXU busy at INT8 rate and DRAM streaming at full bandwidth (prefill)."""
