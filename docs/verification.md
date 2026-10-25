@@ -177,8 +177,10 @@ Kernel findings:
 * **SoC power from switching activity** (`docs/results/power/soc_v5_activity_power.json`): gate-level VCS simulation of the
   routed netlist (TSMC cell / SRAM models, flops and SRAMs initialised) gives a SAIF annotating 100 % of the nets (an RTL SAIF
   matched 4.8 %): 0.66 W at 1 GHz idle, 0.50 W of it the VXU register file read on every cycle (fixed in the RTL: VXU unit tests
-  219/219). Open: the gate-level core does not leave reset (frontend PC never takes the reset vector), so NPU-active power at the
-  SoC level is not yet measured that way.
+  219/219). Open: the gate-level simulation does not execute code (the third boot-ROM word arrives with bit 28 cleared; starting the
+  core in DRAM fails the same way), so NPU-active SoC power is not measured that way, and the routed netlist's functional
+  equivalence to the RTL is not shown (no Formality licence on the server; timing and power are signed off, function is verified
+  on the RTL, the FPGA prototype and the engine unit tests).
 * **Gemma-4-12B on the FPGA SoC** (Q4 + Q8 head, embedding from the head, 7.24 GB): 32 + 8 generated tokens
   identical to host emulation (`docs/results/fpga/v4_models/gemma12b.log`).
 * **PyTorch on the FPGA SoC (real NPU, `socperf_v3`, Debian riscv64 PyTorch 2.12 + transformers 5.19):**
