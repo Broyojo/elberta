@@ -33,6 +33,7 @@ report_timing -from [all_registers -clock_pins] -to [all_registers -data_pins] -
   -slack_lesser_than 0.0 -nosplit > $out/pt_timing_r2r_ends.rpt
 if {[info exists env(PT_SAIF)]} {
   read_saif $env(PT_SAIF) -strip_path $env(PT_SAIF_INST)
+  report_switching_activity > $out/pt_activity.rpt
 }
 update_power
 report_power -nosplit > $out/pt_power.rpt
