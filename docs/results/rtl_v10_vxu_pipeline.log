@@ -1,0 +1,14 @@
+RTL (VCS, simv-chipyard.harness-NpuLinuxConfig-debug) of commit 60bb6f3: VXU store / reduction operands
+registered (S2), SEG32MAX streamed through a latch stage.  Same bare-metal binaries as docs/results/gls/v8_compile.log.
+
+VXU unit tests (npu/rtl/unit, make ENGINE=vxu): 219/219 at PARAMS "1 4 2 8 1" (SoC) and "4 8 4 16 2"
+
+test                                   v8 RTL / gate level      v10 RTL
+gemv M=1 N=256 K=1024                  19275                    19275
+gemv_warm M=1 N=256 K=1024             6139                     6139
+gemm M=8 N=64 K=512                    7738                     7738
+mlp block T=4 H=256 I=512              77985                    78048   (+0.08 %)
+vec add                                1101                     1124
+npu-llm-tiny2 tokens                   73 489 503 405 782 509 490 889   identical
+npu-llm-tiny2 NPU busy (decode)        1632068                  1633494 (+0.09 %)
+all: TEST PASSED / exit 0

@@ -1,0 +1,66 @@
+{
+ "label": "Whole SoC, P&R v8's compile checkpoint resumed with max-transition limits (clock 0.15 ns, data 0.3 ns)",
+ "_note": "fc_resume.tcl FC_FROM=s1_compile FC_MAX_TRAN=\"0.15 0.3\" on a copy of soc_linux_v8's dlib (same netlist and memory mapping as docs/results/pnr/soc_linux_v8.json). Areas in um^2.",
+ "memories": {
+  "macros": 268,
+  "macro_area_um2": 2707702
+ },
+ "std_cell_area_um2": {
+  "total": 1758227,
+  "combinational": 769542,
+  "buf_inv": 73386,
+  "noncombinational": 988685
+ },
+ "sequential_cells": 406829,
+ "utilization": 0.337,
+ "timing_1ghz": {
+  "fc_after_clock_opt": {
+   "wns_ns": -0.28,
+   "tns_ns": -78.2,
+   "violators": 1633,
+   "hold_wns_ns": -0.09
+  },
+  "fc_after_route_opt": {
+   "wns_ns": -0.2,
+   "tns_ns": -69.0,
+   "violators": 5820,
+   "hold_wns_ns": -0.16
+  },
+  "primetime_reg2reg": {
+   "wns_ns": -0.16,
+   "tns_ns": -15.2,
+   "violators": 505,
+   "hold_wns_ns": -0.11,
+   "hold_violators": 306
+  },
+  "primetime_ports_ideal_clock": {
+   "setup_wns_ns": -0.87,
+   "hold_wns_ns": -0.48,
+   "note": "0.2-period port budgets against an ideal clock while the flops see 0.65-1.34 ns insertion delay. Against a virtual clock with 0.85 ns latency (an on-die partner on the same tree, PT_IO_LATENCY): reg->out -0.01 ns (3 endpoints), in->reg -0.42 ns (10), in->out -0.43 ns (2), port hold met"
+  },
+  "clock_tree": "insertion delay 0.65-1.34 ns, largest setup skew 0.46 ns (vxuE spec), max active transition 0.62 ns (vxuE drain flop arrays): the v8 2.8 ns transitions are gone",
+  "remaining": "every failing reg->reg endpoint is in the vector unit (red 143, spec 108, stData 50, vrf banks ~90, drain 5): the dual-port VRF macros' 0.74 ns clock-to-Q feeds the store FIFO SRAM, the reduction tree's recoding and the SEG32MAX fmax tree in the same cycle; fixed in RTL (commit 60bb6f3, P&R v10)"
+ },
+ "power_w_primetime": {
+  "vectorless": {
+   "total": 0.1951,
+   "memory": 0.0953,
+   "clock_network": 0.0757
+  },
+  "npu_active_gate_level_saif": {
+   "total": 0.2446,
+   "internal": 0.1267,
+   "switching": 0.1024,
+   "leakage": 0.0155,
+   "memory": 0.0307,
+   "clock_network": 0.0703,
+   "register": 0.0546,
+   "combinational": 0.0889,
+   "saif": "the v8 compiled-netlist gate-level SAIF (test_mlp NPU-active window, scaled to 1 GHz); same netlist names",
+   "annotation": "91.9 % of nets from the SAIF, 6.4 % implied, 0.3 % default, 1.4 % not annotated",
+   "dma_reorder_buffers_mw": 30.9
+  }
+ },
+ "runtime_h": 7.8,
+ "finding": "Transition limits repaired the clock tree (reg->reg WNS -1.13 -> -0.16 ns, hold -0.95 -> -0.11 ns) at the same power (0.245 W NPU-active). What is left is logic depth after the dual-port VRF reads in the vector unit."
+}
