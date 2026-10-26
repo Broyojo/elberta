@@ -188,6 +188,13 @@ Kernel findings:
   that dropped a read when a write came in the same cycle. The mapping now follows the RTL memory model exactly
   (dual-port macros with a forwarding register, or flops), checked wrapper by wrapper against the Chipyard behavioural
   memories (`macro_tb_gen.py --ref`: 26/26 equivalent; the old mapping fails with thousands of errors), in P&R v8.
+  **The v8 netlist (placed, before clock tree and routing) passes test_copy, test_gemm, test_vec and test_mlp at gate
+  level** (`docs/results/gls/v8_compile.log`): results bit-exact and every cycle count identical to the RTL
+  simulation of the same harness (gemv 19275, gemm 7738, MLP block 77985 cycles). Getting there took one
+  more model fix: the dual-port SRAM models read or write only while an internal `clk_count` integer is 0, and initreg
+  randomised it (the NPU tests hung with zero outputs). The models' previous-clock registers (`clk_latch`, `RCLKA/B`)
+  had a milder form of the same trap (a gated macro's first clock edge lost). `mem_hold.sh` sets all of them, and the
+  wrapper testbenches now pass 26/26 with random as well as zeroed initial state (random state is what exposed these).
   Equivalence of the whole routed netlist is not shown formally (no Formality licence); the gate-level runs of the
   bare-metal tests are the check.
 * **NPU-active SoC power** (same file): the routed SoC's power is ~85 % SRAM macros, and a macro's power is set by how

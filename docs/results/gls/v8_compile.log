@@ -1,0 +1,44 @@
+# Gate-level VCS simulation of the P&R v8 compiled netlist (ChipTop.compile.v: placed, zero-delay cells), NpuLinuxConfig harness (simulated clock period 2 ns; cycle counts are core cycles)
+# SRAM models: npu/syn/gls/mem_hold.sh copies; build: npu/syn/gls/build_gls.sh v8d
+# test_copy from the v8c build (same netlist; it does not use the dual-port memories), the others from v8d
+== v8c_test_copy
+[UART] UART0 is here (stdin/stdout).
+copy2d: 235 cycles
+copy 4KB: 968 cycles (423 B/cycle x100)
+perf: busy=1463 rd=6784 wr=5297 descs=7
+TEST PASSED
+Time: 357735500 ps
+Sun Oct 25 20:30:03 2026
+== v8d_test_gemm
+[UART] UART0 is here (stdin/stdout).
+gemv M=1 N=256 K=1024: ok status=0 cycles=19275  weight-bytes/cycle=7.65  MACs/cycle=13
+gemv_warm M=1 N=256 K=1024: ok status=0 cycles=6139  weight-bytes/cycle=24.01  MACs/cycle=42
+gemm M=8 N=64 K=512: ok status=0 cycles=7738  weight-bytes/cycle=2.38  MACs/cycle=33
+TEST PASSED
+Time: 253135500 ps
+Mon Oct 26 01:04:15 2026
+== v8d_test_vec
+[UART] UART0 is here (stdin/stdout).
+issuing VEC ADD
+vec add: ok status=0 cycles=1101
+TEST PASSED
+Time: 146335500 ps
+Mon Oct 26 00:59:29 2026
+== v8d_test_mlp
+[UART] UART0 is here (stdin/stdout).
+mlp block T=4 H=256 I=512: ok status=0 cycles=77985 descs=6 macs=1572864 vec_lane_ops=165888
+TEST PASSED
+Time: 331135500 ps
+Mon Oct 26 01:11:37 2026
+== mtb_ref (wrapper equivalence, v6)
+26 wrappers
+initreg 0: 26 wrappers with 0 errors
+initreg random: 26 wrappers with 0 errors
+== RTL, same harness (simv-chipyard.harness-NpuLinuxConfig, VCS), same binaries: cycle counts identical to gate level
+gemv M=1 N=256 K=1024: ok status=0 cycles=19275  weight-bytes/cycle=7.65  MACs/cycle=13
+gemv_warm M=1 N=256 K=1024: ok status=0 cycles=6139  weight-bytes/cycle=24.01  MACs/cycle=42
+gemm M=8 N=64 K=512: ok status=0 cycles=7738  weight-bytes/cycle=2.38  MACs/cycle=33
+TEST PASSED
+mlp block T=4 H=256 I=512: ok status=0 cycles=77985 descs=6 macs=1572864 vec_lane_ops=165888
+TEST PASSED
+(test_copy 968 and vec add 1101 cycles match the RTL regression logs, e.g. docs/results/rtl_regression_vrf.log)
