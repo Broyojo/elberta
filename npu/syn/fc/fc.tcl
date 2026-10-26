@@ -74,6 +74,13 @@ if {$cong} {
     if {[catch {set_app_options -name $o -value $v} e]} { puts "FC_CONG: $o not set: $e" }
   }
 }
+# FC_CCD=1: concurrent clock and data optimization (useful skew) in clock_opt and route_opt: the paths left at
+# 1 GHz in P&R v9 start or end at dual-port SRAM macros (0.74 ns clock-to-Q), which skew can trade against
+if {[info exists env(FC_CCD)] && $env(FC_CCD)} {
+  foreach o {clock_opt.flow.enable_ccd route_opt.flow.enable_ccd} {
+    if {[catch {set_app_options -name $o -value true} e]} { puts "FC_CCD: $o not set: $e" }
+  }
+}
 set macros {}
 if {[info exists env(FC_MACRO_NDMS)]} {
   compile_fusion -to logic_opto

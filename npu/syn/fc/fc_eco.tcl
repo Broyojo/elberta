@@ -17,7 +17,7 @@ commit_upf
 current_scenario scenario_tt; current_corner corner_tt
 set_voltage 0.9 -object_list {VDDNet}; set_voltage 0 -object_list {VSSNet}
 source -echo $env(FC_ECO)
-place_eco_cells -eco_changed_cells -legalize_mode minimum_physical_impact
+place_eco_cells -eco_changed_cells
 route_eco -max_detail_route_iterations 20
 report_qor > $out/qor.4.eco.rpt
 report_timing -max_paths 5 -nosplit > $out/timing.eco.rpt

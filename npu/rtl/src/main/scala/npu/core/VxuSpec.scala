@@ -107,14 +107,35 @@ class VxuSpec(VL: Int) extends Module {
   val segCnt = Reg(Vec(8, UInt(6.W)))
   val segFirst = Reg(Vec(8, UInt(32.W)))
   when(io.start) { segCnt.foreach(_ := 0.U) }
-  // per-beat group maxima, registered (SRAM read -> fmax tree in one cycle, merge into segVal in the next)
+  // a beat streams SRAM read -> buf (latched) -> fmax tree into pTree -> merge into segVal, one stage per cycle
+  // (with the tree right after the dual-port VRF macro's 0.74 ns read, P&R v9 missed 1 GHz by 0.16 ns)
   val nq = VL / g
+  val segLV = RegNext((st === sRd && op === 1.U) || segNext, false.B) // io.rdData holds beat segLJ
+  val segLJ = RegNext(Mux(segNext, j + 1.U, j))
+  val segBV = RegNext(segLV, false.B) // buf holds beat segBJ
+  val segBJ = RegEnable(segLJ, segLV)
+  when(segLV) { buf := segSrc }
   val pV = RegInit(false.B)
   val pTree = Reg(Vec(nq, UInt(32.W)))
   val pCnt = Reg(Vec(nq, UInt(6.W)))
   val pSeg = Reg(Vec(nq, UInt(3.W)))
   val pFirst = Reg(Vec(nq, UInt(32.W)))
   pV := false.B
+  when(segBV) {
+    val bj = segBJ(math.max(LNB, 1) - 1, 0)
+    for (q <- 0 until nq) {
+      val leaves = (0 until g).map { i =>
+        val gix = Cat(bj, (q * g + i).U(L1.W))(7, 0)
+        Mux(gix < valid, buf(q * g + i), NINF.U(32.W))
+      }
+      val cnt = PopCount((0 until g).map(i => Cat(bj, (q * g + i).U(L1.W))(7, 0) < valid))
+      pTree(q) := VecInit(leaves).reduceTree((a, b) => fmax(a, b))
+      pCnt(q) := cnt
+      pSeg(q) := (Cat(bj, (q * g).U(L1.W))(7, 0) >> 5)(2, 0)
+      pFirst(q) := buf(q * g)
+    }
+    pV := true.B
+  }
   when(pV) {
     for (q <- 0 until nq) {
       val seg = pSeg(q)
@@ -162,22 +183,7 @@ class VxuSpec(VL: Int) extends Module {
           k := k + 1.U
           when(k === (VL - 1).U) { st := sWr }
         }
-        is(1.U) { // SEG32MAX: whole beat in one cycle
-          for (q <- 0 until VL / g) {
-            val leaves = (0 until g).map { i =>
-              val gix = Cat(j(math.max(LNB, 1) - 1, 0), (q * g + i).U(L1.W))(7, 0)
-              Mux(gix < valid, segSrc(q * g + i), NINF.U(32.W))
-            }
-            val cnt = PopCount((0 until g).map { i =>
-              Cat(j(math.max(LNB, 1) - 1, 0), (q * g + i).U(L1.W))(7, 0) < valid
-            })
-            val tree = VecInit(leaves).reduceTree((a, b) => fmax(a, b))
-            pTree(q) := tree
-            pCnt(q) := cnt
-            pSeg(q) := (Cat(j(math.max(LNB, 1) - 1, 0), (q * g).U(L1.W))(7, 0) >> 5)(2, 0)
-            pFirst(q) := segSrc(q * g)
-          }
-          pV := true.B
+        is(1.U) { // SEG32MAX: issue one beat read per cycle (the beats stream through buf / pTree above)
           j := j + 1.U
           when(j + 1.U === nb) {
             j := 0.U
@@ -206,15 +212,16 @@ class VxuSpec(VL: Int) extends Module {
       j := j + 1.U
       st := Mux(j + 1.U === nb, sFin, sRd)
     }
-    is(sSegWr) { // after the last beat's group maxima have been merged (pV)
-      io.wrEn := !pV
+    is(sSegWr) { // after the last beat has left the stream (latched, reduced, merged)
+      val segBusy = segLV || segBV || pV
+      io.wrEn := !segBusy
       for (i <- 0 until VL) {
         if (i < 8) {
           val r = Mux(segCnt(i) === 0.U, 0.U, Mux(segCnt(i) === 1.U, segFirst(i), segVal(i)))
           io.wrData(i) := Mux(j === 0.U, r, 0.U)
         } else io.wrData(i) := 0.U
       }
-      when(!pV) {
+      when(!segBusy) {
         j := j + 1.U
         when(j + 1.U === nb) { st := sIdle }
       }

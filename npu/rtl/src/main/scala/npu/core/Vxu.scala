@@ -716,7 +716,9 @@ class VxuEngine(np: NpuParams) extends Module {
   val wb4 = RegEnable(wb3, v3)
   val wb5 = RegEnable(wb4, v4)
   val wb6 = RegEnable(wb5, v5)
-  pipeEmpty := !s1v && !s2v && !v3 && !v4 && !v5 && !v6
+  val s2st = RegInit(false.B) // store / reduction beat held in S2 (see stData below)
+  val s2redV = RegInit(false.B)
+  pipeEmpty := !s1v && !s2v && !v3 && !v4 && !v5 && !v6 && !s2st && !s2redV
   val aluOut = alu.io.out
 
   for (v <- 0 until 16) {
@@ -791,15 +793,26 @@ class VxuEngine(np: NpuParams) extends Module {
   alu.io.in.valid := s2v
   alu.io.in.bits := aluIn
 
-  stData.io.enq.valid := s1v && s1.st
-  stData.io.enq.bits := opA
+  // S2 for stores and reductions: operand A (a dual-port VRF macro read, 0.74 ns, + the bank / bypass mux) is
+  // registered before it is written into the store FIFO's SRAM or recoded by the reduction tree (P&R v9: both were
+  // 0.15 ns over at 1 GHz).  The store record is queued at issue and the drain waits for its data, so fences and
+  // the idle check still cover a beat held here; a reduction is covered by red.io.busy.
+  s2st := s1v && s1.st
+  s2redV := s1v && s1.red
+  val s2a = RegEnable(opA, s1v && (s1.st || s1.red))
+  val s2j = RegEnable(s1.j, s1v && s1.red)
+  val s2valid = RegEnable(s1.valid, s1v && s1.red)
+  val s2dv = RegEnable(s1.redDv, s1v && s1.red)
+  val s2last = RegEnable(s1.redLast, s1v && s1.red)
+  stData.io.enq.valid := s2st
+  stData.io.enq.bits := s2a
 
-  red.io.in.valid := s1v && s1.red
-  red.io.in.bits.data := opA
-  red.io.in.bits.j := s1.j
-  red.io.in.bits.valid := s1.valid
-  red.io.in.bits.dv := s1.redDv
-  red.io.in.bits.last := s1.redLast
+  red.io.in.valid := s2redV
+  red.io.in.bits.j := s2j
+  red.io.in.bits.valid := s2valid
+  red.io.in.bits.dv := s2dv
+  red.io.in.bits.last := s2last
+  red.io.in.bits.data := s2a
   red.io.sregs := sregs
 
   // scalar register writes (row reset last: it wins)
