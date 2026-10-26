@@ -1,0 +1,17 @@
+GEMM K split in the NPU sequencer + capability word (npu.perf 15, NPU_PERF_CAPS)
+
+RTL (VCS, NpuLinuxConfig: abufBytes 4096, mt 1, nt 4, 8 lanes), sw/baremetal/test_ksplit.c:
+  caps=4e5000010804010c  (magic 4E50, K split, 8 lanes, nt 4, mt 1, log2 A buffer 12 = 4096 B)
+  w4a8 accum M=2 N=16 K=20480 (5 chunks; ACCUM beta 0.5 + bias on the first): ok status=0 cycles=36088
+  pv KN heads=3 G=4 D=16 K=19999 from a P-register (5 chunks, last partial): ok status=0 cycles=1115231
+  TEST PASSED  (expected C exact for any chunking; checked against the functional model at 16/4/1 KB)
+Regression on the same RTL: gemv 19275, gemv_warm 6139, gemm 7738, mlp 78048, vec 1124 cycles (unchanged);
+  npu-llm-tiny2 rebuilt with the capability-aware runtime: tokens 73 489 503 405 782 509 490 889 (identical),
+  NPU busy 1632024 cycles (1633494 with the previous binary; same 630 descriptors)
+
+Host emulation (functional model):
+  tiny2, 1500-token prompt, --ctx 2048: A buffer 16384 vs 1024 B (attention P.V K = KV length split by the
+  model), kv int8 and f32: all four runs generate 262 762 187 489 131 652 808 812 1012 1023 302 10 953 276 613 11
+  Qwen3.5-9B q4, 8-token prompt, 6 tokens: A buffer 16384 vs 4096 B (npu-llm splits the hidden-size fp32
+  GEMMs in software: 712 -> 776 descriptors/step): identical text
+  torch_npu tests 135/135, libnpu tests, npu-llm test_ops: pass

@@ -87,7 +87,7 @@ static void checks32(int64_t v, const char *what) {
   if (v < INT32_MIN || v > INT32_MAX) throw std::runtime_error(std::string("descriptor stride out of range: ") + what);
 }
 
-void Graph::gemm(const GemmOp &g) {
+void Graph::gemm1(const GemmOp &g) {
   check32(g.M, "M"); check32(g.N, "N"); check32(g.K, "K"); check32(g.lda, "lda"); check32(g.ldb, "ldb");
   check32(g.ldc, "ldc"); check32(g.bsA, "bsA"); check32(g.bsB, "bsB"); check32(g.bsC, "bsC");
   npu_gemm_args_t a;
@@ -105,6 +105,62 @@ void Graph::gemm(const GemmOp &g) {
   npu_d_gemm(&d, &a);
   d.s[28] = npu_f2u(g.alpha);
   for (auto &i : g.ind) npu_d_indirect(&d, (unsigned)i.slot, (unsigned)i.preg);
+}
+
+// An NPU without NPU_CAPS_KSPLIT takes one A row of at most npurt::abuf_bytes() (NpuParams.abufBytes) per
+// descriptor, so there a longer reduction becomes K chunks of whole scale blocks, as the NPUs with the bit split it
+// themselves: the first applies beta (and its vector) and the bias, later ones add onto C (ACCUM, beta 1).  C
+// must be fp32 then.  Operands addressed through P-registers advance with in-stream ADDR descriptors and are
+// restored after the last chunk.  A K that comes from a P-register (attention over the KV length) cannot be split
+// here: such NPUs limit the context to the A buffer.
+void Graph::gemm(const GemmOp &g) {
+  static const bool hw = (npurt::caps() & NPU_CAPS_KSPLIT) && !getenv("NPU_ABUF_BYTES");
+  static const int64_t abuf = npurt::abuf_bytes();
+  const int64_t ebA = npu_dtype_bits((unsigned)g.dtA) / 8;
+  const int64_t kc = ebA ? abuf / ebA / NPU_QBLK * NPU_QBLK : 0;
+  if (hw || kc <= 0 || g.K <= kc) return gemm1(g);
+  if (g.dtC != NPU_DT_F32)
+    throw std::runtime_error("GEMM K=" + std::to_string(g.K) + " exceeds the NPU A buffer (" + std::to_string(abuf) +
+                             " B) and C is not fp32");
+  const int64_t ebB = npu_dtype_bits((unsigned)g.dtB);  // bits: INT4 B
+  const int64_t sb = npu_dtype_bits((unsigned)(g.dtS == NPU_DT_NONE ? NPU_DT_F16 : g.dtS)) / 8;
+  // byte offset of K element k in each K-indexed operand (slot of its address)
+  auto koff = [&](int slot, int64_t k) -> int64_t {
+    switch (slot) {
+    case 6: return k * ebA;
+    case 8: return (g.flags & NPU_GF_SA_ROW) ? 0 : k / NPU_QBLK * sb;
+    case 10: return (g.flags & NPU_GF_B_KN) ? k * g.ldb : k * ebB / 8;
+    case 12: return (g.flags & NPU_GF_SB_ROW) ? 0 : k / NPU_QBLK * sb;
+    default: return 0;
+    }
+  };
+  std::map<int, int64_t> pmove;  // P-register -> bytes per K element moved so far (indirect K-indexed operands)
+  std::map<int, int> pslot;
+  for (auto &i : g.ind)
+    if (i.slot == 6 || i.slot == 8 || i.slot == 10 || i.slot == 12) {
+      if (pslot.count(i.preg)) throw std::runtime_error("K-split GEMM: P-register shared by two operands");
+      pslot[i.preg] = i.slot;
+    }
+  auto ptr = [](const void *p, int64_t off) { return p ? static_cast<const void *>(static_cast<const char *>(p) + off) : p; };
+  int64_t moved = 0;  // K offset the P-registers currently carry
+  for (int64_t k0 = 0; k0 < g.K; k0 += kc) {
+    GemmOp p = g;
+    p.K = std::min(kc, g.K - k0);
+    p.A = ptr(g.A, koff(6, k0)); p.SA = ptr(g.SA, koff(8, k0));
+    p.B = ptr(g.B, koff(10, k0)); p.SB = ptr(g.SB, koff(12, k0));
+    for (auto &ps : pslot)
+      if (k0 != moved) addr(ps.first, koff(ps.second, k0) - koff(ps.second, moved));
+    moved = k0;
+    if (k0) {
+      p.flags = (g.flags | NPU_GF_ACCUM) & ~(unsigned)NPU_GF_BETA_VEC;
+      p.beta = 1.f;
+      p.bias = nullptr;
+      if (!(p.flags & NPU_GF_ALPHA_VEC)) p.svec = nullptr;
+    }
+    gemm1(p);
+  }
+  for (auto &ps : pslot)
+    if (moved) addr(ps.first, -koff(ps.second, moved));
 }
 
 void Graph::vec(const VecOp &v) {

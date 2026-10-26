@@ -186,7 +186,54 @@ static float load_scale(const uint8_t *p, unsigned dtS, int64_t i) {
   return load_elem(p, dtS == NPU_DT_NONE ? NPU_DT_F16 : dtS, i);
 }
 
+// K * elemsize(A) above the A buffer: K chunks of kc = abuf_bytes / elemsize(A), as the RTL sequencer issues them
+// (NPU_CAPS_KSPLIT; npu/rtl/.../NpuRoCC.scala).  Later chunks accumulate onto C (ACCUM, beta 1, no bias or beta
+// vector; an alpha vector stays) and the K-indexed operand addresses advance by one chunk.
 void Sim::gemm(const npu_desc_t &d, DescStats &st) {
+  const unsigned flags = NPU_D_FLAGS(d.s[0]), x = NPU_D_X(d.s[0]);
+  const unsigned dtA = x & 15, dtB = (x >> 4) & 15, dtS0 = (x >> 12) & 15;
+  auto esh = [](unsigned dt) { return dt == NPU_DT_F32 ? 2u : dt == NPU_DT_I8 ? 0u : 1u; };  // as the RTL's eshOf
+  const uint64_t K = slot(d, 4);
+  if ((K << esh(dtA)) <= abuf_bytes) return gemm1(d, st);
+  npu_desc_t r = d;  // resolved: no indirect slots
+  r.s[1] = 0;
+  for (unsigned i = 2; i < NPU_DESC_WORDS; i++) r.s[i] = slot(d, i);
+  for (unsigned i : {6u, 8u, 10u, 12u, 14u, 26u}) {
+    const uint64_t a = addr(d, i);
+    r.s[i] = (uint32_t)a;
+    r.s[i + 1] = (uint32_t)(a >> 32);
+  }
+  const uint64_t kc = abuf_bytes >> esh(dtA);
+  const uint64_t dS = kc / NPU_QBLK << esh(dtS0 == NPU_DT_NONE ? NPU_DT_F16 : dtS0);
+  const uint64_t dB = (flags & NPU_GF_B_KN) ? kc * r.s[17] : dtB == NPU_DT_I4 ? kc / 2 : kc << esh(dtB);
+  uint64_t a = npu_desc_addr(&r, 6), sa = npu_desc_addr(&r, 8), b = npu_desc_addr(&r, 10), sb = npu_desc_addr(&r, 12);
+  for (uint64_t k0 = 0; k0 < K; k0 += kc) {
+    npu_desc_t c = r;
+    c.s[4] = (uint32_t)std::min(kc, K - k0);
+    npu_desc_set_addr(&c, 6, a); npu_desc_set_addr(&c, 8, sa);
+    npu_desc_set_addr(&c, 10, b); npu_desc_set_addr(&c, 12, sb);
+    if (k0) {
+      const unsigned fl = (flags | NPU_GF_ACCUM) & ~(unsigned)NPU_GF_BETA_VEC;
+      c.s[0] = (r.s[0] & ~0xff00u) | (fl << 8);
+      c.s[29] = npu_f2u(1.f);
+      if (!(flags & NPU_GF_ALPHA_VEC)) npu_desc_set_addr(&c, 26, 0);
+    }
+    DescStats cs;
+    gemm1(c, cs);
+    if (!k0) st = cs;
+    else {
+      st.bytes_rd += cs.bytes_rd; st.bytes_wr += cs.bytes_wr; st.bytes_a += cs.bytes_a; st.bytes_b += cs.bytes_b;
+      st.macs += cs.macs; st.fmacs += cs.fmacs;
+    }
+    a += abuf_bytes;
+    if (sa && !(flags & NPU_GF_SA_ROW)) sa += dS;
+    b += dB;
+    if (sb && !(flags & NPU_GF_SB_ROW)) sb += dS;
+  }
+  st.K = K;
+}
+
+void Sim::gemm1(const npu_desc_t &d, DescStats &st) {
   const uint32_t s0 = d.s[0];
   const unsigned flags = NPU_D_FLAGS(s0), x = NPU_D_X(s0);
   const unsigned dtA = x & 15, dtB = (x >> 4) & 15, dtC = (x >> 8) & 15, dtS = (x >> 12) & 15;

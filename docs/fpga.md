@@ -97,7 +97,10 @@ The larger models stop because this SoC is NpuLinuxConfig's NPU, whose A buffer 
 a command whose A row (K × element size) does not fit, and the 2B model's FP32 GEMMs over its hidden size
 (K = 2048 → 8 KB) are the first such. `npu-llm` assumes the default 16 KB and never splits K; the 0.8B
 model (hidden size 1024: exactly 4 KB) fits. The product configuration (16 KB, `NpuFpgaPerfConfig`) runs
-them; software K-splitting for small A buffers, driven by a capability register, is an open item.
+them. Both halves of the fix now exist. The NPU reports its A-buffer size in a capability word
+(`npu.perf` 15), and libnpu and npu-llm size their K chunks from it. Newer RTL also splits long reductions
+in the sequencer itself: see architecture.md, *Long reductions*. That needs a new bitstream; the bitstream
+above predates both, so on it `NPU_ABUF_BYTES=4096` selects the software split.
 
 **Kernel bug found and fixed.** RISC-V Linux 6.12's `pte_mkdevmap()` sets only `_PAGE_DEVMAP`; x86 and
 arm64 also set the special bit. Without it `vm_normal_page()` treats FS-DAX (ZONE_DEVICE) pages as normal

@@ -46,7 +46,25 @@ enum npu_perf_ctr {
   NPU_PERF_DESCS       = 6,
   NPU_PERF_TLB_MISSES  = 7,
   NPU_PERF_NUM         = 8,
+  NPU_PERF_CAPS        = 15, /* read-only capability word (not a counter), see npu_caps_* below */
 };
+
+/* npu.perf NPU_PERF_CAPS: {magic 0x4E50 [63:48], GEMM K split in hardware [32], vector lanes [31:24],
+ * MXU nt [23:16], MXU mt [15:8], log2(A-buffer bytes per row) [7:0]}.  Hardware without it returns a counter
+ * or 0 (no magic).  With the K-split bit a GEMM whose A row exceeds the A buffer runs as K chunks of whole
+ * A buffers (each drained before the next; later chunks accumulate onto C with beta 1, without the bias or
+ * a beta vector), so K is limited only by its 32-bit slot -- also when it comes from a P-register. */
+#define NPU_CAPS_MAGIC 0x4E50ull
+#define NPU_CAPS_KSPLIT (1ull << 32)
+static inline unsigned long long npu_caps_make(unsigned abuf_log2, unsigned mt, unsigned nt, unsigned lanes,
+                                               int ksplit) {
+  return (NPU_CAPS_MAGIC << 48) | (ksplit ? NPU_CAPS_KSPLIT : 0) | ((unsigned long long)(lanes & 0xff) << 24) |
+         ((nt & 0xff) << 16) | ((mt & 0xff) << 8) | (abuf_log2 & 0xff);
+}
+/* A-buffer bytes per row (the longest GEMM A row: K * elemsize(A)), or 0 when caps carries no magic */
+static inline unsigned long long npu_caps_abuf_bytes(unsigned long long caps) {
+  return (caps >> 48) == NPU_CAPS_MAGIC && (caps & 0xff) < 32 ? 1ull << (caps & 0xff) : 0;
+}
 
 #define NPU_NUM_PREGS 64
 #define NPU_DESC_BYTES 128
@@ -124,8 +142,9 @@ enum npu_err_bits {
  *  A missing scale pointer (0) means scale 1.0.  FP mode (A,B in F32/BF16/F16):
  *     acc = fma(a_k, b_k, acc) sequentially over ascending k (no scales).
  *  g(b) = b / bdiv  (bdiv = slot 30, 0 treated as 1): grouped-query attention.
- *  Limits (else NPU_ERR_ENGINE): 0 < K * elemsize(A) <= the A-buffer row (NpuParams.abufBytes, 16 KiB in the
- *  product configurations; libnpu splits longer reductions), C float, scales float or NPU_DT_NONE.
+ *  Limits (else NPU_ERR_ENGINE): 0 < K, C float, scales float or NPU_DT_NONE.  K * elemsize(A) above the A-buffer
+ *  row (NpuParams.abufBytes, 16 KiB in the product configurations) runs as K chunks (NPU_CAPS_KSPLIT); NPUs
+ *  without that bit reject it and libnpu splits it in software.
  * Slots:
  *  0 op|flags|(dtA | dtB<<4 | dtC<<8 | dtS<<12)
  *  1 indirect mask   2 M   3 N   4 K   5 batch

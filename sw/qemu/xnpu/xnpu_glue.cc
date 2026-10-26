@@ -203,7 +203,7 @@ uint64_t xnpu_insn(unsigned funct7, uint64_t rs1, uint64_t rs2) {
     if (rs2 == NPU_CFG_PERF_RESET) memset(n.sim.perf, 0, sizeof(n.sim.perf));
     return 0;  // NPU_CFG_CTRL / NPU_CFG_TLB_FLUSH: nothing to do
   case NPU_F_PERF:
-    return rs1 < NPU_PERF_NUM ? n.sim.perf[rs1] : 0;
+    return n.sim.perf_read(rs1);
   default:
     return 0;
   }

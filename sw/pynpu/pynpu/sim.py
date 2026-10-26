@@ -22,6 +22,7 @@ class Sim:
         L.npusim_error.restype = ctypes.c_ulonglong
         L.npusim_free.argtypes = [ctypes.c_void_p]
         L.npusim_perf_reset.argtypes = [ctypes.c_void_p]
+        L.npusim_set_abuf.argtypes = [ctypes.c_void_p, ctypes.c_uint]
         self.h = L.npusim_new()
 
     def run(self, *descs):
@@ -33,6 +34,10 @@ class Sim:
 
     def setr(self, i, v):
         self.lib.npusim_setr(self.h, i, v)
+
+    def set_abuf(self, nbytes):
+        """Model an NPU whose A buffer holds `nbytes` per row (a power of two, NpuParams.abufBytes)."""
+        self.lib.npusim_set_abuf(self.h, nbytes)
 
     def getr(self, i):
         return self.lib.npusim_getr(self.h, i)

@@ -72,7 +72,16 @@ Instructions are RISC-V custom-0, RoCC R-type:
 | 3 | `npu.fence` | rd ← error status | wait for completion |
 | 4 | `npu.status` | rd | non-blocking busy/outstanding |
 | 5 | `npu.cfg` | rs1 = value, rs2 = key | perf reset, NPU TLB flush |
-| 6 | `npu.perf` | rd ← counter[rs1] | busy cycles, bytes, MACs, lane-ops, descriptors, TLB misses |
+| 6 | `npu.perf` | rd ← counter[rs1] | busy cycles, bytes, MACs, lane-ops, descriptors, TLB misses; index 15: capability word (A-buffer size, MXU tile, vector lanes, K-split support) |
+
+**Long reductions.** The GEMM engine holds one A row of at most `abufBytes` (16 KB in the product tile).
+The sequencer splits a GEMM whose row is longer into K chunks of one A buffer each. Each chunk drains
+before the next one reads C. The first chunk applies β, its vector and the bias; later chunks accumulate
+onto C (ACCUM, β = 1). K is therefore bounded only by its 32-bit slot, also when it comes from a P-register.
+That matters for attention, whose P·V reduction runs over the KV length set at run time. One descriptor of
+it used to cap the context at 16 K tokens with an int8 KV cache and 4 K with fp32. The functional model
+splits identically. Software reads the A-buffer size and this capability from `npu.perf` index 15
+(`NPU_PERF_CAPS`). On NPUs without it, libnpu and npu-llm split statically sized reductions themselves.
 
 Rocket also stalls a `fence` instruction while the NPU is busy (`io.busy`), so ordinary RISC-V
 fences order CPU and NPU memory accesses.

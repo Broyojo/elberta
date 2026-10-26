@@ -120,11 +120,14 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
     perfBusy, dma.io.bytesRd, dma.io.bytesWr,
     engines.map(_.macs).reduce(_ + _), 0.U(64.W),
     engines.map(_.vecElems).reduce(_ + _), perfDescs, dma.io.tlbMisses))
+  // NPU_PERF_CAPS: what software needs to size its work (npu_caps_make in npu_isa.h)
+  val caps = (BigInt(Isa.NPU_CAPS_MAGIC) << 48) | (BigInt(1) << 32) | (BigInt(np.vlanes) << 24) | (BigInt(np.nt) << 16) |
+    (BigInt(np.mt) << 8) | BigInt(log2Ceil(np.abufBytes))
   immResp.valid := io.cmd.valid && isImm && immNeedsResp
   immResp.bits.rd := io.cmd.bits.inst.rd
   immResp.bits.data := Mux(f === Isa.NPU_F_STATUS.U,
     Cat(err, 0.U(15.W), seqBusy, cmdQ.io.count.pad(32)),
-    perfVals(io.cmd.bits.rs1(2, 0)))
+    Mux(io.cmd.bits.rs1 === Isa.NPU_PERF_CAPS.U, caps.U(64.W), perfVals(io.cmd.bits.rs1(2, 0))))
   when(io.cmd.fire && f === Isa.NPU_F_CFG.U) {
     when(io.cmd.bits.rs2 === Isa.NPU_CFG_PERF_RESET.U) { perfReset := true.B }
     when(io.cmd.bits.rs2 === Isa.NPU_CFG_TLB_FLUSH.U) { flushTlb := true.B }
@@ -229,7 +232,40 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
     resolved.s(i) := Mux(i.U >= 2.U && ind(i), pv(31, 0), Mux(hiFromPrev, prevP(63, 32), desc(i)))
   }
   val engIdx = Mux(opc === Isa.NPU_OP_GEMM.U, eGemm.U, Mux(opc === Isa.NPU_OP_VEC.U, eVxu.U, eCopy.U))
-  engines.foreach { e => e.cmd.valid := false.B; e.cmd.bits := resolved }
+
+  // GEMM K split: a GEMM whose A row (K * elemsize(A)) exceeds the A buffer runs as chunks of
+  // kc = abufBytes / elemsize(A) K elements (whole scale blocks), each drained before the next reads C.  The
+  // first applies beta (or its vector) and the bias; later ones add onto C (ACCUM, beta 1, no bias; an
+  // ALPHA_VEC vector stays).  The K-indexed operand addresses advance by one chunk each time.
+  def eshOf(dt: UInt): UInt = Mux(dt === Isa.NPU_DT_F32.U, 2.U, Mux(dt === Isa.NPU_DT_I8.U, 0.U, 1.U))
+  val gx = resolved.s(0)(31, 16)
+  val gFlags = resolved.s(0)(15, 8)
+  val gDtA = gx(3, 0); val gDtB = gx(7, 4)
+  val gDtS = Mux(gx(15, 12) === Isa.NPU_DT_NONE.U, Isa.NPU_DT_F16.U, gx(15, 12))
+  val kLong = (resolved.s(4).pad(35) << eshOf(gDtA)) > np.abufBytes.U
+  val kcSh = log2Ceil(np.abufBytes).U - eshOf(gDtA)       // log2 kc
+  val kc = (1.U << kcSh)(log2Ceil(np.abufBytes), 0)
+  val kSplit = RegInit(false.B)
+  val kFirst = Reg(Bool())
+  val kRem = Reg(UInt(32.W))
+  val kA = Reg(UInt(64.W)); val kSA = Reg(UInt(64.W)); val kB = Reg(UInt(64.W)); val kSB = Reg(UInt(64.W))
+  val dScale = (1.U << (kcSh - 5.U + eshOf(gDtS)))(log2Ceil(np.abufBytes), 0)  // kc / 32 scales
+  val dB = Mux(gFlags(0), resolved.s(17).pad(64) << kcSh,                         // B_KN: kc rows of ldb
+    Mux(gDtB === Isa.NPU_DT_I4.U, kc >> 1, kc << eshOf(gDtB)))
+  def kCmd(): EngineCmd = {
+    val c = WireDefault(resolved)
+    val fl = Mux(kFirst, gFlags, (gFlags | Isa.NPU_GF_ACCUM.U) & ~Isa.NPU_GF_BETA_VEC.U(8.W))
+    c.s(0) := Cat(resolved.s(0)(31, 16), fl(7, 0), resolved.s(0)(7, 0))
+    c.s(4) := Mux(kRem > kc, kc, kRem)
+    for ((i, r) <- Seq(6 -> kA, 8 -> kSA, 10 -> kB, 12 -> kSB)) { c.s(i) := r(31, 0); c.s(i + 1) := r(63, 32) }
+    when(!kFirst) {
+      c.s(29) := "h3f800000".U
+      when(!gFlags(4)) { c.s(26) := 0.U; c.s(27) := 0.U }  // the bias (no ALPHA_VEC vector)
+    }
+    c
+  }
+  val engCmd = Mux(kSplit, kCmd(), resolved)
+  engines.foreach { e => e.cmd.valid := false.B; e.cmd.bits := engCmd }
   val pidx = desc(2)(5, 0)
 
   def nextDesc(): Unit = {
@@ -250,6 +286,10 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
       is(Isa.NPU_OP_GEMM.U, Isa.NPU_OP_VEC.U, Isa.NPU_OP_GATHER.U, Isa.NPU_OP_COPY2D.U) {
         active := engIdx
         state := sEngine
+        when(opc === Isa.NPU_OP_GEMM.U && kLong) {
+          kSplit := true.B; kFirst := true.B; kRem := resolved.s(4)
+          kA := resolved.addr(6); kSA := resolved.addr(8); kB := resolved.addr(10); kSB := resolved.addr(12)
+        }
       }
     }
     when(!(opc === Isa.NPU_OP_NOP.U || opc === Isa.NPU_OP_BARRIER.U || opc === Isa.NPU_OP_SETR.U ||
@@ -333,7 +373,20 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
       when(VecInit(engines.map(_.error))(active)) { err := err | 2.U }
     }
   }
-  when(state === sEngineDrain && allIdle) { nextDesc() }
+  when(state === sEngineDrain && allIdle) {
+    when(kSplit && kRem > kc) {  // next K chunk
+      kFirst := false.B
+      kRem := kRem - kc
+      kA := kA + np.abufBytes.U
+      when(kSA =/= 0.U && !gFlags(3)) { kSA := kSA + dScale }
+      kB := kB + dB
+      when(kSB =/= 0.U && !gFlags(2)) { kSB := kSB + dScale }
+      state := sEngine
+    }.otherwise {
+      kSplit := false.B
+      nextDesc()
+    }
+  }
   when(dma.io.fault) { err := err | 4.U }
 
   // replies for GETR / FENCE (after all earlier work)

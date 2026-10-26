@@ -72,7 +72,7 @@ class xnpu_t : public extension_t {
     case NPU_F_CFG:
       if (xs2 == NPU_CFG_PERF_RESET) memset(sim.perf, 0, sizeof(sim.perf));
       break;
-    case NPU_F_PERF: return xs1 < NPU_PERF_NUM ? sim.perf[xs1] : 0;
+    case NPU_F_PERF: return sim.perf_read(xs1);
     default: break;
     }
     return 0;

@@ -639,12 +639,12 @@ bool gemm_desc1(Cmd &c, const GemmDesc &g) {
   return true;
 }
 
-// The GEMM engine holds one A row (K * elemsize(A) <= NpuParams.abufBytes, 16 KiB in the product and FPGA
-// configurations; NPU_ABUF_BYTES overrides it for others) and rejects longer ones, so a longer reduction runs as
-// K chunks of whole scale blocks: the first applies beta and the bias, later ones add onto C (ACCUM, beta 1).  A
-// C narrower than fp32 accumulates in fp32 scratch and is rounded once at the end.
+// The GEMM engine holds one A row (K * elemsize(A) <= NpuParams.abufBytes, read from the NPU's capability word;
+// NPU_ABUF_BYTES overrides it, 16 KiB if the NPU reports none) and rejects longer ones, so a longer reduction runs
+// as K chunks of whole scale blocks: the first applies beta and the bias, later ones add onto C (ACCUM, beta 1).
+// A C narrower than fp32 accumulates in fp32 scratch and is rounded once at the end.
 int64_t abuf_bytes() {
-  static const int64_t v = getenv("NPU_ABUF_BYTES") ? atoll(getenv("NPU_ABUF_BYTES")) : 16384;
+  static const int64_t v = npurt::abuf_bytes();
   return v;
 }
 

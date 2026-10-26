@@ -40,6 +40,12 @@ struct Perf {
 };
 Perf perf_read();
 
+/** A-buffer bytes per row of this NPU (the longest GEMM A row K * elemsize(A) one descriptor takes): the
+ *  NPU_ABUF_BYTES environment variable, else the NPU's capability word (npu.perf NPU_PERF_CAPS), else 16 KiB. */
+int64_t abuf_bytes();
+/** The NPU's capability word (npu.perf NPU_PERF_CAPS), 0 if it has none (no NPU_CAPS_MAGIC). */
+uint64_t caps();
+
 struct Error : std::runtime_error {
   explicit Error(const std::string &s) : std::runtime_error(s) {}
 };

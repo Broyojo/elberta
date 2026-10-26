@@ -19,8 +19,8 @@ def _parse(path):
             name, expr = m.group(1), m.group(2)
             val = eval(expr, {}, out) if expr else val + 1
             out[name] = val
-    for name, v in re.findall(r"#define\s+(NPU_\w+)\s+(\d+)", txt):
-        out[name] = int(v)
+    for name, v in re.findall(r"#define\s+(NPU_\w+)\s+(0x[0-9a-fA-F]+|\d+)", txt):
+        out[name] = int(v, 0)
     return out
 
 

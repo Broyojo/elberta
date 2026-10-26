@@ -12,6 +12,7 @@
 // instructions go to with npu_host_set_tile (default tile 0), like a thread
 // pinned to a hart.  All tiles share the identity memory map.
 #if !defined(__riscv)
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 
@@ -37,6 +38,8 @@ Host &host() {
     std::lock_guard<std::mutex> g(mu);
     if (!tiles[cur_tile]) {
       h = new Host();
+      // NPU_ABUF_BYTES models an NPU configuration with a smaller A buffer (NpuParams.abufBytes)
+      if (const char *e = getenv("NPU_ABUF_BYTES")) h->sim.abuf_bytes = (uint32_t)atoll(e);
       if (cur_tile) h->sim.threads = tiles[0] ? tiles[0]->sim.threads : 0;
       __atomic_store_n(&tiles[cur_tile], h, __ATOMIC_RELEASE);
     }
@@ -90,7 +93,7 @@ void npu_cfg(unsigned key, uint64_t v) {
 uint64_t npu_perf(unsigned idx) {
   Host &h = host();
   std::lock_guard<std::recursive_mutex> g(h.mu);
-  return idx < NPU_PERF_NUM ? h.sim.perf[idx] : 0;
+  return h.sim.perf_read(idx);
 }
 
 // ------------------------------------------------------------ host only --

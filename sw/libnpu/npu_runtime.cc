@@ -83,6 +83,17 @@ Perf perf_read() {
   return p;
 }
 
+uint64_t caps() {
+  const uint64_t c = npu_perf(NPU_PERF_CAPS);
+  return (c >> 48) == NPU_CAPS_MAGIC ? c : 0;
+}
+
+int64_t abuf_bytes() {
+  if (const char *e = getenv("NPU_ABUF_BYTES")) return atoll(e);
+  const uint64_t v = npu_caps_abuf_bytes(caps());
+  return v ? (int64_t)v : 16384;
+}
+
 Cmd::~Cmd() {
   for (void *p : scratch_) free64(p);
   for (float *b : kblocks_) free64(b);

@@ -42,6 +42,12 @@ class Sim {
   // A-buffer bytes per row of the modelled NPU (NpuParams.abufBytes): a GEMM with K * elemsize(A) above it is
   // rejected with NPU_ERR_ENGINE, as by the RTL
   uint32_t abuf_bytes = 16384;
+  uint32_t mt = 4, nt = 8, lanes = 16;  // reported in NPU_PERF_CAPS only (the model is not cycle-level)
+  // npu.perf: a counter, or the capability word (NPU_PERF_CAPS)
+  uint64_t perf_read(uint64_t idx) const {
+    if (idx == NPU_PERF_CAPS) return npu_caps_make((unsigned)__builtin_ctz(abuf_bytes), mt, nt, lanes, 1);
+    return idx < NPU_PERF_NUM ? perf[idx] : 0;
+  }
   std::function<void(const npu_desc_t &, const DescStats &)> trace;
 
   void exec(const npu_desc_t &d);
@@ -50,6 +56,7 @@ class Sim {
  private:
   Mem *mem_;
   void gemm(const npu_desc_t &d, DescStats &st);
+  void gemm1(const npu_desc_t &d, DescStats &st);  // one A-buffer's worth of K
   void vec(const npu_desc_t &d, DescStats &st);
   void gather(const npu_desc_t &d, DescStats &st);
   void copy2d(const npu_desc_t &d, DescStats &st);

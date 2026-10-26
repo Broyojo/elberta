@@ -94,6 +94,7 @@ class Graph {
 
  private:
   npu_desc_t &add();
+  void gemm1(const GemmOp &g);  // one descriptor
   std::string name_;
   std::vector<npu_desc_t> d_;
   std::vector<uint16_t> lab_;
