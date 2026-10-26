@@ -12,3 +12,7 @@ vec add                                1101                     1124
 npu-llm-tiny2 tokens                   73 489 503 405 782 509 490 889   identical
 npu-llm-tiny2 NPU busy (decode)        1632068                  1633494 (+0.09 %)
 all: TEST PASSED / exit 0
+
+Plus DMA reorder-buffer write data gated by the per-buffer D-channel hit (Dma.scala; 512 AND gates per buffer, so the
+16x512 flop buffers stop seeing the shared D-bus toggle on their D pins): rerun on the same RTL harness gives the
+identical v10 column above (gemv 19275 / 6139, gemm 7738, mlp 78048, vec 1124, tiny2 busy 1633494, same 8 tokens).

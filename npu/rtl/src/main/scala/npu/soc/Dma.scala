@@ -268,8 +268,12 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
     for (c <- 0 until nRead) {
       val dHit = tl.d.fire && dIsRd && (dSrc / S.U) === c.U
       val slot = (dSrc % S.U)(log2Ceil(S) - 1, 0)
+      // write data gated by this client's hit: the reorder buffers are flops in layout (16 x 512, below the macro
+      // depth), and with the shared D bus on every buffer's D pins each response beat toggled 7 x 8192 flop inputs
+      // (P&R v9 gate-level SAIF: 0.23 toggles / bit / cycle into a buffer written twice, 31 mW for the seven)
+      val wData = tl.d.bits.data & Fill(Dma.lineBits, dHit)
       when(dHit) {
-        robData(c).write(slot, tl.d.bits.data)
+        robData(c).write(slot, wData)
         robValid(c)(slot) := true.B
         bytesRd := bytesRd + 64.U
       }
