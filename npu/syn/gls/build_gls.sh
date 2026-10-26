@@ -2,7 +2,7 @@
 # Gate-level VCS simulation: Chipyard harness (RTL) + the routed ChipTop netlist + TSMC cell / SRAM models (zero delay)
 #   build_gls.sh [tag] [netlist]   (default soc_linux_v5, its ChipTop.route.v) -> ~/work/gls/simv_gls_<tag>
 # cells_init.v: the TSMC standard-cell Verilog library with flops initialised (eic only, PDK-derived).
-# The SRAM models are mem_hold.sh copies (fault tables cleared, inputs delayed 50 ps); the dual-port macros' as they are.
+# The SRAM models are mem_hold.sh copies (fault tables cleared, inputs delayed 50 ps); the dual-port macros' too (state initialised).
 source ~/opt/miniforge3/etc/profile.d/conda.sh; cd ~/work/chipyard; source env.sh >/dev/null; source ~/work/vcsenv.sh
 TAG=${1:-soc_linux_v5}
 G=~/work/chipyard/sims/vcs/generated-src/chipyard.harness.TestHarness.NpuLinuxConfig
@@ -13,11 +13,12 @@ NET=${2:-~/edge-llm-soc/npu/syn/out/$TAG/fc/ChipTop.route.v}
 CELL=$HOME/work/gls/cells_init.v
 SV=/path/to/TN28HPCP/ORG/tsmc/SRAM/temn28hpcphssrammacros_170a/temn28hpcphssrammacros_110a_vlg/TSMCHOME/sram/Front_End/verilog/temn28hpcphssrammacros_110a
 MH=~/work/gls/mems_hold
+DP=/path/to/TN28HPCP/ORG/tsmc/SRAM/cleanup
 bash ~/edge-llm-soc/npu/syn/gls/mem_hold.sh $MH $SV/tem5n28hpcplvta1024x36m4swso_110a/tem5n28hpcplvta1024x36m4swso_110a_tt0p9v25c.v \
   $SV/tem5n28hpcplvta128x64m4swso_110a/tem5n28hpcplvta128x64m4swso_110a_tt0p9v25c.v $SV/tem5n28hpcplvta64x64m4swso_110a/tem5n28hpcplvta64x64m4swso_110a_tt0p9v25c.v \
-  /path/to/TN28HPCP/CAT/Memory/TS1N28HPCPL2SVTB4096X64M4MWBASO_tt0p9v25c.v
-DP=/path/to/TN28HPCP/ORG/tsmc/SRAM/cleanup
-MEMS="-v $MH/tem5n28hpcplvta1024x36m4swso_110a_tt0p9v25c.v -v $MH/tem5n28hpcplvta128x64m4swso_110a_tt0p9v25c.v -v $MH/tem5n28hpcplvta64x64m4swso_110a_tt0p9v25c.v -v $MH/TS1N28HPCPL2SVTB4096X64M4MWBASO_tt0p9v25c.v $(for z in 256x32 512x32 512x64 512x128; do echo -n "-v $(ls $DP/TN28_${z}_RVT_DP*/SRAM_dpMemCluster_${z}_tt0p9v25c.v) "; done)"
+  /path/to/TN28HPCP/CAT/Memory/TS1N28HPCPL2SVTB4096X64M4MWBASO_tt0p9v25c.v \
+  $(for z in 256x32 512x32 512x64 512x128; do ls $DP/TN28_${z}_RVT_DP*/SRAM_dpMemCluster_${z}_tt0p9v25c.v; done)
+MEMS="-v $MH/tem5n28hpcplvta1024x36m4swso_110a_tt0p9v25c.v -v $MH/tem5n28hpcplvta128x64m4swso_110a_tt0p9v25c.v -v $MH/tem5n28hpcplvta64x64m4swso_110a_tt0p9v25c.v -v $MH/TS1N28HPCPL2SVTB4096X64M4MWBASO_tt0p9v25c.v $(for z in 256x32 512x32 512x64 512x128; do echo -n "-v $MH/SRAM_dpMemCluster_${z}_tt0p9v25c.v "; done)"
 CY=~/work/chipyard
 nice vcs -full64 -CFLAGS "-O3 -std=c++17 -I$CY/.conda-env/riscv-tools/include -I$CY/tools/DRAMSim2 -I$G/gen-collateral" \
   -LDFLAGS "-L$CY/.conda-env/riscv-tools/lib -Wl,-rpath,$CY/.conda-env/riscv-tools/lib -L$CY/sims/vcs -L$CY/tools/DRAMSim2" -lriscv -lfesvr -ldramsim \

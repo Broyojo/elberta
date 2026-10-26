@@ -43,18 +43,22 @@ for name, ports in mods:
         conn = (f".R0_addr(ra), .R0_clk(clk){en_r}, .W0_addr(wa), .W0_clk(clk), .W0_data(wd), .W0_en(we)"
                 + (", .W0_mask(m)" if nm else ""))
         o = [f"module {tb}(input clk, output reg [31:0] errs);",
-             f"  reg [{A-1}:0] ra, wa, rq; reg re, we; reg [{W-1}:0] wd; reg [{max(nm,1)-1}:0] m; wire [{W-1}:0] rd, rr;",
+             f"  reg [{A-1}:0] ra, wa, rq; reg re, we, rv; reg [{W-1}:0] wd; reg [{max(nm,1)-1}:0] m; wire [{W-1}:0] rd, rr;",
              f"  reg wr [0:{(1 << A) - 1}]; integer i;",
              f"  {name} u({conn}, .R0_data(rd));",
              f"  ref_{name} r({conn}, .R0_data(rr));",
-             f"  initial begin errs = 0; ra = 0; wa = 0; rq = 0; re = 0; we = 0; wd = 0; m = 0; for (i = 0; i < {1 << A}; i = i + 1) wr[i] = 0; end",
-             # only words written since the start are compared (an unwritten macro word reads X, the reference random)
-             f"  always @(negedge clk) if (wr[rq] && ^rr !== 1'bx && rd !== rr) begin errs <= errs + 1;",
+             f"  initial #0.01 begin errs = 0; ra = 0; wa = 0; rq = 0; rv = 0; re = 0; we = 0; wd = 0; m = 0; for (i = 0; i < {1 << A}; i = i + 1) wr[i] = 0; end",
+             # only words written since the start are compared (an unwritten macro word reads X, the reference random),
+             # from the first read on (before it both read registers hold their random initial address)
+             f"  always @(negedge clk) if (rv && wr[rq] && ^rr !== 1'bx && rd !== rr) begin errs <= errs + 1;",
              f"    if (errs < 4) $display(\"{name}: read %h expected %h at %t\", rd, rr, $time); end",
              "  always @(posedge clk) begin",
-             "    if (re) rq <= ra; if (we) wr[wa] <= 1'b1;",
+             # a masked word counts as written once a full-mask write lands (its other bits hold random initial values)
+             "    if (re) begin rq <= ra; rv <= 1'b1; end if (we" + (" && &m" if nm else "") + ") wr[wa] <= 1'b1;",
              f"    ra <= #0.1 ($random & 1) ? ($random & 3) : $random; wa <= #0.1 ($random & 1) ? ($random & 3) : $random;",
-             f"    re <= #0.1 $random; we <= #0.1 $random; wd <= #0.1 {{{(W + 31) // 32}{{$random}}}}; m <= #0.1 $random;",
+             # idle for the first 40 ns: a cold dual-port model drops the first write's columns (random edge state);
+             # in the SoC every memory is idle through reset for far longer
+             f"    re <= #0.1 ($time > 40) & $random; we <= #0.1 ($time > 40) & $random; wd <= #0.1 {{{(W + 31) // 32}{{$random}}}}; m <= #0.1 $random;",
              "  end", "endmodule"]
         out += o
         continue
@@ -62,13 +66,14 @@ for name, ports in mods:
         rport = ".R0_addr(a), .R0_clk(clk), .R0_data(rd)" + (", .R0_en(en & ~wm)" if "R0_en" in p else "")
         o.append(f"  {name} u({rport}, .W0_addr(a), .W0_clk(clk), .W0_data(wd), .W0_en(en & wm)"
                  + (f", .W0_mask(m)" if nm else "") + ");")
-    o += [f"  initial begin errs = 0; chk = 0; a = 0; en = 0; wm = 0; wd = 0; m = 0; for (i = 0; i < {depth}; i = i + 1) begin mref[i] = 0; vref[i] = 0; end end",
+    o += [f"  initial #0.01 begin errs = 0; chk = 0; a = 0; en = 0; wm = 0; wd = 0; m = 0; for (i = 0; i < {depth}; i = i + 1) begin mref[i] = 0; vref[i] = 0; end end",
           "  always @(posedge clk) begin",
           # only bits written since the start are checked (a never-written macro word reads X)
           f"    if (chk && ((rd ^ exp) & vexp) !== {W}'b0) begin errs <= errs + 1; if (errs < 4) $display(\"{name}: read %h expected %h (valid %h)\", rd, exp, vexp); end",
           "    chk <= 0;",
           "    if (en && !wm) begin exp <= mref[a]; vexp <= vref[a]; chk <= 1; end",
           "    if (en && wm) for (i = 0; i < %d; i = i + 1) if (%s) begin mref[a][i] <= wd[i]; vref[a][i] <= 1'b1; end" % (W, f"m[i/{gran}]" if nm else "1'b1"),
+          # (the testbenches' own state is initialised at #0.01: +vcs+initreg+random overwrites what a time-0 initial sets)
           # inputs change 100 ps after the edge (clock-to-Q), so a gated macro clock a delta later sees settled inputs
           f"    a <= #0.1 $random; en <= #0.1 ($random & 3) != 0; wm <= #0.1 ($random & 1); wd <= #0.1 {{{(W + 31) // 32}{{$random}}}}; m <= #0.1 $random;",
           "  end",
