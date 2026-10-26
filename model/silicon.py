@@ -428,7 +428,10 @@ def render(r):
                      'came in the same cycle, which breaks the GEMM operand buffers, the vector register file and the DMA reorder '
                      'buffer. They are now true dual-port macros with a forwarding register, or flops, each checked for equivalence '
                      'with the RTL&#x27;s memory model (26 of 26; the old mapping fails with thousands of errors). Macro area grows '
-                     'from 1.88 to 1.92 mm&#x00b2; per SoC; the corrected netlist is in place and route as v8.</p>')
+                     'from 1.88 to 1.92 mm&#x00b2; per SoC. The corrected netlist (P&amp;R v8, placed) runs the copy, GEMM, vector '
+                     'and MLP-block tests at gate level with results bit-exact and every cycle count identical to the RTL simulation '
+                     'of the same harness (MLP block 77,985 cycles), after one more model fix: the dual-port SRAM models read or '
+                     'write only while an internal counter is 0, which random initialisation had also scrambled.</p>')
     # the same RTL at N7
     pairs = [("VXU, 8 lanes", "vxu_l8_gc", "vxu_l8_n7gc", "softmax", 21928, 272384, "lane-op"),
              ("GEMM engine, 8 lanes", "gemm_m2n4_gc", "gemm_m2n4_n7gc", "prefill", 84467, 16777216, "MAC")]
