@@ -14,8 +14,17 @@ link_design $top
 read_parasitics $env(PT_SPEF)
 create_clock -name clk -period $clk [get_ports $clkp]
 set_propagated_clock [all_clocks]
-set_input_delay [expr 0.2*$clk] -clock clk [remove_from_collection [all_inputs] [get_ports $clkp]]
-set_output_delay [expr 0.2*$clk] -clock clk [all_outputs]
+# PT_IO_LATENCY (ns): time the ports against a virtual clock with this insertion delay, i.e. an on-die partner
+# (memory controller, peripherals) clocked from the same tree; by default the port budget uses an ideal clock
+set ioclk clk
+if {[info exists env(PT_IO_LATENCY)]} {
+  create_clock -name vclk -period $clk
+  set_clock_latency $env(PT_IO_LATENCY) [get_clocks vclk]
+  set ioclk vclk
+}
+set_input_delay [expr 0.2*$clk] -clock $ioclk [remove_from_collection [all_inputs] [get_ports $clkp]]
+set_output_delay [expr 0.2*$clk] -clock $ioclk [all_outputs]
+if {[info exists env(PT_STOP_BEFORE_REPORTS)]} { return }  ;# sourced by pt_eco.tcl
 report_timing -max_paths 5 -nosplit > $out/pt_timing.rpt
 # internal (register-to-register, incl. SRAM macro pins) paths, independent of the block-level IO budgets
 report_timing -from [all_registers -clock_pins] -to [all_registers -data_pins] -max_paths 5 -nosplit > $out/pt_timing_r2r.rpt
