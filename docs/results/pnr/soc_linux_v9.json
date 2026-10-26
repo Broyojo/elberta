@@ -77,5 +77,18 @@
    "npu_active_power_w": 0.2457
   },
   "verdict": "rejected: route_eco started from 39k DRCs after the unplaced size changes and its detours put 0.36-0.38 ns on single buffers after the VRF macros. Setup sizing is now opt-in (PT_ECO_SETUP); P&R v10 carries the RTL fix instead."
+ },
+ "core_area_um2": 8038416,
+ "route": {
+  "drc_after_route_opt": 3
+ },
+ "timing_1ghz_primetime": {
+  "reg2reg_wns_ns": -0.16,
+  "reg2reg_tns_ns": -15.2,
+  "reg2reg_violators": 505,
+  "hold_wns_ns": -0.11
+ },
+ "power_mw_vectorless_primetime": {
+  "total": 195.1
  }
 }

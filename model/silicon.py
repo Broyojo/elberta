@@ -420,6 +420,20 @@ def render(r):
                          'not being accessed. A clock gate per macro bank, enabled with the access, removes an estimated '
                          f'{cg["saved_w"] * 1e3:.0f} mW (to ~{cg["total_w"] * 1e3:.0f} mW, about half the power before these fixes); '
                          'the wrappers are verified on the TSMC models and are in the next place-and-route run.</p>')
+            v9 = next((e for e in socs if e.get("power_w_primetime", {}).get("npu_active_gate_level_saif")
+                       and "v8's compile" in e.get("label", "")), None)
+            if v9:
+                s = v9["power_w_primetime"]["npu_active_gate_level_saif"]
+                p.append('<p class="prose"><strong>Measured on the routed SoC.</strong> With the bank clock gates and the '
+                         'dual-port mapping placed and routed (P&amp;R v8, v9), a gate-level VCS simulation of the same MLP-block '
+                         f'window on the netlist annotates {s["annotation"].split(" %")[0]} % of the nets, and PrimeTime gives '
+                         f'{s["total"] * 1e3:.0f} mW at 1 GHz: SRAM macros {s["memory"] * 1e3:.0f} mW, clock network '
+                         f'{s["clock_network"] * 1e3:.0f} mW, registers {s["register"] * 1e3:.0f} mW, logic '
+                         f'{s["combinational"] * 1e3:.0f} mW. The largest single block is now the DMA reorder buffers '
+                         f'({s["dma_reorder_buffers_mw"]:.0f} mW), flop arrays too shallow for a macro. v8 missed timing on '
+                         'clock transitions (no limit in the flow); v9, with limits, is 0.16 ns short at 1 GHz, all of it '
+                         'logic after the dual-port register-file reads in the vector unit, which the RTL now registers '
+                         '(P&amp;R v10).</p>')
             p.append('<p class="prose"><strong>Function at gate level.</strong> The gate-level simulation first stopped at the third '
                      'boot-ROM instruction: the TSMC SRAM models keep stuck-at fault tables, and the simulator&#x27;s random register '
                      'initialisation had filled them, so random bits of random words stuck on writes. With the tables cleared the '

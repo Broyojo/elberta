@@ -13,18 +13,46 @@
   "noncombinational": 989089
  },
  "sequential_cells": 406829,
- "route": {"drc_after_route_opt": 0},
+ "route": {
+  "drc_after_route_opt": 0
+ },
  "timing_1ghz": {
-  "fc_after_clock_opt": {"wns_ns": -0.28, "tns_ns": -56.8, "violators": 1571, "hold_wns_ns": -0.07},
-  "fc_after_route_opt": {"wns_ns": -1.12, "tns_ns": -3955, "violators": 25992, "hold_wns_ns": -0.94},
-  "primetime_reg2reg": {"wns_ns": -1.13, "tns_ns": -3683, "violators": 19191, "hold_wns_ns": -0.95, "hold_violators": 2566},
+  "fc_after_clock_opt": {
+   "wns_ns": -0.28,
+   "tns_ns": -56.8,
+   "violators": 1571,
+   "hold_wns_ns": -0.07
+  },
+  "fc_after_route_opt": {
+   "wns_ns": -1.12,
+   "tns_ns": -3955,
+   "violators": 25992,
+   "hold_wns_ns": -0.94
+  },
+  "primetime_reg2reg": {
+   "wns_ns": -1.13,
+   "tns_ns": -3683,
+   "violators": 19191,
+   "hold_wns_ns": -0.95,
+   "hold_violators": 2566
+  },
   "cause": "Clock skew, not logic: the launching flops of the worst paths (DMA reorder buffer robData_1, word 10) get the clock at 2.27 ns, the capturing ones at 0.94 ns, behind 2.79 ns clock transitions. The flow set no max transition (the lab flow has none) and FC's per-word clock gates inside the flop-mapped reorder buffers drive hundreds of flops each; v5 (reorder buffers on single-port macros, half the flops) closed with the same flow. The 400 worst endpoints are all in robData_* and the DMA read skid fed by them. P&R v9 resumes this run's compile checkpoint with FC_MAX_TRAN=\"0.15 0.3\" (clock / data max transition)."
  },
  "power_w_primetime": {
-  "vectorless": {"total": 0.1966, "memory": 0.0960, "clock_network": 0.0775},
+  "vectorless": {
+   "total": 0.1966,
+   "memory": 0.096,
+   "clock_network": 0.0775
+  },
   "npu_active_gate_level_saif": {
-   "total": 0.2511, "internal": 0.1332, "switching": 0.1023, "leakage": 0.0155,
-   "memory": 0.0308, "clock_network": 0.0724, "register": 0.0601, "combinational": 0.0877,
+   "total": 0.2511,
+   "internal": 0.1332,
+   "switching": 0.1023,
+   "leakage": 0.0155,
+   "memory": 0.0308,
+   "clock_network": 0.0724,
+   "register": 0.0601,
+   "combinational": 0.0877,
    "saif": "gate-level VCS simulation of this run's compiled netlist, test_mlp NPU-active window (perfBusy 100 -> 77000, 103.347 - 257.147 us at 500 MHz, scaled to 1 GHz)",
    "annotation": "92.3 % of nets from the SAIF, 6.0 % implied, 0.3 % default (unused macro outputs), 1.4 % not annotated",
    "dma_reorder_buffers_mw": 34.6,
@@ -32,5 +60,15 @@
   }
  },
  "runtime_h": 17.6,
- "finding": "Macro clock gating and the dual-port mapping take NPU-active SRAM power from ~0.29 W (v5 netlist with the RTL's macro activity) to 31 mW, and the whole SoC to 0.25 W at 1 GHz on a fully gate-level SAIF. Timing does not close: the flop-mapped DMA reorder buffers' gated clocks were left with 2.8 ns transitions after routing (v9 adds transition limits)."
+ "finding": "Macro clock gating and the dual-port mapping take NPU-active SRAM power from ~0.29 W (v5 netlist with the RTL's macro activity) to 31 mW, and the whole SoC to 0.25 W at 1 GHz on a fully gate-level SAIF. Timing does not close: the flop-mapped DMA reorder buffers' gated clocks were left with 2.8 ns transitions after routing (v9 adds transition limits).",
+ "core_area_um2": 8038416,
+ "timing_1ghz_primetime": {
+  "reg2reg_wns_ns": -1.13,
+  "reg2reg_tns_ns": -3683,
+  "reg2reg_violators": 19191,
+  "hold_wns_ns": -0.95
+ },
+ "power_mw_vectorless_primetime": {
+  "total": 196.6
+ }
 }
