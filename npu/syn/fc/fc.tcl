@@ -48,6 +48,12 @@ set_parasitic_parameters -early_spec para_tt -late_spec para_tt
 current_mode mode_tt
 create_clock -name clk -period $clk [get_ports $clkp]
 set_clock_uncertainty 0.05 [get_clocks clk]
+# FC_MAX_TRAN="<clock ns> <data ns>": transition limits (the lab flow sets none; without them P&R v8 left 2.8 ns clock
+# transitions on the gated clocks of the DMA reorder buffers' flops, 1.3 ns of skew)
+if {[info exists env(FC_MAX_TRAN)]} {
+  set_max_transition [lindex $env(FC_MAX_TRAN) 0] -clock_path [get_clocks clk]
+  set_max_transition [lindex $env(FC_MAX_TRAN) 1] [current_design]
+}
 set_input_delay [expr 0.2*$clk] -clock clk [remove_from_collection [all_inputs] [get_ports $clkp]]
 set_output_delay [expr 0.2*$clk] -clock clk [all_outputs]
 if {[info exists env(FC_SDC)]} { source $env(FC_SDC) }
