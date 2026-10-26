@@ -190,7 +190,11 @@ Kernel findings:
   memories (`macro_tb_gen.py --ref`: 26/26 equivalent; the old mapping fails with thousands of errors), in P&R v8.
   **The v8 netlist (placed, before clock tree and routing) passes test_copy, test_gemm, test_vec and test_mlp at gate
   level** (`docs/results/gls/v8_compile.log`): results bit-exact and every cycle count identical to the RTL
-  simulation of the same harness (gemv 19275, gemm 7738, MLP block 77985 cycles). Getting there took one
+  simulation of the same harness (gemv 19275, gemm 7738, MLP block 77985 cycles). test_hello / waitr / irqnpu / stream pass
+  too, and **the bare-metal `npu-llm` runs the tiny Qwen3.5-architecture model (attention + 3 DeltaNet layers, q4
+  weights, int8 KV) at gate level with the RTL's tokens (`73 489 503 405 782 509 490 889`), the RTL's NPU busy count
+  (1,632,068 cycles) and the RTL's end time (6.5 M cycles; 4.6 h of simulation)**. VCS warned once of a possible
+  zero-delay loop (`INFL_DELTA`, 11.94 ms) in the unit-delay-free netlist; it changed no result or cycle. Getting there took one
   more model fix: the dual-port SRAM models read or write only while an internal `clk_count` integer is 0, and initreg
   randomised it (the NPU tests hung with zero outputs). The models' previous-clock registers (`clk_latch`, `RCLKA/B`)
   had a milder form of the same trap (a gated macro's first clock edge lost). `mem_hold.sh` sets all of them, and the

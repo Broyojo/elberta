@@ -30,6 +30,54 @@ mlp block T=4 H=256 I=512: ok status=0 cycles=77985 descs=6 macs=1572864 vec_lan
 TEST PASSED
 Time: 331135500 ps
 Mon Oct 26 01:11:37 2026
+== v8d_test_hello
+[UART] UART0 is here (stdin/stdout).
+hello from rocket
+rocc enabled
+setr done
+getr = 42
+Time: 59905500 ps
+Mon Oct 26 01:48:27 2026
+== v8d_test_waitr
+[UART] UART0 is here (stdin/stdout).
+wait released by the CPU after 33472 cycles; 4-read timeout after 218 cycles
+TEST PASSED
+Time: 132835500 ps
+Mon Oct 26 01:48:52 2026
+== v8d_test_irqnpu
+[UART] UART0 is here (stdin/stdout).
+gemv+irq: ok status=0 irq_taken=1 handler_saw_s3=0 cycles=19483
+gemm+irq: ok status=0 irq_taken=1 handler_saw_s3=0 cycles=7695
+TEST PASSED
+Time: 173855500 ps
+Mon Oct 26 01:51:51 2026
+== v8d_test_stream
+[UART] UART0 is here (stdin/stdout).
+cold pass: 1179648 weight bytes in 172722 cycles = 6.82 B/cycle
+second pass: 1179648 weight bytes in 167835 cycles = 7.02 B/cycle
+TEST PASSED
+Time: 765095500 ps
+Mon Oct 26 01:51:03 2026
+== v8d npu-llm tiny2 (bare-metal npu-llm, embedded Qwen3.5-architecture tiny model, 8 greedy tokens; RTL: same tokens, busy 1632068 cycles, finish at 13010895500 ps)
+[UART] UART0 is here (stdin/stdout).
+npu-llm: embedded
+  Qwen3.5 H=128 L=4 (attn 1, deltanet 3) V=1024 heads 2/1 x 64, lin 2/2 x 64
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=0.5 MB  arena=2.0 MB  load 0.00s  (NPU)
+prompt (5 tokens): 
+---
+73 489 503 405 782 509 
+Warning-[INFL_DELTA] Too many events
+  Possible zero delay loop. Too many events in the simulation at time 
+  11939047020 ps.
+490 889 
+---
+prompt 5 tok, generated 8 tok; prefill 0.00s; decode 0.00s (3706.52 tok/s wall clock); steps 7, tokens/step 1.000, descriptors/step 90, npu.exec/step 1.00
+npu (decode): busy 1632068 cycles, read 13171200 B, written 1168580 B, 630 descriptors, 0 TLB misses
+npu-llm bare metal: exit 0
+Time: 13010895500 ps
+CPU Time:  16579.780 seconds;       Data structure size: 197.8Mb
+Mon Oct 26 06:30:45 2026
+16650.34 s
 == mtb_ref (wrapper equivalence, v6)
 26 wrappers
 initreg 0: 26 wrappers with 0 errors
