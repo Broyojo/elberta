@@ -20,6 +20,11 @@ if {![sizeof_collection [get_power_domains -quiet pd_top]]} {
   }
 }
 commit_upf
+# and the supply voltages that go with it (without them clock_opt finds no usable buffers: OPT-045)
+current_scenario scenario_tt
+current_corner corner_tt
+set_voltage 0.9 -object_list {VDDNet}
+set_voltage 0 -object_list {VSSNet}
 # FC_MAX_TRAN (as fc.tcl), applied to a checkpoint compiled without it
 if {[info exists env(FC_MAX_TRAN)]} {
   current_scenario scenario_tt
