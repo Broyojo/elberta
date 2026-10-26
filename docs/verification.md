@@ -216,6 +216,12 @@ Kernel findings:
   (`mem_macros.py MEM_CLOCK_GATE=1`, wrapper testbenches 26/26 on the TSMC models) removes an estimated 129 mW → ~0.31 W,
   in P&R v8 (with the one-read/one-write memories corrected, below). The logic
   share (0.21 W) rests on a partial annotation (RTL names match ~5 % of nets; registers 24 %).
+  **Measured on P&R v8** (`docs/results/pnr/soc_linux_v8.json`): a gate-level SAIF of the same window (VCS on v8's
+  netlist, 92 % of nets annotated from the file) gives **0.251 W** at 1 GHz, SRAM macros **31 mW** (the per-bank clock
+  gates remove the disabled macros' clock-pin power), clock network 72 mW, registers 60 mW, logic 88 mW. v8 does not
+  close timing (reg→reg WNS −1.13 ns, hold −0.95 ns): the DMA reorder buffers, now flops, ended routing with 2.8 ns
+  transitions on their gated clocks (1.3 ns of skew; the flow set no transition limit). P&R v9 resumes v8's compile
+  with transition limits; these power numbers are re-measured on it.
 * **FPGA SoC with the VRF read gating (`socperf_v6`):** bare-metal regression PASS (tiny Qwen3.5 tokens identical),
   stream unchanged, Qwen3.5-0.8B greedy / MTP / profiled runs on Linux generate text identical to `socperf_v5` with
   NPU busy cycles within 0.14 % (`docs/results/fpga/v6/`, `docs/fpga.md`).
