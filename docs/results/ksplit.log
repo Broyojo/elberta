@@ -15,3 +15,6 @@ Host emulation (functional model):
   Qwen3.5-9B q4, 8-token prompt, 6 tokens: A buffer 16384 vs 4096 B (npu-llm splits the hidden-size fp32
   GEMMs in software: 712 -> 776 descriptors/step): identical text
   torch_npu tests 135/135, libnpu tests, npu-llm test_ops: pass
+  tiny2 at the cost model's agentic-task context: 21000-token prompt, --ctx 22528, int8 KV: A buffer 65536 B
+  (P.V in one descriptor) vs the product's 16384 B (P.V over 21 KB rows as 2 K chunks): both generate
+  191 890 86 302 1014 141 150 562 238 76 239 280 305 790 790 928 (prefill 57.4 s / 59.8 s host emulation)
