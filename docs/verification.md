@@ -220,8 +220,16 @@ Kernel findings:
   netlist, 92 % of nets annotated from the file) gives **0.251 W** at 1 GHz, SRAM macros **31 mW** (the per-bank clock
   gates remove the disabled macros' clock-pin power), clock network 72 mW, registers 60 mW, logic 88 mW. v8 does not
   close timing (reg→reg WNS −1.13 ns, hold −0.95 ns): the DMA reorder buffers, now flops, ended routing with 2.8 ns
-  transitions on their gated clocks (1.3 ns of skew; the flow set no transition limit). P&R v9 resumes v8's compile
-  with transition limits; these power numbers are re-measured on it.
+  transitions on their gated clocks (1.3 ns of skew; the flow set no transition limit).
+  **P&R v9** (`docs/results/pnr/soc_linux_v9.json`) resumes v8's compile with transition limits (clock 0.15 ns): the
+  tree is repaired (insertion 0.65–1.34 ns, no transition over 0.62 ns), reg→reg WNS −0.16 ns / hold −0.11 ns, and
+  the same SAIF gives **0.245 W** (SRAM 31 mW, clock 70 mW, DMA reorder buffers 31 mW). Every remaining setup
+  violator is in the vector unit: the dual-port VRF macros' 0.74 ns read fed the store FIFO's SRAM, the reduction
+  tree's recoding and the SEG32MAX `fmax` tree in the same cycle. The RTL now registers each first (commit 60bb6f3;
+  VXU unit tests 219/219, SoC RTL tests and tiny-LLM tokens identical at +0.09 % NPU cycles,
+  `docs/results/rtl_v10_vxu_pipeline.log`), and P&R v10 runs it with transition limits and useful-skew optimization.
+  A PrimeTime ECO on v9 fixed hold but its unplaced setup sizing made route_eco detour (WNS −1.06 ns); rejected,
+  ECOs are now hold-only.
 * **FPGA SoC with the VRF read gating (`socperf_v6`):** bare-metal regression PASS (tiny Qwen3.5 tokens identical),
   stream unchanged, Qwen3.5-0.8B greedy / MTP / profiled runs on Linux generate text identical to `socperf_v5` with
   NPU busy cycles within 0.14 % (`docs/results/fpga/v6/`, `docs/fpga.md`).

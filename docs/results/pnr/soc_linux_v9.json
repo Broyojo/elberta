@@ -62,5 +62,20 @@
   }
  },
  "runtime_h": 7.8,
- "finding": "Transition limits repaired the clock tree (reg->reg WNS -1.13 -> -0.16 ns, hold -0.95 -> -0.11 ns) at the same power (0.245 W NPU-active). What is left is logic depth after the dual-port VRF reads in the vector unit."
+ "finding": "Transition limits repaired the clock tree (reg->reg WNS -1.13 -> -0.16 ns, hold -0.95 -> -0.11 ns) at the same power (0.245 W NPU-active). What is left is logic depth after the dual-port VRF reads in the vector unit.",
+ "eco_attempt": {
+  "flow": "pt_eco.tcl (fix_eco_timing hold: 234 delay/buffer insertions + 165 sizings, then setup sizing: 22,532 size_cell, physical_mode none) -> fc_eco.tcl (place_eco_cells, route_eco)",
+  "pt_predicted": {
+   "reg2reg_wns_ns": -0.15,
+   "hold_wns_ns": -0.03
+  },
+  "after_route_eco_primetime": {
+   "reg2reg_wns_ns": -1.06,
+   "violators": 6401,
+   "hold_wns_ns": -0.01,
+   "hold_violators": 12,
+   "npu_active_power_w": 0.2457
+  },
+  "verdict": "rejected: route_eco started from 39k DRCs after the unplaced size changes and its detours put 0.36-0.38 ns on single buffers after the VRF macros. Setup sizing is now opt-in (PT_ECO_SETUP); P&R v10 carries the RTL fix instead."
+ }
 }
