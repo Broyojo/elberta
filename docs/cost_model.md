@@ -19,7 +19,11 @@ J/token = E / n          (dynamic + static + DRAM, whole SoC + memory)
 * **Throughput axis.** Aggregate tokens/s across all `B` streams, `n / t`.
 * **Per task.** `$/task` is the same expression integrated over an agentic episode: a 6k-token
   cached system/tool prompt, then 15 turns of 800 tokens of tool output in (prefill) and 250
-  tokens of reasoning plus call out (decode).
+  tokens of reasoning plus call out (decode). The context reaches 21.75k tokens by the last turn.
+  Until the sequencer split GEMMs longer than the A buffer (`docs/results/ksplit.log`), a single P·V
+  descriptor over the KV length stopped at 16k tokens with an int8 KV cache. The hardware therefore
+  could not run the last third of the episode the model prices. The run is now checked on host
+  emulation at 21k tokens, where the 16 KB and 64 KB A buffers give identical tokens.
 
 ## 2. Workload model (`workloads.py`)
 
