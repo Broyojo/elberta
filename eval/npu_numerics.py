@@ -400,6 +400,40 @@ def apply_npu_numerics(model: nn.Module, cfg: NPUConfig, stats: dict | None = No
 import os as _os
 
 _KV8_PARTS = _os.environ.get("NPU_KV8_PARTS", "qkvp")  # ablation knob: which attention operands are quantised
+# KV cache precision study: NPU_KV_BITS=4 stores K as Q4_0 per token (fp16 scale per 32 of head_dim, the QK GEMM's
+# int4 B operand) and V per NPU_V4 = 'tok' (int4, one scale per token per head, folded into P' as with KV8) or
+# 'chan32' (int4 with a scale per channel per 32-token block, the P.V GEMM's int4 B scales; the newest, unfinished
+# block stays int8 -- emulated as the trailing T mod 32 tokens)
+_KV_BITS = int(_os.environ.get("NPU_KV_BITS", "8"))
+_V4 = _os.environ.get("NPU_V4", "chan32")
+
+
+def fake_quant_q4_lastdim(x: torch.Tensor, blk: int = QBLK) -> torch.Tensor:
+    """Q4_0 RTN along the last dim in blocks of `blk` (d = signed max / -8 in fp16, q in [-8, 7])."""
+    x = x.float()
+    K = x.shape[-1]
+    nb = (K + blk - 1) // blk
+    pad = nb * blk - K
+    xp = F.pad(x, (0, pad)) if pad else x
+    xb = xp.reshape(*x.shape[:-1], nb, blk)
+    idx = xb.abs().argmax(-1, keepdim=True)
+    d = (torch.gather(xb, -1, idx).squeeze(-1) / -8.0).half().float()
+    inv = torch.where(d != 0, 1.0 / d, torch.zeros_like(d))
+    q = torch.round(xb * inv.unsqueeze(-1)).clamp_(-8, 7)
+    out = (q * d.unsqueeze(-1)).reshape(*x.shape[:-1], nb * blk)
+    return out[..., :K] if pad else out
+
+
+def fake_quant_v4_chan32(v: torch.Tensor) -> torch.Tensor:
+    """V [B,H,T,D]: Q4_0 per channel over complete 32-token blocks; the trailing T mod 32 tokens int8 per token."""
+    T = v.shape[-2]
+    full = (T // QBLK) * QBLK
+    out = v.float().clone()
+    if full:
+        out[..., :full, :] = fake_quant_q4_lastdim(v[..., :full, :].float().transpose(-1, -2)).transpose(-1, -2)
+    if full < T:
+        out[..., full:, :] = fake_quant_act(v[..., full:, :].float(), blk=v.shape[-1])
+    return out
 
 
 def _repeat_kv(x, n):
@@ -419,8 +453,14 @@ def npu_attention_core(query, key, value, attention_mask, scaling, softcap=None,
         if "q" in parts:
             q = fake_quant_act(q)                      # Q int8 block-32 along head_dim
         if "k" in parts:
-            k = fake_quant_act(k)                      # K cache: scale per 32 of head_dim per token
-        if "v" in parts:
+            # K cache: scale per 32 of head_dim per token
+            k = fake_quant_q4_lastdim(k) if _KV_BITS == 4 else fake_quant_act(k)
+        if "v" in parts and _KV_BITS == 4 and _V4 == "chan32":
+            vq, vs = fake_quant_v4_chan32(v), torch.ones(v.shape[:-1])  # scales on the B side: P' = P
+        elif "v" in parts and _KV_BITS == 4:
+            vq = fake_quant_q4_lastdim(v, blk=v.shape[-1])  # one Q4_0 scale per token per head
+            vs = torch.ones(v.shape[:-1])
+        elif "v" in parts:
             vq, vs = quant_q8(v, blk=v.shape[-1])      # V cache: one scale per token per head
             vs = vs.float()[..., 0]                    # [B,Hkv,T]
         else:

@@ -42,7 +42,7 @@ def parse_cfg(s: str) -> N.NPUConfig | None:
     """'fp32' | 'bf16' | e.g. 'w4-gptq_a8_kv8_lm8', 'w8_a8_kv8', 'w16_a8_kv8', 'w4-rtn_a16_kv16'."""
     if s in ("fp32", "bf16"):
         return None
-    m = re.fullmatch(r"w(4|8|16)(?:-(rtn|search|gptq|qat))?(-mix)?_a(8|16)_kv(8|16)(?:_lm(4|8|16)(g)?)?", s)
+    m = re.fullmatch(r"w(4|8|16)(?:-(rtn|search|gptq|qat))?(-mix)?_a(8|16)_kv(4t|4|8|16)(?:_lm(4|8|16)(g)?)?", s)
     if not m:
         raise ValueError(f"bad config {s}")
     wb, meth, mix, ab, kvb, lmb, lmg = m.groups()
@@ -50,7 +50,10 @@ def parse_cfg(s: str) -> N.NPUConfig | None:
     lm = 8 if lmb is None else (None if lmb == "16" else int(lmb))
     if wb is None and lmb is None:
         lm = None
-    return N.NPUConfig(w_bits=wb, a8=(ab == "8"), kv8=(kvb == "8"), method=meth or "rtn",
+    # kv4: K Q4_0 per token, V Q4_0 per channel per 32-token block; kv4t: V Q4_0 per token (npu_numerics _KV_BITS)
+    N._KV_BITS = 4 if kvb.startswith("4") else 8
+    N._V4 = "tok" if kvb == "4t" else "chan32"
+    return N.NPUConfig(w_bits=wb, a8=(ab == "8"), kv8=(kvb != "16"), method=meth or "rtn",
                        lm_head_bits=lm, lm_head_a8=(ab == "8" and lm is not None),
                        extra={**({"mix": True} if mix else {}), **({"head_gptq": True} if lmg else {})})
 
