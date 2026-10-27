@@ -3,22 +3,24 @@
  "dtype": "bfloat16",
  "prompt": "The RISC-V instruction set architecture was designed at UC Berkeley because",
  "tokens": 32,
- "torch": "2.14.1",
+ "torch": "2.14.1+cpu",
  "params_M": 752.393024,
  "npu_logits_vs_cpu": {
-  "top1_agree": 30,
+  "top1_agree": 29,
   "positions": 32,
-  "max_abs_diff": 0.25,
-  "mean_abs_diff": 0.02586909756064415,
+  "max_abs_diff": 0.21875,
+  "mean_abs_diff": 0.02516072429716587,
   "ref_logit_absmax": 24.875,
-  "min_cos": 0.9998599290847778,
-  "mean_cos": 0.9999032020568848,
+  "min_cos": 0.9998931884765625,
+  "mean_cos": 0.9999361634254456,
   "disagree_pos": [
    4,
+   15,
    22
   ],
   "ref_margin_at_disagree": [
-   0.125,
+   0.0,
+   0.0,
    0.0
   ],
   "ref_margin_median": 0.875
@@ -26,41 +28,45 @@
  "w4a8_logits_vs_cpu_bf16": {
   "top1_agree": 25,
   "positions": 32,
-  "max_abs_diff": 4.4140625,
-  "mean_abs_diff": 0.4868253469467163,
+  "max_abs_diff": 4.42578125,
+  "mean_abs_diff": 0.4891802668571472,
   "ref_logit_absmax": 24.875,
-  "min_cos": 0.9480404853820801,
-  "mean_cos": 0.9841802716255188,
+  "min_cos": 0.9476210474967957,
+  "mean_cos": 0.9839816689491272,
   "disagree_pos": [
    0,
-   4,
    12,
    15,
    24,
    29,
+   30,
    31
   ],
   "ref_margin_at_disagree": [
    0.625,
-   0.125,
    1.125,
-   0.125,
+   0.0,
    0.25,
    0.0,
-   0.5
+   0.5,
+   0.375
   ],
   "ref_margin_median": 0.875
  },
  "w4a8_logits_npu_vs_cpuref": {
-  "top1_agree": 32,
+  "top1_agree": 31,
   "positions": 32,
-  "max_abs_diff": 0.4921875,
-  "mean_abs_diff": 0.054833896458148956,
-  "ref_logit_absmax": 24.625,
-  "min_cos": 0.9994800686836243,
-  "mean_cos": 0.9997655749320984,
-  "disagree_pos": [],
-  "ref_margin_at_disagree": [],
+  "max_abs_diff": 0.53125,
+  "mean_abs_diff": 0.05448045954108238,
+  "ref_logit_absmax": 24.5,
+  "min_cos": 0.9994232654571533,
+  "mean_cos": 0.9997948408126831,
+  "disagree_pos": [
+   15
+  ],
+  "ref_margin_at_disagree": [
+   0.125
+  ],
   "ref_margin_median": 0.625
  },
  "fp32_cpu_tokens": [
@@ -133,19 +139,19 @@
  ],
  "fp32_text": " it was the first architecture to be designed by a team of researchers. The RISC-V architecture is a 32-bit instruction set architecture (ISA) that",
  "fp32_npu_text": " it was the first architecture to be designed by a team of researchers. The RISC-V architecture is a 32-bit instruction set architecture (ISA) that",
- "fp32_cpu_wall_s": 121.8250789642334,
- "fp32_npu_wall_s": 129.4750759601593,
+ "fp32_cpu_wall_s": 4.401744365692139,
+ "fp32_npu_wall_s": 348.1488473415375,
  "fp32_logits": {
   "top1_agree": 32,
   "positions": 32,
-  "max_abs_diff": 4.863739013671875e-05,
-  "mean_abs_diff": 4.908560640615178e-06,
-  "ref_logit_absmax": 24.887102127075195,
-  "min_cos": 1.0,
-  "mean_cos": 1.0000040531158447,
+  "max_abs_diff": 4.458427429199219e-05,
+  "mean_abs_diff": 5.018857791583287e-06,
+  "ref_logit_absmax": 24.88707160949707,
+  "min_cos": 0.9999996423721313,
+  "mean_cos": 1.0000019073486328,
   "disagree_pos": [],
   "ref_margin_at_disagree": [],
-  "ref_margin_median": 0.7103385925292969
+  "ref_margin_median": 0.7103414535522461
  },
  "cpu_tokens": [
   424,
@@ -177,9 +183,9 @@
   14813,
   7359,
   716,
-  421,
-  369,
-  3018
+  11,
+  321,
+  424
  ],
  "npu_tokens": [
   424,
@@ -283,24 +289,24 @@
   264,
   3074
  ],
- "cpu_text": " it was the first instruction set architecture to be designed by a team of researchers. The RISC-V architecture is a 32-bit instruction set that is based",
+ "cpu_text": " it was the first instruction set architecture to be designed by a team of researchers. The RISC-V architecture is a 32-bit instruction set, and it",
  "npu_text": " it was the first architecture to be designed for the RISC-V family. The RISC-V architecture is a 32-bit instruction set, and it is",
  "w4a8_text": " of its ability to run on a single core.\nThe RISC-V instruction set architecture was designed at UC Berkeley because of its ability to run on a single",
- "cpu_wall_s": 166.1407322883606,
- "npu_wall_s": 127.3253538608551,
- "w4a8_wall_s": 123.41187524795532,
+ "cpu_wall_s": 3.733128547668457,
+ "npu_wall_s": 352.48184394836426,
+ "w4a8_wall_s": 355.0521171092987,
  "npu_steps": [
   {
    "step": 0,
    "q_len": 13,
-   "wall_s": 5.908340930938721,
-   "calls": 4868,
-   "descs": 2790,
-   "bytes_rd": 2113659788,
-   "bytes_wr": 388491720,
+   "wall_s": 14.040550947189331,
+   "calls": 5228,
+   "descs": 4896,
+   "bytes_rd": 2237744012,
+   "bytes_wr": 463251912,
    "macs": 0,
    "fmacs": 8086380544,
-   "vec_elems": 1704000000,
+   "vec_elems": 20389550592,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -309,7 +315,7 @@
      "bytes_wr": 384384,
      "macs": 0,
      "fmacs": 4153344,
-     "vec_elems": 14696448
+     "vec_elems": 14217216
     },
     "aten::add": {
      "calls": 290,
@@ -320,14 +326,23 @@
      "fmacs": 0,
      "vec_elems": 39809792
     },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 42467328,
+     "bytes_wr": 21233664,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 26569728
+    },
     "aten::bmm": {
      "calls": 108,
-     "descs": 144,
+     "descs": 684,
      "bytes_rd": 146276352,
      "bytes_wr": 75497472,
      "macs": 0,
      "fmacs": 1358954496,
-     "vec_elems": 70778880
+     "vec_elems": 6039797760
     },
     "aten::cat": {
      "calls": 38,
@@ -339,13 +354,13 @@
      "vec_elems": 0
     },
     "aten::copy_": {
-     "calls": 558,
-     "descs": 630,
-     "bytes_rd": 56118520,
-     "bytes_wr": 58154012,
+     "calls": 630,
+     "descs": 1782,
+     "bytes_rd": 72707320,
+     "bytes_wr": 74963996,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 216941824
+     "vec_elems": 7912135936
     },
     "aten::cos": {
      "calls": 1,
@@ -381,16 +396,16 @@
      "bytes_wr": 4942080,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 22450176
+     "vec_elems": 23832576
     },
     "aten::fill_": {
-     "calls": 180,
-     "descs": 180,
-     "bytes_rd": 77709312,
-     "bytes_wr": 76603392,
+     "calls": 198,
+     "descs": 198,
+     "bytes_rd": 86114304,
+     "bytes_wr": 85008384,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 58374144
+     "vec_elems": 64687104
     },
     "aten::masked_fill_": {
      "calls": 18,
@@ -420,13 +435,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 485,
-     "descs": 485,
-     "bytes_rd": 197034496,
-     "bytes_wr": 99475712,
+     "calls": 557,
+     "descs": 557,
+     "bytes_rd": 253657600,
+     "bytes_wr": 127787264,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 255779072
+     "vec_elems": 1048502528
     },
     "aten::neg": {
      "calls": 30,
@@ -493,12 +508,12 @@
     },
     "aten::sub": {
      "calls": 54,
-     "descs": 54,
+     "descs": 324,
      "bytes_rd": 28459008,
      "bytes_wr": 14229504,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 66576384
+     "vec_elems": 4261404672
     },
     "aten::sum": {
      "calls": 36,
@@ -511,24 +526,23 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4,
     "aten::linalg_solve_triangular": 36,
     "aten::triu.out": 18
    },
-   "fallback_calls": 76
+   "fallback_calls": 58
   },
   {
    "step": 1,
    "q_len": 1,
-   "wall_s": 3.8724241256713867,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1760636348,
-   "bytes_wr": 122414952,
+   "wall_s": 11.23805046081543,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1813646780,
+   "bytes_wr": 170780520,
    "macs": 0,
    "fmacs": 752238592,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -537,7 +551,7 @@
      "bytes_wr": 29952,
      "macs": 0,
      "fmacs": 344064,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -547,6 +561,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -555,16 +578,16 @@
      "bytes_wr": 1316864,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -630,13 +653,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -681,7 +704,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -712,31 +735,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 2,
    "q_len": 1,
-   "wall_s": 3.8757829666137695,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1760661692,
-   "bytes_wr": 122427624,
+   "wall_s": 11.213509559631348,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1813672124,
+   "bytes_wr": 170793192,
    "macs": 0,
    "fmacs": 752263168,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -745,7 +767,7 @@
      "bytes_wr": 30336,
      "macs": 0,
      "fmacs": 368640,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -755,6 +777,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -763,16 +794,16 @@
      "bytes_wr": 1329152,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -838,13 +869,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -889,7 +920,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -920,31 +951,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 3,
    "q_len": 1,
-   "wall_s": 3.937830924987793,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1760687036,
-   "bytes_wr": 122440296,
+   "wall_s": 11.419130563735962,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1813697468,
+   "bytes_wr": 170805864,
    "macs": 0,
    "fmacs": 752287744,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -953,7 +983,7 @@
      "bytes_wr": 30720,
      "macs": 0,
      "fmacs": 393216,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -963,6 +993,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -971,16 +1010,16 @@
      "bytes_wr": 1341440,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -1046,13 +1085,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -1097,7 +1136,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -1128,31 +1167,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 4,
    "q_len": 1,
-   "wall_s": 3.874699831008911,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1760712380,
-   "bytes_wr": 122452968,
+   "wall_s": 11.390807390213013,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1813722812,
+   "bytes_wr": 170818536,
    "macs": 0,
    "fmacs": 752312320,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -1161,7 +1199,7 @@
      "bytes_wr": 31104,
      "macs": 0,
      "fmacs": 417792,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -1171,6 +1209,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -1179,16 +1226,16 @@
      "bytes_wr": 1353728,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -1254,13 +1301,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -1305,7 +1352,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -1336,31 +1383,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 5,
    "q_len": 1,
-   "wall_s": 3.873649835586548,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1760737724,
-   "bytes_wr": 122465640,
+   "wall_s": 11.296061277389526,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1813748156,
+   "bytes_wr": 170831208,
    "macs": 0,
    "fmacs": 752336896,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -1369,7 +1415,7 @@
      "bytes_wr": 31488,
      "macs": 0,
      "fmacs": 442368,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -1379,6 +1425,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -1387,16 +1442,16 @@
      "bytes_wr": 1366016,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -1462,13 +1517,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -1513,7 +1568,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -1544,31 +1599,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 6,
    "q_len": 1,
-   "wall_s": 3.866628885269165,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1760763068,
-   "bytes_wr": 122478312,
+   "wall_s": 10.722654819488525,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1813773500,
+   "bytes_wr": 170843880,
    "macs": 0,
    "fmacs": 752361472,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -1577,7 +1631,7 @@
      "bytes_wr": 31872,
      "macs": 0,
      "fmacs": 466944,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -1587,6 +1641,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -1595,16 +1658,16 @@
      "bytes_wr": 1378304,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -1670,13 +1733,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -1721,7 +1784,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -1752,31 +1815,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 7,
    "q_len": 1,
-   "wall_s": 3.8809850215911865,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1760788412,
-   "bytes_wr": 122490984,
+   "wall_s": 11.063307046890259,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1813798844,
+   "bytes_wr": 170856552,
    "macs": 0,
    "fmacs": 752386048,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -1785,7 +1847,7 @@
      "bytes_wr": 32256,
      "macs": 0,
      "fmacs": 491520,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -1795,6 +1857,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -1803,16 +1874,16 @@
      "bytes_wr": 1390592,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -1878,13 +1949,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -1929,7 +2000,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -1960,31 +2031,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 8,
    "q_len": 1,
-   "wall_s": 3.9091320037841797,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1760813756,
-   "bytes_wr": 122503656,
+   "wall_s": 11.173126459121704,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1813824188,
+   "bytes_wr": 170869224,
    "macs": 0,
    "fmacs": 752410624,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -1993,7 +2063,7 @@
      "bytes_wr": 32640,
      "macs": 0,
      "fmacs": 516096,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -2003,6 +2073,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -2011,16 +2090,16 @@
      "bytes_wr": 1402880,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -2086,13 +2165,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -2137,7 +2216,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -2168,31 +2247,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 9,
    "q_len": 1,
-   "wall_s": 3.901120901107788,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1760839100,
-   "bytes_wr": 122516328,
+   "wall_s": 11.185275793075562,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1813849532,
+   "bytes_wr": 170881896,
    "macs": 0,
    "fmacs": 752435200,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -2201,7 +2279,7 @@
      "bytes_wr": 33024,
      "macs": 0,
      "fmacs": 540672,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -2211,6 +2289,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -2219,16 +2306,16 @@
      "bytes_wr": 1415168,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -2294,13 +2381,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -2345,7 +2432,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -2376,31 +2463,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 10,
    "q_len": 1,
-   "wall_s": 3.9167442321777344,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1760864444,
-   "bytes_wr": 122529000,
+   "wall_s": 10.99152421951294,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1813874876,
+   "bytes_wr": 170894568,
    "macs": 0,
    "fmacs": 752459776,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -2409,7 +2495,7 @@
      "bytes_wr": 33408,
      "macs": 0,
      "fmacs": 565248,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -2419,6 +2505,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -2427,16 +2522,16 @@
      "bytes_wr": 1427456,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -2502,13 +2597,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -2553,7 +2648,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -2584,31 +2679,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 11,
    "q_len": 1,
-   "wall_s": 3.9405109882354736,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1760889788,
-   "bytes_wr": 122541672,
+   "wall_s": 10.986752271652222,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1813900220,
+   "bytes_wr": 170907240,
    "macs": 0,
    "fmacs": 752484352,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -2617,7 +2711,7 @@
      "bytes_wr": 33792,
      "macs": 0,
      "fmacs": 589824,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -2627,6 +2721,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -2635,16 +2738,16 @@
      "bytes_wr": 1439744,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -2710,13 +2813,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -2761,7 +2864,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -2792,31 +2895,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 12,
    "q_len": 1,
-   "wall_s": 3.872460126876831,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1760915132,
-   "bytes_wr": 122554344,
+   "wall_s": 10.981858968734741,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1813925564,
+   "bytes_wr": 170919912,
    "macs": 0,
    "fmacs": 752508928,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -2825,7 +2927,7 @@
      "bytes_wr": 34176,
      "macs": 0,
      "fmacs": 614400,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -2835,6 +2937,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -2843,16 +2954,16 @@
      "bytes_wr": 1452032,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -2918,13 +3029,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -2969,7 +3080,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -3000,31 +3111,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 13,
    "q_len": 1,
-   "wall_s": 3.928830146789551,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1760940476,
-   "bytes_wr": 122567016,
+   "wall_s": 10.840920209884644,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1813950908,
+   "bytes_wr": 170932584,
    "macs": 0,
    "fmacs": 752533504,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -3033,7 +3143,7 @@
      "bytes_wr": 34560,
      "macs": 0,
      "fmacs": 638976,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -3043,6 +3153,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -3051,16 +3170,16 @@
      "bytes_wr": 1464320,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -3126,13 +3245,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -3177,7 +3296,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -3208,31 +3327,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 14,
    "q_len": 1,
-   "wall_s": 3.877399206161499,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1760965820,
-   "bytes_wr": 122579688,
+   "wall_s": 10.89173436164856,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1813976252,
+   "bytes_wr": 170945256,
    "macs": 0,
    "fmacs": 752558080,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -3241,7 +3359,7 @@
      "bytes_wr": 34944,
      "macs": 0,
      "fmacs": 663552,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -3251,6 +3369,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -3259,16 +3386,16 @@
      "bytes_wr": 1476608,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -3334,13 +3461,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -3385,7 +3512,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -3416,31 +3543,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 15,
    "q_len": 1,
-   "wall_s": 3.896320104598999,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1760991164,
-   "bytes_wr": 122592360,
+   "wall_s": 10.700793981552124,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1814001596,
+   "bytes_wr": 170957928,
    "macs": 0,
    "fmacs": 752582656,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -3449,7 +3575,7 @@
      "bytes_wr": 35328,
      "macs": 0,
      "fmacs": 688128,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -3459,6 +3585,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -3467,16 +3602,16 @@
      "bytes_wr": 1488896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -3542,13 +3677,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -3593,7 +3728,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -3624,31 +3759,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 16,
    "q_len": 1,
-   "wall_s": 3.9028282165527344,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1761016508,
-   "bytes_wr": 122605032,
+   "wall_s": 10.745467185974121,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1814026940,
+   "bytes_wr": 170970600,
    "macs": 0,
    "fmacs": 752607232,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -3657,7 +3791,7 @@
      "bytes_wr": 35712,
      "macs": 0,
      "fmacs": 712704,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -3667,6 +3801,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -3675,16 +3818,16 @@
      "bytes_wr": 1501184,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -3750,13 +3893,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -3801,7 +3944,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -3832,31 +3975,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 17,
    "q_len": 1,
-   "wall_s": 3.9230098724365234,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1761041852,
-   "bytes_wr": 122617704,
+   "wall_s": 10.764594793319702,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1814052284,
+   "bytes_wr": 170983272,
    "macs": 0,
    "fmacs": 752631808,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -3865,7 +4007,7 @@
      "bytes_wr": 36096,
      "macs": 0,
      "fmacs": 737280,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -3875,6 +4017,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -3883,16 +4034,16 @@
      "bytes_wr": 1513472,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -3958,13 +4109,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -4009,7 +4160,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -4040,31 +4191,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 18,
    "q_len": 1,
-   "wall_s": 3.920262098312378,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1761067196,
-   "bytes_wr": 122630376,
+   "wall_s": 10.917842149734497,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1814077628,
+   "bytes_wr": 170995944,
    "macs": 0,
    "fmacs": 752656384,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -4073,7 +4223,7 @@
      "bytes_wr": 36480,
      "macs": 0,
      "fmacs": 761856,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -4083,6 +4233,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -4091,16 +4250,16 @@
      "bytes_wr": 1525760,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -4166,13 +4325,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -4217,7 +4376,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -4248,31 +4407,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 19,
    "q_len": 1,
-   "wall_s": 3.9140241146087646,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1761092540,
-   "bytes_wr": 122643048,
+   "wall_s": 10.988973617553711,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1814102972,
+   "bytes_wr": 171008616,
    "macs": 0,
    "fmacs": 752680960,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -4281,7 +4439,7 @@
      "bytes_wr": 36864,
      "macs": 0,
      "fmacs": 786432,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -4291,6 +4449,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -4299,16 +4466,16 @@
      "bytes_wr": 1538048,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -4374,13 +4541,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -4425,7 +4592,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -4456,31 +4623,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 20,
    "q_len": 1,
-   "wall_s": 3.887205123901367,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1761117884,
-   "bytes_wr": 122655720,
+   "wall_s": 10.978294610977173,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1814128316,
+   "bytes_wr": 171021288,
    "macs": 0,
    "fmacs": 752705536,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -4489,7 +4655,7 @@
      "bytes_wr": 37248,
      "macs": 0,
      "fmacs": 811008,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -4499,6 +4665,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -4507,16 +4682,16 @@
      "bytes_wr": 1550336,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -4582,13 +4757,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -4633,7 +4808,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -4664,31 +4839,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 21,
    "q_len": 1,
-   "wall_s": 3.959946870803833,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1761143228,
-   "bytes_wr": 122668392,
+   "wall_s": 10.93502163887024,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1814153660,
+   "bytes_wr": 171033960,
    "macs": 0,
    "fmacs": 752730112,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -4697,7 +4871,7 @@
      "bytes_wr": 37632,
      "macs": 0,
      "fmacs": 835584,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -4707,6 +4881,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -4715,16 +4898,16 @@
      "bytes_wr": 1562624,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -4790,13 +4973,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -4841,7 +5024,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -4872,31 +5055,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 22,
    "q_len": 1,
-   "wall_s": 3.879199266433716,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1761168572,
-   "bytes_wr": 122681064,
+   "wall_s": 10.980502367019653,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1814179004,
+   "bytes_wr": 171046632,
    "macs": 0,
    "fmacs": 752754688,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -4905,7 +5087,7 @@
      "bytes_wr": 38016,
      "macs": 0,
      "fmacs": 860160,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -4915,6 +5097,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -4923,16 +5114,16 @@
      "bytes_wr": 1574912,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -4998,13 +5189,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -5049,7 +5240,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -5080,31 +5271,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 23,
    "q_len": 1,
-   "wall_s": 3.8863940238952637,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1761193916,
-   "bytes_wr": 122693736,
+   "wall_s": 10.839616298675537,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1814204348,
+   "bytes_wr": 171059304,
    "macs": 0,
    "fmacs": 752779264,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -5113,7 +5303,7 @@
      "bytes_wr": 38400,
      "macs": 0,
      "fmacs": 884736,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -5123,6 +5313,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -5131,16 +5330,16 @@
      "bytes_wr": 1587200,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -5206,13 +5405,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -5257,7 +5456,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -5288,31 +5487,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 24,
    "q_len": 1,
-   "wall_s": 3.9691240787506104,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1761219260,
-   "bytes_wr": 122706408,
+   "wall_s": 10.428358554840088,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1814229692,
+   "bytes_wr": 171071976,
    "macs": 0,
    "fmacs": 752803840,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -5321,7 +5519,7 @@
      "bytes_wr": 38784,
      "macs": 0,
      "fmacs": 909312,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -5331,6 +5529,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -5339,16 +5546,16 @@
      "bytes_wr": 1599488,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -5414,13 +5621,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -5465,7 +5672,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -5496,31 +5703,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 25,
    "q_len": 1,
-   "wall_s": 3.8724892139434814,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1761244604,
-   "bytes_wr": 122719080,
+   "wall_s": 10.576570987701416,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1814255036,
+   "bytes_wr": 171084648,
    "macs": 0,
    "fmacs": 752828416,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -5529,7 +5735,7 @@
      "bytes_wr": 39168,
      "macs": 0,
      "fmacs": 933888,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -5539,6 +5745,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -5547,16 +5762,16 @@
      "bytes_wr": 1611776,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -5622,13 +5837,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -5673,7 +5888,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -5704,31 +5919,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 26,
    "q_len": 1,
-   "wall_s": 3.9187638759613037,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1761269948,
-   "bytes_wr": 122731752,
+   "wall_s": 10.583678960800171,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1814280380,
+   "bytes_wr": 171097320,
    "macs": 0,
    "fmacs": 752852992,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -5737,7 +5951,7 @@
      "bytes_wr": 39552,
      "macs": 0,
      "fmacs": 958464,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -5747,6 +5961,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -5755,16 +5978,16 @@
      "bytes_wr": 1624064,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -5830,13 +6053,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -5881,7 +6104,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -5912,31 +6135,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 27,
    "q_len": 1,
-   "wall_s": 3.863192081451416,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1761295292,
-   "bytes_wr": 122744424,
+   "wall_s": 10.850506782531738,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1814305724,
+   "bytes_wr": 171109992,
    "macs": 0,
    "fmacs": 752877568,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -5945,7 +6167,7 @@
      "bytes_wr": 39936,
      "macs": 0,
      "fmacs": 983040,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -5955,6 +6177,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -5963,16 +6194,16 @@
      "bytes_wr": 1636352,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -6038,13 +6269,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -6089,7 +6320,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -6120,31 +6351,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 28,
    "q_len": 1,
-   "wall_s": 3.890671730041504,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1761320636,
-   "bytes_wr": 122757096,
+   "wall_s": 10.411898851394653,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1814331068,
+   "bytes_wr": 171122664,
    "macs": 0,
    "fmacs": 752902144,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -6153,7 +6383,7 @@
      "bytes_wr": 40320,
      "macs": 0,
      "fmacs": 1007616,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -6163,6 +6393,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -6171,16 +6410,16 @@
      "bytes_wr": 1648640,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -6246,13 +6485,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -6297,7 +6536,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -6328,31 +6567,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 29,
    "q_len": 1,
-   "wall_s": 3.883685827255249,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1761345980,
-   "bytes_wr": 122769768,
+   "wall_s": 10.390201807022095,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1814356412,
+   "bytes_wr": 171135336,
    "macs": 0,
    "fmacs": 752926720,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -6361,7 +6599,7 @@
      "bytes_wr": 40704,
      "macs": 0,
      "fmacs": 1032192,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -6371,6 +6609,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -6379,16 +6626,16 @@
      "bytes_wr": 1660928,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -6454,13 +6701,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -6505,7 +6752,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -6536,31 +6783,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 30,
    "q_len": 1,
-   "wall_s": 3.8787426948547363,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1761371324,
-   "bytes_wr": 122782440,
+   "wall_s": 10.552276134490967,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1814381756,
+   "bytes_wr": 171148008,
    "macs": 0,
    "fmacs": 752951296,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -6569,7 +6815,7 @@
      "bytes_wr": 41088,
      "macs": 0,
      "fmacs": 1056768,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -6579,6 +6825,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -6587,16 +6842,16 @@
      "bytes_wr": 1673216,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -6662,13 +6917,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -6713,7 +6968,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -6744,31 +6999,30 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 31,
    "q_len": 1,
-   "wall_s": 3.896710157394409,
-   "calls": 3854,
-   "descs": 2016,
-   "bytes_rd": 1761396668,
-   "bytes_wr": 122795112,
+   "wall_s": 10.551588773727417,
+   "calls": 4160,
+   "descs": 2772,
+   "bytes_rd": 1814407100,
+   "bytes_wr": 171160680,
    "macs": 0,
    "fmacs": 752975872,
-   "vec_elems": 512422912,
+   "vec_elems": 14379185152,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -6777,7 +7031,7 @@
      "bytes_wr": 41472,
      "macs": 0,
      "fmacs": 1081344,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -6788,6 +7042,15 @@
      "fmacs": 0,
      "vec_elems": 24437504
     },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
+    },
     "aten::cat": {
      "calls": 56,
      "descs": 112,
@@ -6795,16 +7058,16 @@
      "bytes_wr": 1685504,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -6870,13 +7133,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -6921,7 +7184,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -6952,33 +7215,32 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   }
  ],
  "w4a8_steps": [
   {
    "step": 0,
    "q_len": 13,
-   "wall_s": 5.000068187713623,
-   "calls": 4868,
-   "descs": 2976,
-   "bytes_rd": 1402157324,
-   "bytes_wr": 392198280,
+   "wall_s": 13.13526201248169,
+   "calls": 5228,
+   "descs": 5082,
+   "bytes_rd": 1526241548,
+   "bytes_wr": 466958472,
    "macs": 6468993024,
    "fmacs": 1617387520,
-   "vec_elems": 1784311296,
+   "vec_elems": 20469861888,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -6987,7 +7249,7 @@
      "bytes_wr": 384384,
      "macs": 0,
      "fmacs": 4153344,
-     "vec_elems": 14696448
+     "vec_elems": 14217216
     },
     "aten::add": {
      "calls": 290,
@@ -6998,14 +7260,23 @@
      "fmacs": 0,
      "vec_elems": 39809792
     },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 42467328,
+     "bytes_wr": 21233664,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 26569728
+    },
     "aten::bmm": {
      "calls": 108,
-     "descs": 144,
+     "descs": 684,
      "bytes_rd": 146276352,
      "bytes_wr": 75497472,
      "macs": 0,
      "fmacs": 1358954496,
-     "vec_elems": 70778880
+     "vec_elems": 6039797760
     },
     "aten::cat": {
      "calls": 38,
@@ -7017,13 +7288,13 @@
      "vec_elems": 0
     },
     "aten::copy_": {
-     "calls": 558,
-     "descs": 630,
-     "bytes_rd": 56118520,
-     "bytes_wr": 58154012,
+     "calls": 630,
+     "descs": 1782,
+     "bytes_rd": 72707320,
+     "bytes_wr": 74963996,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 216941824
+     "vec_elems": 7912135936
     },
     "aten::cos": {
      "calls": 1,
@@ -7059,16 +7330,16 @@
      "bytes_wr": 4942080,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 22450176
+     "vec_elems": 23832576
     },
     "aten::fill_": {
-     "calls": 180,
-     "descs": 180,
-     "bytes_rd": 77709312,
-     "bytes_wr": 76603392,
+     "calls": 198,
+     "descs": 198,
+     "bytes_rd": 86114304,
+     "bytes_wr": 85008384,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 58374144
+     "vec_elems": 64687104
     },
     "aten::masked_fill_": {
      "calls": 18,
@@ -7098,13 +7369,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 485,
-     "descs": 485,
-     "bytes_rd": 197034496,
-     "bytes_wr": 99475712,
+     "calls": 557,
+     "descs": 557,
+     "bytes_rd": 253657600,
+     "bytes_wr": 127787264,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 255779072
+     "vec_elems": 1048502528
     },
     "aten::neg": {
      "calls": 30,
@@ -7171,12 +7442,12 @@
     },
     "aten::sub": {
      "calls": 54,
-     "descs": 54,
+     "descs": 324,
      "bytes_rd": 28459008,
      "bytes_wr": 14229504,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 66576384
+     "vec_elems": 4261404672
     },
     "aten::sum": {
      "calls": 36,
@@ -7198,24 +7469,23 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4,
     "aten::linalg_solve_triangular": 36,
     "aten::triu.out": 18
    },
-   "fallback_calls": 76
+   "fallback_calls": 58
   },
   {
    "step": 1,
    "q_len": 1,
-   "wall_s": 3.7966198921203613,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1045608764,
-   "bytes_wr": 122700072,
+   "wall_s": 10.534657001495361,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1098619196,
+   "bytes_wr": 171065640,
    "macs": 497614848,
    "fmacs": 254623744,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -7224,7 +7494,7 @@
      "bytes_wr": 29952,
      "macs": 0,
      "fmacs": 344064,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -7234,6 +7504,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -7242,16 +7521,16 @@
      "bytes_wr": 1316864,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -7317,13 +7596,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -7368,7 +7647,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -7399,12 +7678,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -7417,22 +7696,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 2,
    "q_len": 1,
-   "wall_s": 3.7947678565979004,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1045634108,
-   "bytes_wr": 122712744,
+   "wall_s": 11.038808822631836,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1098644540,
+   "bytes_wr": 171078312,
    "macs": 497614848,
    "fmacs": 254648320,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -7441,7 +7719,7 @@
      "bytes_wr": 30336,
      "macs": 0,
      "fmacs": 368640,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -7451,6 +7729,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -7459,16 +7746,16 @@
      "bytes_wr": 1329152,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -7534,13 +7821,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -7585,7 +7872,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -7616,12 +7903,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -7634,22 +7921,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 3,
    "q_len": 1,
-   "wall_s": 3.7668638229370117,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1045659452,
-   "bytes_wr": 122725416,
+   "wall_s": 10.9272620677948,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1098669884,
+   "bytes_wr": 171090984,
    "macs": 497614848,
    "fmacs": 254672896,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -7658,7 +7944,7 @@
      "bytes_wr": 30720,
      "macs": 0,
      "fmacs": 393216,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -7668,6 +7954,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -7676,16 +7971,16 @@
      "bytes_wr": 1341440,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -7751,13 +8046,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -7802,7 +8097,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -7833,12 +8128,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -7851,22 +8146,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 4,
    "q_len": 1,
-   "wall_s": 3.8327181339263916,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1045684796,
-   "bytes_wr": 122738088,
+   "wall_s": 10.681920051574707,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1098695228,
+   "bytes_wr": 171103656,
    "macs": 497614848,
    "fmacs": 254697472,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -7875,7 +8169,7 @@
      "bytes_wr": 31104,
      "macs": 0,
      "fmacs": 417792,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -7885,6 +8179,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -7893,16 +8196,16 @@
      "bytes_wr": 1353728,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -7968,13 +8271,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -8019,7 +8322,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -8050,12 +8353,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -8068,22 +8371,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 5,
    "q_len": 1,
-   "wall_s": 3.8042519092559814,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1045710140,
-   "bytes_wr": 122750760,
+   "wall_s": 10.523896217346191,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1098720572,
+   "bytes_wr": 171116328,
    "macs": 497614848,
    "fmacs": 254722048,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -8092,7 +8394,7 @@
      "bytes_wr": 31488,
      "macs": 0,
      "fmacs": 442368,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -8102,6 +8404,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -8110,16 +8421,16 @@
      "bytes_wr": 1366016,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -8185,13 +8496,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -8236,7 +8547,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -8267,12 +8578,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -8285,22 +8596,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 6,
    "q_len": 1,
-   "wall_s": 3.815181016921997,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1045735484,
-   "bytes_wr": 122763432,
+   "wall_s": 10.58468246459961,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1098745916,
+   "bytes_wr": 171129000,
    "macs": 497614848,
    "fmacs": 254746624,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -8309,7 +8619,7 @@
      "bytes_wr": 31872,
      "macs": 0,
      "fmacs": 466944,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -8319,6 +8629,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -8327,16 +8646,16 @@
      "bytes_wr": 1378304,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -8402,13 +8721,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -8453,7 +8772,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -8484,12 +8803,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -8502,22 +8821,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 7,
    "q_len": 1,
-   "wall_s": 3.926337957382202,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1045760828,
-   "bytes_wr": 122776104,
+   "wall_s": 10.609761953353882,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1098771260,
+   "bytes_wr": 171141672,
    "macs": 497614848,
    "fmacs": 254771200,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -8526,7 +8844,7 @@
      "bytes_wr": 32256,
      "macs": 0,
      "fmacs": 491520,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -8536,6 +8854,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -8544,16 +8871,16 @@
      "bytes_wr": 1390592,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -8619,13 +8946,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -8670,7 +8997,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -8701,12 +9028,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -8719,22 +9046,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 8,
    "q_len": 1,
-   "wall_s": 3.760627031326294,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1045786172,
-   "bytes_wr": 122788776,
+   "wall_s": 10.913809299468994,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1098796604,
+   "bytes_wr": 171154344,
    "macs": 497614848,
    "fmacs": 254795776,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -8743,7 +9069,7 @@
      "bytes_wr": 32640,
      "macs": 0,
      "fmacs": 516096,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -8753,6 +9079,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -8761,16 +9096,16 @@
      "bytes_wr": 1402880,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -8836,13 +9171,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -8887,7 +9222,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -8918,12 +9253,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -8936,22 +9271,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 9,
    "q_len": 1,
-   "wall_s": 3.767040967941284,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1045811516,
-   "bytes_wr": 122801448,
+   "wall_s": 11.085121393203735,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1098821948,
+   "bytes_wr": 171167016,
    "macs": 497614848,
    "fmacs": 254820352,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -8960,7 +9294,7 @@
      "bytes_wr": 33024,
      "macs": 0,
      "fmacs": 540672,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -8970,6 +9304,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -8978,16 +9321,16 @@
      "bytes_wr": 1415168,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -9053,13 +9396,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -9104,7 +9447,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -9135,12 +9478,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -9153,22 +9496,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 10,
    "q_len": 1,
-   "wall_s": 3.8077218532562256,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1045836860,
-   "bytes_wr": 122814120,
+   "wall_s": 11.060023069381714,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1098847292,
+   "bytes_wr": 171179688,
    "macs": 497614848,
    "fmacs": 254844928,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -9177,7 +9519,7 @@
      "bytes_wr": 33408,
      "macs": 0,
      "fmacs": 565248,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -9187,6 +9529,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -9195,16 +9546,16 @@
      "bytes_wr": 1427456,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -9270,13 +9621,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -9321,7 +9672,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -9352,12 +9703,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -9370,22 +9721,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 11,
    "q_len": 1,
-   "wall_s": 3.803238868713379,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1045862204,
-   "bytes_wr": 122826792,
+   "wall_s": 11.089310884475708,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1098872636,
+   "bytes_wr": 171192360,
    "macs": 497614848,
    "fmacs": 254869504,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -9394,7 +9744,7 @@
      "bytes_wr": 33792,
      "macs": 0,
      "fmacs": 589824,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -9404,6 +9754,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -9412,16 +9771,16 @@
      "bytes_wr": 1439744,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -9487,13 +9846,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -9538,7 +9897,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -9569,12 +9928,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -9587,22 +9946,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 12,
    "q_len": 1,
-   "wall_s": 3.8173727989196777,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1045887548,
-   "bytes_wr": 122839464,
+   "wall_s": 11.041183948516846,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1098897980,
+   "bytes_wr": 171205032,
    "macs": 497614848,
    "fmacs": 254894080,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -9611,7 +9969,7 @@
      "bytes_wr": 34176,
      "macs": 0,
      "fmacs": 614400,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -9621,6 +9979,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -9629,16 +9996,16 @@
      "bytes_wr": 1452032,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -9704,13 +10071,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -9755,7 +10122,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -9786,12 +10153,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -9804,22 +10171,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 13,
    "q_len": 1,
-   "wall_s": 3.7942988872528076,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1045912892,
-   "bytes_wr": 122852136,
+   "wall_s": 11.09822940826416,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1098923324,
+   "bytes_wr": 171217704,
    "macs": 497614848,
    "fmacs": 254918656,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -9828,7 +10194,7 @@
      "bytes_wr": 34560,
      "macs": 0,
      "fmacs": 638976,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -9838,6 +10204,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -9846,16 +10221,16 @@
      "bytes_wr": 1464320,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -9921,13 +10296,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -9972,7 +10347,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -10003,12 +10378,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -10021,22 +10396,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 14,
    "q_len": 1,
-   "wall_s": 3.8069839477539062,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1045938236,
-   "bytes_wr": 122864808,
+   "wall_s": 11.11039686203003,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1098948668,
+   "bytes_wr": 171230376,
    "macs": 497614848,
    "fmacs": 254943232,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -10045,7 +10419,7 @@
      "bytes_wr": 34944,
      "macs": 0,
      "fmacs": 663552,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -10055,6 +10429,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -10063,16 +10446,16 @@
      "bytes_wr": 1476608,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -10138,13 +10521,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -10189,7 +10572,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -10220,12 +10603,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -10238,22 +10621,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 15,
    "q_len": 1,
-   "wall_s": 3.7899057865142822,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1045963580,
-   "bytes_wr": 122877480,
+   "wall_s": 11.135571956634521,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1098974012,
+   "bytes_wr": 171243048,
    "macs": 497614848,
    "fmacs": 254967808,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -10262,7 +10644,7 @@
      "bytes_wr": 35328,
      "macs": 0,
      "fmacs": 688128,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -10272,6 +10654,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -10280,16 +10671,16 @@
      "bytes_wr": 1488896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -10355,13 +10746,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -10406,7 +10797,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -10437,12 +10828,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -10455,22 +10846,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 16,
    "q_len": 1,
-   "wall_s": 3.7971012592315674,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1045988924,
-   "bytes_wr": 122890152,
+   "wall_s": 11.244759798049927,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1098999356,
+   "bytes_wr": 171255720,
    "macs": 497614848,
    "fmacs": 254992384,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -10479,7 +10869,7 @@
      "bytes_wr": 35712,
      "macs": 0,
      "fmacs": 712704,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -10489,6 +10879,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -10497,16 +10896,16 @@
      "bytes_wr": 1501184,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -10572,13 +10971,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -10623,7 +11022,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -10654,12 +11053,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -10672,22 +11071,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 17,
    "q_len": 1,
-   "wall_s": 3.827651262283325,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1046014268,
-   "bytes_wr": 122902824,
+   "wall_s": 11.108017921447754,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1099024700,
+   "bytes_wr": 171268392,
    "macs": 497614848,
    "fmacs": 255016960,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -10696,7 +11094,7 @@
      "bytes_wr": 36096,
      "macs": 0,
      "fmacs": 737280,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -10706,6 +11104,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -10714,16 +11121,16 @@
      "bytes_wr": 1513472,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -10789,13 +11196,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -10840,7 +11247,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -10871,12 +11278,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -10889,22 +11296,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 18,
    "q_len": 1,
-   "wall_s": 3.7644591331481934,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1046039612,
-   "bytes_wr": 122915496,
+   "wall_s": 11.136007308959961,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1099050044,
+   "bytes_wr": 171281064,
    "macs": 497614848,
    "fmacs": 255041536,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -10913,7 +11319,7 @@
      "bytes_wr": 36480,
      "macs": 0,
      "fmacs": 761856,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -10923,6 +11329,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -10931,16 +11346,16 @@
      "bytes_wr": 1525760,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -11006,13 +11421,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -11057,7 +11472,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -11088,12 +11503,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -11106,22 +11521,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 19,
    "q_len": 1,
-   "wall_s": 3.7948050498962402,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1046064956,
-   "bytes_wr": 122928168,
+   "wall_s": 11.125782489776611,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1099075388,
+   "bytes_wr": 171293736,
    "macs": 497614848,
    "fmacs": 255066112,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -11130,7 +11544,7 @@
      "bytes_wr": 36864,
      "macs": 0,
      "fmacs": 786432,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -11140,6 +11554,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -11148,16 +11571,16 @@
      "bytes_wr": 1538048,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -11223,13 +11646,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -11274,7 +11697,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -11305,12 +11728,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -11323,22 +11746,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 20,
    "q_len": 1,
-   "wall_s": 3.7981998920440674,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1046090300,
-   "bytes_wr": 122940840,
+   "wall_s": 11.044815063476562,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1099100732,
+   "bytes_wr": 171306408,
    "macs": 497614848,
    "fmacs": 255090688,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -11347,7 +11769,7 @@
      "bytes_wr": 37248,
      "macs": 0,
      "fmacs": 811008,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -11357,6 +11779,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -11365,16 +11796,16 @@
      "bytes_wr": 1550336,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -11440,13 +11871,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -11491,7 +11922,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -11522,12 +11953,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -11540,22 +11971,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 21,
    "q_len": 1,
-   "wall_s": 3.7682039737701416,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1046115644,
-   "bytes_wr": 122953512,
+   "wall_s": 10.99117398262024,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1099126076,
+   "bytes_wr": 171319080,
    "macs": 497614848,
    "fmacs": 255115264,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -11564,7 +11994,7 @@
      "bytes_wr": 37632,
      "macs": 0,
      "fmacs": 835584,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -11574,6 +12004,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -11582,16 +12021,16 @@
      "bytes_wr": 1562624,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -11657,13 +12096,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -11708,7 +12147,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -11739,12 +12178,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -11757,22 +12196,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 22,
    "q_len": 1,
-   "wall_s": 3.79618501663208,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1046140988,
-   "bytes_wr": 122966184,
+   "wall_s": 11.078282833099365,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1099151420,
+   "bytes_wr": 171331752,
    "macs": 497614848,
    "fmacs": 255139840,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -11781,7 +12219,7 @@
      "bytes_wr": 38016,
      "macs": 0,
      "fmacs": 860160,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -11791,6 +12229,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -11799,16 +12246,16 @@
      "bytes_wr": 1574912,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -11874,13 +12321,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -11925,7 +12372,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -11956,12 +12403,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -11974,22 +12421,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 23,
    "q_len": 1,
-   "wall_s": 3.784346103668213,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1046166332,
-   "bytes_wr": 122978856,
+   "wall_s": 11.065490007400513,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1099176764,
+   "bytes_wr": 171344424,
    "macs": 497614848,
    "fmacs": 255164416,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -11998,7 +12444,7 @@
      "bytes_wr": 38400,
      "macs": 0,
      "fmacs": 884736,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -12008,6 +12454,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -12016,16 +12471,16 @@
      "bytes_wr": 1587200,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -12091,13 +12546,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -12142,7 +12597,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -12173,12 +12628,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -12191,22 +12646,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 24,
    "q_len": 1,
-   "wall_s": 3.77826189994812,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1046191676,
-   "bytes_wr": 122991528,
+   "wall_s": 11.071922302246094,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1099202108,
+   "bytes_wr": 171357096,
    "macs": 497614848,
    "fmacs": 255188992,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -12215,7 +12669,7 @@
      "bytes_wr": 38784,
      "macs": 0,
      "fmacs": 909312,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -12225,6 +12679,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -12233,16 +12696,16 @@
      "bytes_wr": 1599488,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -12308,13 +12771,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -12359,7 +12822,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -12390,12 +12853,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -12408,22 +12871,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 25,
    "q_len": 1,
-   "wall_s": 3.820389986038208,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1046217020,
-   "bytes_wr": 123004200,
+   "wall_s": 11.111407041549683,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1099227452,
+   "bytes_wr": 171369768,
    "macs": 497614848,
    "fmacs": 255213568,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -12432,7 +12894,7 @@
      "bytes_wr": 39168,
      "macs": 0,
      "fmacs": 933888,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -12442,6 +12904,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -12450,16 +12921,16 @@
      "bytes_wr": 1611776,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -12525,13 +12996,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -12576,7 +13047,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -12607,12 +13078,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -12625,22 +13096,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 26,
    "q_len": 1,
-   "wall_s": 3.775290012359619,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1046242364,
-   "bytes_wr": 123016872,
+   "wall_s": 11.120105981826782,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1099252796,
+   "bytes_wr": 171382440,
    "macs": 497614848,
    "fmacs": 255238144,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -12649,7 +13119,7 @@
      "bytes_wr": 39552,
      "macs": 0,
      "fmacs": 958464,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -12659,6 +13129,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -12667,16 +13146,16 @@
      "bytes_wr": 1624064,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -12742,13 +13221,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -12793,7 +13272,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -12824,12 +13303,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -12842,22 +13321,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 27,
    "q_len": 1,
-   "wall_s": 3.839355945587158,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1046267708,
-   "bytes_wr": 123029544,
+   "wall_s": 11.066668272018433,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1099278140,
+   "bytes_wr": 171395112,
    "macs": 497614848,
    "fmacs": 255262720,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -12866,7 +13344,7 @@
      "bytes_wr": 39936,
      "macs": 0,
      "fmacs": 983040,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -12876,6 +13354,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -12884,16 +13371,16 @@
      "bytes_wr": 1636352,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -12959,13 +13446,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -13010,7 +13497,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -13041,12 +13528,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -13059,22 +13546,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 28,
    "q_len": 1,
-   "wall_s": 3.8713440895080566,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1046293052,
-   "bytes_wr": 123042216,
+   "wall_s": 11.165537357330322,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1099303484,
+   "bytes_wr": 171407784,
    "macs": 497614848,
    "fmacs": 255287296,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -13083,7 +13569,7 @@
      "bytes_wr": 40320,
      "macs": 0,
      "fmacs": 1007616,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -13093,6 +13579,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -13101,16 +13596,16 @@
      "bytes_wr": 1648640,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -13176,13 +13671,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -13227,7 +13722,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -13258,12 +13753,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -13276,22 +13771,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 29,
    "q_len": 1,
-   "wall_s": 3.7788500785827637,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1046318396,
-   "bytes_wr": 123054888,
+   "wall_s": 11.086263656616211,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1099328828,
+   "bytes_wr": 171420456,
    "macs": 497614848,
    "fmacs": 255311872,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -13300,7 +13794,7 @@
      "bytes_wr": 40704,
      "macs": 0,
      "fmacs": 1032192,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -13310,6 +13804,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -13318,16 +13821,16 @@
      "bytes_wr": 1660928,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -13393,13 +13896,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -13444,7 +13947,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -13475,12 +13978,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -13493,22 +13996,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 30,
    "q_len": 1,
-   "wall_s": 3.7761120796203613,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1046343740,
-   "bytes_wr": 123067560,
+   "wall_s": 11.145983695983887,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1099354172,
+   "bytes_wr": 171433128,
    "macs": 497614848,
    "fmacs": 255336448,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -13517,7 +14019,7 @@
      "bytes_wr": 41088,
      "macs": 0,
      "fmacs": 1056768,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -13527,6 +14029,15 @@
      "macs": 0,
      "fmacs": 0,
      "vec_elems": 24437504
+    },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
     },
     "aten::cat": {
      "calls": 56,
@@ -13535,16 +14046,16 @@
      "bytes_wr": 1673216,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -13610,13 +14121,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -13661,7 +14172,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -13692,12 +14203,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -13710,22 +14221,21 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   },
   {
    "step": 31,
    "q_len": 1,
-   "wall_s": 3.8085482120513916,
-   "calls": 3854,
-   "descs": 2202,
-   "bytes_rd": 1046369084,
-   "bytes_wr": 123080232,
+   "wall_s": 11.081201791763306,
+   "calls": 4160,
+   "descs": 2958,
+   "bytes_rd": 1099379516,
+   "bytes_wr": 171445800,
    "macs": 497614848,
    "fmacs": 255361024,
-   "vec_elems": 518600704,
+   "vec_elems": 14385362944,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -13734,7 +14244,7 @@
      "bytes_wr": 41472,
      "macs": 0,
      "fmacs": 1081344,
-     "vec_elems": 1130496
+     "vec_elems": 1093632
     },
     "aten::add": {
      "calls": 272,
@@ -13745,6 +14255,15 @@
      "fmacs": 0,
      "vec_elems": 24437504
     },
+    "aten::add_": {
+     "calls": 54,
+     "descs": 54,
+     "bytes_rd": 5308416,
+     "bytes_wr": 2654208,
+     "macs": 0,
+     "fmacs": 0,
+     "vec_elems": 3345408
+    },
     "aten::cat": {
      "calls": 56,
      "descs": 112,
@@ -13752,16 +14271,16 @@
      "bytes_wr": 1685504,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 340992
+     "vec_elems": 141557760
     },
     "aten::copy_": {
-     "calls": 444,
-     "descs": 444,
-     "bytes_rd": 21244120,
-     "bytes_wr": 21499532,
+     "calls": 498,
+     "descs": 498,
+     "bytes_rd": 24119512,
+     "bytes_wr": 25923212,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 1699584
+     "vec_elems": 5376768
     },
     "aten::cos": {
      "calls": 1,
@@ -13827,13 +14346,13 @@
      "vec_elems": 0
     },
     "aten::mul": {
-     "calls": 413,
-     "descs": 413,
-     "bytes_rd": 154536448,
-     "bytes_wr": 77341952,
+     "calls": 485,
+     "descs": 485,
+     "bytes_rd": 161614336,
+     "bytes_wr": 80880896,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 226612480
+     "vec_elems": 1019335936
     },
     "aten::neg": {
      "calls": 30,
@@ -13878,7 +14397,7 @@
      "bytes_wr": 540672,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 6567936
+     "vec_elems": 852808704
     },
     "aten::sin": {
      "calls": 1,
@@ -13909,12 +14428,12 @@
     },
     "aten::sum": {
      "calls": 72,
-     "descs": 72,
-     "bytes_rd": 38043648,
-     "bytes_wr": 297216,
+     "descs": 648,
+     "bytes_rd": 75792384,
+     "bytes_wr": 38045952,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 247283712
+     "vec_elems": 12326879232
     },
     "npu::linear_w4a8": {
      "calls": 186,
@@ -13927,10 +14446,9 @@
     }
    },
    "fallback_ops": {
-    "aten::convolution": 18,
     "aten::copy_": 4
    },
-   "fallback_calls": 22
+   "fallback_calls": 4
   }
  ]
 }
