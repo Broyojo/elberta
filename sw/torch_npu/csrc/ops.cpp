@@ -11,6 +11,9 @@
 #include <cmath>
 #include <limits>
 
+#include <map>
+#include <mutex>
+
 #include "common.h"
 
 namespace tnpu {
@@ -474,10 +477,33 @@ bool reduce_native(const char *name, unsigned fn, const Tensor &self, const RedS
   return npuk::reduce(c, fn, d, s, r.mask, imm0);
 }
 
+// A sum over one dim that is not the innermost, of a contiguous tensor ([P, R, Q], reducing R): the row reduction
+// would first permute R innermost, a copy at column stride Q that the VXU (columns at stride 0 / 1) runs one element
+// per row.  As a GEMM instead: [P, 1, Q] = ones[1, R] x [P, R, Q] (B in K x N layout, rows contiguous), accumulated
+// in fp32 and rounded once (HF's recurrent gated delta rule sums the [Dk, Dv] state over Dk every token).
+bool sum_inner_gemm(const Tensor &self, const RedSpec &r, at::ScalarType ot, double scale, Tensor &o) {
+  if (!float_npu(self) || !is_float(ot) || !self.is_contiguous() || __builtin_popcountll(r.mask) != 1) return false;
+  const int64_t d = __builtin_ctzll(r.mask), nd = self.dim();
+  if (d >= nd - 1) return false;
+  int64_t P = 1, Q = 1;
+  for (int64_t i = 0; i < d; i++) P *= self.size(i);
+  for (int64_t i = d + 1; i < nd; i++) Q *= self.size(i);
+  const int64_t R = self.size(d);
+  if (R < 2 || Q < 16) return false;
+  const Tensor xf = self.scalar_type() == at::kFloat ? self : self.to(at::kFloat);
+  Tensor ones = at::full({1, R}, scale, xf.options());
+  Tensor y = at::matmul(ones, xf.view({P, R, Q}));  // [P, 1, Q]
+  o = y.view(r.oshape);
+  if (ot != at::kFloat) o = o.to(ot);
+  return true;
+}
+
 Tensor sum_dim(const Tensor &self, at::OptionalIntArrayRef dim, bool keepdim, std::optional<at::ScalarType> dtype) {
   at::ScalarType ot = dtype.value_or(self.scalar_type());
   if (native_enabled("aten::sum") && float_npu(self) && is_float(ot) && self.numel() > 0) {
     RedSpec r = red_spec(self, dim, keepdim);
+    Tensor og;
+    if (sum_inner_gemm(self, r, ot, 1.0, og)) return og;
     Tensor o = at::empty(r.oshape, self.options().dtype(ot));
     npurt::Cmd c;
     if (reduce_native("aten::sum", NPU_V_RSUM, self, r, o, 1.f, c)) {
@@ -492,6 +518,8 @@ Tensor mean_dim(const Tensor &self, at::OptionalIntArrayRef dim, bool keepdim, s
   at::ScalarType ot = dtype.value_or(self.scalar_type());
   if (native_enabled("aten::mean") && float_npu(self) && is_float(ot) && self.numel() > 0) {
     RedSpec r = red_spec(self, dim, keepdim);
+    Tensor og;
+    if (r.n > 0 && sum_inner_gemm(self, r, ot, 1.0 / (double)r.n, og)) return og;
     Tensor o = at::empty(r.oshape, self.options().dtype(ot));
     npurt::Cmd c;
     if (r.n > 0 && reduce_native("aten::mean", NPU_V_RSUM, self, r, o, (float)(1.0 / (double)r.n), c)) {
@@ -997,14 +1025,22 @@ bool copy_conv_ok(at::ScalarType s, at::ScalarType d) {
 }
 
 // Depthwise 1-D convolution: Gated DeltaNet's short causal conv (HF F.conv1d with groups = channels, one input
-// channel per group, stride / dilation 1, symmetric padding), accumulated in fp32 like the CPU kernel.  The VXU streams
-// a column at stride 0 or 1 only, so the layout decides the form:
-//   * channels at unit stride (HF prefill: a transposed view of the [B, L, C] projection): the sum over the K taps of
-//     shifted input views times each tap's per-channel weight, channels as the VEC columns (padding keeps the layout;
-//     the result is returned in the same channels-last memory, as a [B, C, Lout] view);
-//   * one output position (HF decode: a contiguous [B, C, K] window): elementwise x * w over the whole window, then
-//     the K taps summed by a GEMM against a ones vector;
-// anything else goes to the zero-copy CPU fallback.
+// channel per group, stride / dilation 1, symmetric padding), accumulated in fp32 like the CPU kernel, with the
+// channels as the VEC columns (the VXU streams a column at stride 0 or 1): the sum over the K taps of shifted
+// channels-last input views times each tap's per-channel weight.  A channel-major input (HF decode: the cached
+// window [B, C, K + 1]) is first transposed by an identity GEMM (B in N x K layout; exact), as are the weights; the
+// result is returned in channels-last memory as a [B, C, Lout] view (HF transposes it straight back to [B, L, C]).
+// Other layouts go to the zero-copy CPU fallback.
+// fp32 n x n identity on the npu device, kept per n (the conv's transposes; at::eye would run on the CPU fallback)
+const Tensor &eye_npu(int64_t n, const at::TensorOptions &fo) {
+  static std::mutex mu;
+  static auto *eyes = new std::map<int64_t, Tensor>;  // never destroyed: no npu frees after the allocator is gone
+  std::lock_guard<std::mutex> g(mu);
+  auto it = eyes->find(n);
+  if (it == eyes->end()) it = eyes->emplace(n, at::eye(n, fo.device(at::kCPU)).to(fo.device())).first;
+  return it->second;
+}
+
 Tensor convolution_f(const Tensor &input, const Tensor &weight, const std::optional<Tensor> &bias,
                      c10::SymIntArrayRef stride, c10::SymIntArrayRef padding, c10::SymIntArrayRef dilation,
                      bool transposed, c10::SymIntArrayRef output_padding, c10::SymInt groups) {
@@ -1018,32 +1054,19 @@ Tensor convolution_f(const Tensor &input, const Tensor &weight, const std::optio
     const int64_t B = input.size(0), C = input.size(1), L = input.size(2), K = weight.size(2);
     const int64_t p = padding[0].expect_int(), Lout = L + 2 * p - K + 1;
     const auto f32 = [](const Tensor &t) { return t.scalar_type() == at::kFloat ? t : t.to(at::kFloat); };
-    const Tensor wf = f32(weight).reshape({C, K});
-    const Tensor bf = hasb ? f32(*bias) : Tensor();
-    const auto finish = [&](Tensor out) {  // [B, C, Lout] fp32 -> bias, input dtype
-      if (hasb) out.add_(bf.view({1, C, 1}));
+    const bool cl = input.stride(1) == 1 || C == 1;
+    if (Lout > 0 && C > 0 && B > 0 && L > 0 && (cl || input.is_contiguous())) {
+      const auto fo = input.options().dtype(at::kFloat);
+      // [B, L, C], channels contiguous
+      const Tensor xcl = cl ? f32(input).transpose(1, 2) : at::matmul(eye_npu(L, fo), f32(input).transpose(1, 2));
+      Tensor xl = at::zeros({B, L + 2 * p, C}, fo);
+      xl.narrow(1, p, L).copy_(xcl);
+      const Tensor wt = at::mm(eye_npu(K, fo), f32(weight).reshape({C, K}).t());  // [K, C]
+      Tensor out = at::mul(xl.narrow(1, 0, Lout), wt.select(0, 0));                  // [B, Lout, C] * [C]
+      for (int64_t k = 1; k < K; k++) out.add_(at::mul(xl.narrow(1, k, Lout), wt.select(0, k)));
+      if (hasb) out.add_(f32(*bias));
+      out = out.transpose(1, 2);
       return input.scalar_type() == at::kFloat ? out : out.to(input.scalar_type());
-    };
-    if (Lout > 0 && C > 0 && B > 0) {
-      if (input.stride(1) == 1 || C == 1) {
-        // channels-last window [B, L + 2p, C] (zero padding rows), viewed as [B, C, L + 2p]
-        Tensor xl = at::zeros({B, L + 2 * p, C}, input.options().dtype(at::kFloat));
-        xl.narrow(1, p, L).copy_(input.transpose(1, 2));
-        // [K, C]: tap k's weights contiguous over the channels, transposed by an identity GEMM (B in NK layout; a VEC
-        // copy would need column stride K)
-        const Tensor wt = at::mm(at::eye(K, wf.options()), wf.t());
-        Tensor out = at::mul(xl.narrow(1, 0, Lout), wt.select(0, 0));  // [B, Lout, C] * [C]
-        for (int64_t k = 1; k < K; k++) out.add_(at::mul(xl.narrow(1, k, Lout), wt.select(0, k)));
-        // returned as the [B, C, Lout] view of the channels-last result: a channel-major copy would need column
-        // stride Lout, and HF transposes the output straight back to [B, L, C]
-        return finish(out.transpose(1, 2));
-      }
-      if (Lout == 1 && input.is_contiguous()) {
-        const Tensor x = p > 0 ? at::constant_pad_nd(f32(input), {p, p}) : f32(input);  // [B, C, K]
-        const Tensor prod = at::mul(x, wf.unsqueeze(0)).reshape({B * C, K});
-        const Tensor ones = at::ones({K}, prod.options());
-        return finish(at::mv(prod, ones).view({B, C, 1}));
-      }
     }
   }
   return NPU_FALLBACK_SYMINT(convolution, input, weight, bias, stride, padding, dilation, transposed, output_padding,
