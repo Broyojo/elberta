@@ -126,7 +126,11 @@ class HWConfig:
     # every SRAM macro bank's clock behind a clock gate enabled with its access (npu/syn/fc/mem_macros.py
     # MEM_CLOCK_GATE=1); False: the clock-pin power of disabled macros is charged in static_w
     macro_clock_gated: bool = True
-    ports: int = 0  # NPU tiles / 64-byte DMA ports; 0: as many as the DRAM bandwidth needs at 0.83 x 64 B/cycle each
+    ports: int = 0  # NPU tiles / 64-byte DMA ports; 0: as many as the DRAM bandwidth needs at port_eff x 64 B/cycle each
+    # CAL (RTL, product tile at ~112-cycle latency, docs/results/rtl_pv_dma.log): a cold W4A8 weight stream through one
+    # 64-byte port, 61.4 B/cycle once the DMA issues one-line requests back to back and the reorder-buffer read-ahead
+    # holds four lines (was 51.1 = 0.80, 0.83 with an L2-resident stream)
+    port_eff: float = 0.96
     usd_per_gb: float = 15.0
     volume: float = 1e6
 
@@ -143,7 +147,7 @@ class HWConfig:
     def npu_ports(self):
         if self.ports:
             return self.ports
-        return max(1, math.ceil(self.peak_bw / (64 * self.f_ghz * 1e9 * 0.83)))
+        return max(1, math.ceil(self.peak_bw / (64 * self.f_ghz * 1e9 * self.port_eff)))
 
     @property
     def macs_per_cycle(self):
@@ -255,7 +259,7 @@ class HWConfig:
         l2 = self.l2_mb * sram_mm2_per_mb
         cpu = self.cpu_cores * u["cpu_core_mm2"] * la
         ctrl = u["ctrl_mm2"] * la * LOGIC_PNR
-        # NPU memory ports: one DMA port sustains 64 B/cycle x 0.83 (RTL, NpuPerf64Config); each further port
+        # NPU memory ports: one DMA port sustains 64 B/cycle x port_eff (RTL); each further port
         # (line-interleaved, or one NPU tile each) adds a frontend/DMA/TLB (0.25 mm2 at 28 nm of ctrl_mm2)
         ctrl += (self.npu_ports - 1) * 0.25 * la * LOGIC_PNR
         # DMA reorder buffering must cover bandwidth x latency for the weight stream (+50 % for other streams)

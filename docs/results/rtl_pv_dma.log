@@ -45,3 +45,15 @@
 #   (queue 16 with the TB's default 16 requests in flight.) With 128-column n-groups the K x N V cache streams at
 #   the line rate (8850 cycles = the N x K layout, ~59 B/cycle), int8 and int4: the performance model's attention
 #   cost (V bytes at the DRAM rate) holds for the headline design.
+
+# round4: reorder-buffer read-ahead of four lines (3-entry skid queue + head; a read issues while fewer than four are
+#   held). With three, the count (which does not see this cycle's pop) let the head run empty one cycle in four: every
+#   single-client stream stopped at ~0.74 lines/cycle.
+#   SoC (NpuPerf1PortLat80Dma4Config), pass 1, B-bytes/cycle:
+#     pv KN int8 D=256 27.52, D=128 30.68 (32-byte rows: limit 32), int4 15.62 (limit 16)
+#     pv NK int8 (V transposed) 61.57; qk NK int8 59.52
+#   test_stream (W4A8, 1.1 MB, cold / second pass): 60.71 / 61.41 weight B/cycle (round 3: 52.82 / 52.94; old 51.14)
+#   test_gemm: cold GEMV 53.00 B/cycle (round 3: 46.03), warm 56.47 (48.53)
+#   Regression PASS (gemm, mlp, vec, copy, waitr, ksplit, pv, stream); tiny2 tokens identical, decode busy 368,222
+#   cycles (round 3: 371,144). GEMM engine unit tests 22/22 at both MXU sizes, normal and stress DMA.
+#   Performance model: one 64-byte port now sustains 0.96 of its line rate (model/hw.py port_eff, was 0.83).
