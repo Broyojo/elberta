@@ -320,7 +320,11 @@ block, `docs/results/spec_grouped_verify.log`), and the performance model costs 
 The per-client stream now runs at the port's line rate on the board as in simulation (one 64-byte port: 61–62 B/cycle,
 0.96 of it, the performance model's `port_eff`). The 21k decode barely moves because its largest item is the K × N
 P·V that streams half-line rows from DRAM (V no longer fits the L2): the cold rate, 11.8 B/cycle, which the
-read-ahead does not change. Logs: `docs/results/fpga/v10/`.
+read-ahead does not change. The decode profile at 21k (`v10_longprof.log`, 26.19 M cycles per token): P·V 9.00 M
+(34 %, 14.5 B/cycle: unchanged), LM head 4.88 M at 58.7 B/cycle (v9 5.37 M at 53.3), weight GEMMs ~53 B/cycle, QK
+1.54 M. Prefill (4,096-token prompt, `v10_pfprof.log`): 231.0 M cycles per 64-token chunk (v9 234.5 M); the read-ahead
+helps its weight GEMMs and P·V (17.4 M, 26.5 B/cycle, was 18.8 M) while the DeltaNet chunk and the softmax are
+compute-bound. Logs: `docs/results/fpga/v10/`.
 
 ### Decode on `socperf_v3`: 2 MB pages and a per-op NPU profile
 
