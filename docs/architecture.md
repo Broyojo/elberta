@@ -128,6 +128,10 @@ quantisation, fused SwiGLU/GeGLU/sigmoid-gate + Q8) use `exp(x) = EXP2(x·log2 e
 * The engine splits streams into cache-line TileLink Gets/Puts and translates each line, using an
   L0 per-client page cache in front of a shared Rocket TLB.
 * Reads stay in order per client through a reorder buffer of `dmaReadSlots` outstanding lines.
+* Each read client stages its next request while the current one issues, and the realigner takes a request's first
+  line on the previous request's last beat, so one-line requests (a K×N operand row, a scale row) issue and return
+  every cycle. Attention P·V over the K×N V cache went from 13 to 22 B/cycle (int8) on the product tile at ~112
+  cycles of latency, and the W4A8 weight stream from 51.1 to 52.9 (`docs/results/rtl_pv_dma.log`).
 * Re-alignment is done with 1024-bit shifters on both read and write paths.
 * Writes use PutFull or PutPartial with byte masks.
 * Page faults set a sticky error and return zeros.
