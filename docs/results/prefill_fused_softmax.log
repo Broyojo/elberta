@@ -1,0 +1,6 @@
+# Prefill attention: fused causal softmax + P' quantiser (NPU_V_SOFTMAX_PQ2_CAUSAL, new) vs SOFTMAX + QUANT_Q8_PRESCALE (old)
+# Qwen3.5-0.8B q4 (W4A8, KV8), host emulation, teacher-forced prefill logits of the first 512 tokens of the long
+# reference vs HF fp32 (sw/npu_llm/tools/compare.py --from 0)
+old {'top1_agree': 0.759765625, 'mean_kl': 0.18519988656044006, 'max_kl': 2.3634743690490723, 'ppl_ratio': 1.1921764612197876, 'min_cosine': 0.8432878255844116}
+new {'top1_agree': 0.76171875, 'mean_kl': 0.18439032137393951, 'max_kl': 2.475893020629883, 'ppl_ratio': 1.190312385559082, 'min_cosine': 0.8465813398361206}
+old vs new top1 agree 0.990234375 max abs diff 0.69488317

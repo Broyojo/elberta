@@ -1,0 +1,35 @@
+{
+ "repo": "Qwen/Qwen3.5-9B",
+ "ref": "qwen3.5-9b_long_fp32",
+ "len": 2447,
+ "from_pos": 256,
+ "runs": {
+  "f32": {
+   "positions": 2191,
+   "top1_agree": 1.0,
+   "mean_kl": 1.3718953750796459e-09,
+   "max_kl": 4.64906491970396e-07,
+   "ppl_ratio": 1.0,
+   "mean_kl_last_quarter": 3.279529536825976e-09,
+   "seconds": 54.3
+  },
+  "bf16": {
+   "positions": 2191,
+   "top1_agree": 0.9799178457325423,
+   "mean_kl": 0.002552539575845003,
+   "max_kl": 1.4695017337799072,
+   "ppl_ratio": 0.9980342984199524,
+   "mean_kl_last_quarter": 0.0017281026812270284,
+   "seconds": 50.2
+  },
+  "f16": {
+   "positions": 2191,
+   "top1_agree": 0.9958922866271109,
+   "mean_kl": 0.0005097398534417152,
+   "max_kl": 0.9342716336250305,
+   "ppl_ratio": 0.9997484683990479,
+   "mean_kl_last_quarter": 9.090003004530445e-05,
+   "seconds": 53.0
+  }
+ }
+}

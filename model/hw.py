@@ -136,7 +136,7 @@ class HWConfig:
     # T rows of a KV head are one QK and one P.V GEMM (K and V streamed ceil(G T / (mres mt)) times), scores through
     # memory once with the fused causal softmax + P' quantiser (QK writes f32 S, two passes read it, int8 P' written
     # and read by P.V: ~14 B per score).  Prefill chunks: QK and P.V batched per query head with the T rows as M
-    # (K and V streamed G ceil(T / (mres mt)) times), softmax and the P' quantiser separate (~18 B per score).
+    # (K and V streamed G ceil(T / (mres mt)) times), the same fused causal softmax + P' quantiser.
     # "ideal": K and V read once per step, scores on chip (the model before this field).
     attn_prefill: str = "issued"
     usd_per_gb: float = 15.0
@@ -222,10 +222,8 @@ class HWConfig:
             return op.dram_bytes
         G = op.heads / max(1, op.kv_heads)
         MR = self.mres * self.mt
-        if op.T <= 8:
-            restream, per_score = math.ceil(G * op.T / MR), 14
-        else:
-            restream, per_score = G * math.ceil(op.T / MR), 18
+        per_score = 14
+        restream = math.ceil(G * op.T / MR) if op.T <= 8 else G * math.ceil(op.T / MR)
         scores = op.seqs * op.heads * op.T * op.N * per_score
         return op.dram_bytes + op.w_bytes * (restream - 1) + scores
 

@@ -493,6 +493,30 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
         g.gemm(pv);
         if (T > 1 && t + 1 < T) g.addr(R[0], 1);
       }
+    } else if (o_.kv8 && causal && T > 1) {
+      // prefill chunk: the fused causal softmax + P' quantiser per KV head (two passes over the scores, S not
+      // rewritten; before: SOFTMAX's three passes writing normalised P, then QUANT_Q8_PRESCALE reading it back)
+      for (int64_t h = 0; h < Hkv; h++) {
+        g.label(P + "softmax", layer);
+        VecOp v;
+        v.fn = NPU_V_SOFTMAX_PQ2_CAUSAL; v.rows = T; v.cols = 1; v.batch = G;
+        v.s0 = S_ + h * G * T * L; v.rs0 = L * 4; v.bs0 = T * L * 4;
+        v.s1 = (uint16_t *)vsc + h * L; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = 0;
+        v.d = p8_ + h * G * T * L; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = T * L;
+        v.s2 = ps_ + h * G * T * L / 32; v.dt2 = NPU_DT_F32; v.rs2 = L / 32 * 4; v.bs2 = T * L / 32 * 4;
+        v.imm0 = 1.f;
+        v.ind = {{3, R[0]}, {24, R[1]}};
+        g.vec(v);
+      }
+      g.label(P + "pv", layer);
+      GemmOp pv;
+      pv.batch = Hq; pv.bdiv = G; pv.M = T; pv.N = D; pv.K = 1;
+      pv.A = p8_; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = T * L;
+      pv.SA = ps_; pv.ldsa = L / 32 * 4; pv.bsSA = T * L / 32 * 4; pv.dtS = NPU_DT_F32;
+      pv.B = vc; pv.dtB = kv_qdt(); pv.ldb = kv_row(D); pv.bsB = L * kv_row(D); pv.flags = NPU_GF_B_KN;
+      pv.C = ao_ + r0 * Hq * D; pv.dtC = NPU_DT_F32; pv.ldc = Hq * D * 4; pv.bsC = D * 4;
+      pv.ind = {{4, R[0]}};
+      g.gemm(pv);
     } else {
       g.label(P + "softmax", layer);
       {
