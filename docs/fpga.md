@@ -347,6 +347,21 @@ the VXU runs at 0.95 x lane-ops / lanes on this 16-lane unit (softmax at 21k: 25
 scaled up for wider engines by the dependent-uop spacing. The DeltaNet layers stay 16-28 % conservative. The headline design is unaffected: its 128-column n-groups make every K × N V
 row two full lines.
 
+### Qwen3.5-9B on `socperf_v10` with the production numerics (`fpga/host/runs/numerics9.sh`)
+
+| Run (chat prompt, 24 tokens) | Tokens | Steps / accepted | M cycles per step | GB read per step |
+|---|---|---|---|---|
+| greedy, fp32 state | `1860 63393 3992 3983 21054 279 …` | 23 | 125.2 (socperf_v3: 178) | 5.18 |
+| greedy, fp16 state + fp16 scores | identical | 23 | 124.0 | 5.13 |
+| MTP k = 3, fp16 state + scores | identical | 10 / 13 | 236.6 (98.6 per token) | 8.78 |
+
+The performance model set up as the board (measured weight-stream rate, 44.7 B/cycle) gives 123.4 M / 123.0 M cycles
+per token for the two greedy runs: **−1.5 % / −0.9 %**, with the weight GEMMs at 87.1 M measured against 87.1 M
+modelled, the LM head 27.2 M against 24.2 M and the DeltaNet layers 9.5 M / 8.7 M against 10.6 M. The 9B's weights
+stream at 40–46 B/cycle where the 0.8B's run at 53–59 (the same LM-head format: 42 against 58.6 B/cycle): the 7.6 GB
+model image reaches past this board's HBM into its DDR4, a property of the board's memory map and not of the NPU.
+Logs: `docs/results/fpga/v10/v10_numerics9.log`.
+
 ### npu-llm's newer kernels on the board (`socperf_v10`, `linux-v12.elf`, `fpga/host/runs/numerics.sh`)
 
 Speculative verify grouped per KV head with the fused causal softmax + P' quantiser (`NPU_V_SOFTMAX_PQ2_CAUSAL`), the
