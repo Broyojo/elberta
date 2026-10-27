@@ -308,6 +308,20 @@ V once per verify row; npu-llm now groups a verify step's query heads × rows pe
 block, `docs/results/spec_grouped_verify.log`), and the performance model costs attention as issued
 (`model/hw.py` `attn_prefill`). Logs: `docs/results/fpga/v9/`.
 
+### Reorder-buffer read-ahead on the board (`socperf_v10`: v9 + four-line DMA reorder-buffer read-ahead; 50 MHz, met)
+
+| Item | Result |
+|---|---|
+| Bare-metal regression (`KSPLIT=1 host/regress.sh`) | **all PASS** |
+| W4A8 weight stream (`test_stream`) | **58.5 / 62.5 B/cycle** cold / second pass (v9 53.0 / 53.2; RTL simulation of this DMA 60.7 / 61.4) |
+| `test_pv` second pass (v9 → v10; RTL simulation in brackets) | P·V over the K × N V cache int8 23.7 → **28.7** (27.5), D = 128 23.6 → 30.8 (30.7: the 32-byte-row limit of this tile), int4 11.9 → 15.7 (15.6); V transposed 47.1 → **61.9** (61.6); QK 47.6 → **59.6** (59.5). Cold first pass of the K × N int8 case 11.8 |
+| Qwen3.5-0.8B, 21,000-token prompt, 2 MB huge pages (`linux-v10.elf`) | token ids identical to v8 / v9 / host emulation; decode **26.15 M** cycles per token (v9 26.8 M); prefill 158.6 G NPU cycles (159.2 G) |
+
+The per-client stream now runs at the port's line rate on the board as in simulation (one 64-byte port: 61–62 B/cycle,
+0.96 of it, the performance model's `port_eff`). The 21k decode barely moves because its largest item is the K × N
+P·V that streams half-line rows from DRAM (V no longer fits the L2): the cold rate, 11.8 B/cycle, which the
+read-ahead does not change. Logs: `docs/results/fpga/v10/`.
+
 ### Decode on `socperf_v3`: 2 MB pages and a per-op NPU profile
 
 `npu-llm` now reports the NPU performance counters per decode (busy cycles, bytes, TLB-miss cycles), and with
