@@ -339,11 +339,19 @@ class GemmEngine(np: NpuParams) extends Module {
   saMetaQ.io.enq.valid := false.B
   saMetaQ.io.enq.bits := DontCare
   val (aBase, aBaseOk) = slowBase(aA + cl.b * bsA + cl.m * lda, cl.b, cl.m)
+  // A prefetch: the next mBlock's rows (same batch, no SA) load during the epilogue of this mBlock's last column
+  // group, when the compute no longer reads the A banks; the block switch then goes straight to its compute
+  val aPf = RegInit(false.B)
+  val aPfM = cl.m + MR.U
+  val aPfRows = Mux(M - aPfM > MR.U, MR.U, M - aPfM)
+  val aPfBase = RegNext(aBase + (lda << log2Ceil(MR)))
+  val aPfBaseOk = aBaseOk && RegNext(aBaseOk, false.B)
+  val aRowsL = Mux(aPf, aPfRows, aRowsRes)       // rows of the A block being loaded
   val (saBase, saBaseOk) = slowBase(aSA + cl.b * bsSA + cl.m * ldsa, cl.b, cl.m)
   val aRowOff = RegInit(0.U(64.W))   // aRowReq * lda
   val saRowOff = RegInit(0.U(64.W))  // saRowReq * ldsa
-  io.rd(0).req.valid := aLoading && aRowReq < aRowsRes && aMetaQ.io.enq.ready && aBaseOk
-  io.rd(0).req.bits.addr := aBase + aRowOff
+  io.rd(0).req.valid := aLoading && aRowReq < aRowsL && aMetaQ.io.enq.ready && Mux(aPf, aPfBaseOk, aBaseOk)
+  io.rd(0).req.bits.addr := Mux(aPf, aPfBase, aBase) + aRowOff
   io.rd(0).req.bits.bytes := aRowBytes
   when(io.rd(0).req.fire) {
     aRowReq := aRowReq + 1.U
@@ -381,12 +389,12 @@ class GemmEngine(np: NpuParams) extends Module {
     saBeat := saBeat + 1.U
     when(saBeat === saMetaQ.io.deq.bits.beats - 1.U) { saBeat := 0.U; saMetaQ.io.deq.ready := true.B }
   }
-  val aRowsResN = aRowsRes(log2Ceil(MR + 1) - 1, 0)  // <= MR rows: keeps these products small
+  val aRowsResN = aRowsL(log2Ceil(MR + 1) - 1, 0)  // <= MR rows: keeps these products small
   val aBeatsAll = aRowsResN * ((aRowBytes + 63.U) >> 6) + Mux(saNeeded, aRowsResN * ((saBytes + 63.U) >> 6), 0.U)
   when(io.rd(0).resp.fire || io.rd(1).resp.fire) {
     aBeatsGot := aBeatsGot + io.rd(0).resp.fire.asUInt + io.rd(1).resp.fire.asUInt
   }
-  when(aLoading && aRowReq === aRowsRes && (saRowReq === aRowsRes || !saNeeded) && aBeatsGot === aBeatsAll) {
+  when(aLoading && aRowReq === aRowsL && (saRowReq === aRowsL || !saNeeded) && aBeatsGot === aBeatsAll) {
     aLoading := false.B
     aLoaded := true.B
   }
@@ -684,6 +692,16 @@ class GemmEngine(np: NpuParams) extends Module {
   val nxBaseOk = cBaseOk && RegNext(cBaseOk, false.B)
   val nxReqOff = RegInit(0.U(64.W))
   when(startRun) { nxReqOff := 0.U }
+  // A prefetch for the next mBlock (A loader above): from this mBlock's last column group's epilogue rows on
+  when(state === sRun && rowsPhase && nxLastN && cl.m + MR.U < M && !saNeeded && !aLoading && !aPf) {
+    aPf := true.B
+    aLoading := true.B
+    aLoaded := false.B
+    aRowReq := 0.U
+    aRowOff := 0.U
+    aBeatsGot := 0.U
+  }
+  when(startRun) { aPf := false.B }
   val nxRow = cReqRow - aRowsRes
   val nxWant = accum && nxHas && nxBaseOk && rowsPhase && cReqRow >= aRowsRes && nxRow < nxRows && nxRow < eRowE
   when(cReqWant) {
@@ -881,7 +899,8 @@ class GemmEngine(np: NpuParams) extends Module {
       when(lastN) {
         cl.n := 0.U
         cl.m := cl.m + MR.U
-        cstate := sNextA
+        cstate := Mux(aPf, sCompute, sNextA)  // a prefetched (or still loading) A block: compute waits on aLoaded
+        aPf := false.B
         when(lastM) {
           cl.m := 0.U
           cl.b := cl.b + 1.U
