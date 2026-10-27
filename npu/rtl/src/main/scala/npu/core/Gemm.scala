@@ -670,16 +670,42 @@ class GemmEngine(np: NpuParams) extends Module {
   // old-C reads into the ring
   val earlyC = (cstate === sCompute || cstate === sDrain) && !hasBias && (!sVec || (sHave && sValB === cl.b && !sReqOut))
   val cReqWant = accum && cBaseOk && cReqRow < aRowsRes && cReqRow < eRow +& CQ.U && (rowsPhase || earlyC)
+  // The next block's old C rows (same batch: blocks of one batch never overlap in C, and no scale fetch comes
+  // between them) are read during this block's epilogue rows, each into the ring slot of a row already written out
+  // (not just issued: the reads then interleave with the block's C writes instead of delaying them on a shared port):
+  // rows past aRowsRes in cReqRow / cFillRow belong to the next block and carry over at the block switch.  Its base
+  // follows from this block's (n + NG, or the next MR rows from column 0), so no multiplier.
+  val nxLastN = cl.n + NG.U >= N
+  val nxHas = !(nxLastN && cl.m + MR.U >= M) && !hasBias
+  val nxM = Mux(nxLastN, cl.m + MR.U, cl.m)
+  val nxRows = Mux(M - nxM > MR.U, MR.U, M - nxM)
+  val nxCols = Mux(nxLastN, Mux(N > NG.U, NG.U, N), Mux(N - cl.n - NG.U > NG.U, NG.U, N - cl.n - NG.U))
+  val nxBase = RegNext(Mux(nxLastN, cBase - (cl.n << shC) + (ldc << log2Ceil(MR)), cBase + (NG.U << shC)))
+  val nxBaseOk = cBaseOk && RegNext(cBaseOk, false.B)
+  val nxReqOff = RegInit(0.U(64.W))
+  when(startRun) { nxReqOff := 0.U }
+  val nxRow = cReqRow - aRowsRes
+  val nxWant = accum && nxHas && nxBaseOk && rowsPhase && cReqRow >= aRowsRes && nxRow < nxRows && nxRow < eRowE
   when(cReqWant) {
     io.rd(4).req.valid := true.B
     io.rd(4).req.bits.addr := cBase + cReqOff
     io.rd(4).req.bits.bytes := rowBytesC
     when(io.rd(4).req.fire) { cReqRow := cReqRow + 1.U; cReqOff := cReqOff + ldc }
+  }.elsewhen(nxWant) {
+    io.rd(4).req.valid := true.B
+    io.rd(4).req.bits.addr := nxBase + nxReqOff
+    io.rd(4).req.bits.bytes := nxCols << shC
+    when(io.rd(4).req.fire) { cReqRow := cReqRow + 1.U; nxReqOff := nxReqOff + ldc }
   }
+  val nxFire = io.rd(4).req.fire && !cReqWant && nxWant
+  val cReqFire = io.rd(4).req.fire && (cReqWant || nxWant)
+  val fillFire = cFillRow < cReqRow && !sReqOut && io.rd(4).resp.fire
+  val fillLast = fillFire && io.rd(4).resp.bits.last
+  val fillSlot = Mux(cFillRow < aRowsRes, cFillRow, cFillRow - aRowsRes)
   when(cFillRow < cReqRow && !sReqOut) {
     io.rd(4).resp.ready := true.B
     when(io.rd(4).resp.fire) {
-      coldWrite(cFillRow(log2Ceil(CQ) - 1, 0), cFillBeat)
+      coldWrite(fillSlot(log2Ceil(CQ) - 1, 0), cFillBeat)
       cFillBeat := cFillBeat + 1.U
       when(io.rd(4).resp.bits.last) { cFillRow := cFillRow + 1.U; cFillBeat := 0.U }
     }
@@ -802,22 +828,26 @@ class GemmEngine(np: NpuParams) extends Module {
   io.wr(0).data.bits.bytes := Mux(emitFull, 64.U, pkCnt)
   io.wr(0).data.bits.last := pkSent + 64.U >= totalRowBytes
   val emitted = io.wr(0).data.fire
-  val canAccept = emitting && !(emitFull || emitTail) && epiQ.io.deq.valid
+  // The packer takes a step in the same cycle a beat leaves (one beat per 64 bytes of steps, not one more cycle), and
+  // a row ends with its last beat, when the next row's first step may already come in: rows of steps that fill
+  // whole beats then leave at the step rate (it was 3 cycles per 2 fp32 steps of 8 columns, plus a cycle per row).
+  val emitN = Mux(emitted, Mux(emitFull, 64.U, pkCnt), 0.U)
+  val kept = pkCnt - emitN                  // bytes left in the packer after this cycle's beat
+  val rowEnds = emitted && tailLeft === emitN
+  val canAccept = emitting && epiQ.io.deq.valid && kept <= 64.U && (pkCnt < tailLeft || rowEnds)
   epiQ.io.deq.ready := canAccept
   when(emitted) {
-    val n = Mux(emitFull, 64.U, pkCnt)
     for (i <- 0 until 64) { pk(i) := pk(i + 64) }
-    pkCnt := pkCnt - n
-    pkSent := pkSent + n
+    pkSent := Mux(rowEnds, 0.U, pkSent + emitN)
   }
+  val nbA = Mux(canAccept, epiQ.io.deq.bits.bytes, 0.U)
   when(canAccept) {
-    val nb = epiQ.io.deq.bits.bytes
     for (i <- 0 until 128) {
-      val rel = i.U - pkCnt
-      when(i.U >= pkCnt && rel < nb) { pk(i) := stepData(rel(log2Ceil(E * 4) - 1, 0)) }
+      val rel = i.U - kept
+      when(i.U >= kept && rel < nbA) { pk(i) := stepData(rel(log2Ceil(E * 4) - 1, 0)) }
     }
-    pkCnt := pkCnt + nb
   }
+  pkCnt := kept + nbA
   if (sys.env.contains("NPU_GEMM_DEBUG")) {
     val cyc = RegInit(0.U(32.W)); cyc := cyc + 1.U
     when(state === sRun && pfActive && pfAllIssued) { printf(cf"[$cyc] PF slot $pfSlot issued for m=${pf.m} n=${pf.n} c=${pf.c} req=${slotBeatsReq(pfSlot)}\n") }
@@ -828,14 +858,20 @@ class GemmEngine(np: NpuParams) extends Module {
     when(io.rd(3).resp.fire) { printf(cf"[$cyc]   sb beat slot ${sm.slot} row ${sm.row}\n") }
   }
   // emit row done when all its bytes were emitted; the block is done with its last row
-  val rowDone = emitting && pkSent === totalRowBytes
+  val rowDone = rowEnds
   when(rowDone) {
-    pkSent := 0.U
     eRowE := eRowE + 1.U
     when(eRowE === aRowsRes - 1.U) {
-      // n-group finished: advance the compute loop
+      // n-group finished: advance the compute loop; old C rows already read for the next block carry over
       ePhase := 0.U
       epiReset()
+      when(accum) {  // (with this cycle's request / response, which may belong to the next block)
+        cReqRow := cReqRow + cReqFire.asUInt - aRowsRes
+        cFillRow := cFillRow + fillLast.asUInt - aRowsRes
+        cFillBeat := Mux(fillFire, Mux(fillLast, 0.U, cFillBeat + 1.U), cFillBeat)
+        cReqOff := nxReqOff + Mux(nxFire, ldc, 0.U)
+      }
+      nxReqOff := 0.U
       val lastN = cl.n + NG.U >= N
       val lastM = cl.m + MR.U >= M
       val lastB = cl.b === BATCH - 1.U

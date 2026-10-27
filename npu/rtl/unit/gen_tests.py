@@ -795,6 +795,25 @@ def gemm_cases():
     return cases
 
 
+def state_cases():
+    """DeltaNet state updates S = beta S + k d^T, decode-shaped (Dk = Dv = 128, a few heads), for epilogue timing:
+    rank 1 (one token) and rank 4 (a k = 3 verify chunk), fp32 and fp16 state."""
+    cases = []
+    D = 128
+    for H, dtC, T in ((2, P.NPU_DT_F32, 1), (2, P.NPU_DT_F16, 1), (2, P.NPU_DT_F16, 4), (8, P.NPU_DT_F16, 4)):
+        s0 = rng.standard_normal((H, D, D)).astype(np.float32)
+        es = 4 if dtC == P.NPU_DT_F32 else 2
+        S = arr(s0 if dtC == P.NPU_DT_F32 else s0.astype(np.float16).view(np.uint16))
+        k = arr(rng.standard_normal((H, D, T)).astype(np.float32))
+        d = arr(rng.standard_normal((H, T, D)).astype(np.float32))
+        sc = arr(np.zeros((H, 4), np.float32)); sc[:, 0] = rng.random(H).astype(np.float32) * 0.9 + 0.05
+        cases.append(Case(f"state_upd_r{T}_c{dtC}" + (f"_h{H}" if H != 2 else "")).inp(S, k, d, sc).run(
+            P.gemm(D, D, T, k, d, S, P.NPU_DT_F32, P.NPU_DT_F32, dtC, T * 4, D * 4, D * es,
+                   flags=P.NPU_GF_B_KN | P.NPU_GF_ACCUM | P.NPU_GF_BETA_VEC, batch=H, bsA=D * T * 4, bsB=T * D * 4,
+                   bsC=D * D * es, bias=sc, sstride=16)).out(S))
+    return cases
+
+
 def copy_cases():
     src = arr(rng.integers(0, 256, 8192, dtype=np.uint8))
     dst = arr(np.zeros(8192, np.uint8))
@@ -819,8 +838,8 @@ def copy_cases():
 if __name__ == "__main__":
     which, outdir = sys.argv[1], sys.argv[2]
     os.makedirs(outdir, exist_ok=True)
-    gens = {"vxu": vxu_cases, "gemm": gemm_cases, "copy": copy_cases}
-    for k in (gens if which == "all" else [which]):
+    gens = {"vxu": vxu_cases, "gemm": gemm_cases, "copy": copy_cases, "state": state_cases}
+    for k in ([g for g in gens if g != "state"] if which == "all" else [which]):
         cs = gens[k]()
         with open(os.path.join(outdir, f"{k}.tests"), "wb") as f:
             for c in cs:
