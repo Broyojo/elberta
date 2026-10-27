@@ -1,13 +1,14 @@
 #!/bin/bash
 # Gate-level VCS simulation: Chipyard harness (RTL) + the routed ChipTop netlist + TSMC cell / SRAM models (zero delay)
-#   build_gls.sh [tag] [netlist]   (default soc_linux_v5, its ChipTop.route.v) -> ~/work/gls/simv_gls_<tag>
+#   [CFG=<config>] build_gls.sh [tag] [netlist]   (default soc_linux_v5, its ChipTop.route.v) -> ~/work/gls/simv_gls_<tag>
 # cells_init.v: the TSMC standard-cell Verilog library with flops initialised (eic only, PDK-derived).
 # The SRAM models are mem_hold.sh copies (fault tables cleared, inputs delayed 50 ps); the dual-port macros' too (state initialised).
 source ~/opt/miniforge3/etc/profile.d/conda.sh; cd ~/work/chipyard; source env.sh >/dev/null; source ~/work/vcsenv.sh
 TAG=${1:-soc_linux_v5}
-G=~/work/chipyard/sims/vcs/generated-src/chipyard.harness.TestHarness.NpuLinuxConfig
+CFG=${CFG:-NpuLinuxConfig}  # the Chipyard config whose VCS harness wraps the netlist (an alias name for later P&R runs)
+G=~/work/chipyard/sims/vcs/generated-src/chipyard.harness.TestHarness.$CFG
 cd ~/work/gls
-sort $G/chipyard.harness.TestHarness.NpuLinuxConfig.top.f | sed "s#^.*/##" | sort -u > top_names.txt
+sort $G/chipyard.harness.TestHarness.$CFG.top.f | sed "s#^.*/##" | sort -u > top_names.txt
 grep -v -F -f <(sed "s#^#/#" top_names.txt) $G/sim_files.common.f > harness.f
 NET=${2:-~/edge-llm-soc/npu/syn/out/$TAG/fc/ChipTop.route.v}
 CELL=$HOME/work/gls/cells_init.v
