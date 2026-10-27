@@ -9,7 +9,7 @@ rc=0
 echo "== npu-llm tiny2"
 out=$(python3 $H run $F/npu-llm-bm-tiny2.riscv -t 1200 --no-uart 2>&1); echo "$out" | grep -vE '^$' | tail -6
 echo "$out" | grep -q "^$EXPECT" && echo "TOKENS MATCH" || { echo "TOKENS DIFFER (expected $EXPECT)"; rc=1; }
-for t in test_hello test_copy test_gemm test_vec test_mlp test_waitr; do
+for t in test_hello test_copy test_gemm test_vec test_mlp test_waitr ${KSPLIT:+test_ksplit}; do
   echo "== $t"
   out=$(python3 $H run $F/$t.riscv -t 600 --no-uart 2>&1); r=$?
   echo "$out" | grep -vE '^$' | tail -5
