@@ -125,6 +125,7 @@ if __name__ == "__main__":
     ap.add_argument("--model", required=True)
     ap.add_argument("--configs", nargs="+", required=True)
     ap.add_argument("--windows", type=int, default=64)
+    ap.add_argument("--seqlen", type=int, default=2048, help="window length; != 2048 suffixes the result keys _s<len>")
     ap.add_argument("--threads", type=int, default=40)
     ap.add_argument("--out", default=None)
     ap.add_argument("--force", action="store_true")
@@ -132,14 +133,14 @@ if __name__ == "__main__":
     ap.add_argument("--base-from", default=None, help="compute KLD against another model's fp32 run (e.g. QAT vs original)")
     a = ap.parse_args()
     setup_threads(a.threads)
-    dsuf = "" if a.data == "wikitext" else "_" + a.data
+    dsuf = ("" if a.data == "wikitext" else "_" + a.data) + ("" if a.seqlen == 2048 else f"_s{a.seqlen}")
     out = a.out or os.path.join(RUNS, f"ppl{dsuf}_{a.model}.json")
     import json
     res = json.load(open(out)) if os.path.exists(out) else {}
     tok = load_tokenizer(a.model)
     from common import chat_ids
     ids = wikitext_ids(tok, "test") if a.data == "wikitext" else chat_ids(tok)
-    nwin = min(a.windows, len(ids) // 2048)
+    nwin = min(a.windows, len(ids) // a.seqlen)
     log(f"{a.model}: {a.data} {len(ids)} tokens, using {nwin} windows")
     calib = None
     for c in a.configs:
@@ -160,7 +161,7 @@ if __name__ == "__main__":
         base_path = os.path.join(CACHE, f"base_top32{dsuf}_{base_model}_{nwin}.pt")
         is_base = c == "fp32" and not a.base_from
         base = torch.load(base_path) if (not is_base and os.path.exists(base_path)) else None
-        ppl, nlls, counts, kls, agree = eval_ppl(model, tok, ids, nwin, base=base,
+        ppl, nlls, counts, kls, agree = eval_ppl(model, tok, ids, nwin, seqlen=a.seqlen, base=base,
                                                  save_base=base_path if is_base else None)
         res[c] = {"ppl": ppl, "windows": nwin, "tokens": sum(counts), "nll": nlls, "counts": counts,
                   "quant_time_s": tq, "eval_time_s": time.time() - t - tq, "threads": a.threads}
