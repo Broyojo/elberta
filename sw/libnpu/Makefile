@@ -38,7 +38,7 @@ all: $(BUILD)/libnpu.a $(if $(RISCV),,$(BUILD)/libnpu.so)
 $(BUILD)/%.cc.o: %.cc npu_runtime.h npu_kernels.h npu_host.h npu_rocc.h npu_desc.h $(ROOT)/npu/include/npu_isa.h $(ROOT)/npu/include/npu_ucode_lib.h
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXFLAGS) $(INC) -c $< -o $@
-$(BUILD)/%.cpp.o: $(FUNC)/%.cpp
+$(BUILD)/%.cpp.o: $(FUNC)/%.cpp $(wildcard $(FUNC)/*.h) $(ROOT)/npu/include/npu_isa.h $(ROOT)/npu/include/npu_ucode_lib.h
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXFLAGS) $(INC) -c $< -o $@
 $(BUILD)/libnpu.a: $(OBJ)
