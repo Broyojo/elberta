@@ -5,3 +5,15 @@ soc  219 cases PASS; cycles +1.04% overall, +0.29% on the 29 LLM programs; max +
 l16  219 cases PASS; cycles +1.24% overall, +0.54% on the 29 LLM programs; max +8.8% (vxu_e_scalar_c5)
 # First run without the END / memo guards: vxu_softmax_causal and vxu_e_softmax_long failed (row scalar switched under a
 # uop in SR; a memo hit overwrote a uniform operand the uop in SR had not read yet).
+
+# SoC regression (VCS, product tile at ~112-cycle latency: NpuPerf1PortLat80Config with this RTL), all PASS:
+#   test_vec: TEST PASSED
+#   test_mlp: TEST PASSED
+#   test_gemm: TEST PASSED
+#   test_pv: TEST PASSED
+#   test_stream: TEST PASSED
+#   test_ksplit: TEST PASSED
+#   test_copy: TEST PASSED
+#   test_waitr: TEST PASSED
+#   npu-llm-tiny2 tokens: 73 489 503 405 782 509 490 889 (identical)
+# P&R v12 (v11 + this RTL) started on these sources.
