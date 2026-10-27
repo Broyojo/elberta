@@ -340,6 +340,8 @@ state in fp16 (fp16 GEMM B operand and accumulate) run on the RTL for the first 
 | greedy, fp16 state | diverges from fp32 at token 29 | 31 | identical |
 | MTP k = 3, fp16 state | its own sequence (verify keeps the state fp32 within a chunk) | 17 / 14 | identical |
 | n-gram k = 3, fp16 state | identical to fp16 greedy | 28 / 3 | identical |
+| greedy, fp16 state + fp16 scores | diverges from fp16-state greedy at token 22 | 31 | identical |
+| MTP k = 3, fp16 state + fp16 scores | identical to fp16-state greedy | 17 / 16 | identical |
 
 The board reproduces the functional model bit for bit, step and acceptance counts included. Per-descriptor decode
 profiles (16 greedy tokens, short context):
