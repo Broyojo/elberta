@@ -283,6 +283,8 @@ void npu_fallback(const c10::OperatorHandle &op, torch::jit::Stack *stack) {
   }
 
   op.callBoxed(stack);
+  const std::string &opn = schema.operator_name().name;
+  const bool relayout = opn.rfind("aten::linalg_", 0) == 0 || opn == "aten::triangular_solve";
 
   // sync mutated arguments (resize / set_)
   for (auto &m : muts) am.sync_back(m.npu, m.cpu);
@@ -306,6 +308,9 @@ void npu_fallback(const c10::OperatorHandle &op, torch::jit::Stack *stack) {
         }
         if (!found) iv = am.to_npu(t);
       } else {
+        // LAPACK-backed results come back column-major (innermost dim strided): every later NPU op on them would
+        // stream one element per VXU row (columns at stride 0 / 1), so they are made row-major here, on the CPU
+        if (relayout && t.defined() && t.dim() >= 2 && !t.is_contiguous() && t.stride(-1) != 1) t = t.contiguous();
         iv = am.to_npu(t);
       }
     } else if (iv.isTensorList()) {

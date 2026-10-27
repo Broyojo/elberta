@@ -709,7 +709,27 @@ bool matmul(Cmd &c, const TV &out, const TV &a, const TV &bm, const float *bias,
 
   TV A = a;
   if (!(K <= 1 || A.st[2] == 1)) {
-    if (!compact_copy(c, a, &A)) return fail();
+    // A stored transposed (M at unit stride): I_M x A on the MXU, A read as an N x K B operand (exact). A VEC
+    // copy would stream one element per row (the VXU reads columns at stride 0 or 1).
+    bool done = false;
+    if (M > 1 && M <= 512 && A.st[1] == 1) {
+      const int64_t es = a.es;
+      void *ip = c.scratch((size_t)(M * M * es));
+      std::memset(ip, 0, (size_t)(M * M * es));
+      for (int64_t i = 0; i < M; i++) {
+        char *e = static_cast<char *>(ip) + (i * M + i) * es;
+        if (a.dt == NPU_DT_F32) { const float one = 1.f; std::memcpy(e, &one, 4); }
+        else { const uint16_t one = a.dt == NPU_DT_BF16 ? 0x3f80 : 0x3c00; std::memcpy(e, &one, 2); }
+      }
+      int64_t isz[3] = {batch, M, M}, ist[3] = {0, M, 1};
+      TV I = tv(ip, a.dt, 3, isz, ist);
+      I.es = es;
+      TV dst = tv_contig(c.scratch((size_t)(batch * M * K * es)), a.dt, {batch, M, K});
+      dst.es = es;
+      done = matmul(c, dst, I, a, nullptr, 1.f, 0.f, false, 1);
+      if (done) A = dst;
+    }
+    if (!done && !compact_copy(c, a, &A)) return fail();
   }
   TV B = bm;
   bool kn;
