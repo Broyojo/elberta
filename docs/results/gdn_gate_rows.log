@@ -1,0 +1,21 @@
+# DeltaNet gates in one lane-parallel row per token (NPU_V_GDN_GATE_ROWS + identity-GEMM transpose into the sc_ records)
+# instead of GDN_GATE's one single-lane row per head (board socperf_v9, 21k decode profile: dn.gates 0.14 M cycles
+# for 288 head rows = ~490 cycles per head, latency-bound: on a wide VXU the per-head rows do not get faster).
+# Outputs bit-identical (host emulation, eic):
+tiny npu-llm.old none 1b99df31 39
+tiny npu-llm.old ngram 1b99df31 39
+tiny npu-llm none 1b99df31 39
+tiny npu-llm ngram 1b99df31 39
+tiny2 npu-llm.old none 1775809e 39
+tiny2 npu-llm.old ngram 1775809e 39
+tiny2 npu-llm none 1775809e 39
+tiny2 npu-llm ngram 1775809e 39
+tiny3 npu-llm.old none 98ac6036 39
+tiny3 npu-llm.old ngram 98ac6036 39
+tiny3 npu-llm none 98ac6036 39
+tiny3 npu-llm ngram 98ac6036 39
+0.8b none [539, 279, 1814, 13, 198, 2, 220, 16, 13, 16, 13, 16] steps 47 accepted 0 descs 24346
+0.8b mtp [539, 279, 1814, 13, 198, 2, 220, 16, 13, 16, 13, 16] steps 16 accepted 32 descs 16286
+GATECHK_DONE
+# VXU lane-ops per decode token (Qwen3.5-0.8B, host emulation profile): dn.gates 8.18 M -> 1.34 M;
+# DeltaNet lane-ops per head x (dk + dv) per token 324 -> 231.

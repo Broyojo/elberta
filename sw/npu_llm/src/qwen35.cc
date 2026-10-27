@@ -680,10 +680,22 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
       tr.C = gam_; tr.ldc = Tmax_ * 4;
       g.gemm(tr);
     } else {
-      v.d = sc_; v.rsD = 16; v.bsD = Hv * 16;
-      v.s2 = sc_ + 1; v.rs2 = 16; v.bs2 = Hv * 16;
+      // decay and beta of every head of a token in one lane-parallel row ([M][g | beta]), then an identity GEMM
+      // writes them into the per-(token, head) records sc_ = [g, beta, k.q, -] (C rows 16 B apart; exact).  The
+      // per-head GDN_GATE ran one single-lane row of ~60 dependent uops per head (board: ~490 cycles each).
+      v.fn = NPU_V_GDN_GATE_ROWS; v.rows = M; v.cols = 2 * Hv; v.batch = 1;
+      v.s0 = proj_ + C + vd; v.rs0 = Wdn * 4; v.bs0 = 0;
+      v.s1 = w.d.gate; v.rs1 = 0; v.bs1 = 0;
+      v.d = gtmp_; v.rsD = 2 * Hv * 4; v.bsD = 0;
+      g.vec(v);
+      GemmOp tr;  // per token: C[h][j] = sum_k I[h][k] G[j][k], B = G (N x K, K contiguous)
+      tr.batch = M; tr.M = Hv; tr.N = 2; tr.K = Hv;
+      tr.A = ident_; tr.lda = Dk * 4; tr.bsA = 0;
+      tr.B = gtmp_; tr.ldb = Hv * 4; tr.bsB = 2 * Hv * 4;
+      tr.C = sc_; tr.ldc = 16; tr.bsC = Hv * 16;
+      g.gemm(tr);
     }
-    if (!chunked || vx) g.vec(v);
+    if (vx) g.vec(v);
     if (!vx && !chunked) {  // k.q per (token, head)
       VecOp u;
       u.fn = NPU_V_RDOT; u.rows = M * Hv; u.cols = Dk;

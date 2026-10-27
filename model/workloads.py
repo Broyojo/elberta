@@ -231,8 +231,9 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
                           w_bytes=st, dram_bytes=3 * st, fmacs=MT * 3 * nst + B * nst, epi_elems=B * nst,
                           # sw/npu_llm decode traces: gates, l2norm, short conv, delta/output and output norm = 309
                           # lane-ops per head x (dk + dv) per token (615 with the separate VXU decay pass; 0.8B trace:
-                          # DeltaNet lane-ops 47.6M -> 23.9M per step, DRAM 650 -> 612 MB)
-                          vec_elems=MT * m.la_v_heads * (m.la_dk + m.la_dv) * 309))
+                          # DeltaNet lane-ops 47.6M -> 23.9M per step, DRAM 650 -> 612 MB); x 231/324 with the gates of
+                          # all heads in one row per token (docs/results/gdn_gate_rows.log)
+                          vec_elems=MT * m.la_v_heads * (m.la_dk + m.la_dv) * 220))
     rows = MT if lm_rows is None else lm_rows
     vocab = draft_vocab or m.vocab
     ops.append(Op("gemm", "lm_head", rows, vocab, h, w_bytes=vocab * h * hbpw / 8, macs=rows * vocab * h,

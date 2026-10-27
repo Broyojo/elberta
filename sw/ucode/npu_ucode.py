@@ -651,6 +651,7 @@ LLM_IDS = {
     "NPU_V_QUANT_Q4_ROW": 0x319,   # as QUANT_Q8_ROW with qmax 7 (int4 V cache: one scale per token and head)
     "NPU_V_SOFTMAX_PQ2_CAUSAL": 0x31a,  # SOFTMAX_PQ2_DEC with columns c > r + imm2 masked (P' = 0): speculative verify
     "NPU_V_SOFTMAX_PQ2_WIN": 0x31b,     # the same with c < r + imm1 masked too (sliding-window layers)
+    "NPU_V_GDN_GATE_ROWS": 0x31c,  # one row per token, cols = 2H: d = [decay (H) | beta (H)] (GDN_GATE's arithmetic)
 }
 
 
@@ -1076,6 +1077,24 @@ def _llm_programs(L):
     P.st(0, beta, hi=True)
     P.endpass(); P.end()
     L[ID["NPU_V_GDN_GATE_ROWS_LOG"]] = P
+
+    # the same with decay = exp(.) instead of its log: per element exactly gdn_gate's uops, but all heads of a token
+    # in one row (gdn_gate runs one single-lane row per head: a chain of ~60 dependent uops per head, latency-bound)
+    P = Prog("gdn_gate_rows")
+    P.pass_(1)
+    a = P.tmp(); P.ld(a, 0)
+    b = P.tmp(); P.ld(b, 0, hi=True)
+    dtb = P.tmp(); P.ld(dtb, 1)
+    na = P.tmp(); P.ld(na, 1, hi=True)
+    P.op("ADD", a, a, dtb)
+    sp = P.softplus(a)
+    P.op("MUL", sp, na, sp)
+    g = P.exp(sp)
+    P.st(0, g)
+    beta = P.sigmoid(b)
+    P.st(0, beta, hi=True)
+    P.endpass(); P.end()
+    L[ID["NPU_V_GDN_GATE_ROWS"]] = P
 
     # Two-pass decode softmax with fused P' quantisation.  The int8 values of a
     # block of P' = (e/sum)*v_scale do not depend on 1/sum, so pass 2 quantises
