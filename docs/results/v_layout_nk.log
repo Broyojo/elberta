@@ -1,0 +1,15 @@
+# npu-llm --v-layout nk (V cache transposed, [D][Lmax] per KV head; P.V reads it N x K) vs the default K x N cache.
+# Host emulation (eic): output hashes, steps, descriptors; Qwen3.5-0.8B with nk equals the default runs
+# (docs/results/spec_grouped_verify.log: greedy 47 steps, MTP 16 / 32 accepted, n-gram 22 / 26).
+tiny2 kn none 1775809e 39 3627
+tiny2 kn ngram 1775809e 39 3994
+tiny2 nk none 1775809e 39 3666
+tiny2 nk ngram 1775809e 39 4057
+tiny3 kn none 98ac6036 39 3627
+tiny3 kn ngram 98ac6036 39 3772
+tiny3 nk none 98ac6036 39 3939
+tiny3 nk ngram 98ac6036 39 4100
+0.8b nk none 855ac2da [539, 279, 1814, 13, 198, 2, 220, 16, 13, 16] steps 47 accepted 0
+0.8b nk mtp 855ac2da [539, 279, 1814, 13, 198, 2, 220, 16, 13, 16] steps 16 accepted 32
+0.8b nk ngram 855ac2da [539, 279, 1814, 13, 198, 2, 220, 16, 13, 16] steps 22 accepted 26
+VNKCHK_DONE

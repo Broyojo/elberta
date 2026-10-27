@@ -80,7 +80,7 @@ int main(int argc, char **argv) {
   int kv_rot = -1;  // -1: on for int4, off otherwise
   std::string vmode = "prefill", kv = "int8";
   bool chat = false, quiet = false;
-  std::string gdn = "mxu", gdn_state = "f32", attn_scores = "f32";
+  std::string gdn = "mxu", gdn_state = "f32", attn_scores = "f32", v_layout = "kn";
   long long draft_vocab = 0;
   bool trace_skip_prefill = false, serve = false;
   int trace_tokens = 6, trace_max = 1000;
@@ -120,6 +120,7 @@ int main(int argc, char **argv) {
     else if (a == "--gdn") gdn = next();
     else if (a == "--gdn-state") gdn_state = next();
     else if (a == "--attn-scores") attn_scores = next();
+    else if (a == "--v-layout") v_layout = next();
     else if (a == "--serve") serve = true;
     else if (a == "--draft-vocab") draft_vocab = atoll(next().c_str());
     else { fprintf(stderr, "unknown option %s\n", a.c_str()); usage(); return 1; }
@@ -169,6 +170,7 @@ int main(int argc, char **argv) {
     eo.gdn_vxu = gdn == "vxu";
     eo.gdn_f16 = gdn_state == "f16";
     eo.attn_s16 = attn_scores == "f16";
+    eo.v_nk = v_layout == "nk";
     if (eo.gdn_f16 && eo.gdn_vxu) throw std::runtime_error("--gdn-state f16 needs --gdn mxu");
     eo.gdn_deferred = gdn != "mxu-slots";
     eo.draft_vocab = draft_vocab;

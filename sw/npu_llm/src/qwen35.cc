@@ -138,6 +138,10 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   qs_ = arena_.alloc_t<uint16_t>((size_t)(M * c.Hq * D / 32));
   ao_ = arena_.alloc_t<float>((size_t)(M * c.Hq * D));
   if (o_.max_draft >= 1) aog_ = arena_.alloc_t<float>((size_t)(M * c.Hq * D));
+  if (o_.v_nk) {
+    if (!o_.kv8 || o_.kv4 || o_.kv_rot) throw std::runtime_error("--v-layout nk needs the int8 KV cache");
+    vq_ = arena_.alloc_t<int8_t>((size_t)(M * c.Hkv * D));
+  }
   if (o_.kv_rot) {
     if (D & (D - 1)) throw std::runtime_error("--kv-rot needs a power-of-two head dim");
     had_ = arena_.alloc_t<float>((size_t)(D * D));
@@ -379,7 +383,22 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       u.d = vc; u.dtD = kv_qdt(); u.rsD = kv_row(D); u.bsD = L * kv_row(D);
       u.s2 = vsc; u.dt2 = NPU_DT_F16; u.rs2 = 2; u.cs2 = 1; u.bs2 = L * 2;
       u.ind = {{10, R[4]}, {12, R[5]}};
+      if (o_.v_nk) {  // quantise token-major into vq_, then each (head, token) row into column pos + t of [D][Lmax]
+        u.d = vq_ + r0 * Hkv * D; u.rsD = Hkv * D; u.bsD = D;
+        u.ind = {{12, R[5]}};
+      }
       g.vec(u);
+      if (o_.v_nk) {
+        int64_t at = 0;  // R[4] - (this layer's V write base + pos)
+        for (int64_t h = 0; h < Hkv; h++)
+          for (int t = 0; t < T; t++) {
+            const int64_t want = h * D * L + t;
+            if (want != at) g.addr(R[4], want - at);
+            at = want;
+            g.copy2d(D, 1, vq_ + ((r0 + t) * Hkv + h) * D, nullptr, 1, L, {{10, R[4]}});
+          }
+        if (at) g.addr(R[4], -at);
+      }
       if (grouped) {
         g.label(P + "q_quant", layer);
         VecOp v;  // rows of this sequence's T tokens, one batch entry per query head: [head][t][D]
@@ -458,7 +477,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       pv.batch = Hkv; pv.bdiv = 1; pv.M = G * T; pv.N = D; pv.K = 1;
       pv.A = p8_; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = G * T * L;
       pv.SA = ps_; pv.ldsa = L / 32 * 4; pv.bsSA = G * T * L / 32 * 4; pv.dtS = NPU_DT_F32;
-      pv.B = vc; pv.dtB = kv_qdt(); pv.ldb = kv_row(D); pv.bsB = L * kv_row(D); pv.flags = NPU_GF_B_KN;
+      pv.B = vc; pv.dtB = kv_qdt(); pv.ldb = o_.v_nk ? L : kv_row(D); pv.bsB = L * kv_row(D); pv.flags = o_.v_nk ? 0 : NPU_GF_B_KN;
       pv.C = aog_ + r0 * Hq * D; pv.dtC = NPU_DT_F32; pv.ldc = D * 4; pv.bsC = G * T * D * 4;
       pv.ind = {{4, R[0]}};
       g.gemm(pv);
@@ -486,7 +505,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
         pv.batch = Hq; pv.bdiv = G; pv.M = 1; pv.N = D; pv.K = 1;
         pv.A = p8_ + (int64_t)t * L; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = T * L;
         pv.SA = ps_ + (int64_t)t * L / 32; pv.ldsa = L / 32 * 4; pv.bsSA = T * L / 32 * 4; pv.dtS = NPU_DT_F32;
-        pv.B = vc; pv.dtB = kv_qdt(); pv.ldb = kv_row(D); pv.bsB = L * kv_row(D); pv.flags = NPU_GF_B_KN;
+        pv.B = vc; pv.dtB = kv_qdt(); pv.ldb = o_.v_nk ? L : kv_row(D); pv.bsB = L * kv_row(D); pv.flags = o_.v_nk ? 0 : NPU_GF_B_KN;
         pv.C = ao_ + (r0 + t) * Hq * D; pv.dtC = NPU_DT_F32; pv.ldc = Hq * D * 4; pv.bsC = D * 4;
         // the G query heads of a KV head are the M rows of one GEMM (V read once per KV head); their P' rows are
         // T*L apart, their output rows D apart (bit-identical to one GEMM per head)
@@ -518,7 +537,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       pv.batch = Hq; pv.bdiv = G; pv.M = T; pv.N = D; pv.K = 1;
       pv.A = p8_; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = T * L;
       pv.SA = ps_; pv.ldsa = L / 32 * 4; pv.bsSA = T * L / 32 * 4; pv.dtS = NPU_DT_F32;
-      pv.B = vc; pv.dtB = kv_qdt(); pv.ldb = kv_row(D); pv.bsB = L * kv_row(D); pv.flags = NPU_GF_B_KN;
+      pv.B = vc; pv.dtB = kv_qdt(); pv.ldb = o_.v_nk ? L : kv_row(D); pv.bsB = L * kv_row(D); pv.flags = o_.v_nk ? 0 : NPU_GF_B_KN;
       pv.C = ao_ + r0 * Hq * D; pv.dtC = NPU_DT_F32; pv.ldc = Hq * D * 4; pv.bsC = D * 4;
       pv.ind = {{4, R[0]}};
       g.gemm(pv);
@@ -548,7 +567,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
         pv.batch = Hq; pv.bdiv = G; pv.M = T; pv.N = D; pv.K = 1;
         pv.A = p8_; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = T * L;
         pv.SA = ps_; pv.ldsa = L / 32 * 4; pv.bsSA = T * L / 32 * 4; pv.dtS = NPU_DT_F32;
-        pv.B = vc; pv.dtB = kv_qdt(); pv.ldb = kv_row(D); pv.bsB = L * kv_row(D); pv.flags = NPU_GF_B_KN;
+        pv.B = vc; pv.dtB = kv_qdt(); pv.ldb = o_.v_nk ? L : kv_row(D); pv.bsB = L * kv_row(D); pv.flags = o_.v_nk ? 0 : NPU_GF_B_KN;
         pv.C = ao_ + r0 * Hq * D; pv.dtC = NPU_DT_F32; pv.ldc = Hq * D * 4; pv.bsC = D * 4;
         pv.ind = {{4, R[0]}};
         g.gemm(pv);
@@ -1141,7 +1160,7 @@ Graph &Qwen35::mtp_graph(int R, bool chain_verify, int k) {
       g->label("mtp.chain_regs", -2);
       g->addr(preg::C_LEN, 1);
       g->addr(preg::C_KW, kv_row(c.D));
-      g->addr(preg::C_VW, kv_row(c.D));
+      g->addr(preg::C_VW, vstep(c.D));
       if (o_.kv8) {
         g->addr(preg::C_KSW, c.D / 32 * 2);
         g->addr(preg::C_VSW, 2);
@@ -1160,7 +1179,7 @@ void Qwen35::set_seq_regs(int b, Seq &s, int T) {
   psetr(preg::seq(b, preg::LEN), (uint64_t)(pos + T));
   psetr(preg::seq(b, preg::COFS), (uint64_t)npu_f2u((float)pos));
   psetr(preg::seq(b, preg::KW), (uint64_t)(uintptr_t)mp(s.k, pos * kv_row(D)));
-  psetr(preg::seq(b, preg::VW), (uint64_t)(uintptr_t)mp(s.v, pos * kv_row(D)));
+  psetr(preg::seq(b, preg::VW), (uint64_t)(uintptr_t)mp(s.v, pos * vstep(D)));
   if (o_.kv8) {
     psetr(preg::seq(b, preg::KSW), (uint64_t)(uintptr_t)mp(s.ks, pos * D / 32 * 2));
     psetr(preg::seq(b, preg::VSW), (uint64_t)(uintptr_t)mp(s.vs, pos * 2));
@@ -1176,7 +1195,7 @@ void Qwen35::set_seq_table(int b, Seq &s) {  // T = 1 decode, shared register ba
     e[0] = (uint64_t)(pos + 1);
     e[1] = (uint64_t)npu_f2u((float)pos);
     e[2] = (uint64_t)(uintptr_t)mp(s.k, pos * kv_row(D) + a * k_layer_);
-    e[4] = (uint64_t)(uintptr_t)mp(s.v, pos * kv_row(D) + a * v_layer_);
+    e[4] = (uint64_t)(uintptr_t)mp(s.v, pos * vstep(D) + a * v_layer_);
     if (o_.kv8) {
       e[3] = (uint64_t)(uintptr_t)mp(s.ks, pos * D / 32 * 2 + a * ks_layer_);
       e[5] = (uint64_t)(uintptr_t)mp(s.vs, pos * 2 + a * vs_layer_);
@@ -1189,7 +1208,7 @@ void Qwen35::set_mtp_batch_regs(Seq &s, int pos, int R) {
   psetr(preg::M_LEN, (uint64_t)(pos + R));
   psetr(preg::M_COFS, (uint64_t)npu_f2u((float)pos));
   psetr(preg::M_KW, (uint64_t)(uintptr_t)mp(s.mk, pos * kv_row(D)));
-  psetr(preg::M_VW, (uint64_t)(uintptr_t)mp(s.mv, pos * kv_row(D)));
+  psetr(preg::M_VW, (uint64_t)(uintptr_t)mp(s.mv, pos * vstep(D)));
   if (o_.kv8) {
     psetr(preg::M_KSW, (uint64_t)(uintptr_t)mp(s.mks, pos * D / 32 * 2));
     psetr(preg::M_VSW, (uint64_t)(uintptr_t)mp(s.mvs, pos * 2));
@@ -1200,7 +1219,7 @@ void Qwen35::set_mtp_chain_regs(Seq &s, int pos) {
   const int64_t D = c.D;
   psetr(preg::C_LEN, (uint64_t)(pos + 1));
   psetr(preg::C_KW, (uint64_t)(uintptr_t)mp(s.mk, pos * kv_row(D)));
-  psetr(preg::C_VW, (uint64_t)(uintptr_t)mp(s.mv, pos * kv_row(D)));
+  psetr(preg::C_VW, (uint64_t)(uintptr_t)mp(s.mv, pos * vstep(D)));
   if (o_.kv8) {
     psetr(preg::C_KSW, (uint64_t)(uintptr_t)mp(s.mks, pos * D / 32 * 2));
     psetr(preg::C_VSW, (uint64_t)(uintptr_t)mp(s.mvs, pos * 2));

@@ -49,6 +49,7 @@ struct EngineOpts {
   bool mtp = false;       // allocate / run the MTP head
   bool gdn_vxu = false;
   bool gdn_deferred = true;  // verify steps: chunked WY form, DeltaNet state update deferred until after acceptance
+  bool v_nk = false;         // V cache transposed, [D][Lmax] per KV head (int8 KV): P.V reads it N x K
   bool attn_s16 = false;     // attention scores (QK output, read by the fused softmax + P' quantiser) stored in fp16
   bool gdn_f16 = false;      // Gated-DeltaNet state stored in fp16 between steps (GEMM operand / accumulate in fp32)
   int64_t draft_vocab = 0; // MTP draft head over token ids [0, draft_vocab) only (0 = full vocabulary)   // Gated-DeltaNet recurrence as one fused VXU program (else FP32 GEMMs on the MXU)
@@ -147,6 +148,7 @@ class Engine {
   int64_t kv_bytes() const { return o_.kv8 ? 1 : o_.kv_f32 ? 4 : 2; }
   int kv_dt() const { return o_.kv_f32 ? NPU_DT_F32 : NPU_DT_BF16; }
   // bytes of one cached token row of one head (int4: two per byte), and the quantised cache's dtype / programs
+  int64_t vstep(int64_t D) const { return o_.v_nk ? 1 : kv_row(D); }  // V cache bytes per token position
   int64_t kv_row(int64_t D) const { return o_.kv8 && o_.kv4 ? D / 2 : D * kv_bytes(); }
   int kv_qdt() const { return o_.kv4 ? NPU_DT_I4 : NPU_DT_I8; }
   uint32_t kv_kquant() const { return o_.kv4 ? NPU_V_QUANT_Q4 : NPU_V_QUANT_Q8; }
@@ -225,7 +227,8 @@ class Qwen35 : public Engine {
   int64_t Pmax_ = 0, Tmax_ = 0, Lmax_ = 0;
   float *h_ = nullptr, *ef_ = nullptr, *proj_ = nullptr, *conv_ = nullptr, *pack_ = nullptr;
   float *qn_ = nullptr, *kn_ = nullptr, *ao_ = nullptr, *go_ = nullptr, *hf_ = nullptr;
-  float *aog_ = nullptr;  // grouped verify attention output, [head][t][D] per sequence (emit_attn)
+  float *aog_ = nullptr;
+  int8_t *vq_ = nullptr;  // --v-layout nk: this step's quantised V rows before the transposed writes  // grouped verify attention output, [head][t][D] per sequence (emit_attn)
   // kv_rot: per-head Hadamard H (D x D, orthonormal, symmetric) and the rotated q / k / v / attention output
   float *had_ = nullptr, *qr_ = nullptr, *kr_ = nullptr, *vr_ = nullptr, *ar_ = nullptr;
   float *S_ = nullptr, *cs_ = nullptr, *rope_ = nullptr;
