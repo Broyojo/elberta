@@ -6,6 +6,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#if !defined(NPU_BAREMETAL)
+#include <fnmatch.h>
+#endif
 #include <mutex>
 #include <stdexcept>
 
@@ -249,6 +252,8 @@ void Graph::finalize() {
 // NL_HWPROF=<file>: graphs run one descriptor per npu.exec with the NPU performance counters read around each, and
 // the per-(graph, descriptor) totals go to <file> (CSV) at exit.  Order and results are unchanged; what is lost is
 // the overlap of a descriptor's fetch with the previous one's tail (a few hundred cycles per descriptor).
+// NL_HWPROF_GRAPHS=<pattern>[,<pattern>...] (fnmatch, e.g. "step_B1_T1_m*") profiles only the graphs it names and
+// runs the others whole (a long prompt's prefill chunks at full speed, then a profiled decode).
 namespace {
 struct ProfRow {
   std::string label;
@@ -281,6 +286,23 @@ HwProf *hwprof() {
   static struct Dump { ~Dump() { delete p; } } dump;  // written at exit
   return p;
 }
+bool hwprof_selects(const std::string &graph) {
+#if defined(NPU_BAREMETAL)
+  (void)graph;
+  return true;
+#else
+  static const char *pat = getenv("NL_HWPROF_GRAPHS");
+  if (!pat || !*pat) return true;
+  std::string all(pat);
+  for (size_t b = 0; b <= all.size();) {
+    size_t e = all.find(',', b);
+    if (e == std::string::npos) e = all.size();
+    if (e > b && fnmatch(all.substr(b, e - b).c_str(), graph.c_str(), 0) == 0) return true;
+    b = e + 1;
+  }
+  return false;
+#endif
+}
 }  // namespace
 
 void hwprof_dump() {
@@ -295,7 +317,8 @@ void Graph::run() {
     return;
   }
   npurt::pin_process();
-  if (HwProf *hp = hwprof()) {
+  HwProf *hp = hwprof();
+  if (hp && hwprof_selects(name_)) {
     npurt::Perf a = npurt::perf_read();
     for (size_t i = 0; i < d_.size(); i++) {
       npu_exec(buf_ + i, 1);
