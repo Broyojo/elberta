@@ -122,6 +122,7 @@ MODELS = {
     "qwen3.5-9b": _qwen35("Qwen3.5-9B", 4096, 32, 12288, 16, 4, 32, False, "hybrid Gated-DeltaNet, MTP"),
     "qwen3.5-4b": _qwen35("Qwen3.5-4B", 2560, 32, 9216, 16, 4, 32, True, "hybrid Gated-DeltaNet, MTP"),
     "qwen3.5-2b": _qwen35("Qwen3.5-2B", 2048, 24, 6144, 8, 2, 16, True, "hybrid Gated-DeltaNet, MTP"),
+    "qwen3.5-0.8b": _qwen35("Qwen3.5-0.8B", 1024, 24, 3584, 8, 2, 16, True, "hybrid Gated-DeltaNet, MTP (FPGA runs)"),
     "gemma-4-12b": ModelArch(
         name="Gemma-4-12B", hidden=3840, layers=48, vocab=262144, tied_embed=True, inter=15360,
         n_heads=16, n_kv=8, head_dim=256, layer_types=(["sliding"] * 5 + ["full"]) * 8, sliding_window=1024,

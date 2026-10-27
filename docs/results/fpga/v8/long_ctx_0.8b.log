@@ -1,0 +1,46 @@
+Linux version 6.12.48 (<user>@<host>) (riscv64-buildroot-linux-gnu-gcc.br_real (Buildroot 2021.11-12449-g1bef613319) 13.3.0, GNU ld (GNU Binutils) 2.41) #9 SMP Mon Oct 26 19:47:07 EDT 2026
+=== edge-llm-soc Linux up: Linux (none) 6.12.48 #9 SMP Mon Oct 26 19:47:07 EDT 2026 riscv64 GNU/Linux
+=== running /bin/npu_gemm
+=== /bin/npu_gemm exit 0
+=== running /bin/npu_mlp
+=== /bin/npu_mlp exit 0
+=== running /bin/npu_vec
+=== /bin/npu_vec exit 0
+=== running /models/run.sh
+=== qwen3.5-0.8b-q4.npullm longctx
+prompt 21000 tok, generated 16 tok; prefill 3239.17s; decode 7.91s (1.90 tok/s wall clock); steps 15, tokens/step 1.000, descriptors/step 500, npu.exec/step 1.00
+npu (decode): busy 392863535 cycles, read 12666374208 B, written 462801060 B, 7500 descriptors, 814020 TLB misses
+real	55m 42.79s
+user	43m 3.86s
+sys	12m 34.66s
+npu-llm exit 0
+=== /models/run.sh exit 0
+=== init done
+{
+ "model": "qwen3.5-0.8b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 21000,
+ "gen_tokens": 16,
+ "steps": 15,
+ "descs": 7500,
+ "execs": 15,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 3239.17402,
+ "decode_s": 7.9148,
+ "npu_decode": {
+  "busy_cycles": 392863535,
+  "bytes_rd": 12666374208,
+  "bytes_wr": 462801060,
+  "macs": 53217853440,
+  "fmacs": 0,
+  "vec_elems": 841194240,
+  "descs": 7500,
+  "tlb_misses": 814020
+ },
+ "outputs": [
+  [314, 279, 220, 16, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15]
+ ],
+ (prompt_ids: 21000 ids, files/ids.txt)

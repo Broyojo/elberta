@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <cstdint>
 #include <cstring>
 #if !defined(NPU_BAREMETAL)
 #include <mutex>
@@ -19,15 +20,55 @@
 
 namespace npurt {
 
+#if defined(__riscv) && defined(__linux__)
+// Buffers of 2 MB and more (the KV cache, attention scores, recurrent state) get their own 2 MB-aligned anonymous
+// mapping with transparent huge pages, so the NPU TLB walks once per 2 MB instead of once per 4 KB: on the FPGA SoC a
+// Qwen3.5-0.8B decode step at 21k tokens of context took ~54k NPU TLB misses with malloc'd 4 KB pages.
+namespace {
+constexpr size_t kHuge = 2ull << 20;
+std::mutex &huge_mu() { static std::mutex m; return m; }
+std::unordered_map<void *, size_t> &huge_maps() { static auto *m = new std::unordered_map<void *, size_t>(); return *m; }
+void *alloc_huge(size_t n) {
+  size_t len = (n + kHuge - 1) & ~(kHuge - 1);
+  void *raw = mmap(nullptr, len + kHuge, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  if (raw == MAP_FAILED) return nullptr;
+  uintptr_t r = (uintptr_t)raw, a = (r + kHuge - 1) & ~(uintptr_t)(kHuge - 1);
+  if (a > r) munmap(raw, a - r);                                    // trim to a 2 MB-aligned [a, a + len)
+  if (r + len + kHuge > a + len) munmap((void *)(a + len), r + len + kHuge - (a + len));
+  madvise((void *)a, len, MADV_HUGEPAGE);
+  std::lock_guard<std::mutex> g(huge_mu());
+  huge_maps()[(void *)a] = len;
+  return (void *)a;
+}
+bool free_huge(void *p) {
+  size_t len;
+  {
+    std::lock_guard<std::mutex> g(huge_mu());
+    auto it = huge_maps().find(p);
+    if (it == huge_maps().end()) return false;
+    len = it->second;
+    huge_maps().erase(it);
+  }
+  munmap(p, len);
+  return true;
+}
+}  // namespace
+#endif
+
 void *alloc64(size_t bytes) {
   void *p = nullptr;
   size_t n = (bytes + 63) & ~(size_t)63;
   if (n == 0) n = 64;
+#if defined(__riscv) && defined(__linux__)
+  if (n >= kHuge && !getenv("NPU_NO_HUGE") && (p = alloc_huge(n))) return p;
+#endif
   if (posix_memalign(&p, 64, n) != 0) throw Error("npu: out of memory");
   return p;
 }
 #if defined(NPU_BAREMETAL)
 void free64(void *p) { if (p) free(((void **)p)[-1]); }  // bm/bm_main.cc posix_memalign keeps the raw pointer below
+#elif defined(__riscv) && defined(__linux__)
+void free64(void *p) { if (p && !free_huge(p)) free(p); }
 #else
 void free64(void *p) { free(p); }
 #endif

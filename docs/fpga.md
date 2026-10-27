@@ -247,6 +247,26 @@ Bytes, descriptors and steps are identical. The small bare-metal tests move by �
 887 / 881 / 896) with DRAM refresh and controller state at the start of the test; the RTL simulation of the same tests,
 which has a fixed memory model, gives identical cycle counts with and without the gating. Logs: `docs/results/fpga/v7/`.
 
+### Long reductions and 21k-token context on the board (`socperf_v8`: v7 + sequencer GEMM K split, capability word, VXU pipeline registers, DMA reorder-buffer write gating; 50 MHz, met, WNS +0.028 ns)
+
+| Item | Result |
+|---|---|
+| Bare-metal regression (`KSPLIT=1 host/regress.sh`) | **all PASS**, tiny Qwen3.5 tokens identical; `test_ksplit` bit-exact: a W4A8 ACCUM GEMM with K = 20,480 (two 16 KB chunks, β and bias once) in 4,986 cycles, and the attention P·V shape with K = 19,999 from a P-register |
+| Capability word (`npu.perf` 15) | `4e5000011008040e`: 16 KB A buffer, 4 × 8 MXU, 16 lanes, K split |
+| W4A8 weight stream (`test_stream`) | 51.5 B/cycle (unchanged: this build has the old DMA read path) |
+| `test_pv` (4096 cached tokens, head size 256, 4 query heads per KV head) | P·V over the K × N V cache 15.1 B/cycle (int8), 7.9 (int4); with V transposed 45.8; QK 42.4. The same as the RTL simulation of that DMA (13.0 / 8.0 / 45.7 / 42.1, `docs/results/rtl_pv_dma.log`), which the new read path raises to 27.5 / 15.6 / 61.6 / 59.5 |
+| **Qwen3.5-0.8B, 21,000-token prompt, 16 greedy tokens** | **token ids identical to host emulation** (`314 279 220 16 15 …`), the attention P·V over 21k tokens of int8 V running as two sequencer K chunks per head; prefill 3,239 s at 50 MHz; decode 26.2 M NPU cycles per token (25-token context: 15.2 M), 844 MB read per token, **38 tok/s at 1 GHz-equivalent** |
+
+Before this build a single P·V descriptor could not reduce over more than one A buffer (16 KB: 16k tokens of
+int8 KV), so the agentic task the cost model prices (21.75k tokens of context by its last turn) could not run.
+
+The long-context decode step costs 11 M cycles more than at 25 tokens. The performance model, set up as the board,
+predicts 18.9 M cycles per token (attention 3.0 M) against 26.2 M measured. Two parts of the gap are known: this
+build reads the K × N V cache at 15 B/cycle where the model assumes the weight-stream rate (about +3 M cycles), and
+the decode took 814k NPU TLB misses, ~54k per step: npu-llm's KV cache and score buffers were malloc'd 4 KB pages.
+Large runtime buffers are now 2 MB-aligned mappings with transparent huge pages (`sw/libnpu/npu_runtime.cc`); the
+same run on `socperf_v9` with and without them is queued. Logs: `docs/results/fpga/v8/`.
+
 ### Decode on `socperf_v3`: 2 MB pages and a per-op NPU profile
 
 `npu-llm` now reports the NPU performance counters per decode (busy cycles, bytes, TLB-miss cycles), and with

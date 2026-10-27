@@ -1,0 +1,5 @@
+[host] loaded 0.0 MB in 0.00 s; entry 0x80000000
+cold pass: 1179648 weight bytes in 22923 cycles = 51.46 B/cycle
+second pass: 1179648 weight bytes in 22863 cycles = 51.59 B/cycle
+TEST PASSED
+[host] exit 0 after 0.00 s
