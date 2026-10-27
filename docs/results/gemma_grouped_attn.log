@@ -1,0 +1,8 @@
+# Gemma 4 grouped attention for T > 1 rows (gemma4_engine.cc, NPU_V_SOFTMAX_PQ2_CAUSAL / _WIN): Gemma-4-E4B q4, host
+# emulation. Generation: 80-id prompt, 40 tokens, n-gram k = 3 (old = the binary before). Prefill: teacher-forced
+# logits of the first 256 tokens of the long reference vs HF fp32. All 40 tokens identical (greedy, new / old n-gram).
+new_ngram [...] steps 36 accepted 3
+new_greedy [...] steps 39 accepted 0
+old_ngram [...] steps 36 accepted 3
+old {'top1_agree': 0.71875, 'mean_kl': 0.394927054643631, 'max_kl': 3.5820083618164062, 'ppl_ratio': 0.9400054216384888}
+new {'top1_agree': 0.71484375, 'mean_kl': 0.39630693197250366, 'max_kl': 3.589353561401367, 'ppl_ratio': 0.9376059174537659}

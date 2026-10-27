@@ -650,6 +650,7 @@ LLM_IDS = {
     "NPU_V_QUANT_Q4": 0x318,       # as QUANT_Q8 with qmax 7: int4 (out0 dtD = I4, even cols) + block-32 scales
     "NPU_V_QUANT_Q4_ROW": 0x319,   # as QUANT_Q8_ROW with qmax 7 (int4 V cache: one scale per token and head)
     "NPU_V_SOFTMAX_PQ2_CAUSAL": 0x31a,  # SOFTMAX_PQ2_DEC with columns c > r + imm2 masked (P' = 0): speculative verify
+    "NPU_V_SOFTMAX_PQ2_WIN": 0x31b,     # the same with c < r + imm1 masked too (sliding-window layers)
 }
 
 
@@ -1120,50 +1121,63 @@ def _llm_programs(L):
     # position of row 0): masked columns are -inf for the max and exactly 0 after EXP2, so a row's P' and block
     # scales equal SOFTMAX_PQ2_DEC's over its own length, followed by zeros (blocks wholly past it get scale 0).
     # One P.V GEMM over the longest row then gives every row the decode step's result bit for bit.
-    P = Prog("softmax_pq2_causal")
+    def softmax_pq2_masked(name, window):
+        P = Prog(name)
 
-    def causal(P):
-        io = P.new("IOTA")
-        lim = P.new("ADD", "row", "imm2")
-        P.op("CMPGT", io, io, lim)       # 1 where c > r + imm2
-        P.rel(lim)
-        return io
+        def mask(P):  # 1 where c > r + imm2 (or, with window, c < r + imm1)
+            io = P.new("IOTA")
+            hi = P.new("ADD", "row", "imm2")
+            if window:
+                lo = P.new("ADD", "row", "imm1")
+                P.op("CMPGT", hi, io, hi)
+                P.op("CMPGT", lo, lo, io)
+                P.op("ADD", hi, hi, lo)
+                P.op("CMPGT", io, hi, 0.5)
+                P.rel(hi, lo)
+            else:
+                P.op("CMPGT", io, io, hi)
+                P.rel(hi)
+            return io
 
-    P.op("SET", "s0", float("-inf"))
-    P.pass_(0)
-    x = P.tmp(); P.ld(x, 0)
-    m = causal(P)
-    P.op("SEL", x, m, float("-inf"), x)
-    P.op("RMAX", "s0", x)
-    P.rel(x, m)
-    P.endpass()
-    nm = P.new("MOV", "s0")
-    P.op("MUL", nm, nm, "imm0")
-    P.op("MUL", nm, nm, -LOG2E)
-    k = P.new("MOV", "imm0")
-    P.op("MUL", k, k, LOG2E)
-    P.pass_(0)
-    e = P.tmp(); P.ld(e, 0)
-    m = causal(P)
-    P.op("SEL", e, m, 0.0, e)            # finite input to EXP2; the result is zeroed below
-    P.op("FMA", e, e, k, nm)
-    P.op("EXP2", e, e)
-    P.op("SEL", e, m, 0.0, e)
-    P.op("RSUM", "s1", e)
-    vs = P.tmp(); P.ld(vs, 1)
-    P.op("MUL", e, e, vs)
-    _quant_tail(P, e, nonneg=True)
-    P.rel(vs, m)
-    P.endpass()
-    inv = P.rcp(P.new("MOV", "s1"))
-    P.emit(I.NPU_U_PASS, k=2)
-    P.emit(I.NPU_U_WFENCE)
-    sc = P.tmp(); P.ld(sc, 2)
-    P.op("MUL", sc, sc, inv)
-    P.op("RNDDT", sc, sc)
-    P.st(1, sc)
-    P.endpass(); P.end()
-    L[ID["NPU_V_SOFTMAX_PQ2_CAUSAL"]] = P
+        P.op("SET", "s0", float("-inf"))
+        P.pass_(0)
+        x = P.tmp(); P.ld(x, 0)
+        m = mask(P)
+        P.op("SEL", x, m, float("-inf"), x)
+        P.op("RMAX", "s0", x)
+        P.rel(x, m)
+        P.endpass()
+        nm = P.new("MOV", "s0")
+        P.op("MUL", nm, nm, "imm0")
+        P.op("MUL", nm, nm, -LOG2E)
+        k = P.new("MOV", "imm0")
+        P.op("MUL", k, k, LOG2E)
+        P.pass_(0)
+        e = P.tmp(); P.ld(e, 0)
+        m = mask(P)
+        P.op("SEL", e, m, 0.0, e)            # finite input to EXP2; the result is zeroed below
+        P.op("FMA", e, e, k, nm)
+        P.op("EXP2", e, e)
+        P.op("SEL", e, m, 0.0, e)
+        P.op("RSUM", "s1", e)
+        vs = P.tmp(); P.ld(vs, 1)
+        P.op("MUL", e, e, vs)
+        _quant_tail(P, e, nonneg=True)
+        P.rel(vs, m)
+        P.endpass()
+        inv = P.rcp(P.new("MOV", "s1"))
+        P.emit(I.NPU_U_PASS, k=2)
+        P.emit(I.NPU_U_WFENCE)
+        sc = P.tmp(); P.ld(sc, 2)
+        P.op("MUL", sc, sc, inv)
+        P.op("RNDDT", sc, sc)
+        P.st(1, sc)
+        P.endpass(); P.end()
+        return P
+
+    L[ID["NPU_V_SOFTMAX_PQ2_CAUSAL"]] = softmax_pq2_masked("softmax_pq2_causal", False)
+    # rows whose window holds no column are not supported (every verify / prefill row keeps its own position)
+    L[ID["NPU_V_SOFTMAX_PQ2_WIN"]] = softmax_pq2_masked("softmax_pq2_win", True)
 
     L[ID["NPU_V_SOFTMAX_DEC"]] = softmax_dec("softmax_dec", False)
     L[ID["NPU_V_SOFTMAX_PQ_DEC"]] = softmax_dec("softmax_pq_dec", True)

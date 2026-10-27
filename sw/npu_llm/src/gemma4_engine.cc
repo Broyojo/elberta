@@ -67,6 +67,7 @@ class Gemma4 : public Engine {
   float *embf_ = nullptr;  // dequantised embedding rows (embedding from the Q8 head)
   const float *final_norm_ = nullptr, *ple_pnorm_ = nullptr;
   int64_t Tmax_ = 0, Lmax_ = 0, Pmax_ = 0, Dmax_ = 0;
+  float *aog_ = nullptr;  // grouped attention output, [head][t][D] per sequence
   float *h_, *proj_, *qn_, *kn_, *vn_, *ao_, *ot_, *hf_, *S_, *plp_, *pg_, *rope_s_, *rope_f_, *cs_s_, *cs_f_;
   // kv_rot: Hadamard matrices for the local / global head dims and the rotated q / k / v / attention output
   float *had_s_ = nullptr, *had_f_ = nullptr, *qr_ = nullptr, *kr_ = nullptr, *vr_ = nullptr, *ar_ = nullptr;
@@ -164,6 +165,7 @@ Gemma4::Gemma4(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   q8_ = arena_.alloc_t<int8_t>((size_t)(M * c.Hq * Dmax_));
   qs_ = arena_.alloc_t<uint16_t>((size_t)(M * c.Hq * Dmax_ / 32));
   ao_ = arena_.alloc_t<float>((size_t)(M * c.Hq * Dmax_));
+  aog_ = arena_.alloc_t<float>((size_t)(M * c.Hq * Dmax_));
   if (o_.kv_rot) {
     auto had = [&](int64_t D) {
       if (D & (D - 1)) throw std::runtime_error("--kv-rot needs power-of-two head dims");
@@ -391,7 +393,12 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
       ksrc = kr_; vsrc_n = vr_;
     }
   }
-  if (o_.kv8) {
+  // T > 1 (prefill, speculative verify) with the int8 KV cache: a KV head's G query heads x T rows are the M rows of
+  // one QK and one P.V GEMM (K / V streamed once per block of resident rows instead of once per query head), the
+  // fused masked softmax + P' quantiser in between (causal for global layers, windowed for sliding ones); q is
+  // quantised per sequence into [head][t][D], the output rows [head][t] copied back to [t][head] (as Qwen35).
+  const bool grouped = o_.kv8 && T > 1;
+  if (o_.kv8 && !grouped) {
     g.label("attn.q_quant", l);
     VecOp v;
     v.fn = NPU_V_QUANT_Q8; v.rows = M * Hq; v.cols = D;
@@ -435,6 +442,15 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
       g.vec(v);
       g.vec(u);
     }
+    if (grouped) {
+      g.label("attn.q_quant", l);
+      VecOp v;
+      v.fn = NPU_V_QUANT_Q8; v.rows = T; v.cols = D; v.batch = Hq;
+      v.s0 = qsrc + r0 * Hq * D; v.rs0 = Hq * D * 4; v.bs0 = D * 4;
+      v.d = q8_ + r0 * Hq * D; v.dtD = NPU_DT_I8; v.rsD = D; v.bsD = T * D;
+      v.s2 = qs_ + r0 * Hq * D / 32; v.dt2 = NPU_DT_F16; v.rs2 = D / 32 * 2; v.bs2 = T * D / 32 * 2;
+      g.vec(v);
+    }
     g.label("attn.qk", l);
     g.loadr(P_KR, tab + 4); g.loadr(P_VR, tab + 6);
     if (o_.kv8) { g.loadr(P_KSR, tab + 5); g.loadr(P_VSR, tab + 7); }
@@ -453,6 +469,11 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
         qk.lda = D; qk.bsA = G * D;
         qk.ldsa = D / 32 * 2; qk.bsSA = G * D / 32 * 2;
         qk.ldc = L * 4; qk.bsC = G * L * 4;
+      } else if (grouped) {  // rows (g, t) of a KV head; scores keep the [head][t][L] layout
+        qk.batch = kvh; qk.bdiv = 1; qk.M = G * T;
+        qk.lda = D; qk.bsA = G * T * D;
+        qk.ldsa = D / 32 * 2; qk.bsSA = G * T * D / 32 * 2;
+        qk.ldc = L * 4; qk.bsC = G * T * L * 4;
       }
     } else {
       qk.A = qn_ + r0 * Hq * D; qk.dtA = NPU_DT_F32; qk.lda = Hq * D * 4; qk.bsA = D * 4;
@@ -472,6 +493,21 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
       v.imm0 = 1.f;
       v.ind = {{3, rlen}, {8, P_VSR}};
       g.vec(v);
+    } else if (grouped) {
+      for (int64_t h = 0; h < kvh; h++) {  // P_VSR steps through the KV heads' V scales (reloaded next layer)
+        VecOp v;
+        v.fn = full ? NPU_V_SOFTMAX_PQ2_CAUSAL : NPU_V_SOFTMAX_PQ2_WIN; v.rows = T; v.cols = 1; v.batch = G;
+        v.s0 = S_ + h * G * T * L; v.rs0 = L * 4; v.bs0 = T * L * 4;
+        v.s1 = nullptr; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = 0;
+        v.d = p8_ + h * G * T * L; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = T * L;
+        v.s2 = ps_ + h * G * T * L / 32; v.dt2 = NPU_DT_F32; v.rs2 = L / 32 * 4; v.bs2 = T * L / 32 * 4;
+        v.imm0 = 1.f;
+        v.ind = {{3, rlen}, {8, P_VSR}};
+        if (full) v.ind.push_back({24, sreg(rb, R_COFS)});
+        else { v.ind.push_back({24, sreg(rb, R_WHI)}); v.ind.push_back({23, sreg(rb, R_WLO)}); }
+        g.vec(v);
+        if (h + 1 < kvh) g.addr(P_VSR, L * 2);
+      }
     } else if (T == 1) {
       VecOp v;
       v.fn = NPU_V_SOFTMAX_DEC; v.rows = 1; v.cols = 1; v.batch = Hq;
@@ -507,7 +543,7 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
       v.d = p8_; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = G * T * L;
       v.s2 = ps_; v.dt2 = NPU_DT_F32; v.rs2 = L / 32 * 4; v.bs2 = G * T * L / 32 * 4;
       v.ind = {{3, rlen}, {8, P_VSR}};
-      if (!fused_pq) g.vec(v);
+      if (!fused_pq && !grouped) g.vec(v);
       pv.A = p8_; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = T * L;
       pv.SA = ps_; pv.ldsa = L / 32 * 4; pv.bsSA = T * L / 32 * 4; pv.dtS = NPU_DT_F32;
       pv.dtB = kv_qdt(); pv.ldb = kv_row(D); pv.bsB = L * kv_row(D);
@@ -516,6 +552,11 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
         pv.lda = L; pv.bsA = G * L;
         pv.ldsa = L / 32 * 4; pv.bsSA = G * L / 32 * 4;
         pv.ldc = D * 4; pv.bsC = G * D * 4;
+      } else if (grouped) {  // rows (g, t) per KV head into [head][t][D], copied to [t][head] below
+        pv.batch = kvh; pv.bdiv = 1; pv.M = G * T;
+        pv.lda = L; pv.bsA = G * T * L;
+        pv.ldsa = L / 32 * 4; pv.bsSA = G * T * L / 32 * 4;
+        pv.C = aog_ + r0 * Hq * D; pv.ldc = D * 4; pv.bsC = G * T * D * 4;
       }
     } else {
       pv.A = S_; pv.dtA = NPU_DT_F32; pv.lda = L * 4; pv.bsA = T * L * 4;
@@ -523,6 +564,14 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
     }
     pv.ind = {{4, rlen}, {10, P_VR}};
     g.gemm(pv);
+    if (grouped) {
+      g.label("attn.pv_copy", l);
+      VecOp cp;
+      cp.fn = NPU_V_COPY; cp.rows = T; cp.cols = D; cp.batch = Hq;
+      cp.s0 = aog_ + r0 * Hq * D; cp.rs0 = D * 4; cp.bs0 = T * D * 4;
+      cp.d = ao_ + r0 * Hq * D; cp.rsD = Hq * D * 4; cp.bsD = D * 4;
+      g.vec(cp);
+    }
   }
   const float *osrc = ao_;
   if (o_.kv_rot) {  // rotate the attention output back: o = o'H

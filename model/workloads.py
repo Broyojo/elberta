@@ -51,8 +51,8 @@ class ModelArch:
     la_dv: int = 0
     la_conv: int = 4
     # npu-llm's attention over T > 1 rows groups a KV head's query heads x rows into one QK / P.V GEMM with the fused
-    # causal softmax + P' quantiser (sw/npu_llm/src/qwen35.cc); False: per query head, separate softmax and quantiser
-    # (gemma4_engine.cc)
+    # causal (or windowed) softmax + P' quantiser (qwen35.cc, gemma4_engine.cc); False: per query head, separate
+    # softmax and quantiser
     attn_grouped: bool = True
     la_state_bytes: int = 2          # state stored in fp16 between steps (npu-llm --gdn-state f16; eval/reports/dn_state_*)
     # MoE
@@ -130,12 +130,12 @@ MODELS = {
     "gemma-4-12b": ModelArch(
         name="Gemma-4-12B", hidden=3840, layers=48, vocab=262144, tied_embed=True, inter=15360,
         n_heads=16, n_kv=8, head_dim=256, layer_types=(["sliding"] * 5 + ["full"]) * 8, sliding_window=1024,
-        g_heads=16, g_kv=1, g_head_dim=512, k_eq_v=True, draft_params=0.15e9, attn_grouped=False,
+        g_heads=16, g_kv=1, g_head_dim=512, k_eq_v=True, draft_params=0.15e9,
         note="5:1 sliding/global, QAT q4_0; 4-layer assistant drafter (shared KV, clustered head)"),
     "gemma-4-e4b": ModelArch(
         name="Gemma-4-E4B", hidden=2560, layers=42, vocab=262144, tied_embed=True, inter=10240,
         n_heads=8, n_kv=2, head_dim=256, layer_types=(["sliding"] * 5 + ["full"]) * 7, sliding_window=512,
-        g_heads=8, g_kv=2, g_head_dim=512, kv_shared_layers=18, ple_dim=256, draft_params=0.1e9, attn_grouped=False,
+        g_heads=8, g_kv=2, g_head_dim=512, kv_shared_layers=18, ple_dim=256, draft_params=0.1e9,
         note="per-layer embeddings; assistant drafter"),
     "qwen3-8b": ModelArch(
         name="Qwen3-8B", hidden=4096, layers=36, vocab=151936, tied_embed=False, inter=12288,
