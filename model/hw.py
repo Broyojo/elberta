@@ -98,6 +98,10 @@ class HWConfig:
     # the 5-cycle dependent-uop spacing (HAZ + 1), so the factor grows as max(1, 5 VL / 256) with VL lanes per engine
     # (at most 64); the earlier 1.3 came from RTL runs of an older microcode library.
     vxu_overhead: float = 0.95
+    # the DeltaNet layer's VXU ops (short conv, L2 norms, gates, gated RMS norm) run their lane-ops faster: CAL
+    # (socperf_v10, 0.8B decode profile): 947 k lane-ops per layer in 39.5 k cycles on 16 lanes = 0.67 (the conv
+    # 1.17, the norms and gates 0.36-0.55: many uniform one-beat uops)
+    vxu_overhead_dn: float = 0.67
     dram_lat_cycles: int = 150  # DRAM round trip seen by the NPU (sets DMA in-flight buffer)
     desc_overhead_ns: float = 1200.0  # CAL (SoC RTL MLP block, 51.4k cycles for 6 descriptors with the pipelined GEMM address/epilogue): fetch, uprog load, fill/drain
     # Several DMA ports = several NPU tiles running one step tensor-parallel (sw/npu_llm/src/tiles.h): every
@@ -109,15 +113,20 @@ class HWConfig:
     tp_barrier_cycles: float = 45.0
     tp_barrier_per_tile: float = 98.0
     # GEMM epilogue of an accumulate (the DeltaNet rank-1 state update): per resident block of mres*mt rows x
-    # nt*fma_lat columns, epi_block_fixed + rows x steps (min(nt, 16) columns per step) + one memory latency.
-    # CAL (RTL unit tests, npu/rtl/unit, FPGA tile, old-C ring epilogue): 81 / 110 / 222 cycles per block at a
-    # 1 / 40 / 150-cycle latency (formula: 80 / 119 / 229; docs/results/rtl_gemm_epilogue_ring.log)
+    # nt*fma_lat columns, epi_block_fixed + rows x steps (min(nt, 16) columns per step) + one memory latency, plus
+    # the old-C read and new-C write at the stream rate, which do not overlap the block's compute.
+    # CAL (RTL unit tests, npu/rtl/unit, FPGA tile, old-C ring epilogue, fp32 C): 81 / 110 / 222 cycles per block at a
+    # 1 / 40 / 150-cycle latency (formula: 80 / 119 / 229; docs/results/rtl_gemm_epilogue_ring.log); socperf_v10
+    # board, 0.8B decode: 110.7 k cycles per layer with the fp32 state and 92.1 k with fp16 (the 18.6 k saved is the
+    # halved C traffic at the stream rate; formula 106.4 k / 87.7 k)
     mres: int = 2
     fma_lat: int = 4
-    epi_block_fixed: float = 47.0
-    # the state GEMM [k;q] S (M = 2 rows per token, FP32, B = the state in KN layout): CAL (RTL unit test
-    # gemm_alpha_vec_fp32_kn) ~2x its MXU issue steps ceil(M/mt) x ceil(dv/nt) x dk per head
-    state_gemm_factor: float = 2.0
+    epi_block_fixed: float = 15.0
+    # the state GEMM [k;q] S (M = 2 rows per token, FP32, B = the state in KN layout): its MXU issue steps
+    # ceil(M/mt) x ceil(dv/nt) x dk per head times this.  CAL (socperf_v10 board, 0.8B decode): 39.1 k cycles per
+    # layer for 32.8 k steps with the fp32 and with the fp16 state = 1.19 (the small RTL unit test
+    # gemm_alpha_vec_fp32_kn gave ~2, descriptor fill / drain included)
+    state_gemm_factor: float = 1.2
     # the old C of the rank-1 update was just read by the state GEMM: an L2 hit when a layer's state fits the L2
     # (FPGA board, socperf_v3: ~20 cycles, from 38 cycles per row with the one-row-ahead epilogue)
     l2_lat_cycles: int = 25
@@ -232,9 +241,11 @@ class HWConfig:
             lat = self.l2_lat_cycles if st <= self.l2_mb * 2**20 else self.dram_lat_cycles
             blk = self.epi_block_fixed + MR * NG / min(self.nt, 16) + lat
             if self.epi_row_serial:
-                blk = MR * (19.2 + 0.95 * lat)
-            epi = blocks * blk / P / f
-            return max(up, st / self.bw) + vx + max(epi, 2 * st / self.bw) + 10 * ov
+                epi = max(blocks * MR * (19.2 + 0.95 * lat) / P / f, 2 * st / self.bw)
+            else:
+                epi = blocks * blk / P / f + 2 * st / self.bw
+            vx *= self.vxu_overhead_dn / self.vxu_overhead
+            return max(up, st / self.bw) + vx + epi + 10 * ov
         if op.kind == "vec":
             return vx + 6 * ov
         raise ValueError(op.kind)

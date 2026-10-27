@@ -339,12 +339,18 @@ rows are whole lines:
 | Decode, NPU cycles per token | 26.15 M | **18.24 M (−30 %)** |
 | Prefill, NPU cycles | 158.6 G (3,174 s) | **94.2 G (1,887 s, −41 %)** |
 
-Against the performance model set up as the board (`model/fpga_calib.py` with the measured weight-stream rate): 18.45 M
-cycles per decode token at 21k (+1.1 %), 14.65 M at 40 tokens (measured 14.06 M, +4.2 %; fp16 state and scores
-14.31 M vs 13.55 M). Two calibrations came from these runs: attention costs QK, the softmax and P·V one after another
+Against the performance model set up as the board (`model/fpga_calib.py` with the measured weight-stream rate): 17.78 M
+cycles per decode token at 21k (−2.5 %), 14.02 M at 40 tokens (measured 14.06 M, −0.3 %; fp16 state and scores
+13.30 M vs 13.55 M, −1.8 %; before the DeltaNet recalibration below: 18.45 M, 14.65 M, 14.31 M). Two calibrations came from these runs: attention costs QK, the softmax and P·V one after another
 (they are separate descriptors; one max() over the op had given 3.0 M cycles where the board takes ~4.2 M at 21k), and
 the VXU runs at 0.95 x lane-ops / lanes on this 16-lane unit (softmax at 21k: 25.9 M lane-ops in 1.53 M cycles),
-scaled up for wider engines by the dependent-uop spacing. The DeltaNet layers stay 16-28 % conservative. The headline design is unaffected: its 128-column n-groups make every K × N V
+scaled up for wider engines by the dependent-uop spacing. The DeltaNet layers were 16-28 % conservative until the
+per-descriptor profiles of the production-numerics runs (below) recalibrated three terms: the state GEMM runs at 1.2x
+its MXU issue steps (39.1 k cycles per layer with either state precision; a small RTL unit test had suggested 2x), the
+rank-1 update's old-C read and new-C write add to its compute instead of overlapping it (fp32 110.7 k, fp16 92.1 k
+cycles per layer: the 18.6 k saved is the halved C traffic at the stream rate), and the layer's VXU ops (conv, norms,
+gates) take 0.67 cycles per 16 lane-ops rather than the softmax's 0.95. `model/fpga_calib.py v10` now checks all five
+profiled v10 runs (`docs/results/fpga/model_vs_fpga_v10.json`): totals −0.3 % to −2.9 %, DeltaNet −2 % to −6 %. The headline design is unaffected: its 128-column n-groups make every K × N V
 row two full lines.
 
 ### Qwen3.5-9B on `socperf_v10` with the production numerics (`fpga/host/runs/numerics9.sh`)
@@ -355,9 +361,10 @@ row two full lines.
 | greedy, fp16 state + fp16 scores | identical | 23 | 124.0 | 5.13 |
 | MTP k = 3, fp16 state + scores | identical | 10 / 13 | 236.6 (98.6 per token) | 8.78 |
 
-The performance model set up as the board (measured weight-stream rate, 44.7 B/cycle) gives 123.4 M / 123.0 M cycles
-per token for the two greedy runs: **−1.5 % / −0.9 %**, with the weight GEMMs at 87.1 M measured against 87.1 M
-modelled, the LM head 27.2 M against 24.2 M and the DeltaNet layers 9.5 M / 8.7 M against 10.6 M. The 9B's weights
+The performance model set up as the board (measured weight-stream rate, 44.7 B/cycle) gives 122.1 M / 120.5 M cycles
+per token for the two greedy runs: **−2.6 % / −2.9 %**, with the weight GEMMs at 87.1 M measured against 87.1 M
+modelled, the LM head 27.2 M against 24.2 M and the DeltaNet layers 9.5 M / 8.7 M against 9.3 M / 8.1 M (10.6 M before
+the DeltaNet recalibration). The 9B's weights
 stream at 40–46 B/cycle where the 0.8B's run at 53–59 (the same LM-head format: 42 against 58.6 B/cycle): the 7.6 GB
 model image reaches past this board's HBM into its DDR4, a property of the board's memory map and not of the NPU.
 Logs: `docs/results/fpga/v10/v10_numerics9.log`.

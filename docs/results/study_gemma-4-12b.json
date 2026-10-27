@@ -1,6 +1,6 @@
 {
  "model": "Gemma-4-12B",
- "alpha": 0.75,
+ "alpha": 0.8169,
  "points": 105840,
  "picks": {
   "single_stream_fast": {

@@ -78,15 +78,15 @@ These are updated as work completes; `docs/` has the details.
   * The same RTL with N7 cells: 0.14× the area and 0.39× the energy of 28 nm.
 * **Design-space study:** up to 112,000 design and operating points per model (node, MXU, VXU,
   scratchpad, 64–512-bit LPDDR5X, batch, draft length) under a 25 W budget, with the performance model
-  calibrated on the RTL and the FPGA board (Qwen3.5-0.8B decode within 1–6 % of the board's measured cycles per
-  token at 40 and 21k tokens of context). The
+  calibrated on the RTL and the FPGA board (Qwen3.5-0.8B and 9B decode within 0.3–3 % of the board's measured cycles per
+  token, the 0.8B at 40 and 21k tokens of context; per-descriptor profiles for every op category). The
   headline SoC is the cheapest multi-agent design for Qwen3.5-9B: N4, a 32×32×64 MXU, 512 VXU lanes and 12 GB of
   256-bit LPDDR5X-9600, with a $332 BOM (44 mm² die; $180 of it is DRAM, $90 amortised NRE):
 
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
   | one agent (MTP, 5 drafts) | 149 tok/s | $0.052 per million tokens | 0.087 J/token |
-  | 16 concurrent agents (MTP, 3 drafts) | 16 × 66 = 1054 tok/s | $0.0073 per million tokens | 0.0128 J/token |
+  | 16 concurrent agents (MTP, 3 drafts) | 16 × 64 = 1016 tok/s | $0.0076 per million tokens | 0.0129 J/token |
   | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 34 s | $0.00026 | 437 J |
   | cheapest commercial devices, same model and method | 7–40 tok/s | $0.48–0.95 per million tokens | – |
 
@@ -97,7 +97,7 @@ These are updated as work completes; `docs/` has the details.
   The model costs attention as `npu-llm` issues it (K and V re-streamed per block of resident GEMM rows, the
   scores through memory; found by profiling prefill on the FPGA board), with speculative-verify attention
   grouped per KV head, the Gated-DeltaNet state and the attention scores stored in fp16 (9B: KL 0.0005 against
-  fp32 state; 0.8B with both: unchanged against the HF reference; fp32 state would cost $0.0080 per million tokens).
+  fp32 state; 0.8B with both: unchanged against the HF reference; fp32 state would cost $0.0083 per million tokens).
   The DeltaNet gates run as one lane-parallel VXU row per token (they were one latency-bound row per head).
   The engine deploys the evaluation's GPTQ Q4 weights and, for the 9B, a GPTQ Q4 LM head. Over 2.2k
   long-context decode positions that gives 87.6 % top-1 against fp32 and perplexity +6.0 %. The earlier
