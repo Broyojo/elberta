@@ -28,3 +28,20 @@
 # ~0.7 such rows per cycle; the N x K layouts stream 512-byte requests at ~0.74 lines/cycle. With the headline MXU
 # (32 columns x fmaLat 4 = 128-column n-groups) a K x N int8 row is two full lines, so the same request rate covers
 # the line rate.
+
+# round3 (a92fb04): GEMM B stream request queues 128 (DMA client 4, the engine's B metadata queue; were 64)
+#   SoC (NpuPerf1PortLat80Dma3Config), pass 1: pv KN int8 D=256 23.71, D=128 23.57, int4 11.87; NK 47.14; qk 47.61;
+#   test_stream 52.82 / 52.94. Regression PASS; tiny2 tokens identical, decode busy 371,144 cycles.
+#   The K x N rows of this tile are one line each (32 B int8, 16 B int4), so they now run at the SoC's per-client line
+#   rate (~0.74 lines/cycle, the same as the N x K streams).
+#
+# GEMM engine alone (npu/rtl/unit, gen_kn_perf.py: M 4, K 2048; TB +lat=112 +bw=1 +depth=128), cycles:
+#                         n-group 32 (mt4 nt8)               n-group 128 (mt4 nt32, the headline MXU's columns)
+#                     queue 16  queue 64  queue 128          queue 64  queue 128
+#   pv KN int8 D=256   114963     29250     16864              8850      8850
+#   pv KN int8 D=128    57619     14786      8608              4507      4507
+#   pv KN int4 D=256   115027     29314     17011              7658      4754
+#   pv NK int8 D=256     9869      9869      9869              8850      8850
+#   (queue 16 with the TB's default 16 requests in flight.) With 128-column n-groups the K x N V cache streams at
+#   the line rate (8850 cycles = the N x K layout, ~59 B/cycle), int8 and int4: the performance model's attention
+#   cost (V bytes at the DRAM rate) holds for the headline design.
