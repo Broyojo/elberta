@@ -996,6 +996,36 @@ bool copy_conv_ok(at::ScalarType s, at::ScalarType d) {
   return npuk::is_float_dt(dd) || ((dd == NPU_DT_I32 || dd == NPU_DT_I64) && (sd == NPU_DT_I8 || sd == NPU_DT_U8));
 }
 
+// Depthwise 1-D convolution: Gated DeltaNet's short causal conv (HF F.conv1d with groups = channels, one input
+// channel per group, stride / dilation 1, symmetric padding) as the sum over the K taps of a shifted input view times
+// that tap's per-channel weight (broadcast along length), accumulated in fp32 like the CPU kernel, all with native
+// elementwise kernels.  Every other convolution goes to the zero-copy CPU fallback.
+Tensor convolution_f(const Tensor &input, const Tensor &weight, const std::optional<Tensor> &bias,
+                     c10::SymIntArrayRef stride, c10::SymIntArrayRef padding, c10::SymIntArrayRef dilation,
+                     bool transposed, c10::SymIntArrayRef output_padding, c10::SymInt groups) {
+  const bool hasb = bias.has_value() && bias->defined();
+  bool ok = native_enabled("aten::convolution") && !transposed && input.dim() == 3 && weight.dim() == 3 &&
+            stride.size() == 1 && stride[0] == 1 && dilation.size() == 1 && dilation[0] == 1 && padding.size() == 1 &&
+            is_npu(input) && is_npu(weight) && (!hasb || is_npu(*bias)) && input.is_floating_point() &&
+            !input.is_complex() && weight.scalar_type() == input.scalar_type() && groups == input.sym_size(1) &&
+            weight.sym_size(0) == input.sym_size(1) && weight.sym_size(1) == 1;
+  if (ok) {
+    const int64_t C = input.size(1), K = weight.size(2), p = padding[0].expect_int();
+    const Tensor xf = input.scalar_type() == at::kFloat ? input : input.to(at::kFloat);
+    const Tensor wf = weight.scalar_type() == at::kFloat ? weight : weight.to(at::kFloat);
+    const Tensor x = p > 0 ? at::constant_pad_nd(xf, {p, p}) : xf;
+    const int64_t Lout = x.size(2) - K + 1;
+    if (Lout > 0 && C > 0) {
+      Tensor out = at::mul(x.narrow(2, 0, Lout), wf.select(2, 0).unsqueeze(0));  // [B, C, Lout] * [1, C, 1]
+      for (int64_t k = 1; k < K; k++) out.add_(at::mul(x.narrow(2, k, Lout), wf.select(2, k).unsqueeze(0)));
+      if (hasb) out.add_((bias->scalar_type() == at::kFloat ? *bias : bias->to(at::kFloat)).view({1, C, 1}));
+      return input.scalar_type() == at::kFloat ? out : out.to(input.scalar_type());
+    }
+  }
+  return NPU_FALLBACK_SYMINT(convolution, input, weight, bias, stride, padding, dilation, transposed, output_padding,
+                             groups);
+}
+
 Tensor cat_f(const at::ITensorListRef &tensors, int64_t dim) {
   std::vector<Tensor> ts;
   for (const Tensor &t : tensors) ts.push_back(t);
@@ -1200,10 +1230,11 @@ TORCH_LIBRARY_IMPL(aten, PrivateUse1, m) {
   m.impl("cat", TORCH_FN(cat_f));
   // attention
   m.impl("_scaled_dot_product_fused_attention_overrideable", TORCH_FN(sdpa_overrideable));
-  // ops whose CompositeExplicit kernels would route a non-CPU/CUDA backend to
-  // *_overrideable stubs: send the whole op to the zero-copy CPU fallback
-  for (const char *op : {"convolution", "convolution_backward", "convolution_overrideable",
-                         "convolution_backward_overrideable"})
+  // convolution: depthwise 1-D natively (convolution_f), the rest through the CPU fallback; ops whose
+  // CompositeExplicit kernels would route a non-CPU/CUDA backend to *_overrideable stubs: send the whole op to the
+  // zero-copy CPU fallback
+  m.impl("convolution", TORCH_FN(convolution_f));
+  for (const char *op : {"convolution_backward", "convolution_overrideable", "convolution_backward_overrideable"})
     m.impl(op, torch::CppFunction::makeFromBoxedFunction<&npu_fallback>());
 }
 
