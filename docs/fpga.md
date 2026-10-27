@@ -339,9 +339,12 @@ rows are whole lines:
 | Decode, NPU cycles per token | 26.15 M | **18.24 M (−30 %)** |
 | Prefill, NPU cycles | 158.6 G (3,174 s) | **94.2 G (1,887 s, −41 %)** |
 
-The performance model, set up as the board, predicts 18.9 M cycles per decode token at this context: the board is now
-within 3.5 % of it at 21k tokens, as it was at 25 tokens. The prefill comes in under the model's 2,164 s (its
-attention cost is conservative here). The headline design is unaffected: its 128-column n-groups make every K × N V
+Against the performance model set up as the board (`model/fpga_calib.py` with the measured weight-stream rate): 18.45 M
+cycles per decode token at 21k (+1.1 %), 14.65 M at 40 tokens (measured 14.06 M, +4.2 %; fp16 state and scores
+14.31 M vs 13.55 M). Two calibrations came from these runs: attention costs QK, the softmax and P·V one after another
+(they are separate descriptors; one max() over the op had given 3.0 M cycles where the board takes ~4.2 M at 21k), and
+the VXU runs at 0.95 x lane-ops / lanes on this 16-lane unit (softmax at 21k: 25.9 M lane-ops in 1.53 M cycles),
+scaled up for wider engines by the dependent-uop spacing. The DeltaNet layers stay 16-28 % conservative. The headline design is unaffected: its 128-column n-groups make every K × N V
 row two full lines.
 
 ### npu-llm's newer kernels on the board (`socperf_v10`, `linux-v12.elf`, `fpga/host/runs/numerics.sh`)

@@ -92,7 +92,12 @@ class HWConfig:
     dram_gb: float = 16
     dram_eff: float = 0.88  # CAL (RTL): GEMV weight stream reached 88-91 % of available bandwidth
     mxu_eff: float = 0.78   # CAL (RTL): 71-81 % MXU utilisation on prefill-shaped W4A8 GEMMs
-    vxu_overhead: float = 1.3  # CAL (RTL): issue/dependency overhead over ideal lane throughput
+    # VXU time = lane-ops / lanes x overhead.  CAL (socperf_v10 board, 16-lane VXU, current microcode): 0.95 (softmax
+    # at 21k context 25.9 M lane-ops in 1.53 M cycles, other VXU ops 0.29 M measured / 0.30 M modelled; lane-ops count
+    # 256 per uop chunk, uniform one-beat uops included).  Wider engines take a 256-element chunk in fewer beats than
+    # the 5-cycle dependent-uop spacing (HAZ + 1), so the factor grows as max(1, 5 VL / 256) with VL lanes per engine
+    # (at most 64); the earlier 1.3 came from RTL runs of an older microcode library.
+    vxu_overhead: float = 0.95
     dram_lat_cycles: int = 150  # DRAM round trip seen by the NPU (sets DMA in-flight buffer)
     desc_overhead_ns: float = 1200.0  # CAL (SoC RTL MLP block, 51.4k cycles for 6 descriptors with the pipelined GEMM address/epilogue): fetch, uprog load, fill/drain
     # Several DMA ports = several NPU tiles running one step tensor-parallel (sw/npu_llm/src/tiles.h): every
@@ -163,6 +168,11 @@ class HWConfig:
         return max(1, math.ceil(self.peak_bw / (64 * self.f_ghz * 1e9 * self.port_eff)))
 
     @property
+    def vxu_beat_factor(self):
+        vl = min(64, max(1, self.vxu_lanes // max(1, self.npu_ports)))
+        return max(1.0, 5.0 * vl / 256)
+
+    @property
     def macs_per_cycle(self):
         return self.mt * self.nt * self.kt
 
@@ -195,14 +205,21 @@ class HWConfig:
             dram = op.w_bytes * restream + (op.M * op.K + op.M * op.N * 2 if op.M > 64 else 0)
             eff = self.mxu_eff if op.M > self.mt else 1.0
             return max(cyc / f / eff, dram / self.bw) + ov
-        vx = op.vec_elems / self.vxu_lanes * self.vxu_overhead / f
+        vx = op.vec_elems / self.vxu_lanes * self.vxu_overhead * self.vxu_beat_factor / f
         if P > 1 and op.kind == "vec" and op.M < P:
             vx *= P  # unsplit VEC op on tile 0's lanes
         if op.kind == "attn":
             # QK^T and PV on the MXU int8 path (head rows batched), softmax/quantisation on VXU
             util = min(1.0, op.M / self.mt)
             cyc_mxu = op.macs / (self.macs_per_cycle * util)
-            return max(cyc_mxu / f / self.mxu_eff + vx, self.attn_bytes(op) / self.bw) + 6 * ov
+            if self.attn_prefill == "ideal":
+                return max(cyc_mxu / f / self.mxu_eff + vx, self.attn_bytes(op) / self.bw) + 6 * ov
+            # descriptors run in order: QK^T streams K, the softmax + P' quantiser streams the scores on the VXU, P.V
+            # streams V; none overlaps the next (CAL: socperf_v10, 0.8B at 21k context, V N x K: QK 1.54 M +
+            # softmax 1.53 M + P.V ~1.1 M cycles per token, where one max() over the op gave 3.0 M)
+            kv, sc = self.attn_split(op)
+            half = max(cyc_mxu / 2 / f / self.mxu_eff, kv / 2 / self.bw)
+            return half + max(vx, sc / self.bw) + half + 6 * ov
         if op.kind == "state":
             # descriptors run one after another: the state GEMM [u;p] = g [k;q] S, the VXU ops, then the rank-1 update
             # S = g S + k d^T through the GEMM epilogue (old C read + write); tiles split the heads
@@ -222,15 +239,25 @@ class HWConfig:
             return vx + 6 * ov
         raise ValueError(op.kind)
 
-    def attn_bytes(self, op: Op) -> float:
-        if op.kind != "attn" or op.T <= 1 or self.attn_prefill == "ideal" or not op.heads:
-            return op.dram_bytes
+    def attn_split(self, op: Op):
+        """(K / V cache bytes incl. re-streams and the cache write, score bytes) of an attention op as issued."""
+        if op.kind != "attn" or self.attn_prefill == "ideal" or not op.heads:
+            return op.dram_bytes, 0.0
         G = op.heads / max(1, op.kv_heads)
         MR = self.mres * self.mt
-        per_score = (8 if self.scores_f16 else 14) if op.grouped else 18
-        restream = math.ceil(G * op.T / MR) if (op.T <= 8 and op.grouped) else G * math.ceil(op.T / MR)
+        per_score = (8 if self.scores_f16 else 14) if (op.grouped or op.T <= 1) else 18
+        if op.T <= 1:
+            restream = math.ceil(G / MR)  # decode: the G query heads of a KV head are one GEMM's rows
+        elif op.T <= 8 and op.grouped:
+            restream = math.ceil(G * op.T / MR)
+        else:
+            restream = G * math.ceil(op.T / MR)
         scores = op.seqs * op.heads * op.T * op.N * per_score
-        return op.dram_bytes + op.w_bytes * (restream - 1) + scores
+        return op.dram_bytes + op.w_bytes * (restream - 1), scores
+
+    def attn_bytes(self, op: Op) -> float:
+        kv, sc = self.attn_split(op)
+        return kv + sc
 
     def op_energy(self, op: Op) -> float:
         e = self.node_p["en"]
