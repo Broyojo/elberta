@@ -261,11 +261,13 @@ Before this build a single P·V descriptor could not reduce over more than one A
 int8 KV), so the agentic task the cost model prices (21.75k tokens of context by its last turn) could not run.
 
 The long-context decode step costs 11 M cycles more than at 25 tokens. The performance model, set up as the board,
-predicts 18.9 M cycles per token (attention 3.0 M) against 26.2 M measured. Two parts of the gap are known: this
-build reads the K × N V cache at 15 B/cycle where the model assumes the weight-stream rate (about +3 M cycles), and
-the decode took 814k NPU TLB misses, ~54k per step: npu-llm's KV cache and score buffers were malloc'd 4 KB pages.
-Large runtime buffers are now 2 MB-aligned mappings with transparent huge pages (`sw/libnpu/npu_runtime.cc`); the
-same run on `socperf_v9` with and without them is queued. Logs: `docs/results/fpga/v8/`.
+predicts 18.9 M cycles per token (attention 3.0 M) against 26.2 M measured. One known part of the gap is that this
+build reads the K × N V cache at 15 B/cycle where the model assumes the weight-stream rate (about +3 M cycles).
+Address translation is not a material part: the counter `npu-llm` prints as "TLB misses" counts cycles a DMA request
+waited on a page-table walk (814k over 15 steps, 0.2 % of busy cycles), and the weights were already on 2 MB DAX
+pages. npu-llm's KV cache and score buffers were 4 KB malloc pages, and large runtime buffers are now 2 MB-aligned
+mappings with transparent huge pages (`sw/libnpu/npu_runtime.cc`). The same run on `socperf_v9` with and without
+them is queued. Logs: `docs/results/fpga/v8/`.
 
 ### Decode on `socperf_v3`: 2 MB pages and a per-op NPU profile
 
