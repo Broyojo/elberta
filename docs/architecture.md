@@ -130,8 +130,11 @@ quantisation, fused SwiGLU/GeGLU/sigmoid-gate + Q8) use `exp(x) = EXP2(x·log2 e
 * Reads stay in order per client through a reorder buffer of `dmaReadSlots` outstanding lines.
 * Each read client stages its next request while the current one issues, and the realigner takes a request's first
   line on the previous request's last beat, so one-line requests (a K×N operand row, a scale row) issue and return
-  every cycle. Attention P·V over the K×N V cache went from 13 to 22 B/cycle (int8) on the product tile at ~112
-  cycles of latency, and the W4A8 weight stream from 51.1 to 52.9 (`docs/results/rtl_pv_dma.log`).
+  every cycle, and the reorder buffer reads four lines ahead into the realigner, so one client streams about a line
+  per cycle. On the product tile at ~112 cycles of latency the W4A8 weight stream went from 51.1 to 61.4 B/cycle
+  (96 % of the 64-byte port), QK over the K cache from 42 to 59.5, and P·V over the K×N V cache from 13 to 27.5
+  (int8; its 32-byte rows on this tile cap it at 32), `docs/results/rtl_pv_dma.log`. With the headline MXU's
+  128-column n-groups the K×N rows are whole lines and stream at the line rate (engine unit test).
 * Re-alignment is done with 1024-bit shifters on both read and write paths.
 * Writes use PutFull or PutPartial with byte masks.
 * Page faults set a sticky error and return zeros.
