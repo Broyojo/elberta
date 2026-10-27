@@ -17,15 +17,39 @@
   "drc_after_route_opt": 0
  },
  "timing_1ghz": {
-  "fc_after_clock_opt": {"wns_ns": -0.36, "tns_ns": -124.3, "violators": 1404},
-  "fc_after_route_opt": {"wns_ns": -0.21, "tns_ns": -13.8, "violators": 149, "hold_wns_ns": -0.32},
-  "primetime_reg2reg": {"wns_ns": -0.26, "tns_ns": -55.9, "violators": 612, "hold_wns_ns": -0.16, "hold_violators": 253},
-  "primetime_ports_io_latency_0p85": {"in_to_reg_wns_ns": -0.28, "in_to_reg_violators": 63, "reg_to_out_wns_ns": -0.03,
-   "in_to_out_wns_ns": -0.39, "port_hold": "met"},
+  "fc_after_clock_opt": {
+   "wns_ns": -0.36,
+   "tns_ns": -124.3,
+   "violators": 1404
+  },
+  "fc_after_route_opt": {
+   "wns_ns": -0.21,
+   "tns_ns": -13.8,
+   "violators": 149,
+   "hold_wns_ns": -0.32
+  },
+  "primetime_reg2reg": {
+   "wns_ns": -0.26,
+   "tns_ns": -55.9,
+   "violators": 612,
+   "hold_wns_ns": -0.16,
+   "hold_violators": 253
+  },
+  "primetime_ports_io_latency_0p85": {
+   "in_to_reg_wns_ns": -0.28,
+   "in_to_reg_violators": 63,
+   "reg_to_out_wns_ns": -0.03,
+   "in_to_out_wns_ns": -0.39,
+   "port_hold": "met"
+  },
   "remaining": "every failing reg->reg endpoint is in the vector unit and starts at a dual-port VRF macro (0.73 ns clock-to-Q): the S2 / SEG32MAX registers removed v9's reduction / store paths, but the wire from the 16 banks' macros to the operand registers plus the 16:1 bank and bypass select (and the same into the special unit's buffer) is 0.26 ns over. RTL fix: the bank outputs registered next to the macros (SR stage, P&R v11)"
  },
  "power_w_primetime": {
-  "vectorless": {"total": 0.2074, "memory": 0.0964, "clock_network": 0.0759},
+  "vectorless": {
+   "total": 0.2074,
+   "memory": 0.0964,
+   "clock_network": 0.0759
+  },
   "npu_active_gate_level_saif": {
    "total": 0.2138,
    "memory": 0.0304,
@@ -38,5 +62,18 @@
  },
  "gate_level_simulation": "v10 compiled netlist (VCS, SDF-free, TSMC SRAM models with hold copies): test_mlp, test_copy, test_gemm, test_vec, test_stream PASS; bare-metal npu-llm tiny2 tokens 73 489 503 405 782 509 490 889 (identical to RTL)",
  "runtime_h": 16.2,
- "finding": "NPU-active power 0.245 -> 0.214 W (-12.6 %) at the same area; timing not closed: reg->reg -0.26 ns, all after the VRF macros, which the S2 registers did not reach. P&R v11 (running) adds the K split and DMA rounds 1-4; the VRF read register goes into the run after it."
+ "finding": "NPU-active power 0.245 -> 0.214 W (-12.6 %) at the same area; timing not closed: reg->reg -0.26 ns, all after the VRF macros, which the S2 registers did not reach. P&R v11 (running) adds the K split and DMA rounds 1-4; the VRF read register goes into the run after it.",
+ "hold_eco": {
+  "flow": "pt_eco.tcl hold-only (fix_eco_timing -type hold, size_cell + delay/buffer insertion, physical_mode none) -> fc_eco.tcl (place_eco_cells, route_eco) on a copy of the routed block (:eco)",
+  "changes": 345,
+  "route_drcs_after": 0,
+  "primetime_after": {
+   "hold_wns_ns": -0.02,
+   "hold_violators": 4,
+   "reg2reg_wns_ns": -0.26,
+   "reg2reg_violators": 614,
+   "npu_active_power_w": 0.214
+  },
+  "verdict": "hold closed to -0.02 ns (4 endpoints) with setup and power unchanged and no route DRCs: the flow v12 will use after its RTL timing fix"
+ }
 }
