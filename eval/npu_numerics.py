@@ -406,6 +406,30 @@ _KV8_PARTS = _os.environ.get("NPU_KV8_PARTS", "qkvp")  # ablation knob: which at
 # block stays int8 -- emulated as the trailing T mod 32 tokens)
 _KV_BITS = int(_os.environ.get("NPU_KV_BITS", "8"))
 _V4 = _os.environ.get("NPU_V4", "chan32")
+# npu-llm --kv int4 (kv_rot on): q, k, v rotated per head by the Sylvester Hadamard H / sqrt(D) before the KV
+# quantisers (symmetric int4, qmax 7: K per 32 of head_dim per token, V one scale per token), output rotated back
+_KV_ROT = _os.environ.get("NPU_KV_ROT", "0") == "1"
+
+
+def _hadamard(D: int) -> torch.Tensor:
+    i = torch.arange(D)
+    par = torch.tensor([[bin(int(a) & int(b)).count("1") & 1 for b in i] for a in i], dtype=torch.float32)
+    return (1.0 - 2.0 * par) / (D ** 0.5)
+
+
+def fake_quant_sym_lastdim(x: torch.Tensor, qmax: int, blk: int) -> torch.Tensor:
+    """Symmetric int quantiser along the last dim in blocks of `blk`: d = amax / qmax (fp16), q = round(x / d)."""
+    x = x.float()
+    K = x.shape[-1]
+    nb = (K + blk - 1) // blk
+    pad = nb * blk - K
+    xp = F.pad(x, (0, pad)) if pad else x
+    xb = xp.reshape(*x.shape[:-1], nb, blk)
+    d = (xb.abs().amax(-1) / qmax).half().float()
+    inv = torch.where(d != 0, 1.0 / d, torch.zeros_like(d))
+    q = torch.round(xb * inv.unsqueeze(-1)).clamp_(-qmax, qmax)
+    out = (q * d.unsqueeze(-1)).reshape(*x.shape[:-1], nb * blk)
+    return out[..., :K] if pad else out
 
 
 def fake_quant_q4_lastdim(x: torch.Tensor, blk: int = QBLK) -> torch.Tensor:
@@ -449,7 +473,17 @@ def npu_attention_core(query, key, value, attention_mask, scaling, softcap=None,
     k = key.float()
     v = value.float()
     parts = _KV8_PARTS
-    if kv8:
+    Hd = None
+    if kv8 and _KV_ROT:
+        Hd = _hadamard(q.shape[-1])
+        q, k, v = q @ Hd, k @ Hd, v @ Hd
+    if kv8 and _KV_ROT and _KV_BITS == 4:
+        if "q" in parts:
+            q = fake_quant_act(q)
+        k = fake_quant_sym_lastdim(k, 7, QBLK) if "k" in parts else k
+        vq = fake_quant_sym_lastdim(v, 7, v.shape[-1]) if "v" in parts else v
+        vs = torch.ones(v.shape[:-1])
+    elif kv8:
         if "q" in parts:
             q = fake_quant_act(q)                      # Q int8 block-32 along head_dim
         if "k" in parts:
@@ -483,6 +517,8 @@ def npu_attention_core(query, key, value, attention_mask, scaling, softcap=None,
         out = torch.matmul(p2, _repeat_kv(vq, n_rep))            # V int8 values
     else:
         out = torch.matmul(p, _repeat_kv(v, n_rep))
+    if Hd is not None:
+        out = out @ Hd  # H symmetric and orthonormal: back to the original basis
     return out.transpose(1, 2).contiguous(), p
 
 
