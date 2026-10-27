@@ -232,6 +232,15 @@ Kernel findings:
   `docs/results/rtl_v10_vxu_pipeline.log`), and P&R v10 runs it with transition limits and useful-skew optimization.
   A PrimeTime ECO on v9 fixed hold but its unplaced setup sizing made route_eco detour (WNS −1.06 ns); rejected,
   ECOs are now hold-only.
+  **P&R v10** (`docs/results/pnr/soc_linux_v10.json`, a fresh 16 h run with transition limits and useful skew): no
+  route DRCs; NPU-active power with v10's own gate-level SAIF **0.214 W** (−12.6 %; clock 71 mW, SRAM 30 mW); gate-level
+  simulation of the compiled netlist PASS (test_mlp, copy, gemm, vec, stream; tiny-LLM tokens identical). Timing is
+  not closed: reg→reg WNS −0.26 ns (612 endpoints), hold −0.16 ns, ports against a 0.85 ns partner latency
+  in→reg −0.28 ns. Every reg→reg violator starts at a dual-port VRF macro (0.73 ns clock-to-Q) and ends at the ALU
+  operand registers or the special unit's buffer: with the store / reduction paths registered, what is left is the
+  wire from the 16 banks' macros plus the 16:1 bank and bypass select. The RTL now registers each bank's output next
+  to its macro (an SR stage; producer write-back and operand select move together, so the issue spacing and the
+  S6 / S7 bypasses are unchanged; END waits for SR to drain because it switches the row scalars).
 * **FPGA SoC with the VRF read gating (`socperf_v6`):** bare-metal regression PASS (tiny Qwen3.5 tokens identical),
   stream unchanged, Qwen3.5-0.8B greedy / MTP / profiled runs on Linux generate text identical to `socperf_v5` with
   NPU busy cycles within 0.14 % (`docs/results/fpga/v6/`, `docs/fpga.md`).
