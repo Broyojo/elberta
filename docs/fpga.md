@@ -326,6 +326,24 @@ read-ahead does not change. The decode profile at 21k (`v10_longprof.log`, 26.19
 helps its weight GEMMs and P·V (17.4 M, 26.5 B/cycle, was 18.8 M) while the DeltaNet chunk and the softmax are
 compute-bound. Logs: `docs/results/fpga/v10/`.
 
+### Registered VXU register-file read on the board (`socperf_v11`: v10 + VXU SR stage; 50 MHz, met, WNS +0.043 ns)
+
+The v10 P&R's worst setup paths ran from the VXU register-file banks through the operand select into the lane ALUs
+(−0.26 ns at 1 GHz). v11 registers the bank outputs in a new SR stage between the register read and the first execute
+stage (`npu/rtl/.../core/Vxu.scala`: `bankReg`, the hazard and memo checks extended over the extra stage). On the board:
+
+| Item | Result |
+|---|---|
+| Bare-metal regression (`KSPLIT=1 host/regress.sh`) | **all PASS** |
+| W4A8 weight stream (`test_stream`) | 58.9 / 62.6 B/cycle cold / second pass (v10 58.5 / 62.5) |
+| `test_pv` | every case within 0.3 % of v10 (V transposed 61.8, QK 59.6 B/cycle) |
+| Qwen3.5-0.8B, `numerics.sh` (10 runs: greedy / MTP / n-gram, fp32 / fp16 state, fp16 scores, 3 profiled) | token ids, step and acceptance counts **identical to v10** in every run |
+| Decode NPU cycles per step | +0.10 to +0.19 % (VEC descriptors 1.078 → 1.096 M per token, +1.7 %: one more cycle of dependent-uop latency; GEMM unchanged) |
+| Prefill NPU cycles | +0.4 % |
+| FPGA resources | LUTs 767.1 k (+0.3 %), registers 305.6 k (+3.0 %) |
+
+Logs: `docs/results/fpga/v11/`. The same RTL goes through Fusion Compiler as `soc_linux_v12` (`NpuLinuxV12Config`).
+
 ### Long context with the V cache transposed (`socperf_v10`, `npu-llm --v-layout nk`, `fpga/host/runs/longnk.sh`)
 
 On this tile a K × N V row of a 32-column n-group is half a line, and at 21k tokens a head's V no longer fits the L2,
