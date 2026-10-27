@@ -71,10 +71,16 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
     }
     val rdQ = io.rd.map(r => Queue(r.req, 2))
     val rst = RegInit(VecInit(Seq.fill(nRead)(0.U.asTypeOf(new RdState))))
+    // the next request of each client, accepted while the current one still issues lines and loaded into rst in the
+    // cycle its last line issues: one-line requests (a K x N GEMM operand row, a scale row) issue back to back instead
+    // of one every other cycle
+    val rnx = RegInit(VecInit(Seq.fill(nRead)(0.U.asTypeOf(new RdState))))
+    val rdDone = Wire(Vec(nRead, Bool()))  // rst takes rnx this cycle (rnx can take the next request now)
     // one entry per request until its last byte is delivered, so this depth bounds the requests in flight per client:
     // with 4, a GEMM B stream (512 B requests) kept 32 lines in flight and its scale stream (one-line requests) 4,
-    // which at a 112-cycle memory latency capped a W4A8 weight stream at ~21 B/cycle
-    val metaQ = Seq.fill(nRead)(Module(new Queue(new RdMeta, S min 32)))
+    // which at a 112-cycle memory latency capped a W4A8 weight stream at ~21 B/cycle; with 32, a stream of one-line
+    // requests (attention P.V over a K x N V cache) kept 32 lines in flight against the 64-128 the buffer holds
+    val metaQ = Seq.fill(nRead)(Module(new Queue(new RdMeta, S min 64)))
     // Reorder buffer: one synchronous-read memory per read client (an SRAM macro in layout, instead of S x 512
     // flops behind a read mux, which post-route was the SoC's worst path). A read pointer prefetches valid lines
     // in order into a 2-entry skid queue that the realigner consumes. Lines whose translation faulted are not
@@ -91,13 +97,13 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
       metaQ(c).io.enq.valid := false.B
       metaQ(c).io.enq.bits.off := q.bits.addr(5, 0)
       metaQ(c).io.enq.bits.bytes := q.bits.bytes
-      q.ready := !rst(c).active && metaQ(c).io.enq.ready
+      q.ready := (!rnx(c).active || rdDone(c)) && metaQ(c).io.enq.ready
       when(q.fire) {
         val first = q.bits.addr(63, 6)
         val last = (q.bits.addr + q.bits.bytes - 1.U)(63, 6)
-        rst(c).active := true.B
-        rst(c).vline := Cat(first, 0.U(6.W))
-        rst(c).lines := last - first + 1.U
+        rnx(c).active := true.B
+        rnx(c).vline := Cat(first, 0.U(6.W))
+        rnx(c).lines := last - first + 1.U
         metaQ(c).io.enq.valid := true.B
       }
     }
@@ -233,10 +239,19 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
 
     for (c <- 0 until nRead) {
       val fire = issued && isRd && rdc === c.U
+      // the staged request takes over when the current one is done or issues its last line now, and a request accepted
+      // in the same cycle refills rnx (one-line requests issue every cycle; requests stay in order)
+      val done = !rst(c).active || (fire && rst(c).lines === 1.U)
+      rdDone(c) := done
+      when(done) {
+        rst(c) := rnx(c)
+        when(!rdQ(c).fire) { rnx(c).active := false.B }
+      }
       when(fire) {
-        rst(c).vline := rst(c).vline + 64.U
-        rst(c).lines := rst(c).lines - 1.U
-        when(rst(c).lines === 1.U) { rst(c).active := false.B }
+        when(rst(c).lines =/= 1.U) {
+          rst(c).vline := rst(c).vline + 64.U
+          rst(c).lines := rst(c).lines - 1.U
+        }
         robTail(c) := robTail(c) + 1.U
         when(tlbFault) { robValid(c)(robTail(c)) := true.B }
       }
@@ -359,6 +374,15 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
           havePrev := false.B
           beatsOut := 0.U
           linesTaken := 0.U
+          // every line of this request is consumed, so the head line is the next request's first: take it now
+          // instead of in a fill cycle of its own (one per request: 1 in 9 cycles of a 512-byte weight stream, 1 in 2
+          // of one-line requests)
+          when(!(linesTaken < linesInReq) && headValid) {
+            popLine := true.B
+            prev := headData
+            havePrev := true.B
+            linesTaken := 1.U
+          }
         }
       }
       // An unaligned request spans beats+1 lines; the extra line is consumed when the
@@ -379,7 +403,7 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
 
     for (c <- 0 until nWrite) io.wr(c).done := !wst(c).active && !plValid(c) && !wrQ(c).valid && wInUse(c) === 0.U
     io.writesIdle := io.wr.map(_.done).foldLeft(true.B)(_ && _)
-    for (c <- 0 until nRead) io.readIdle(c) := !rst(c).active && !rdQ(c).valid && !metaQ(c).io.deq.valid && !respBusy(c)
+    for (c <- 0 until nRead) io.readIdle(c) := !rst(c).active && !rnx(c).active && !rdQ(c).valid && !metaQ(c).io.deq.valid && !respBusy(c)
     io.readsIdle := io.readIdle.asUInt.andR
   }
 }

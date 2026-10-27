@@ -1,0 +1,30 @@
+# Attention-shaped GEMM throughput and the DMA read path (sw/baremetal/test_pv.c, test_stream.c)
+# Product NPU tile at ~112-cycle memory latency (NpuPerf1PortLat80Config: mt 4 x nt 8 -> 32-column n-groups, 16 lanes,
+# 512-bit system bus, 4 L2 banks, one 64-byte memory port, 128 DMA read slots). M = 4 query heads of one KV head,
+# K = 4096 cached tokens, int8 P' with f32 block scales. B-bytes/cycle = V (or K) cache bytes / NPU cycles.
+#
+#   old:    RTL before this change (Verilator, NpuPerf1PortLat80Config built Oct 24)
+#   round1: + the next request of each read client staged while the current one issues; the realigner takes the next
+#             request's first line on the previous request's last beat (no fill cycle per request); DMA request queue
+#             min(slots, 64); GEMM B request queue 64 (was 16)
+#   round2: + the staged slot refills in the cycle it is consumed (one-line requests every cycle)
+#
+#                                        pass 0 (cold)                 pass 1 (warm)
+#                                     old    round1  round2         old    round1  round2
+# pv KN int8 D=256 (npu-llm's V)    (n/a)    11.18   11.57        12.95    15.93   22.43
+# pv KN int8 D=128                  10.25    15.87   21.48        15.58    15.87   23.31
+# pv KN int4 D=256                   7.92     7.96   11.85         7.95     7.96   11.86
+# pv NK int8 D=256 (V transposed)   45.69    47.13   47.14        45.69    47.14   47.14
+# qk NK int8 D=256 (K cache)        40.70    47.43   47.42        42.08    47.61   47.51
+#
+# test_stream (W4A8 GEMV, 1 MB int4 weights + fp16 scales, cold / second pass), weight bytes per cycle:
+#   old 51.14 / 51.10 (docs/results/rtl_stream_latency.log)    round1 52.83 / 52.77    round2 52.82 / 52.94
+#
+# Regression on round2 (NpuPerf1PortLat80Dma2Config, VCS): test_gemm, test_mlp, test_vec, test_copy, test_waitr,
+# test_ksplit, test_pv, test_stream PASS; bare-metal npu-llm tiny2 tokens 73 489 503 405 782 509 490 889 (identical),
+# decode busy 371,720 cycles (round1 373,422). GEMM engine unit tests 22/22 (2x4 and 4x8 MXU, normal and stress DMA).
+#
+# A K x N row of a 32-column n-group is 32 bytes of int8 (16 of int4): half a line, one request each. Round 2 issues
+# ~0.7 such rows per cycle; the N x K layouts stream 512-byte requests at ~0.74 lines/cycle. With the headline MXU
+# (32 columns x fmaLat 4 = 128-column n-groups) a K x N int8 row is two full lines, so the same request rate covers
+# the line rate.
