@@ -50,7 +50,11 @@ class ModelArch:
     la_dk: int = 0
     la_dv: int = 0
     la_conv: int = 4
-    la_state_bytes: int = 4          # fp32 state
+    # npu-llm's attention over T > 1 rows groups a KV head's query heads x rows into one QK / P.V GEMM with the fused
+    # causal softmax + P' quantiser (sw/npu_llm/src/qwen35.cc); False: per query head, separate softmax and quantiser
+    # (gemma4_engine.cc)
+    attn_grouped: bool = True
+    la_state_bytes: int = 2          # state stored in fp16 between steps (npu-llm --gdn-state f16; eval/reports/dn_state_*)
     # MoE
     n_experts: int = 0
     top_k: int = 0
@@ -126,12 +130,12 @@ MODELS = {
     "gemma-4-12b": ModelArch(
         name="Gemma-4-12B", hidden=3840, layers=48, vocab=262144, tied_embed=True, inter=15360,
         n_heads=16, n_kv=8, head_dim=256, layer_types=(["sliding"] * 5 + ["full"]) * 8, sliding_window=1024,
-        g_heads=16, g_kv=1, g_head_dim=512, k_eq_v=True, draft_params=0.15e9,
+        g_heads=16, g_kv=1, g_head_dim=512, k_eq_v=True, draft_params=0.15e9, attn_grouped=False,
         note="5:1 sliding/global, QAT q4_0; 4-layer assistant drafter (shared KV, clustered head)"),
     "gemma-4-e4b": ModelArch(
         name="Gemma-4-E4B", hidden=2560, layers=42, vocab=262144, tied_embed=True, inter=10240,
         n_heads=8, n_kv=2, head_dim=256, layer_types=(["sliding"] * 5 + ["full"]) * 7, sliding_window=512,
-        g_heads=8, g_kv=2, g_head_dim=512, kv_shared_layers=18, ple_dim=256, draft_params=0.1e9,
+        g_heads=8, g_kv=2, g_head_dim=512, kv_shared_layers=18, ple_dim=256, draft_params=0.1e9, attn_grouped=False,
         note="per-layer embeddings; assistant drafter"),
     "qwen3-8b": ModelArch(
         name="Qwen3-8B", hidden=4096, layers=36, vocab=151936, tied_embed=False, inter=12288,
@@ -162,6 +166,7 @@ class Op:
     epi_elems: float = 0   # GEMM output elements through the epilogue (DeltaNet rank-1 state update: the whole state)
     # attention: query rows per sequence (T), query / KV heads and sequences, for the as-issued prefill cost (hw.py)
     T: int = 1
+    grouped: bool = True
     heads: int = 0
     kv_heads: int = 0
     seqs: int = 1
@@ -212,7 +217,7 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
             # with G rows
             G = max(1, nh // nkv)
             rows = G if T == 1 else (T + G) / 2
-            ops.append(Op("attn", f"L{li}.attn", M=rows, N=L, K=hd, T=T, heads=nh, kv_heads=nkv, seqs=B,
+            ops.append(Op("attn", f"L{li}.attn", M=rows, N=L, K=hd, T=T, grouped=m.attn_grouped, heads=nh, kv_heads=nkv, seqs=B,
                           w_bytes=kv_read, macs=B * T * nh * L * hd * 2,
                           vec_elems=B * T * nh * L * 27.8 + B * T * nh * hd * 60,
                           dram_bytes=kv_read + (0 if shared else B * T * nkv * hd * kv_planes * kvb)))

@@ -137,6 +137,8 @@ class HWConfig:
     # memory once with the fused causal softmax + P' quantiser (QK writes f32 S, two passes read it, int8 P' written
     # and read by P.V: ~14 B per score).  Prefill chunks: QK and P.V batched per query head with the T rows as M
     # (K and V streamed G ceil(T / (mres mt)) times), the same fused causal softmax + P' quantiser.
+    # Models whose engine does not group (ModelArch.attn_grouped False, Gemma 4): K and V streamed G ceil(T / (mres
+    # mt)) times and ~18 B per score (separate softmax and quantiser) for verify too.
     # "ideal": K and V read once per step, scores on chip (the model before this field).
     attn_prefill: str = "issued"
     usd_per_gb: float = 15.0
@@ -222,8 +224,8 @@ class HWConfig:
             return op.dram_bytes
         G = op.heads / max(1, op.kv_heads)
         MR = self.mres * self.mt
-        per_score = 14
-        restream = math.ceil(G * op.T / MR) if op.T <= 8 else G * math.ceil(op.T / MR)
+        per_score = 14 if op.grouped else 18
+        restream = math.ceil(G * op.T / MR) if (op.T <= 8 and op.grouped) else G * math.ceil(op.T / MR)
         scores = op.seqs * op.heads * op.T * op.N * per_score
         return op.dram_bytes + op.w_bytes * (restream - 1) + scores
 

@@ -50,7 +50,7 @@ def main():
         wl = [l for l in CATS["weight GEMMs"] if l in lab]
         stream = sum(lab[l]["bytes_rd"] for l in wl) / sum(lab[l]["busy"] for l in wl)
         hw = replace(BOARD, dram_eff=stream / 64, epi_row_serial=BUILD in ("v3", "v4"))  # v5: old-C ring epilogue
-        ops = decode_step_ops(MODELS[key], 25 + 16 // 2)
+        ops = decode_step_ops(replace(MODELS[key], la_state_bytes=4), 25 + 16 // 2)  # the board runs kept fp32 state
         mod = {c: 0.0 for c in meas}
         for o in ops:
             mod[model_cat(o)] += hw.op_time(o) * F * 1e9
