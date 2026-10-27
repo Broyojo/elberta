@@ -17,7 +17,8 @@ class NpuRoCC(opcodes: OpcodeSet)(implicit p: Parameters) extends LazyRoCC(opcod
   // physical DMA clients: rd0 = descriptor stream, rd1 = LOADR, rd2..6 = engines; wr0 = frontend, wr1..2 = engines
   val nEngRd = 5
   val nEngWr = 2
-  val dma = LazyModule(new NpuDma(2 + nEngRd, 1 + nEngWr, np))
+  // physical read client 4 = engine port 2 = the GEMM B stream (one short request per K x N row: deep request queue)
+  val dma = LazyModule(new NpuDma(2 + nEngRd, 1 + nEngWr, np, deepRead = Seq(4)))
   val idNode = TLIdentityNode()
   idNode := TLWidthWidget(Dma.lineBytes) := TLBuffer() := dma.node
   override val tlNode = idNode

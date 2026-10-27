@@ -194,8 +194,9 @@ class GemmEngine(np: NpuParams) extends Module {
   // metadata for routing response beats
   class BMeta extends Bundle { val row = UInt(16.W); val beats = UInt(8.W); val slot = UInt(SLB.W) }
   // one entry per B request in flight: a K x N operand (attention P.V over the V cache) is one short request per
-  // K row, so 16 entries capped it at 16 rows per memory latency (~0.36 rows/cycle at 44 cycles, 0.1 at 150)
-  val bMetaQ = Module(new Queue(new BMeta, (np.dmaReadSlots max 16) min 64))
+  // K row, so 16 entries capped it at 16 rows per memory latency (~0.36 rows/cycle at 44 cycles, 0.1 at 150), 64 at
+  // 0.57 rows/cycle at 112 cycles (one-line rows: int4, or a 32-column n-group)
+  val bMetaQ = Module(new Queue(new BMeta, (np.dmaReadSlots max 16) min 128))
   val sbMetaQ = Module(new Queue(new BMeta, 16))
   bMetaQ.io.enq.valid := false.B
   bMetaQ.io.enq.bits := DontCare

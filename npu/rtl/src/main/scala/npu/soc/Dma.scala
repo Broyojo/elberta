@@ -9,7 +9,8 @@ import freechips.rocketchip.rocket._
 import freechips.rocketchip.tile.CoreModule
 import freechips.rocketchip.util._
 
-class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Parameters) extends LazyModule {
+class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams, val deepRead: Seq[Int] = Nil)(implicit p: Parameters)
+    extends LazyModule {
   val readSources = nRead * p0.dmaReadSlots
   val writeSources = nWrite * p0.dmaWriteSlots
   val node = TLClientNode(Seq(TLMasterPortParameters.v1(Seq(TLMasterParameters.v1(
@@ -79,8 +80,10 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams)(implicit p: Par
     // one entry per request until its last byte is delivered, so this depth bounds the requests in flight per client:
     // with 4, a GEMM B stream (512 B requests) kept 32 lines in flight and its scale stream (one-line requests) 4,
     // which at a 112-cycle memory latency capped a W4A8 weight stream at ~21 B/cycle; with 32, a stream of one-line
-    // requests (attention P.V over a K x N V cache) kept 32 lines in flight against the 64-128 the buffer holds
-    val metaQ = Seq.fill(nRead)(Module(new Queue(new RdMeta, S min 64)))
+    // requests (attention P.V over a K x N V cache) kept 32 lines in flight against the 64-128 the buffer holds. The
+    // GEMM B client (deepRead) gets one entry per slot: at 64, one-line K x N rows (an int4 V cache, or any row of a
+    // 32-column n-group) stalled at 64 per memory latency (0.57 rows/cycle at 112 cycles, engine unit test)
+    val metaQ = Seq.tabulate(nRead)(c => Module(new Queue(new RdMeta, if (deepRead.contains(c)) S else S min 64)))
     // Reorder buffer: one synchronous-read memory per read client (an SRAM macro in layout, instead of S x 512
     // flops behind a read mux, which post-route was the SoC's worst path). A read pointer prefetches valid lines
     // in order into a 2-entry skid queue that the realigner consumes. Lines whose translation faulted are not
