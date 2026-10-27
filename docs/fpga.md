@@ -330,7 +330,7 @@ compute-bound. Logs: `docs/results/fpga/v10/`.
 
 The v10 P&R's worst setup paths ran from the VXU register-file banks through the operand select into the lane ALUs
 (−0.26 ns at 1 GHz). v11 registers the bank outputs in a new SR stage between the register read and the first execute
-stage (`npu/rtl/.../core/Vxu.scala`: `bankReg`, the hazard and memo checks extended over the extra stage). On the board:
+stage (`npu/rtl/src/main/scala/npu/core/Vxu.scala`: `bankReg`, the hazard and memo checks extended over the extra stage). On the board:
 
 | Item | Result |
 |---|---|
