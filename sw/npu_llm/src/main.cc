@@ -338,6 +338,11 @@ int main(int argc, char **argv) {
              (unsigned long long)st.npu_perf[NPU_PERF_CYCLES_BUSY], (unsigned long long)st.npu_perf[NPU_PERF_BYTES_RD],
              (unsigned long long)st.npu_perf[NPU_PERF_BYTES_WR], (unsigned long long)st.npu_perf[NPU_PERF_DESCS],
              (unsigned long long)st.npu_perf[NPU_PERF_TLB_MISSES]);
+    if (!npu_host_is_emulated())
+      printf("npu (prefill): busy %llu cycles, read %llu B, written %llu B, %llu descriptors, %llu TLB misses\n",
+             (unsigned long long)st.npu_prefill[NPU_PERF_CYCLES_BUSY],
+             (unsigned long long)st.npu_prefill[NPU_PERF_BYTES_RD], (unsigned long long)st.npu_prefill[NPU_PERF_BYTES_WR],
+             (unsigned long long)st.npu_prefill[NPU_PERF_DESCS], (unsigned long long)st.npu_prefill[NPU_PERF_TLB_MISSES]);
     if (spec != "none" && batch == 1) {
       printf("speculation (%s, k=%d): drafted %d accepted %d (%.1f%%), accept histogram:", spec.c_str(), k,
              st.draft_tokens, st.accepted, 100.0 * st.accepted / std::max(1, st.draft_tokens));
@@ -362,6 +367,9 @@ int main(int argc, char **argv) {
       Json pj = Json::object();
       for (int i = 0; i < NPU_PERF_NUM; i++) pj.set(names[i], Json((double)st.npu_perf[i]));
       res.set("npu_decode", pj);
+      Json pf = Json::object();
+      for (int i = 0; i < NPU_PERF_NUM; i++) pf.set(names[i], Json((double)st.npu_prefill[i]));
+      res.set("npu_prefill", pf);
     }
     Json oj = Json::array();
     for (auto &o : outs) {

@@ -24,6 +24,10 @@ struct GenStats {
   void add_npu_perf(const npurt::Perf &d) {
     for (int i = 0; i < NPU_PERF_NUM; i++) npu_perf[i] += d.v[i];
   }
+  uint64_t npu_prefill[NPU_PERF_NUM] = {};  // the same over prefill
+  void add_npu_prefill(const npurt::Perf &d) {
+    for (int i = 0; i < NPU_PERF_NUM; i++) npu_prefill[i] += d.v[i];
+  }
 };
 
 using TokenCb = std::function<void(int32_t)>;

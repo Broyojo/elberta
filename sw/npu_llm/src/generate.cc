@@ -26,12 +26,14 @@ bool is_eos(const Engine &e, int32_t t) { return e.is_eos(t); }
 std::vector<int32_t> gen_greedy(Engine &e, int si, const std::vector<int32_t> &prompt, int n, GenStats &st,
                                 const TokenCb &cb) {
   std::vector<int32_t> out;
+  const npurt::Perf pp0 = npurt::perf_read();
   double t0 = now_s();
   int32_t y = e.prefill(si, prompt);
   st.prompt_tokens += (int)prompt.size();
   double t1 = now_s();
   const npurt::Perf p0 = npurt::perf_read();
   st.prefill_s += t1 - t0;
+  st.add_npu_prefill(p0 - pp0);
   const uint64_t e0 = e.exec_count, d0 = e.desc_count;
   while ((int)out.size() < n) {
     out.push_back(y);
@@ -60,6 +62,7 @@ std::vector<int32_t> gen_spec_mtp(Qwen35 &e, int si, const std::vector<int32_t> 
   Seq &s = e.seq(si);
   std::vector<int32_t> out;
   st.accept_hist.assign((size_t)k + 1, 0);
+  const npurt::Perf pp0 = npurt::perf_read();
   double t0 = now_s();
   int32_t y = e.prefill(si, prompt, nullptr, true);
   st.prompt_tokens += (int)prompt.size();
@@ -74,6 +77,7 @@ std::vector<int32_t> gen_spec_mtp(Qwen35 &e, int si, const std::vector<int32_t> 
   double t1 = now_s();
   const npurt::Perf p0 = npurt::perf_read();
   st.prefill_s += t1 - t0;
+  st.add_npu_prefill(p0 - pp0);
   const uint64_t e0 = e.exec_count, d0 = e.desc_count;
   out.push_back(y);
   if (cb) cb(y);
@@ -149,12 +153,14 @@ std::vector<int32_t> gen_spec_ngram(Engine &e, int si, const std::vector<int32_t
   Seq &s = e.seq(si);
   std::vector<int32_t> out;
   st.accept_hist.assign((size_t)k + 1, 0);
+  const npurt::Perf pp0 = npurt::perf_read();
   double t0 = now_s();
   int32_t y = e.prefill(si, prompt);
   st.prompt_tokens += (int)prompt.size();
   double t1 = now_s();
   const npurt::Perf p0 = npurt::perf_read();
   st.prefill_s += t1 - t0;
+  st.add_npu_prefill(p0 - pp0);
   const uint64_t e0 = e.exec_count, d0 = e.desc_count;
   out.push_back(y);
   if (cb) cb(y);
@@ -200,6 +206,7 @@ std::vector<std::vector<int32_t>> gen_batch(Engine &e, const std::vector<std::ve
   std::vector<std::vector<int32_t>> out((size_t)B);
   std::vector<int32_t> y((size_t)B);
   std::vector<int> sids;
+  const npurt::Perf pp0 = npurt::perf_read();
   double t0 = now_s();
   for (int b = 0; b < B; b++) {
     sids.push_back(b);
@@ -209,6 +216,7 @@ std::vector<std::vector<int32_t>> gen_batch(Engine &e, const std::vector<std::ve
   double t1 = now_s();
   const npurt::Perf p0 = npurt::perf_read();
   st.prefill_s += t1 - t0;
+  st.add_npu_prefill(p0 - pp0);
   const uint64_t e0 = e.exec_count, d0 = e.desc_count;
   e.trace_tag = "decode";
   std::vector<bool> done((size_t)B, false);
