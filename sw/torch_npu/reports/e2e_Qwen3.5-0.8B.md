@@ -6,11 +6,11 @@ Prompt: `The RISC-V instruction set architecture was designed at UC Berkeley bec
 
 | run | tokens equal to CPU bf16 | first divergence | wall time |
 |---|---|---|---|
-| CPU (reference) | - | - | 3.6 s |
-| npu bfloat16 | 22/32 | 22 | 35.5 s |
-| npu W4A8 (quantize_model_) | 0/32 | 0 | 32.6 s |
+| CPU (reference) | - | - | 3.7 s |
+| npu bfloat16 | 22/32 | 22 | 28.8 s |
+| npu W4A8 (quantize_model_) | 0/32 | 0 | 26.3 s |
 | W4A8: npu vs CPU reference of the same quantised model | 32/32 | none | - |
-| fp32: npu vs CPU fp32 | 32/32 | none | 32.7 s (CPU 3.2 s) |
+| fp32: npu vs CPU fp32 | 32/32 | none | 26.4 s (CPU 3.4 s) |
 
 Teacher-forced logits on the CPU-generated sequence (prompt + generated tokens; one forward pass, positions that predict generated tokens):
 
@@ -39,7 +39,7 @@ From `torch_npu.stats()` (NPU performance counters around every native kernel). 
 
 | step | q_len | descs | bytes_rd | bytes_wr | fmacs | macs | vec lane-ops | native kernel calls | fallback calls |
 |---|---|---|---|---|---|---|---|---|---|
-| 0 | 13 | 4,105 | 2,239,514,700 | 465,021,448 | 8,088,150,016 | 0 | 15,157,599,744 | 2729 | 58 |
+| 0 | 13 | 3,007 | 2,248,951,884 | 455,584,264 | 8,390,139,904 | 0 | 1,273,225,728 | 2729 | 58 |
 | 1 | 1 | 2,305 | 1,784,619,432 | 141,455,308 | 766,210,048 | 0 | 421,470,208 | 2237 | 4 |
 | 2 | 1 | 2,304 | 1,784,644,676 | 141,467,880 | 766,234,624 | 0 | 421,470,208 | 2236 | 4 |
 | 3 | 1 | 2,304 | 1,784,670,020 | 141,480,552 | 766,259,200 | 0 | 421,470,208 | 2236 | 4 |
@@ -108,7 +108,7 @@ From `torch_npu.stats()` (NPU performance counters around every native kernel). 
 
 | step | q_len | descs | bytes_rd | bytes_wr | fmacs | macs | vec lane-ops | native kernel calls | fallback calls |
 |---|---|---|---|---|---|---|---|---|---|
-| 0 | 13 | 4,290 | 1,528,012,172 | 468,727,944 | 1,619,156,992 | 6,468,993,024 | 15,237,911,040 | 2728 | 58 |
+| 0 | 13 | 3,192 | 1,537,449,356 | 459,290,760 | 1,921,146,880 | 6,468,993,024 | 1,353,537,024 | 2728 | 58 |
 | 1 | 1 | 2,490 | 1,069,591,748 | 141,740,328 | 268,595,200 | 497,614,848 | 427,648,000 | 2236 | 4 |
 | 2 | 1 | 2,490 | 1,069,617,092 | 141,753,000 | 268,619,776 | 497,614,848 | 427,648,000 | 2236 | 4 |
 | 3 | 1 | 2,490 | 1,069,642,436 | 141,765,672 | 268,644,352 | 497,614,848 | 427,648,000 | 2236 | 4 |

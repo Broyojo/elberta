@@ -326,6 +326,24 @@ read-ahead does not change. The decode profile at 21k (`v10_longprof.log`, 26.19
 helps its weight GEMMs and P·V (17.4 M, 26.5 B/cycle, was 18.8 M) while the DeltaNet chunk and the softmax are
 compute-bound. Logs: `docs/results/fpga/v10/`.
 
+### Long context with the V cache transposed (`socperf_v10`, `npu-llm --v-layout nk`, `fpga/host/runs/longnk.sh`)
+
+On this tile a K × N V row of a 32-column n-group is half a line, and at 21k tokens a head's V no longer fits the L2,
+so the K × N P·V streamed at the cold rate (~12 B/cycle, a third of the 21k decode step). With the V cache stored
+N × K (each token's quantised row written as a column; bit-identical results, `docs/results/v_layout_nk.log`) the
+rows are whole lines:
+
+| Qwen3.5-0.8B, 21,000-token prompt, 16 tokens | V K × N (`v10_long_thp.log`) | V N × K (`v10_longnk.log`) |
+|---|---|---|
+| Tokens | `314 279 220 16 15 …` | identical |
+| Decode, NPU cycles per token | 26.15 M | **18.24 M (−30 %)** |
+| Prefill, NPU cycles | 158.6 G (3,174 s) | **94.2 G (1,887 s, −41 %)** |
+
+The performance model, set up as the board, predicts 18.9 M cycles per decode token at this context: the board is now
+within 3.5 % of it at 21k tokens, as it was at 25 tokens. The prefill comes in under the model's 2,164 s (its
+attention cost is conservative here). The headline design is unaffected: its 128-column n-groups make every K × N V
+row two full lines.
+
 ### npu-llm's newer kernels on the board (`socperf_v10`, `linux-v12.elf`, `fpga/host/runs/numerics.sh`)
 
 Speculative verify grouped per KV head with the fused causal softmax + P' quantiser (`NPU_V_SOFTMAX_PQ2_CAUSAL`), the

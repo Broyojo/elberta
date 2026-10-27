@@ -139,8 +139,8 @@
  ],
  "fp32_text": " it was the first architecture to be designed by a team of researchers. The RISC-V architecture is a 32-bit instruction set architecture (ISA) that",
  "fp32_npu_text": " it was the first architecture to be designed by a team of researchers. The RISC-V architecture is a 32-bit instruction set architecture (ISA) that",
- "fp32_cpu_wall_s": 3.2471089363098145,
- "fp32_npu_wall_s": 32.74200749397278,
+ "fp32_cpu_wall_s": 3.3968982696533203,
+ "fp32_npu_wall_s": 26.353786945343018,
  "fp32_logits": {
   "top1_agree": 32,
   "positions": 32,
@@ -292,21 +292,21 @@
  "cpu_text": " it was the first instruction set architecture to be designed by a team of researchers. The RISC-V architecture is a 32-bit instruction set, and it",
  "npu_text": " it was the first instruction set architecture to be designed by a team of researchers. The RISC-V architecture is based on the RISC (Reduced Instruction Set",
  "w4a8_text": " of its ability to run on a single core.\nThe RISC-V instruction set architecture was designed at UC Berkeley because of its ability to run on a single",
- "cpu_wall_s": 3.6454074382781982,
- "npu_wall_s": 35.46126866340637,
- "w4a8_wall_s": 32.5687301158905,
+ "cpu_wall_s": 3.676222085952759,
+ "npu_wall_s": 28.803237915039062,
+ "w4a8_wall_s": 26.310047388076782,
  "npu_steps": [
   {
    "step": 0,
    "q_len": 13,
-   "wall_s": 11.731207370758057,
+   "wall_s": 3.6677417755126953,
    "calls": 5266,
-   "descs": 4105,
-   "bytes_rd": 2239514700,
-   "bytes_wr": 465021448,
+   "descs": 3007,
+   "bytes_rd": 2248951884,
+   "bytes_wr": 455584264,
    "macs": 0,
-   "fmacs": 8088150016,
-   "vec_elems": 15157599744,
+   "fmacs": 8390139904,
+   "vec_elems": 1273225728,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -337,12 +337,12 @@
     },
     "aten::bmm": {
      "calls": 108,
-     "descs": 684,
-     "bytes_rd": 146276352,
-     "bytes_wr": 75497472,
+     "descs": 126,
+     "bytes_rd": 155713536,
+     "bytes_wr": 66060288,
      "macs": 0,
-     "fmacs": 1358954496,
-     "vec_elems": 6039797760
+     "fmacs": 1660944384,
+     "vec_elems": 0
     },
     "aten::cat": {
      "calls": 38,
@@ -355,12 +355,12 @@
     },
     "aten::copy_": {
      "calls": 631,
-     "descs": 973,
+     "descs": 703,
      "bytes_rd": 72707384,
      "bytes_wr": 74964060,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 4246011136
+     "vec_elems": 617487616
     },
     "aten::cos": {
      "calls": 1,
@@ -508,12 +508,12 @@
     },
     "aten::sub": {
      "calls": 54,
-     "descs": 324,
+     "descs": 54,
      "bytes_rd": 28459008,
      "bytes_wr": 14229504,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 4261404672
+     "vec_elems": 45351936
     },
     "aten::sum": {
      "calls": 36,
@@ -535,7 +535,7 @@
   {
    "step": 1,
    "q_len": 1,
-   "wall_s": 0.843813419342041,
+   "wall_s": 1.010772466659546,
    "calls": 4360,
    "descs": 2305,
    "bytes_rd": 1784619432,
@@ -760,7 +760,7 @@
   {
    "step": 2,
    "q_len": 1,
-   "wall_s": 0.7739214897155762,
+   "wall_s": 0.751349687576294,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1784644676,
@@ -985,7 +985,7 @@
   {
    "step": 3,
    "q_len": 1,
-   "wall_s": 0.7353363037109375,
+   "wall_s": 0.7639627456665039,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1784670020,
@@ -1210,7 +1210,7 @@
   {
    "step": 4,
    "q_len": 1,
-   "wall_s": 0.7434549331665039,
+   "wall_s": 0.76363205909729,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1784695364,
@@ -1435,7 +1435,7 @@
   {
    "step": 5,
    "q_len": 1,
-   "wall_s": 0.7181563377380371,
+   "wall_s": 0.7628037929534912,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1784720708,
@@ -1660,7 +1660,7 @@
   {
    "step": 6,
    "q_len": 1,
-   "wall_s": 0.8002290725708008,
+   "wall_s": 0.7689745426177979,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1784746052,
@@ -1885,7 +1885,7 @@
   {
    "step": 7,
    "q_len": 1,
-   "wall_s": 0.7289562225341797,
+   "wall_s": 0.7548549175262451,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1784771396,
@@ -2110,7 +2110,7 @@
   {
    "step": 8,
    "q_len": 1,
-   "wall_s": 0.7315552234649658,
+   "wall_s": 0.8213555812835693,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1784796740,
@@ -2335,7 +2335,7 @@
   {
    "step": 9,
    "q_len": 1,
-   "wall_s": 0.7961490154266357,
+   "wall_s": 0.7682673931121826,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1784822084,
@@ -2560,7 +2560,7 @@
   {
    "step": 10,
    "q_len": 1,
-   "wall_s": 0.7162072658538818,
+   "wall_s": 0.7756154537200928,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1784847428,
@@ -2785,7 +2785,7 @@
   {
    "step": 11,
    "q_len": 1,
-   "wall_s": 0.7536377906799316,
+   "wall_s": 0.7625994682312012,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1784872772,
@@ -3010,7 +3010,7 @@
   {
    "step": 12,
    "q_len": 1,
-   "wall_s": 0.7249805927276611,
+   "wall_s": 0.7883236408233643,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1784898116,
@@ -3235,7 +3235,7 @@
   {
    "step": 13,
    "q_len": 1,
-   "wall_s": 0.7347722053527832,
+   "wall_s": 0.7435121536254883,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1784923460,
@@ -3460,7 +3460,7 @@
   {
    "step": 14,
    "q_len": 1,
-   "wall_s": 0.8186697959899902,
+   "wall_s": 0.7902226448059082,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1784948804,
@@ -3685,7 +3685,7 @@
   {
    "step": 15,
    "q_len": 1,
-   "wall_s": 0.7295267581939697,
+   "wall_s": 0.7764639854431152,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1784974148,
@@ -3910,7 +3910,7 @@
   {
    "step": 16,
    "q_len": 1,
-   "wall_s": 0.7593667507171631,
+   "wall_s": 0.7629706859588623,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1784999492,
@@ -4135,7 +4135,7 @@
   {
    "step": 17,
    "q_len": 1,
-   "wall_s": 0.7352330684661865,
+   "wall_s": 0.8006393909454346,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1785024836,
@@ -4360,7 +4360,7 @@
   {
    "step": 18,
    "q_len": 1,
-   "wall_s": 0.7240383625030518,
+   "wall_s": 0.7749011516571045,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1785050180,
@@ -4585,7 +4585,7 @@
   {
    "step": 19,
    "q_len": 1,
-   "wall_s": 0.7171115875244141,
+   "wall_s": 0.7606875896453857,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1785075524,
@@ -4810,7 +4810,7 @@
   {
    "step": 20,
    "q_len": 1,
-   "wall_s": 0.7195210456848145,
+   "wall_s": 0.7582247257232666,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1785100868,
@@ -5035,7 +5035,7 @@
   {
    "step": 21,
    "q_len": 1,
-   "wall_s": 0.725621223449707,
+   "wall_s": 0.8430466651916504,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1785126212,
@@ -5260,7 +5260,7 @@
   {
    "step": 22,
    "q_len": 1,
-   "wall_s": 0.7178292274475098,
+   "wall_s": 0.8910279273986816,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1785151556,
@@ -5485,7 +5485,7 @@
   {
    "step": 23,
    "q_len": 1,
-   "wall_s": 0.7162883281707764,
+   "wall_s": 0.7560820579528809,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1785176900,
@@ -5710,7 +5710,7 @@
   {
    "step": 24,
    "q_len": 1,
-   "wall_s": 0.7209382057189941,
+   "wall_s": 0.7537765502929688,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1785202244,
@@ -5935,7 +5935,7 @@
   {
    "step": 25,
    "q_len": 1,
-   "wall_s": 0.7325351238250732,
+   "wall_s": 0.7554197311401367,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1785227588,
@@ -6160,7 +6160,7 @@
   {
    "step": 26,
    "q_len": 1,
-   "wall_s": 0.7223095893859863,
+   "wall_s": 0.782017707824707,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1785252932,
@@ -6385,7 +6385,7 @@
   {
    "step": 27,
    "q_len": 1,
-   "wall_s": 0.8045847415924072,
+   "wall_s": 0.776115894317627,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1785278276,
@@ -6610,7 +6610,7 @@
   {
    "step": 28,
    "q_len": 1,
-   "wall_s": 0.7227752208709717,
+   "wall_s": 0.8136682510375977,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1785303620,
@@ -6835,7 +6835,7 @@
   {
    "step": 29,
    "q_len": 1,
-   "wall_s": 0.7204830646514893,
+   "wall_s": 0.7706599235534668,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1785328964,
@@ -7060,7 +7060,7 @@
   {
    "step": 30,
    "q_len": 1,
-   "wall_s": 0.7195963859558105,
+   "wall_s": 0.7616276741027832,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1785354308,
@@ -7285,7 +7285,7 @@
   {
    "step": 31,
    "q_len": 1,
-   "wall_s": 0.7180418968200684,
+   "wall_s": 0.8210172653198242,
    "calls": 4358,
    "descs": 2304,
    "bytes_rd": 1785379652,
@@ -7512,14 +7512,14 @@
   {
    "step": 0,
    "q_len": 13,
-   "wall_s": 10.27487301826477,
+   "wall_s": 3.071544647216797,
    "calls": 5264,
-   "descs": 4290,
-   "bytes_rd": 1528012172,
-   "bytes_wr": 468727944,
+   "descs": 3192,
+   "bytes_rd": 1537449356,
+   "bytes_wr": 459290760,
    "macs": 6468993024,
-   "fmacs": 1619156992,
-   "vec_elems": 15237911040,
+   "fmacs": 1921146880,
+   "vec_elems": 1353537024,
    "native_ops": {
     "aten::_scaled_dot_product_fused_attention_overrideable": {
      "calls": 6,
@@ -7550,12 +7550,12 @@
     },
     "aten::bmm": {
      "calls": 108,
-     "descs": 684,
-     "bytes_rd": 146276352,
-     "bytes_wr": 75497472,
+     "descs": 126,
+     "bytes_rd": 155713536,
+     "bytes_wr": 66060288,
      "macs": 0,
-     "fmacs": 1358954496,
-     "vec_elems": 6039797760
+     "fmacs": 1660944384,
+     "vec_elems": 0
     },
     "aten::cat": {
      "calls": 38,
@@ -7568,12 +7568,12 @@
     },
     "aten::copy_": {
      "calls": 630,
-     "descs": 972,
+     "descs": 702,
      "bytes_rd": 72707320,
      "bytes_wr": 74963996,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 4246011136
+     "vec_elems": 617487616
     },
     "aten::cos": {
      "calls": 1,
@@ -7721,12 +7721,12 @@
     },
     "aten::sub": {
      "calls": 54,
-     "descs": 324,
+     "descs": 54,
      "bytes_rd": 28459008,
      "bytes_wr": 14229504,
      "macs": 0,
      "fmacs": 0,
-     "vec_elems": 4261404672
+     "vec_elems": 45351936
     },
     "aten::sum": {
      "calls": 36,
@@ -7757,7 +7757,7 @@
   {
    "step": 1,
    "q_len": 1,
-   "wall_s": 0.7042748928070068,
+   "wall_s": 0.7320706844329834,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1069591748,
@@ -7991,7 +7991,7 @@
   {
    "step": 2,
    "q_len": 1,
-   "wall_s": 0.7310752868652344,
+   "wall_s": 0.7305293083190918,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1069617092,
@@ -8225,7 +8225,7 @@
   {
    "step": 3,
    "q_len": 1,
-   "wall_s": 0.7203567028045654,
+   "wall_s": 0.7207603454589844,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1069642436,
@@ -8459,7 +8459,7 @@
   {
    "step": 4,
    "q_len": 1,
-   "wall_s": 0.690349817276001,
+   "wall_s": 0.7199058532714844,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1069667780,
@@ -8693,7 +8693,7 @@
   {
    "step": 5,
    "q_len": 1,
-   "wall_s": 0.692453145980835,
+   "wall_s": 0.7171535491943359,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1069693124,
@@ -8927,7 +8927,7 @@
   {
    "step": 6,
    "q_len": 1,
-   "wall_s": 0.6910631656646729,
+   "wall_s": 0.721973180770874,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1069718468,
@@ -9161,7 +9161,7 @@
   {
    "step": 7,
    "q_len": 1,
-   "wall_s": 0.6911978721618652,
+   "wall_s": 0.7242367267608643,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1069743812,
@@ -9395,7 +9395,7 @@
   {
    "step": 8,
    "q_len": 1,
-   "wall_s": 0.6925227642059326,
+   "wall_s": 0.7265586853027344,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1069769156,
@@ -9629,7 +9629,7 @@
   {
    "step": 9,
    "q_len": 1,
-   "wall_s": 0.6935901641845703,
+   "wall_s": 0.7271084785461426,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1069794500,
@@ -9863,7 +9863,7 @@
   {
    "step": 10,
    "q_len": 1,
-   "wall_s": 0.7026617527008057,
+   "wall_s": 0.7196691036224365,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1069819844,
@@ -10097,7 +10097,7 @@
   {
    "step": 11,
    "q_len": 1,
-   "wall_s": 0.7042751312255859,
+   "wall_s": 0.7438559532165527,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1069845188,
@@ -10331,7 +10331,7 @@
   {
    "step": 12,
    "q_len": 1,
-   "wall_s": 0.7006192207336426,
+   "wall_s": 0.7351422309875488,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1069870532,
@@ -10565,7 +10565,7 @@
   {
    "step": 13,
    "q_len": 1,
-   "wall_s": 0.6906087398529053,
+   "wall_s": 0.7321140766143799,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1069895876,
@@ -10799,7 +10799,7 @@
   {
    "step": 14,
    "q_len": 1,
-   "wall_s": 0.6923849582672119,
+   "wall_s": 0.719402551651001,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1069921220,
@@ -11033,7 +11033,7 @@
   {
    "step": 15,
    "q_len": 1,
-   "wall_s": 0.6934947967529297,
+   "wall_s": 0.7206747531890869,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1069946564,
@@ -11267,7 +11267,7 @@
   {
    "step": 16,
    "q_len": 1,
-   "wall_s": 0.6908841133117676,
+   "wall_s": 0.7191886901855469,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1069971908,
@@ -11501,7 +11501,7 @@
   {
    "step": 17,
    "q_len": 1,
-   "wall_s": 0.7138826847076416,
+   "wall_s": 0.7207176685333252,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1069997252,
@@ -11735,7 +11735,7 @@
   {
    "step": 18,
    "q_len": 1,
-   "wall_s": 0.6923727989196777,
+   "wall_s": 0.724855899810791,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1070022596,
@@ -11969,7 +11969,7 @@
   {
    "step": 19,
    "q_len": 1,
-   "wall_s": 0.6940863132476807,
+   "wall_s": 0.7286462783813477,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1070047940,
@@ -12203,7 +12203,7 @@
   {
    "step": 20,
    "q_len": 1,
-   "wall_s": 0.6925032138824463,
+   "wall_s": 0.7341663837432861,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1070073284,
@@ -12437,7 +12437,7 @@
   {
    "step": 21,
    "q_len": 1,
-   "wall_s": 0.692352294921875,
+   "wall_s": 0.7190213203430176,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1070098628,
@@ -12671,7 +12671,7 @@
   {
    "step": 22,
    "q_len": 1,
-   "wall_s": 0.6925585269927979,
+   "wall_s": 0.7364387512207031,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1070123972,
@@ -12905,7 +12905,7 @@
   {
    "step": 23,
    "q_len": 1,
-   "wall_s": 0.6937563419342041,
+   "wall_s": 0.7278552055358887,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1070149316,
@@ -13139,7 +13139,7 @@
   {
    "step": 24,
    "q_len": 1,
-   "wall_s": 0.6944427490234375,
+   "wall_s": 0.7613751888275146,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1070174660,
@@ -13373,7 +13373,7 @@
   {
    "step": 25,
    "q_len": 1,
-   "wall_s": 0.6950969696044922,
+   "wall_s": 0.7165963649749756,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1070200004,
@@ -13607,7 +13607,7 @@
   {
    "step": 26,
    "q_len": 1,
-   "wall_s": 0.6931307315826416,
+   "wall_s": 0.7193877696990967,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1070225348,
@@ -13841,7 +13841,7 @@
   {
    "step": 27,
    "q_len": 1,
-   "wall_s": 0.6949641704559326,
+   "wall_s": 0.7202777862548828,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1070250692,
@@ -14075,7 +14075,7 @@
   {
    "step": 28,
    "q_len": 1,
-   "wall_s": 0.6939487457275391,
+   "wall_s": 0.719127893447876,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1070276036,
@@ -14309,7 +14309,7 @@
   {
    "step": 29,
    "q_len": 1,
-   "wall_s": 0.6951923370361328,
+   "wall_s": 0.7189323902130127,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1070301380,
@@ -14543,7 +14543,7 @@
   {
    "step": 30,
    "q_len": 1,
-   "wall_s": 0.6935594081878662,
+   "wall_s": 0.7202682495117188,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1070326724,
@@ -14777,7 +14777,7 @@
   {
    "step": 31,
    "q_len": 1,
-   "wall_s": 0.6950206756591797,
+   "wall_s": 0.7216663360595703,
    "calls": 4358,
    "descs": 2490,
    "bytes_rd": 1070352068,
