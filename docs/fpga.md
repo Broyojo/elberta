@@ -326,6 +326,32 @@ read-ahead does not change. The decode profile at 21k (`v10_longprof.log`, 26.19
 helps its weight GEMMs and P·V (17.4 M, 26.5 B/cycle, was 18.8 M) while the DeltaNet chunk and the softmax are
 compute-bound. Logs: `docs/results/fpga/v10/`.
 
+### npu-llm's newer kernels on the board (`socperf_v10`, `linux-v12.elf`, `fpga/host/runs/numerics.sh`)
+
+Speculative verify grouped per KV head with the fused causal softmax + P' quantiser (`NPU_V_SOFTMAX_PQ2_CAUSAL`), the
+DeltaNet gates as one VXU row per token (`NPU_V_GDN_GATE_ROWS` + identity-GEMM transpose), and the Gated-DeltaNet
+state in fp16 (fp16 GEMM B operand and accumulate) run on the RTL for the first time. Qwen3.5-0.8B, chat prompt,
+32 tokens; host emulation of the same commands in brackets (`docs/results/attn_scores_f16.log`):
+
+| Run | Tokens | Steps / accepted | Host emulation |
+|---|---|---|---|
+| greedy, fp32 state | `1860 63393 3992 … 628 381 6103` | 31 | identical |
+| MTP k = 3, fp32 state | identical to greedy | 16 / 15 | identical |
+| greedy, fp16 state | diverges from fp32 at token 29 | 31 | identical |
+| MTP k = 3, fp16 state | its own sequence (verify keeps the state fp32 within a chunk) | 17 / 14 | identical |
+| n-gram k = 3, fp16 state | identical to fp16 greedy | 28 / 3 | identical |
+
+The board reproduces the functional model bit for bit, step and acceptance counts included. Per-descriptor decode
+profiles (16 greedy tokens, short context):
+
+| | M cycles / token | DeltaNet recurrence | DeltaNet gates |
+|---|---|---|---|
+| fp32 state | 14.06 | 2.73 M cycles, 43.3 MB | 0.041 M cycles (per-head gates on v9: 0.140 M) |
+| fp16 state | **13.54 (−3.7 %)** | 2.39 M cycles, 24.4 MB | 0.041 M |
+| fp16 state + fp16 scores | 13.55 | 2.39 M | 0.041 M (scores matter at long context) |
+
+Logs: `docs/results/fpga/v10/v10_numerics.log`.
+
 ### Decode on `socperf_v3`: 2 MB pages and a per-op NPU profile
 
 `npu-llm` now reports the NPU performance counters per decode (busy cycles, bytes, TLB-miss cycles), and with
