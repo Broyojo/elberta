@@ -57,8 +57,9 @@ These are updated as work completes; `docs/` has the details.
     DMA latency, bandwidth and stall stress.
   * Full SoC: W4A8 GEMV/GEMM, and a whole transformer MLP block as a single `npu.exec`
     (6 descriptors).
-* **Bandwidth:** in the SoC, a decode-style weight stream sustains 91 % of the system-bus
-  bandwidth. In unit tests the MXU reaches 71–81 % utilisation on prefill GEMMs.
+* **Bandwidth:** on the product NPU tile at an LPDDR5X-like ~112-cycle latency, a cold W4A8 weight stream
+  sustains 61.4 B/cycle through one 64-byte port (96 %), and attention reads the KV cache at 59–62 B/cycle
+  (`docs/results/rtl_pv_dma.log`). In unit tests the MXU reaches 71–81 % utilisation on prefill GEMMs.
 * **Operating system:** Linux 6.12 boots on the RTL SoC (Rocket + NPU, Verilator) and on Spike.
   On both, user-space programs run GEMV/GEMM, a whole MLP block and VEC on the NPU through
   virtual memory, bit-exact. On the RTL, `init done` comes at 453M simulated cycles
@@ -76,21 +77,26 @@ These are updated as work completes; `docs/` has the details.
     +4.9 %, power +11 % over synthesis.
   * The same RTL with N7 cells: 0.14× the area and 0.39× the energy of 28 nm.
 * **Design-space study:** up to 112,000 design and operating points per model (node, MXU, VXU,
-  scratchpad, 64–512-bit LPDDR5X, batch, draft length) under a 25 W budget. The headline SoC is
-  N12, a 16×32×64 MXU, 1,024 VXU lanes and 12 GB of 256-bit LPDDR5X-9600, with a $261 BOM (81 mm² die):
+  scratchpad, 64–512-bit LPDDR5X, batch, draft length) under a 25 W budget, with the performance model
+  calibrated on the RTL and the FPGA board (decode within 4 % of the board's measured cycles per token). The
+  headline SoC is the cheapest multi-agent design for Qwen3.5-9B: N4, a 32×32×64 MXU, 512 VXU lanes and 12 GB of
+  256-bit LPDDR5X-9600, with a $332 BOM (44 mm² die; $180 of it is DRAM, $90 amortised NRE):
 
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
-  | one agent | 149 tok/s | $0.041 per million tokens | 0.082 J/token |
-  | 16 concurrent agents | 16 × 71 = 1,133 tok/s | $0.0055 per million tokens | 0.013 J/token |
-  | cheapest commercial device, same model and method | 7–44 tok/s | $0.48–2.8 per million tokens | – |
+  | one agent (MTP, 5 drafts) | 148 tok/s | $0.052 per million tokens | 0.088 J/token |
+  | 16 concurrent agents (MTP, 3 drafts) | 16 × 61 = 984 tok/s | $0.0078 per million tokens | 0.0135 J/token |
+  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 34 s | $0.00026 | 424 J |
+  | cheapest commercial devices, same model and method | 7–40 tok/s | $0.48–0.95 per million tokens | – |
 
-  Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 3× less
-  per token than the cheapest commercial device. With multi-token prediction it is about 7× less.
+  Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 2× less per token
+  than the cheapest commercial device (Jetson Orin Nano Super); with multi-token prediction about 6× less, and
+  16 agents sharing the chip about 40× less. A single-agent design with a 384-bit bus reaches 208 tok/s at
+  $0.041 per million tokens.
   The engine deploys the evaluation's GPTQ Q4 weights and, for the 9B, a GPTQ Q4 LM head. Over 2.2k
   long-context decode positions that gives 87.6 % top-1 against fp32 and perplexity +6.0 %. The earlier
   round-to-nearest weights with a Q8 head gave 84.9 % and +10.2 %. The INT4 KV cache, measured but not in the
-  headline, would cut the multi-agent cost by a further 6 % ($0.0052 per million tokens).
+  headline, would cut the multi-agent cost by a further 5 % ($0.0074 per million tokens).
   Full tables and every model are in `docs/report/index.html` (published privately at
   https://claude.ai/artifact/MYWDJeu6ztLqmgiD6Cv8PY).
 
