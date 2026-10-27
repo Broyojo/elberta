@@ -997,9 +997,14 @@ bool copy_conv_ok(at::ScalarType s, at::ScalarType d) {
 }
 
 // Depthwise 1-D convolution: Gated DeltaNet's short causal conv (HF F.conv1d with groups = channels, one input
-// channel per group, stride / dilation 1, symmetric padding) as the sum over the K taps of a shifted input view times
-// that tap's per-channel weight (broadcast along length), accumulated in fp32 like the CPU kernel, all with native
-// elementwise kernels.  Every other convolution goes to the zero-copy CPU fallback.
+// channel per group, stride / dilation 1, symmetric padding), accumulated in fp32 like the CPU kernel.  The VXU streams
+// a column at stride 0 or 1 only, so the layout decides the form:
+//   * channels at unit stride (HF prefill: a transposed view of the [B, L, C] projection): the sum over the K taps of
+//     shifted input views times each tap's per-channel weight, channels as the VEC columns (padding keeps the layout;
+//     the result is returned in the same channels-last memory, as a [B, C, Lout] view);
+//   * one output position (HF decode: a contiguous [B, C, K] window): elementwise x * w over the whole window, then
+//     the K taps summed by a GEMM against a ones vector;
+// anything else goes to the zero-copy CPU fallback.
 Tensor convolution_f(const Tensor &input, const Tensor &weight, const std::optional<Tensor> &bias,
                      c10::SymIntArrayRef stride, c10::SymIntArrayRef padding, c10::SymIntArrayRef dilation,
                      bool transposed, c10::SymIntArrayRef output_padding, c10::SymInt groups) {
@@ -1010,16 +1015,35 @@ Tensor convolution_f(const Tensor &input, const Tensor &weight, const std::optio
             !input.is_complex() && weight.scalar_type() == input.scalar_type() && groups == input.sym_size(1) &&
             weight.sym_size(0) == input.sym_size(1) && weight.sym_size(1) == 1;
   if (ok) {
-    const int64_t C = input.size(1), K = weight.size(2), p = padding[0].expect_int();
-    const Tensor xf = input.scalar_type() == at::kFloat ? input : input.to(at::kFloat);
-    const Tensor wf = weight.scalar_type() == at::kFloat ? weight : weight.to(at::kFloat);
-    const Tensor x = p > 0 ? at::constant_pad_nd(xf, {p, p}) : xf;
-    const int64_t Lout = x.size(2) - K + 1;
-    if (Lout > 0 && C > 0) {
-      Tensor out = at::mul(x.narrow(2, 0, Lout), wf.select(2, 0).unsqueeze(0));  // [B, C, Lout] * [1, C, 1]
-      for (int64_t k = 1; k < K; k++) out.add_(at::mul(x.narrow(2, k, Lout), wf.select(2, k).unsqueeze(0)));
-      if (hasb) out.add_((bias->scalar_type() == at::kFloat ? *bias : bias->to(at::kFloat)).view({1, C, 1}));
+    const int64_t B = input.size(0), C = input.size(1), L = input.size(2), K = weight.size(2);
+    const int64_t p = padding[0].expect_int(), Lout = L + 2 * p - K + 1;
+    const auto f32 = [](const Tensor &t) { return t.scalar_type() == at::kFloat ? t : t.to(at::kFloat); };
+    const Tensor wf = f32(weight).reshape({C, K});
+    const Tensor bf = hasb ? f32(*bias) : Tensor();
+    const auto finish = [&](Tensor out) {  // [B, C, Lout] fp32 -> bias, input dtype
+      if (hasb) out.add_(bf.view({1, C, 1}));
       return input.scalar_type() == at::kFloat ? out : out.to(input.scalar_type());
+    };
+    if (Lout > 0 && C > 0 && B > 0) {
+      if (input.stride(1) == 1 || C == 1) {
+        // channels-last window [B, L + 2p, C] (zero padding rows), viewed as [B, C, L + 2p]
+        Tensor xl = at::zeros({B, L + 2 * p, C}, input.options().dtype(at::kFloat));
+        xl.narrow(1, p, L).copy_(input.transpose(1, 2));
+        // [K, C]: tap k's weights contiguous over the channels, transposed by an identity GEMM (B in NK layout; a VEC
+        // copy would need column stride K)
+        const Tensor wt = at::mm(at::eye(K, wf.options()), wf.t());
+        Tensor out = at::mul(xl.narrow(1, 0, Lout), wt.select(0, 0));  // [B, Lout, C] * [C]
+        for (int64_t k = 1; k < K; k++) out.add_(at::mul(xl.narrow(1, k, Lout), wt.select(0, k)));
+        // returned as the [B, C, Lout] view of the channels-last result: a channel-major copy would need column
+        // stride Lout, and HF transposes the output straight back to [B, L, C]
+        return finish(out.transpose(1, 2));
+      }
+      if (Lout == 1 && input.is_contiguous()) {
+        const Tensor x = p > 0 ? at::constant_pad_nd(f32(input), {p, p}) : f32(input);  // [B, C, K]
+        const Tensor prod = at::mul(x, wf.unsqueeze(0)).reshape({B * C, K});
+        const Tensor ones = at::ones({K}, prod.options());
+        return finish(at::mv(prod, ones).view({B, C, 1}));
+      }
     }
   }
   return NPU_FALLBACK_SYMINT(convolution, input, weight, bias, stride, padding, dilation, transposed, output_padding,
