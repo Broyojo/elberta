@@ -160,6 +160,11 @@ class Op:
     fmacs: float = 0      # FP32 MACs executed on the MXU FP mode
     dram_bytes: float = 0  # total bytes that must come from / go to DRAM
     epi_elems: float = 0   # GEMM output elements through the epilogue (DeltaNet rank-1 state update: the whole state)
+    # attention: query rows per sequence (T), query / KV heads and sequences, for the as-issued prefill cost (hw.py)
+    T: int = 1
+    heads: int = 0
+    kv_heads: int = 0
+    seqs: int = 1
 
 
 def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", kvfmt="q8",
@@ -207,7 +212,7 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
             # with G rows
             G = max(1, nh // nkv)
             rows = G if T == 1 else (T + G) / 2
-            ops.append(Op("attn", f"L{li}.attn", M=rows, N=L, K=hd,
+            ops.append(Op("attn", f"L{li}.attn", M=rows, N=L, K=hd, T=T, heads=nh, kv_heads=nkv, seqs=B,
                           w_bytes=kv_read, macs=B * T * nh * L * hd * 2,
                           vec_elems=B * T * nh * L * 27.8 + B * T * nh * hd * 60,
                           dram_bytes=kv_read + (0 if shared else B * T * nkv * hd * kv_planes * kvb)))

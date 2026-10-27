@@ -223,6 +223,7 @@ class Qwen35 : public Engine {
   int64_t Pmax_ = 0, Tmax_ = 0, Lmax_ = 0;
   float *h_ = nullptr, *ef_ = nullptr, *proj_ = nullptr, *conv_ = nullptr, *pack_ = nullptr;
   float *qn_ = nullptr, *kn_ = nullptr, *ao_ = nullptr, *go_ = nullptr, *hf_ = nullptr;
+  float *aog_ = nullptr;  // grouped verify attention output, [head][t][D] per sequence (emit_attn)
   // kv_rot: per-head Hadamard H (D x D, orthonormal, symmetric) and the rotated q / k / v / attention output
   float *had_ = nullptr, *qr_ = nullptr, *kr_ = nullptr, *vr_ = nullptr, *ar_ = nullptr;
   float *S_ = nullptr, *cs_ = nullptr, *rope_ = nullptr;

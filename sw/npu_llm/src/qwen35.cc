@@ -137,6 +137,7 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   q8_ = arena_.alloc_t<int8_t>((size_t)(M * c.Hq * D));
   qs_ = arena_.alloc_t<uint16_t>((size_t)(M * c.Hq * D / 32));
   ao_ = arena_.alloc_t<float>((size_t)(M * c.Hq * D));
+  if (o_.max_draft >= 1) aog_ = arena_.alloc_t<float>((size_t)(M * c.Hq * D));
   if (o_.kv_rot) {
     if (D & (D - 1)) throw std::runtime_error("--kv-rot needs a power-of-two head dim");
     had_ = arena_.alloc_t<float>((size_t)(D * D));
@@ -327,7 +328,13 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
     qsrc = qr_; ksrc = kr_; vsrc = vr_; v_rs = Hkv * D * 4;
   }
   const float scale = 1.f / std::sqrt((float)D);
-  if (o_.kv8) {
+  // Speculative verify (kv8, rowwise, 1 < T <= 8): the G query heads x T rows of a KV head are the M rows of one QK
+  // and one P.V GEMM, so the engine streams K and V once per KV head and block of mres x mt rows (before: K once per
+  // query head, V once per row).  q is quantised per sequence into [head][t][D] (the GEMM rows of a KV head
+  // contiguous), the causal softmax masks c > pos + t (P' = 0 past each row's length) and P.V runs over the longest
+  // row; its output rows [head][t] are copied back to [t][head].  Bit-identical to the per-row form.
+  const bool grouped = o_.kv8 && rowwise && T > 1 && T <= 8 && aog_ && G * T <= 64;
+  if (o_.kv8 && !grouped) {
     g.label(P + "q_quant", layer);
     {
       VecOp v;
@@ -368,6 +375,15 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       u.s2 = vsc; u.dt2 = NPU_DT_F16; u.rs2 = 2; u.cs2 = 1; u.bs2 = L * 2;
       u.ind = {{10, R[4]}, {12, R[5]}};
       g.vec(u);
+      if (grouped) {
+        g.label(P + "q_quant", layer);
+        VecOp v;  // rows of this sequence's T tokens, one batch entry per query head: [head][t][D]
+        v.fn = NPU_V_QUANT_Q8; v.rows = T; v.cols = D; v.batch = Hq;
+        v.s0 = qsrc + r0 * Hq * D; v.rs0 = Hq * D * 4; v.bs0 = D * 4;
+        v.d = q8_ + r0 * Hq * D; v.dtD = NPU_DT_I8; v.rsD = D; v.bsD = T * D;
+        v.s2 = qs_ + r0 * Hq * D / 32; v.dt2 = NPU_DT_F16; v.rs2 = D / 32 * 2; v.bs2 = T * D / 32 * 2;
+        g.vec(v);
+      }
       g.label(P + "qk", layer);
       GemmOp qk;
       qk.batch = Hq; qk.bdiv = G; qk.M = T; qk.N = 1; qk.K = D;
@@ -381,6 +397,11 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
         qk.lda = D; qk.bsA = G * D;
         qk.ldsa = D / 32 * 2; qk.bsSA = G * D / 32 * 2;
         qk.ldc = L * 4; qk.bsC = G * L * 4;
+      } else if (grouped) {  // verify: rows (g, t) of a KV head; scores in the same [head][t][L] layout as before
+        qk.batch = Hkv; qk.bdiv = 1; qk.M = G * T;
+        qk.lda = D; qk.bsA = G * T * D;
+        qk.ldsa = D / 32 * 2; qk.bsSA = G * T * D / 32 * 2;
+        qk.ldc = L * 4; qk.bsC = G * T * L * 4;
       }
       qk.alpha = scale;
       qk.ind = {{3, R[0]}};
@@ -413,7 +434,36 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
     // position (speculative output == greedy output).  Prefill / long T: causal
     // softmax over all rows + QUANT_Q8_PRESCALE + one GEMM.
     const bool per_row = o_.kv8 && (T == 1 || (rowwise && T <= 8));
-    if (per_row) {
+    if (grouped) {
+      // P[LEN] holds the last row's length (pos + T): softmax and P.V run over it, rows masked causally
+      for (int64_t h = 0; h < Hkv; h++) {
+        g.label(P + "softmax", layer);
+        VecOp v;
+        v.fn = NPU_V_SOFTMAX_PQ2_CAUSAL; v.rows = T; v.cols = 1; v.batch = G;
+        v.s0 = S_ + h * G * T * L; v.rs0 = L * 4; v.bs0 = T * L * 4;
+        v.s1 = (uint16_t *)vsc + h * L; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = 0;
+        v.d = p8_ + h * G * T * L; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = T * L;
+        v.s2 = ps_ + h * G * T * L / 32; v.dt2 = NPU_DT_F32; v.rs2 = L / 32 * 4; v.bs2 = T * L / 32 * 4;
+        v.imm0 = 1.f;
+        v.ind = {{3, R[0]}, {24, R[1]}};
+        g.vec(v);
+      }
+      g.label(P + "pv", layer);
+      GemmOp pv;
+      pv.batch = Hkv; pv.bdiv = 1; pv.M = G * T; pv.N = D; pv.K = 1;
+      pv.A = p8_; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = G * T * L;
+      pv.SA = ps_; pv.ldsa = L / 32 * 4; pv.bsSA = G * T * L / 32 * 4; pv.dtS = NPU_DT_F32;
+      pv.B = vc; pv.dtB = kv_qdt(); pv.ldb = kv_row(D); pv.bsB = L * kv_row(D); pv.flags = NPU_GF_B_KN;
+      pv.C = aog_ + r0 * Hq * D; pv.dtC = NPU_DT_F32; pv.ldc = D * 4; pv.bsC = G * T * D * 4;
+      pv.ind = {{4, R[0]}};
+      g.gemm(pv);
+      g.label(P + "pv_copy", layer);
+      VecOp cp;  // [head][t][D] -> [t][head][D]
+      cp.fn = NPU_V_COPY; cp.rows = T; cp.cols = D; cp.batch = Hq;
+      cp.s0 = aog_ + r0 * Hq * D; cp.rs0 = D * 4; cp.bs0 = T * D * 4;
+      cp.d = ao_ + r0 * Hq * D; cp.rsD = Hq * D * 4; cp.bsD = D * 4;
+      g.vec(cp);
+    } else if (per_row) {
       if (T > 1) g.addr(R[0], -(T - 1));
       for (int t = 0; t < T; t++) {
         g.label(P + "softmax", layer);

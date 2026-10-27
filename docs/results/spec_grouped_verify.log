@@ -1,0 +1,12 @@
+# Speculative verify attention grouped per KV head (sw/npu_llm/src/qwen35.cc emit_attn, NPU_V_SOFTMAX_PQ2_CAUSAL)
+# Before: verify QK batched per query head (K streamed once per query head) and P.V once per verify row (V streamed
+# T times).  After: the G query heads x T rows of a KV head are the M rows of one QK and one P.V GEMM; the causal
+# fused softmax + P' quantiser zeroes each row past its length, so P.V over the longest row is bit-identical.
+# Check: Qwen3.5-0.8B q4, host emulation (eic, 8 threads), 60-id prompt, 48 tokens, k = 3; old = the binary before.
+# Expected: every output identical to greedy; MTP / n-gram step and acceptance counts identical old vs new.
+new_mtp [539, 279, 1814, 13, 198, 2, 220, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16] steps 16 descs 16286 accepted 32
+new_greedy [539, 279, 1814, 13, 198, 2, 220, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16] steps 47 descs 23500 accepted 0
+old_mtp [539, 279, 1814, 13, 198, 2, 220, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16] steps 16 descs 17054 accepted 32
+new_ngram [539, 279, 1814, 13, 198, 2, 220, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16] steps 22 descs 13832 accepted 26
+old_ngram [539, 279, 1814, 13, 198, 2, 220, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16] steps 22 descs 14270 accepted 26
+SPECCHK_DONE

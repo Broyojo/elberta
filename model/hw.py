@@ -131,6 +131,14 @@ class HWConfig:
     # 64-byte port, 61.4 B/cycle once the DMA issues one-line requests back to back and the reorder-buffer read-ahead
     # holds four lines (was 51.1 = 0.80, 0.83 with an L2-resident stream)
     port_eff: float = 0.96
+    # Attention over T > 1 query rows: "issued" costs it as sw/npu_llm issues it (qwen35.cc emit_attn).  The GEMM
+    # engine streams B once per block of mres x mt resident A rows.  Speculative verify (T <= 8): the G query heads x
+    # T rows of a KV head are one QK and one P.V GEMM (K and V streamed ceil(G T / (mres mt)) times), scores through
+    # memory once with the fused causal softmax + P' quantiser (QK writes f32 S, two passes read it, int8 P' written
+    # and read by P.V: ~14 B per score).  Prefill chunks: QK and P.V batched per query head with the T rows as M
+    # (K and V streamed G ceil(T / (mres mt)) times), softmax and the P' quantiser separate (~18 B per score).
+    # "ideal": K and V read once per step, scores on chip (the model before this field).
+    attn_prefill: str = "issued"
     usd_per_gb: float = 15.0
     volume: float = 1e6
 
@@ -189,7 +197,7 @@ class HWConfig:
             # QK^T and PV on the MXU int8 path (head rows batched), softmax/quantisation on VXU
             util = min(1.0, op.M / self.mt)
             cyc_mxu = op.macs / (self.macs_per_cycle * util)
-            return max(cyc_mxu / f / self.mxu_eff + vx, op.dram_bytes / self.bw) + 6 * ov
+            return max(cyc_mxu / f / self.mxu_eff + vx, self.attn_bytes(op) / self.bw) + 6 * ov
         if op.kind == "state":
             # descriptors run one after another: the state GEMM [u;p] = g [k;q] S, the VXU ops, then the rank-1 update
             # S = g S + k d^T through the GEMM epilogue (old C read + write); tiles split the heads
@@ -209,14 +217,26 @@ class HWConfig:
             return vx + 6 * ov
         raise ValueError(op.kind)
 
+    def attn_bytes(self, op: Op) -> float:
+        if op.kind != "attn" or op.T <= 1 or self.attn_prefill == "ideal" or not op.heads:
+            return op.dram_bytes
+        G = op.heads / max(1, op.kv_heads)
+        MR = self.mres * self.mt
+        if op.T <= 8:
+            restream, per_score = math.ceil(G * op.T / MR), 14
+        else:
+            restream, per_score = G * math.ceil(op.T / MR), 18
+        scores = op.seqs * op.heads * op.T * op.N * per_score
+        return op.dram_bytes + op.w_bytes * (restream - 1) + scores
+
     def op_energy(self, op: Op) -> float:
         e = self.node_p["en"]
         u = UNIT28
-        dram = op.dram_bytes * 8 * DRAM_PJ_BIT
+        dram = self.attn_bytes(op) * 8 * DRAM_PJ_BIT
         if op.kind == "gemm" and op.M > 64:
             rows_spm = max(self.mt, int(self.spm_mb * 2**20 * 0.5 / max(op.K, 1)))
             dram = (op.w_bytes * math.ceil(op.M / rows_spm) + op.M * op.K + op.M * op.N * 2) * 8 * DRAM_PJ_BIT
-        onchip_bits = (op.dram_bytes + op.io_bytes) * 8
+        onchip_bits = (self.attn_bytes(op) + op.io_bytes) * 8
         mac = op.macs * u["mac_pj"] * e * POWER_PNR
         if op.kind == "gemm":
             mac += op.macs / max(op.K, 1) * (op.K / 32) * u["fma_pj"] * e * POWER_PNR  # block-scale FMA per 32 MACs
