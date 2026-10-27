@@ -84,23 +84,24 @@ These are updated as work completes; `docs/` has the details.
 
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
-  | one agent (MTP, 5 drafts) | 148 tok/s | $0.052 per million tokens | 0.088 J/token |
-  | 16 concurrent agents (MTP, 3 drafts) | 16 × 64 = 1026 tok/s | $0.0075 per million tokens | 0.0129 J/token |
-  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 35 s | $0.00027 | 438 J |
+  | one agent (MTP, 5 drafts) | 149 tok/s | $0.052 per million tokens | 0.087 J/token |
+  | 16 concurrent agents (MTP, 3 drafts) | 16 × 66 = 1063 tok/s | $0.0072 per million tokens | 0.0127 J/token |
+  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 34 s | $0.00026 | 437 J |
   | cheapest commercial devices, same model and method | 7–40 tok/s | $0.48–0.95 per million tokens | – |
 
   Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 2× less per token
   than the cheapest commercial device (Jetson Orin Nano Super); with multi-token prediction about 6× less, and
-  16 agents sharing the chip about 40× less. A single-agent design with a 384-bit bus reaches 210 tok/s at
-  $0.041 per million tokens.
+  16 agents sharing the chip about 40× less. A single-agent design with a 384-bit bus reaches 211 tok/s at
+  $0.040 per million tokens.
   The model costs attention as `npu-llm` issues it (K and V re-streamed per block of resident GEMM rows, the
   scores through memory; found by profiling prefill on the FPGA board), with speculative-verify attention
   grouped per KV head, the Gated-DeltaNet state and the attention scores stored in fp16 (9B: KL 0.0005 against
-  fp32 state; 0.8B with both: unchanged against the HF reference; fp32 state would cost $0.0081 per million tokens).
+  fp32 state; 0.8B with both: unchanged against the HF reference; fp32 state would cost $0.0079 per million tokens).
+  The DeltaNet gates run as one lane-parallel VXU row per token (they were one latency-bound row per head).
   The engine deploys the evaluation's GPTQ Q4 weights and, for the 9B, a GPTQ Q4 LM head. Over 2.2k
   long-context decode positions that gives 87.6 % top-1 against fp32 and perplexity +6.0 %. The earlier
   round-to-nearest weights with a Q8 head gave 84.9 % and +10.2 %. The INT4 KV cache, measured but not in the
-  headline, would cut the multi-agent cost by a further 8 % ($0.0069 per million tokens).
+  headline, would cut the multi-agent cost by a further 9 % ($0.0066 per million tokens).
   Full tables and every model are in `docs/report/index.html` (published privately at
   https://claude.ai/artifact/MYWDJeu6ztLqmgiD6Cv8PY).
 
