@@ -183,7 +183,7 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   vs_layer_ = o_.kv8 ? c.Hkv * Lmax_ * 2 : 0;
   // DeltaNet states [layer][slot][seq][head]... and conv windows [seq][layer][3+Tmax][C]
   // (uniform strides so batched T=1 steps can address all sequences in one descriptor)
-  dn_state_ = o_.gdn_vxu ? c.Hv * c.Dv * (c.Dk + 1) * 4 : c.Hv * c.Dk * c.Dv * 4;
+  dn_state_ = o_.gdn_vxu ? c.Hv * c.Dv * (c.Dk + 1) * 4 : c.Hv * c.Dk * c.Dv * sb();
   dn_slot_ = dn_state_ * o_.max_seqs;
   dn_layer_ = dn_slot_ * n_slots_;
   win_layer_ = (3 + Tmax_) * c.C * 4;
@@ -698,7 +698,7 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
     GemmOp up;
     up.batch = B * Hv; up.M = 2; up.K = Dk; up.N = Dv;
     up.A = pack_; up.lda = Dk * 4; up.bsA = pk * 4;
-    up.B = S; up.ldb = Dv * 4; up.bsB = Dk * Dv * 4; up.flags = NPU_GF_B_KN | NPU_GF_ALPHA_VEC;
+    up.B = S; up.dtB = sdt(); up.ldb = Dv * sb(); up.bsB = Dk * Dv * sb(); up.flags = NPU_GF_B_KN | NPU_GF_ALPHA_VEC;
     up.svec = sc_; up.sstride = 16;
     up.C = up_; up.ldc = Dv * 4; up.bsC = 2 * Dv * 4;
     g.gemm(up);
@@ -715,7 +715,7 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
     r1.A = pack_; r1.lda = 4; r1.bsA = pk * 4;
     r1.B = do_; r1.ldb = Dv * 4; r1.bsB = 2 * Dv * 4; r1.flags = NPU_GF_B_KN | NPU_GF_ACCUM | NPU_GF_BETA_VEC;
     r1.svec = sc_; r1.sstride = 16;
-    r1.C = S; r1.ldc = Dv * 4; r1.bsC = Dk * Dv * 4;
+    r1.C = S; r1.dtC = sdt(); r1.ldc = Dv * sb(); r1.bsC = Dk * Dv * sb();
     g.gemm(r1);
   }
   for (size_t b = 0; b < (bat && !vx ? 0 : ss.size()); b++) {
@@ -749,16 +749,16 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
         if (!fold) {
           VecOp v;  // one row of Dk*Dv elements per head (full 256-lane chunks)
           v.fn = NPU_V_MUL; v.rows = 1; v.cols = Dk * Dv; v.batch = Hv;
-          v.s0 = src; v.rs0 = 0; v.bs0 = Dk * Dv * 4;
+          v.s0 = src; v.dt0 = sdt(); v.rs0 = 0; v.bs0 = Dk * Dv * sb();
           v.s1 = sc_ + m * Hv * 4; v.rs1 = 0; v.cs1 = 0; v.bs1 = 16;
-          v.d = dst; v.rsD = 0; v.bsD = Dk * Dv * 4;
+          v.d = dst; v.dtD = sdt(); v.rsD = 0; v.bsD = Dk * Dv * sb();
           if (t == 0) v.ind = {{6, st_regs[b]}};
           g.vec(v);
         }
         GemmOp up;
         up.batch = Hv; up.M = 2; up.K = Dk; up.N = Dv;
         up.A = pack_ + m * Hv * pk; up.lda = Dk * 4; up.bsA = pk * 4;
-        up.B = dst; up.ldb = Dv * 4; up.bsB = Dk * Dv * 4; up.flags = NPU_GF_B_KN;
+        up.B = dst; up.dtB = sdt(); up.ldb = Dv * sb(); up.bsB = Dk * Dv * sb(); up.flags = NPU_GF_B_KN;
         up.C = up_; up.ldc = Dv * 4; up.bsC = 2 * Dv * 4;
         if (fold) { up.flags |= NPU_GF_ALPHA_VEC; up.svec = sc_ + m * Hv * 4; up.sstride = 16; }
         g.gemm(up);
@@ -774,7 +774,7 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
         r1.batch = Hv; r1.M = Dk; r1.K = 1; r1.N = Dv;
         r1.A = pack_ + m * Hv * pk; r1.lda = 4; r1.bsA = pk * 4;
         r1.B = do_ + m * Hv * 2 * Dv; r1.ldb = Dv * 4; r1.bsB = 2 * Dv * 4; r1.flags = NPU_GF_B_KN | NPU_GF_ACCUM;
-        r1.C = dst; r1.ldc = Dv * 4; r1.bsC = Dk * Dv * 4; r1.beta = 1.f;
+        r1.C = dst; r1.dtC = sdt(); r1.ldc = Dv * sb(); r1.bsC = Dk * Dv * sb(); r1.beta = 1.f;
         if (fold) { r1.flags |= NPU_GF_BETA_VEC; r1.svec = sc_ + m * Hv * 4; r1.sstride = 16; }
         g.gemm(r1);
       }
@@ -851,11 +851,11 @@ void Qwen35::emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg, float 
     };
     auto gemm = [&](int64_t M, int64_t N, int64_t K, const void *A, int64_t lda, int64_t bsA, const void *B, int64_t ldb,
                     int64_t bsB, bool kn, void *Cp, int64_t ldc, int64_t bsC, float alpha, bool acc, int64_t batch,
-                    std::vector<Ind> ind = {}) {
+                    std::vector<Ind> ind = {}, int dtB = NPU_DT_F32, int dtC = NPU_DT_F32) {
       GemmOp o;
       o.batch = batch; o.M = M; o.N = N; o.K = K;
       o.A = A; o.lda = lda; o.bsA = bsA; o.B = B; o.ldb = ldb; o.bsB = bsB; o.flags = kn ? NPU_GF_B_KN : 0;
-      o.C = Cp; o.ldc = ldc; o.bsC = bsC; o.alpha = alpha;
+      o.C = Cp; o.ldc = ldc; o.bsC = bsC; o.alpha = alpha; o.dtB = dtB; o.dtC = dtC;
       if (acc) { o.flags |= NPU_GF_ACCUM; o.beta = 1.f; }
       o.ind = std::move(ind);
       g.gemm(o);
@@ -902,12 +902,13 @@ void Qwen35::emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg, float 
     gemm(Cn, Dv, Cn, big_, NB * 4, bsM, vb_, Dv * 4, TM * Dv * 4, true, uu, Dv * 4, TM * Dv * 4, 1.f, false, Hv);
     gemm(Cn, Dk, Cn, big_, NB * 4, bsM, kbe_, Dk * 4, TM * Dk * 4, true, w_, Dk * 4, TM * Dk * 4, 1.f, false, Hv);
     // V' = U - W S
-    gemm(Cn, Dv, Dk, w_, Dk * 4, TM * Dk * 4, S0, Dv * 4, Dk * Dv * 4, true, uu, Dv * 4, TM * Dv * 4, -1.f, true, Hv, rd);
+    gemm(Cn, Dv, Dk, w_, Dk * 4, TM * Dk * 4, S0, Dv * sb(), Dk * Dv * sb(), true, uu, Dv * 4, TM * Dv * 4, -1.f, true, Hv,
+         rd, sdt());
     // o = s * ((q exp(cum)) S + ((q k^T) * D) V')
     vec_mul(qp, Hv * pk * 4, pk * 4, ecum + t0, 4, 0, TM * 4, qe_, Dk * 4, TM * Dk * 4, Cn, Dk);
     float *och = och_ + (int64_t)t0 * Dv;
-    gemm(Cn, Dv, Dk, qe_, Dk * 4, TM * Dk * 4, S0, Dv * 4, Dk * Dv * 4, true, och, Dv * 4, TM * Dv * 4, qscale, false, Hv,
-         rd);
+    gemm(Cn, Dv, Dk, qe_, Dk * 4, TM * Dk * 4, S0, Dv * sb(), Dk * Dv * sb(), true, och, Dv * 4, TM * Dv * 4, qscale, false,
+         Hv, rd, sdt());
     gemm(Cn, Cn, Dk, qp, Hv * pk * 4, pk * 4, kp, Hv * pk * 4, pk * 4, false, qk_, TM * 4, TM * TM * 4, qscale, false, Hv);
     vec_mul(qk_, TM * 4, TM * TM * 4, dm, TM * 4, 1, TM * TM * 4, qk_, TM * 4, TM * TM * 4, Cn, Cn);
     gemm(Cn, Dv, Cn, qk_, TM * 4, TM * TM * 4, uu, Dv * 4, TM * Dv * 4, true, och, Dv * 4, TM * Dv * 4, 1.f, true, Hv);
@@ -915,16 +916,17 @@ void Qwen35::emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg, float 
     if (!defer) {
       VecOp v;
       v.fn = NPU_V_MUL; v.rows = 1; v.cols = Dk * Dv; v.batch = Hv;
-      v.s0 = S0; v.rs0 = 0; v.bs0 = Dk * Dv * 4;
+      v.s0 = S0; v.dt0 = sdt(); v.rs0 = 0; v.bs0 = Dk * Dv * sb();
       v.s1 = ecum + t0 + Cn - 1; v.rs1 = 0; v.cs1 = 0; v.bs1 = TM * 4;
-      v.d = S0; v.rsD = 0; v.bsD = Dk * Dv * 4;
+      v.d = S0; v.dtD = sdt(); v.rsD = 0; v.bsD = Dk * Dv * sb();
       if (first) v.ind = {{6, st_reg}};
       g.vec(v);
     }
     if (!defer) {
       vec_mul(kp, Hv * pk * 4, pk * 4, dm + (Cn - 1) * TM, 4, 0, TM * TM * 4, kb_, Dk * 4, TM * Dk * 4, Cn, Dk);
       gemm(Dk, Cn, Dk, ident_, Dk * 4, 0, kb_, Dk * 4, TM * Dk * 4, false, kdT_, TM * 4, Dk * TM * 4, 1.f, false, Hv);
-      gemm(Dk, Dv, Cn, kdT_, TM * 4, Dk * TM * 4, uu, Dv * 4, TM * Dv * 4, true, S0, Dv * 4, Dk * Dv * 4, 1.f, true, Hv);
+      gemm(Dk, Dv, Cn, kdT_, TM * 4, Dk * TM * 4, uu, Dv * 4, TM * Dv * 4, true, S0, Dv * sb(), Dk * Dv * sb(), 1.f, true, Hv,
+           {}, NPU_DT_F32, sdt());
     }
     g.label("dn.recur", g.layer());
     t0 += Cn;
@@ -1304,9 +1306,9 @@ Graph &Qwen35::fixup_graph(int T, bool slot0) {
     g->label("dn.fixup", -3);
     VecOp v;
     v.fn = NPU_V_MUL; v.rows = 1; v.cols = Dk * Dv; v.batch = Hv;
-    v.s0 = S; v.bs0 = Dk * Dv * 4; v.rs0 = 0;
+    v.s0 = S; v.dt0 = sdt(); v.bs0 = Dk * Dv * sb(); v.rs0 = 0;
     v.s1 = nullptr; v.rs1 = 0; v.cs1 = 0; v.bs1 = TM * 4;
-    v.d = S; v.rsD = 0; v.bsD = Dk * Dv * 4;
+    v.d = S; v.dtD = sdt(); v.rsD = 0; v.bsD = Dk * Dv * sb();
     v.ind = {{6, FX_S}, {8, FX_E}};
     if (!slot0) g->vec(v);  // slot0: S = e*S is folded into the update GEMM below (beta per head, bit-identical)
     VecOp k;
@@ -1327,7 +1329,7 @@ Graph &Qwen35::fixup_graph(int T, bool slot0) {
     up.batch = Hv; up.M = Dk; up.N = Dv; up.K = 1;
     up.A = kdT_; up.lda = TM * 4; up.bsA = Dk * TM * 4;
     up.B = uL_ + (int64_t)di * Hv * TM * Dv; up.ldb = Dv * 4; up.bsB = TM * Dv * 4; up.flags = NPU_GF_B_KN | NPU_GF_ACCUM;
-    up.C = S; up.ldc = Dv * 4; up.bsC = Dk * Dv * 4; up.beta = 1.f;
+    up.C = S; up.dtC = sdt(); up.ldc = Dv * sb(); up.bsC = Dk * Dv * sb(); up.beta = 1.f;
     up.ind = {{4, FX_N}};
     if (slot0) {
       up.flags |= NPU_GF_BETA_VEC; up.svec = ecL_; up.sstride = TM * 4;

@@ -49,6 +49,7 @@ struct EngineOpts {
   bool mtp = false;       // allocate / run the MTP head
   bool gdn_vxu = false;
   bool gdn_deferred = true;  // verify steps: chunked WY form, DeltaNet state update deferred until after acceptance
+  bool gdn_f16 = false;      // Gated-DeltaNet state stored in fp16 between steps (GEMM operand / accumulate in fp32)
   int64_t draft_vocab = 0; // MTP draft head over token ids [0, draft_vocab) only (0 = full vocabulary)   // Gated-DeltaNet recurrence as one fused VXU program (else FP32 GEMMs on the MXU)
 };
 
@@ -238,6 +239,8 @@ class Qwen35 : public Engine {
         *ecum_ = nullptr, *dm_ = nullptr, *qk_ = nullptr, *kb_ = nullptr, *kbe_ = nullptr, *qe_ = nullptr, *w_ = nullptr,
         *vb_ = nullptr, *u_ = nullptr, *och_ = nullptr, *kdT_ = nullptr, *big_ = nullptr, *xt_ = nullptr,
         *ident_ = nullptr, *gtmp_ = nullptr;
+  int sdt() const { return o_.gdn_f16 ? NPU_DT_F16 : NPU_DT_F32; }  // DeltaNet state storage
+  int64_t sb() const { return o_.gdn_f16 ? 2 : 4; }
   int64_t pack_stride() const { return o_.gdn_vxu ? 2 * (c.Dk + 1) : 2 * c.Dk + 8; }
   void emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg, float *pkb, bool defer);
   // deferred-verify buffers (per DeltaNet layer) and the post-acceptance fix-up graph
