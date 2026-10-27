@@ -141,6 +141,9 @@ class HWConfig:
     # mt)) times and ~18 B per score (separate softmax and quantiser) for verify too.
     # "ideal": K and V read once per step, scores on chip (the model before this field).
     attn_prefill: str = "issued"
+    # scores stored in fp16 (npu-llm --attn-scores f16): QK writes 2 B, the two softmax passes read 4 B, P' 1 + 1 B
+    # (docs/results/attn_scores_f16.log: quality unchanged); False: f32 scores, ~14 B per score
+    scores_f16: bool = True
     usd_per_gb: float = 15.0
     volume: float = 1e6
 
@@ -224,7 +227,7 @@ class HWConfig:
             return op.dram_bytes
         G = op.heads / max(1, op.kv_heads)
         MR = self.mres * self.mt
-        per_score = 14 if op.grouped else 18
+        per_score = (8 if self.scores_f16 else 14) if op.grouped else 18
         restream = math.ceil(G * op.T / MR) if (op.T <= 8 and op.grouped) else G * math.ceil(op.T / MR)
         scores = op.seqs * op.heads * op.T * op.N * per_score
         return op.dram_bytes + op.w_bytes * (restream - 1) + scores

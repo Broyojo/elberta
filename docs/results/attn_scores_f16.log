@@ -1,0 +1,18 @@
+# npu-llm --attn-scores f16 --gdn-state f16 (QK writes fp16 scores read only by the fused softmax + P' quantisers; DeltaNet
+# state fp16): Qwen3.5-0.8B q4, host emulation. Compare docs/results/gdn_state_f16.log (decode, f32 scores) and
+# docs/results/prefill_fused_softmax.log (prefill, f32 scores): decode KL 0.187 (f32/f32), 0.185 (f32 scores / f16 state);
+# prefill KL 0.184 (f32 scores).
+greedy [539, 279, 1814, 13, 198, 2, 220, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16, 13, 16] steps 47 accepted 0
+dec_s16_g16 {'top1_agree': 0.7838541666666666, 'mean_kl': 0.18481458723545074, 'max_kl': 2.253528594970703, 'ppl_ratio': 1.217303991317749}
+pf_s16_g16 {'top1_agree': 0.76953125, 'mean_kl': 0.18317362666130066, 'max_kl': 2.312283992767334, 'ppl_ratio': 1.189130187034607}
+S16CHK_DONE
+
+
+# Host emulation of fpga/host/runs/numerics.sh's prompt (chat, 32 tokens; f32 scores): with the fp16 state, MTP verify
+# (chunked, state fp32 within the 4-token chunk) is no longer bit-identical to fp16 greedy (rounded every token):
+mtp_f32 [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 2070, 3983, 310, 3827, 3992, 12261, 5774, 494, 279, 1156, 579, 1765, 795, 1973, 37281, 383, 11064, 9158, 13343, 11, 864, 628, 381, 6103] steps 16 accepted 15
+greedy_f32 [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 2070, 3983, 310, 3827, 3992, 12261, 5774, 494, 279, 1156, 579, 1765, 795, 1973, 37281, 383, 11064, 9158, 13343, 11, 864, 628, 381, 6103] steps 31 accepted 0
+greedy_f16 [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 2070, 3983, 310, 3827, 3992, 12261, 5774, 494, 279, 1156, 579, 1765, 795, 1973, 37281, 383, 11064, 9158, 13343, 11, 864, 11602, 24469, 37972] steps 31 accepted 0
+mtp_f16 [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 2070, 3983, 310, 3827, 3992, 12261, 5774, 494, 279, 1156, 579, 1765, 795, 11, 864, 11602, 33793, 13016, 321, 24469, 279, 1144, 364, 11064] steps 17 accepted 14
+ngram_f16 [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 2070, 3983, 310, 3827, 3992, 12261, 5774, 494, 279, 1156, 579, 1765, 795, 1973, 37281, 383, 11064, 9158, 13343, 11, 864, 11602, 24469, 37972] steps 28 accepted 3
+HOSTREF12_DONE

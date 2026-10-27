@@ -334,6 +334,11 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
   // contiguous), the causal softmax masks c > pos + t (P' = 0 past each row's length) and P.V runs over the longest
   // row; its output rows [head][t] are copied back to [t][head].  Bit-identical to the per-row form.
   const bool grouped = o_.kv8 && rowwise && T > 1 && T <= 8 && aog_ && G * T <= 64;
+  // scores in fp16 (--attn-scores f16) where only the fused softmax + P' quantisers read them
+  const bool s16 = o_.attn_s16 && o_.kv8 && (T == 1 || (rowwise && T <= 8) || causal);
+  const int64_t ssb = s16 ? 2 : 4;
+  const int sdt = s16 ? NPU_DT_F16 : NPU_DT_F32;
+  auto Sp = [&](int64_t off) { return (const void *)((const char *)S_ + off * ssb); };
   if (o_.kv8 && !grouped) {
     g.label(P + "q_quant", layer);
     {
@@ -391,17 +396,17 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       qk.SA = qs_ + r0 * Hq * D / 32; qk.ldsa = Hq * D / 32 * 2; qk.bsSA = D / 32 * 2;
       qk.B = kc; qk.dtB = kv_qdt(); qk.ldb = kv_row(D); qk.bsB = L * kv_row(D);
       qk.SB = ksc; qk.ldsb = D / 32 * 2; qk.bsSB = L * D / 32 * 2; qk.dtS = NPU_DT_F16;
-      qk.C = S_; qk.dtC = NPU_DT_F32; qk.ldc = L * 4; qk.bsC = T * L * 4;
+      qk.C = S_; qk.dtC = sdt; qk.ldc = L * ssb; qk.bsC = T * L * ssb;
       if (T == 1) {  // decode: the G query heads of a KV head are the M rows of one GEMM (K read once per KV head)
         qk.batch = Hkv; qk.bdiv = 1; qk.M = G;
         qk.lda = D; qk.bsA = G * D;
         qk.ldsa = D / 32 * 2; qk.bsSA = G * D / 32 * 2;
-        qk.ldc = L * 4; qk.bsC = G * L * 4;
+        qk.ldc = L * ssb; qk.bsC = G * L * ssb;
       } else if (grouped) {  // verify: rows (g, t) of a KV head; scores in the same [head][t][L] layout as before
         qk.batch = Hkv; qk.bdiv = 1; qk.M = G * T;
         qk.lda = D; qk.bsA = G * T * D;
         qk.ldsa = D / 32 * 2; qk.bsSA = G * T * D / 32 * 2;
-        qk.ldc = L * 4; qk.bsC = G * T * L * 4;
+        qk.ldc = L * ssb; qk.bsC = G * T * L * ssb;
       }
       qk.alpha = scale;
       qk.ind = {{3, R[0]}};
@@ -440,7 +445,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
         g.label(P + "softmax", layer);
         VecOp v;
         v.fn = NPU_V_SOFTMAX_PQ2_CAUSAL; v.rows = T; v.cols = 1; v.batch = G;
-        v.s0 = S_ + h * G * T * L; v.rs0 = L * 4; v.bs0 = T * L * 4;
+        v.s0 = Sp(h * G * T * L); v.dt0 = sdt; v.rs0 = L * ssb; v.bs0 = T * L * ssb;
         v.s1 = (uint16_t *)vsc + h * L; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = 0;
         v.d = p8_ + h * G * T * L; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = T * L;
         v.s2 = ps_ + h * G * T * L / 32; v.dt2 = NPU_DT_F32; v.rs2 = L / 32 * 4; v.bs2 = T * L / 32 * 4;
@@ -469,7 +474,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
         g.label(P + "softmax", layer);
         VecOp v;
         v.fn = NPU_V_SOFTMAX_PQ2_DEC; v.rows = G; v.cols = 1; v.batch = Hkv;
-        v.s0 = S_ + (int64_t)t * L; v.rs0 = T * L * 4; v.bs0 = G * T * L * 4;
+        v.s0 = Sp((int64_t)t * L); v.dt0 = sdt; v.rs0 = T * L * ssb; v.bs0 = G * T * L * ssb;
         v.s1 = vsc; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = L * 2;
         v.d = p8_ + (int64_t)t * L; v.dtD = NPU_DT_I8; v.rsD = T * L; v.bsD = G * T * L;
         v.s2 = ps_ + (int64_t)t * L / 32; v.dt2 = NPU_DT_F32; v.rs2 = T * L / 32 * 4; v.bs2 = G * T * L / 32 * 4;
@@ -500,7 +505,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
         g.label(P + "softmax", layer);
         VecOp v;
         v.fn = NPU_V_SOFTMAX_PQ2_CAUSAL; v.rows = T; v.cols = 1; v.batch = G;
-        v.s0 = S_ + h * G * T * L; v.rs0 = L * 4; v.bs0 = T * L * 4;
+        v.s0 = Sp(h * G * T * L); v.dt0 = sdt; v.rs0 = L * ssb; v.bs0 = T * L * ssb;
         v.s1 = (uint16_t *)vsc + h * L; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = 0;
         v.d = p8_ + h * G * T * L; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = T * L;
         v.s2 = ps_ + h * G * T * L / 32; v.dt2 = NPU_DT_F32; v.rs2 = L / 32 * 4; v.bs2 = T * L / 32 * 4;

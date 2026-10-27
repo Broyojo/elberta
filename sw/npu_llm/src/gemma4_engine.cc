@@ -454,9 +454,14 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
     g.label("attn.qk", l);
     g.loadr(P_KR, tab + 4); g.loadr(P_VR, tab + 6);
     if (o_.kv8) { g.loadr(P_KSR, tab + 5); g.loadr(P_VSR, tab + 7); }
+    // scores in fp16 (--attn-scores f16): with the int8 KV cache only the fused softmax + P' quantisers read them
+    const bool s16 = o_.attn_s16 && o_.kv8;
+    const int64_t ssb = s16 ? 2 : 4;
+    const int sdt = s16 ? NPU_DT_F16 : NPU_DT_F32;
+    auto Sp = [&](int64_t off) { return (const void *)((const char *)S_ + off * ssb); };
     GemmOp qk;
     qk.batch = Hq; qk.bdiv = G; qk.M = T; qk.N = 1; qk.K = D;
-    qk.C = S_; qk.dtC = NPU_DT_F32; qk.ldc = L * 4; qk.bsC = T * L * 4;
+    qk.C = S_; qk.dtC = sdt; qk.ldc = L * ssb; qk.bsC = T * L * ssb;
     qk.alpha = 1.f;
     if (o_.kv8) {
       qk.A = q8_ + r0 * Hq * D; qk.dtA = NPU_DT_I8; qk.lda = Hq * D; qk.bsA = D;
@@ -468,12 +473,12 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
         qk.batch = kvh; qk.bdiv = 1; qk.M = G;
         qk.lda = D; qk.bsA = G * D;
         qk.ldsa = D / 32 * 2; qk.bsSA = G * D / 32 * 2;
-        qk.ldc = L * 4; qk.bsC = G * L * 4;
+        qk.ldc = L * ssb; qk.bsC = G * L * ssb;
       } else if (grouped) {  // rows (g, t) of a KV head; scores keep the [head][t][L] layout
         qk.batch = kvh; qk.bdiv = 1; qk.M = G * T;
         qk.lda = D; qk.bsA = G * T * D;
         qk.ldsa = D / 32 * 2; qk.bsSA = G * T * D / 32 * 2;
-        qk.ldc = L * 4; qk.bsC = G * T * L * 4;
+        qk.ldc = L * ssb; qk.bsC = G * T * L * ssb;
       }
     } else {
       qk.A = qn_ + r0 * Hq * D; qk.dtA = NPU_DT_F32; qk.lda = Hq * D * 4; qk.bsA = D * 4;
@@ -486,7 +491,7 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
     if (fused_pq) {
       VecOp v;
       v.fn = NPU_V_SOFTMAX_PQ2_DEC; v.rows = G; v.cols = 1; v.batch = kvh;
-      v.s0 = S_; v.rs0 = L * 4; v.bs0 = G * L * 4;
+      v.s0 = S_; v.dt0 = sdt; v.rs0 = L * ssb; v.bs0 = G * L * ssb;
       v.s1 = nullptr; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = L * 2;
       v.d = p8_; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = G * L;
       v.s2 = ps_; v.dt2 = NPU_DT_F32; v.rs2 = L / 32 * 4; v.bs2 = G * L / 32 * 4;
@@ -497,7 +502,7 @@ void Gemma4::emit_layer(Graph &g, int l, int64_t M, int T, const std::vector<Seq
       for (int64_t h = 0; h < kvh; h++) {  // P_VSR steps through the KV heads' V scales (reloaded next layer)
         VecOp v;
         v.fn = full ? NPU_V_SOFTMAX_PQ2_CAUSAL : NPU_V_SOFTMAX_PQ2_WIN; v.rows = T; v.cols = 1; v.batch = G;
-        v.s0 = S_ + h * G * T * L; v.rs0 = L * 4; v.bs0 = T * L * 4;
+        v.s0 = Sp(h * G * T * L); v.dt0 = sdt; v.rs0 = L * ssb; v.bs0 = T * L * ssb;
         v.s1 = nullptr; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = 0;
         v.d = p8_ + h * G * T * L; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = T * L;
         v.s2 = ps_ + h * G * T * L / 32; v.dt2 = NPU_DT_F32; v.rs2 = L / 32 * 4; v.bs2 = T * L / 32 * 4;

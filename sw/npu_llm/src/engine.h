@@ -49,6 +49,7 @@ struct EngineOpts {
   bool mtp = false;       // allocate / run the MTP head
   bool gdn_vxu = false;
   bool gdn_deferred = true;  // verify steps: chunked WY form, DeltaNet state update deferred until after acceptance
+  bool attn_s16 = false;     // attention scores (QK output, read by the fused softmax + P' quantiser) stored in fp16
   bool gdn_f16 = false;      // Gated-DeltaNet state stored in fp16 between steps (GEMM operand / accumulate in fp32)
   int64_t draft_vocab = 0; // MTP draft head over token ids [0, draft_vocab) only (0 = full vocabulary)   // Gated-DeltaNet recurrence as one fused VXU program (else FP32 GEMMs on the MXU)
 };
