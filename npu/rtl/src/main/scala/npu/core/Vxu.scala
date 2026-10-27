@@ -99,7 +99,7 @@ class VxuMemoEnt extends Bundle {
   *    ("uniform": scalars, row constants, never-written regs) are tracked by
   *    a flag + one 32-bit value and computed in a single beat.
   *  - VRF: 16 banks (one per vreg) of NB = 256/VL words x VL lanes, 1R1W
-  *    SyncReadMem.  Pipeline S0 issue/bank read, S1 operand select, S2..S5 lane
+  *    SyncReadMem.  Pipeline S0 issue/bank read, SR bank output registered, S1 operand select, S2..S5 lane
   *    ALU (HardFloat fused multiply-add split over 4 stages), S6 write-back.
   *    A dependent uop may start 7 cycles after its producer started; beats of a
   *    uop issue back to back, so back-to-back chunk uops do not stall.
@@ -229,7 +229,7 @@ class VxuEngine(np: NpuParams) extends Module {
   val memoV = RegInit(VecInit(Seq.fill(MEMO)(false.B)))
   val memoT = Reg(Vec(MEMO, new VxuMemoEnt))
   val inflW = Wire(Vec(16, Bool())) // a pipeline write to this vreg is in flight
-  val setPend = Wire(Valid(UInt(3.W))) // SET in S1 writes this sreg this cycle
+  val setPend = Wire(Vec(8, Bool())) // a SET in SR / S1 will write this sreg (not yet visible to a memo match)
 
   when(io.cmd.fire) {
     cmd := io.cmd.bits
@@ -505,8 +505,12 @@ class VxuEngine(np: NpuParams) extends Module {
     !(isAlu && resUni) && !(isSt && !stDo)
 
   val pipeEmpty = Wire(Bool())
+  val sRvW = Wire(Bool()) // a beat is in SR
+  val srReadsW = Wire(Vec(16, Bool())) // the beat in SR takes an operand from this vreg
   val ready = MuxCase(!srcBusy, Seq(
-    isEnd -> (!sBusy.asUInt.orR && !red.io.busy),
+    // END changes the row scalars (row, cols, batch) and resets the sregs at issue: wait until the uop issued last
+    // cycle has left SR (its scalar operands are read in S1)
+    isEnd -> (!sBusy.asUInt.orR && !red.io.busy && !sRvW),
     (isPass || isEndPass || isFence) -> true.B,
     isLd -> (!ldDo || stage.zipWithIndex.map { case (q, i) => ldK === i.U && q.io.count >= nb && q.io.primed }.reduce(_ || _)),
     isSt -> (!srcBusy && (!stDo || (stCredits >= stBeats && stRecQ.io.enq.ready && wrReqQ.io.enq.ready))),
@@ -520,8 +524,11 @@ class VxuEngine(np: NpuParams) extends Module {
   val ment = memoT(mIdx)
   val mTag = memoV(mIdx) && ment.tag === exF.pc(6, 0)
   def srcAvail(sel: UInt): Bool = Mux(!sel(4), zeroSrc(sel) || !inflW(sel(3, 0)),
-    Mux(sel >= 24.U, !sBusy(sel(2, 0)) && !(setPend.valid && setPend.bits === sel(2, 0)), true.B))
-  val mAvail = sels.zip(uses).map { case (sl, us) => !us || srcAvail(sl) }.reduce(_ && _) && !inflW(dd(3, 0))
+    Mux(sel >= 24.U, !sBusy(sel(2, 0)) && !setPend(sel(2, 0)), true.B))
+  // a memo hit writes uval at issue: not while the uop in SR (which reads its scalar operands in S1, next cycle)
+  // takes an operand from the destination
+  val mAvail = sels.zip(uses).map { case (sl, us) => !us || srcAvail(sl) }.reduce(_ && _) && !inflW(dd(3, 0)) &&
+    !srReadsW(dd(3, 0))
   val mMatch = sels.zip(uses).zipWithIndex.map { case ((sl, us), o) =>
     !us || scalarOf(sl, zeroSrc(sl), kk) === ment.src(o) }.reduce(_ && _)
   val memoHit = memoCand && mTag && mAvail && mMatch
@@ -701,9 +708,20 @@ class VxuEngine(np: NpuParams) extends Module {
   // --------------------------------------------------------------- VRF ----
   val vrf = Seq.fill(16)(SyncReadMem(NB, Vec(VL, UInt(32.W))))
   val bankOut = Wire(Vec(16, Vec(VL, UInt(32.W))))
-  val s1v = RegNext(s0v, false.B)
-  val s1 = RegNext(s0)
-  val s1Ld = RegNext(ldDeq)
+  // SR: the VRF banks' outputs are registered next to the macros (bankReg) before the operand select in S1: the
+  // dual-port macro's 0.73 ns clock-to-Q, the wire to the operand registers and the 16:1 bank + bypass select did
+  // not fit one 1 GHz cycle (P&R v10: reg->reg -0.26 ns, every failing endpoint after a VRF macro).  Producer
+  // write-back and consumer operand select both move one cycle later, so HAZ and the S6 / S7 bypasses are unchanged:
+  // a bank register misses only the write of the cycle it is loaded in (hit7) and S1's own cycle (hit6).
+  val sRv = RegNext(s0v, false.B)
+  sRvW := sRv
+  val sR = RegNext(s0)
+  val sRLd = RegNext(ldDeq)
+  for (v <- 0 until 16)
+    srReadsW(v) := sRv && (0 until 3).map(o => !sR.sel(o)(4) && !sR.zero(o) && sR.sel(o)(3, 0) === v.U).reduce(_ || _)
+  val s1v = RegNext(sRv, false.B)
+  val s1 = RegNext(sR)
+  val s1Ld = RegNext(sRLd)
 
   // S2..S6 control (only beats that produce a vector/uniform result)
   val s2v = RegNext(s1v && s1.wen, false.B)
@@ -718,9 +736,10 @@ class VxuEngine(np: NpuParams) extends Module {
   val wb6 = RegEnable(wb5, v5)
   val s2st = RegInit(false.B) // store / reduction beat held in S2 (see stData below)
   val s2redV = RegInit(false.B)
-  pipeEmpty := !s1v && !s2v && !v3 && !v4 && !v5 && !v6 && !s2st && !s2redV
+  pipeEmpty := !sRv && !s1v && !s2v && !v3 && !v4 && !v5 && !v6 && !s2st && !s2redV
   val aluOut = alu.io.out
 
+  val renV = Wire(Vec(16, Bool()))
   for (v <- 0 until 16) {
     val raddr = Mux(spec.io.busy, spec.io.rdAddr, s0.j)
     // a bank is read only for an issuing uop that takes an operand from it, or for the speculative unit: with the
@@ -729,6 +748,7 @@ class VxuEngine(np: NpuParams) extends Module {
     val ren = (spec.io.busy && spec.io.rdV === v.U) ||
       (!spec.io.busy && s0v && (0 until 3).map(o => s0.vec(o) && s0.sel(o)(3, 0) === v.U).reduce(_ || _))
     bankOut(v) := vrf(v).read(raddr, ren)
+    renV(v) := ren
     val wPipe = v6 && !wb6.uni && wb6.d === v.U
     val wSpec = spec.io.wrEn && spec.io.wrV === v.U
     when(wPipe || wSpec) {
@@ -742,13 +762,13 @@ class VxuEngine(np: NpuParams) extends Module {
     memoT(wb6.pc(4, 0)).src := wb6.src
     memoT(wb6.pc(4, 0)).res := aluOut(0)
   }
+  val bankReg = VecInit((0 until 16).map(v => RegEnable(bankOut(v), RegNext(renV(v), false.B))))
   for (v <- 0 until 16) {
-    inflW(v) := (s1v && s1.wen && s1.d === v.U) || (s2v && wb2.d === v.U) || (v3 && wb3.d === v.U) ||
+    inflW(v) := (sRv && sR.wen && sR.d === v.U) || (s1v && s1.wen && s1.d === v.U) || (s2v && wb2.d === v.U) || (v3 && wb3.d === v.U) ||
       (v4 && wb4.d === v.U) || (v5 && wb5.d === v.U) || (v6 && wb6.d === v.U)
   }
-  setPend.valid := s1v && s1.set
-  setPend.bits := s1.sIdx
-  spec.io.rdData := bankOut(RegNext(spec.io.rdV))
+  for (i <- 0 until 8) setPend(i) := (sRv && sR.set && sR.sIdx === i.U) || (s1v && s1.set && s1.sIdx === i.U)
+  spec.io.rdData := bankReg(RegNext(RegNext(spec.io.rdV)))
 
   // ---------------------------------------------------- S1: operands ------
   // bypass: results in S6 (being written) and S7 (written last cycle) override
@@ -763,7 +783,7 @@ class VxuEngine(np: NpuParams) extends Module {
     val scB = Mux(uHit6, aluOut(0), sc)
     val hit6 = v6 && !wb6.uni && wb6.d === sel && wb6.j === s1.j
     val hit7 = v7 && !wb7.uni && wb7.d === sel && wb7.j === s1.j
-    val vv = Mux(hit6, aluOut, Mux(hit7, out7, bankOut(sel)))
+    val vv = Mux(hit6, aluOut, Mux(hit7, out7, bankReg(sel)))
     Mux(s1.vec(o), vv, VecInit(Seq.fill(VL)(scB)))
   }
   val laneIdxF = VecInit((0 until VL).map(l => uintToF32(Cat(s1.j, l.U(L1.W)), false.B)))

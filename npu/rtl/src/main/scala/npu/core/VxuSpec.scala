@@ -32,7 +32,7 @@ class VxuSpec(VL: Int) extends Module {
     val rdEn = Output(Bool())
     val rdV = Output(UInt(4.W))
     val rdAddr = Output(UInt(LNB.W))
-    val rdData = Input(Vec(VL, UInt(32.W))) // data of the read issued in the previous cycle
+    val rdData = Input(Vec(VL, UInt(32.W))) // data of the read issued two cycles before (registered VRF read)
     val wrEn = Output(Bool())
     val wrV = Output(UInt(4.W))
     val wrAddr = Output(UInt(LNB.W))
@@ -41,7 +41,7 @@ class VxuSpec(VL: Int) extends Module {
   })
   import VxuFp._
 
-  val sIdle :: sRd :: sLatch :: sProc :: sWr :: sSegWr :: sMulFin :: sFin :: Nil = Enum(8)
+  val sIdle :: sRd :: sRdW :: sLatch :: sProc :: sWr :: sSegWr :: sMulFin :: sFin :: Nil = Enum(9)
   val st = RegInit(sIdle)
   val op = Reg(UInt(2.W))
   val srcVec = Reg(Bool())
@@ -110,8 +110,10 @@ class VxuSpec(VL: Int) extends Module {
   // a beat streams SRAM read -> buf (latched) -> fmax tree into pTree -> merge into segVal, one stage per cycle
   // (with the tree right after the dual-port VRF macro's 0.74 ns read, P&R v9 missed 1 GHz by 0.16 ns)
   val nq = VL / g
-  val segLV = RegNext((st === sRd && op === 1.U) || segNext, false.B) // io.rdData holds beat segLJ
-  val segLJ = RegNext(Mux(segNext, j + 1.U, j))
+  val segRV = RegNext((st === sRd && op === 1.U) || segNext, false.B) // the read of beat segRJ is in flight
+  val segRJ = RegNext(Mux(segNext, j + 1.U, j))
+  val segLV = RegNext(segRV, false.B) // io.rdData holds beat segLJ
+  val segLJ = RegNext(segRJ)
   val segBV = RegNext(segLV, false.B) // buf holds beat segBJ
   val segBJ = RegEnable(segLJ, segLV)
   when(segLV) { buf := segSrc }
@@ -165,7 +167,8 @@ class VxuSpec(VL: Int) extends Module {
   val canMerge = sp >= 2.U && lvl(sp - 1.U) === lvl(sp - 2.U)
 
   switch(st) {
-    is(sRd) { st := Mux(op === 1.U, sProc, sLatch) }
+    is(sRd) { st := Mux(op === 1.U, sProc, sRdW) }
+    is(sRdW) { st := sLatch }
     is(sLatch) {
       buf := Mux(srcVec, io.rdData, VecInit(Seq.fill(VL)(srcScalar)))
       k := 0.U
@@ -213,7 +216,7 @@ class VxuSpec(VL: Int) extends Module {
       st := Mux(j + 1.U === nb, sFin, sRd)
     }
     is(sSegWr) { // after the last beat has left the stream (latched, reduced, merged)
-      val segBusy = segLV || segBV || pV
+      val segBusy = segRV || segLV || segBV || pV
       io.wrEn := !segBusy
       for (i <- 0 until VL) {
         if (i < 8) {

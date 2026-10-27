@@ -1,0 +1,7 @@
+# VXU registered VRF read (SR stage between the bank read and the operand select; END waits for SR; a memo hit waits
+# while the uop in SR reads its destination). VXU unit tests (npu/rtl/unit, ENGINE=vxu), cycles vs the RTL before:
+#   soc = PARAMS "1 4 2 8 1" (the P&R SoC's 8-lane VXU), l16 = "4 8 4 16 2" (16 lanes)
+soc  219 cases PASS; cycles +1.04% overall, +0.29% on the 29 LLM programs; max +8.8% (vxu_e_scalar_c5)
+l16  219 cases PASS; cycles +1.24% overall, +0.54% on the 29 LLM programs; max +8.8% (vxu_e_scalar_c5)
+# First run without the END / memo guards: vxu_softmax_causal and vxu_e_softmax_long failed (row scalar switched under a
+# uop in SR; a memo hit overwrote a uniform operand the uop in SR had not read yet).
