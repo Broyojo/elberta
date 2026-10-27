@@ -266,8 +266,47 @@ build reads the K × N V cache at 15 B/cycle where the model assumes the weight-
 Address translation is not a material part: the counter `npu-llm` prints as "TLB misses" counts cycles a DMA request
 waited on a page-table walk (814k over 15 steps, 0.2 % of busy cycles), and the weights were already on 2 MB DAX
 pages. npu-llm's KV cache and score buffers were 4 KB malloc pages, and large runtime buffers are now 2 MB-aligned
-mappings with transparent huge pages (`sw/libnpu/npu_runtime.cc`). The same run on `socperf_v9` with and without
-them is queued. Logs: `docs/results/fpga/v8/`.
+mappings with transparent huge pages (`sw/libnpu/npu_runtime.cc`); `socperf_v9` below measures both and profiles the
+step. Logs: `docs/results/fpga/v8/`.
+
+### DMA read path on the board (`socperf_v9`: v8 + staged next request per read client, realigner without fill cycles, GEMM B request queues 128; 50 MHz, met, WNS +0.062 ns)
+
+| Item | Result |
+|---|---|
+| Bare-metal regression (`KSPLIT=1 host/regress.sh`) | **all PASS** (gemm, vec, mlp, copy, waitr, ksplit) |
+| W4A8 weight stream (`test_stream`) | 53.0 / 53.2 B/cycle cold / second pass (v8: 51.5 / 51.6) |
+| `test_pv` second pass (v8 → v9; RTL simulation of this DMA in brackets) | P·V over the K × N V cache int8 15.1 → **23.7** (23.7), int4 8.0 → 11.9 (11.9); V transposed 45.8 → 47.1 (47.1); QK 42.4 → 47.6 (47.6). The board reproduces the simulation to 0.1 B/cycle. Cold first pass of the K × N int8 case: 12.3 |
+| Qwen3.5-0.8B, 21,000-token prompt (4 KB pages for npu-llm's buffers, as v8) | token ids identical to v8 and host emulation; decode 26.6 M cycles per token (v8 26.2 M) |
+| The same with npu-llm's large buffers on 2 MB transparent huge pages (`linux-v10.elf`) | identical tokens; decode 26.8 M cycles per token; walk-wait cycles 479k (4 KB: 944k); prefill **159.2 G NPU busy cycles = 3,184 s of the 3,187 s wall** (2.62 TB read) |
+
+The faster K × N stream did not shorten the long-context decode, and huge pages did not either: the per-descriptor
+profile of the decode steps at 21k context (`fpga/host/runs/longprof.sh`, `NL_HWPROF_GRAPHS` profiling only the
+decode graph) puts **P·V at 8.96 M of 26.8 M cycles** (33 %), reading 130 MB per token at 14.5 B/cycle: twice the
+64.5 MB of int8 V, because this tile's 32-column n-groups use half of each 64-byte line (every line is fetched by
+two n-group passes), and at 21k tokens one head's V (5.4 MB) no longer fits the 2 MB L2, so the stream runs at
+the cold rate (`test_pv` pass 0: 12.3 B/cycle). The headline MXU's n-groups are 128 int8 columns, two full lines
+per K × N row (RTL engine test: the line rate). LM head 5.4 M (20 %), DeltaNet recurrence 2.7 M, weight GEMMs at
+52–57 B/cycle, QK 1.5 M at 52.5 B/cycle.
+
+**Prefill.** The 21k prefill is all NPU time. Profile of the 64-token chunk graph over a 4,096-token prompt
+(`fpga/host/runs/pfprof.sh`; 234.5 M cycles per chunk against the performance model's 254.5 M):
+
+| Part | M cycles per chunk | Read MB per chunk | Model (M cycles) |
+|---|---|---|---|
+| DeltaNet (chunked delta rule, short conv, recurrence, norms) | ~120 | ~1,580 | 162 |
+| Attention (softmax 25.0, P·V 18.8, QK 4.6, rest 4) | ~52 | ~810 | 22 |
+| Weight GEMMs (52–57 B/cycle) | ~44 | ~2,330 | 40 |
+| Elementwise / norms | ~18 | ~110 | 26 |
+
+Attention runs at 2.3× the model at a mean context of 2k, and its cost grows with the context, which is the
+3,187 s against 2,164 s at 21k. Two causes. (1) The GEMM engine streams B once per block of mres × mt = 8 resident
+A rows, and npu-llm batches prefill QK and P·V per query head with the chunk's 64 rows as M: each KV head's K and V
+are streamed 32 times per chunk; the model read them once. (2) The f32 scores go through memory: QK writes S,
+SOFTMAX (three VXU passes) rewrites it, QUANT_Q8_PRESCALE reads it and writes P' (~18 B per score), and the
+softmax runs at 3 B/cycle on the VXU. The same structure made speculative verify read K once per query head and
+V once per verify row; npu-llm now groups a verify step's query heads × rows per KV head (K and V once per resident
+block, `docs/results/spec_grouped_verify.log`), and the performance model costs attention as issued
+(`model/hw.py` `attn_prefill`). Logs: `docs/results/fpga/v9/`.
 
 ### Decode on `socperf_v3`: 2 MB pages and a per-op NPU profile
 

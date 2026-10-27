@@ -1,0 +1,16 @@
+[host] loaded 0.0 MB in 0.00 s; entry 0x80000000
+caps=4e5000011008040e
+-- pass 0
+pv KN int8 D=256                   M=4 N=256 K=4096: status=0 cycles=85508  B-bytes/cycle=12.26
+pv KN int8 D=128                   M=4 N=128 K=4096: status=0 cycles=22294  B-bytes/cycle=23.51
+pv KN int4 D=256                   M=4 N=256 K=4096: status=0 cycles=44153  B-bytes/cycle=11.87
+pv NK int8 D=256 (V transposed)    M=4 N=256 K=4096: status=0 cycles=22241  B-bytes/cycle=47.14
+qk NK int8 D=256 (K cache)         M=4 N=4096 K=256: status=0 cycles=22057  B-bytes/cycle=47.53
+-- pass 1
+pv KN int8 D=256                   M=4 N=256 K=4096: status=0 cycles=44206  B-bytes/cycle=23.72
+pv KN int8 D=128                   M=4 N=128 K=4096: status=0 cycles=22243  B-bytes/cycle=23.57
+pv KN int4 D=256                   M=4 N=256 K=4096: status=0 cycles=44153  B-bytes/cycle=11.87
+pv NK int8 D=256 (V transposed)    M=4 N=256 K=4096: status=0 cycles=22245  B-bytes/cycle=47.13
+qk NK int8 D=256 (K cache)         M=4 N=4096 K=256: status=0 cycles=22025  B-bytes/cycle=47.60
+TEST PASSED
+[host] exit 0 after 0.02 s
