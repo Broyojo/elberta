@@ -351,7 +351,7 @@ class GemmEngine(np: NpuParams) extends Module {
   val aPfM = cl.m + MR.U
   val aBatchBase = RegEnable(aBase, aBaseOk && cl.m === 0.U)  // A base of this batch's first mBlock
   val aPfRows = Mux(aPfX, Mux(M > MR.U, MR.U, M), Mux(M - aPfM > MR.U, MR.U, M - aPfM))
-  val aPfBase = RegNext(Mux(aPfX, aBatchBase + bsA, aBase + (lda << log2Ceil(MR))))
+  val aPfBase = RegNext(Mux(aPfX, aBatchBase + bsA, aBase + Mux(km, MR.U << shA, lda << log2Ceil(MR))))  // A_KM: MR elements on
   // (aPfBase is registered: valid once aPfX, set when the prefetch starts, has been stable for a cycle)
   val aPfBaseOk = aBaseOk && RegNext(aBaseOk, false.B) && RegNext(aPfX, false.B) === aPfX
   val aRowsL = Mux(aPf, aPfRows, aRowsRes)       // rows of the A block being loaded
@@ -741,7 +741,7 @@ class GemmEngine(np: NpuParams) extends Module {
     when(io.rd(4).resp.fire) { sValN := io.rd(4).resp.bits.data(31, 0); xs := 2.U }
   }
   // A prefetch for the next mBlock (A loader above): from this mBlock's last column group's epilogue rows on
-  when(state === sRun && rowsPhase && nxLastN && (cl.m + MR.U < M || xbOk) && !saNeeded && !km && !aLoading && !aPf) {
+  when(state === sRun && rowsPhase && nxLastN && (cl.m + MR.U < M || xbOk) && !saNeeded && !aLoading && !aPf) {
     aPf := true.B
     aPfX := cl.m + MR.U >= M
     aLoading := true.B
