@@ -49,16 +49,18 @@ enum npu_perf_ctr {
   NPU_PERF_CAPS        = 15, /* read-only capability word (not a counter), see npu_caps_* below */
 };
 
-/* npu.perf NPU_PERF_CAPS: {magic 0x4E50 [63:48], GEMM K split in hardware [32], vector lanes [31:24],
+/* npu.perf NPU_PERF_CAPS: {magic 0x4E50 [63:48], GEMM A stored K x M [33], GEMM K split in hardware [32], vector lanes [31:24],
  * MXU nt [23:16], MXU mt [15:8], log2(A-buffer bytes per row) [7:0]}.  Hardware without it returns a counter
  * or 0 (no magic).  With the K-split bit a GEMM whose A row exceeds the A buffer runs as K chunks of whole
  * A buffers (each drained before the next; later chunks accumulate onto C with beta 1, without the bias or
  * a beta vector), so K is limited only by its 32-bit slot -- also when it comes from a P-register. */
 #define NPU_CAPS_MAGIC 0x4E50ull
 #define NPU_CAPS_KSPLIT (1ull << 32)
+#define NPU_CAPS_AKM (1ull << 33) /* GEMM A operand stored K x M (NPU_GF_A_KM) */
 static inline unsigned long long npu_caps_make(unsigned abuf_log2, unsigned mt, unsigned nt, unsigned lanes,
-                                               int ksplit) {
-  return (NPU_CAPS_MAGIC << 48) | (ksplit ? NPU_CAPS_KSPLIT : 0) | ((unsigned long long)(lanes & 0xff) << 24) |
+                                               int ksplit, int akm) {
+  return (NPU_CAPS_MAGIC << 48) | (ksplit ? NPU_CAPS_KSPLIT : 0) | (akm ? NPU_CAPS_AKM : 0) |
+         ((unsigned long long)(lanes & 0xff) << 24) |
          ((nt & 0xff) << 16) | ((mt & 0xff) << 8) | (abuf_log2 & 0xff);
 }
 /* A-buffer bytes per row (the longest GEMM A row: K * elemsize(A)), or 0 when caps carries no magic */
@@ -163,6 +165,8 @@ enum npu_gemm_flags {
   NPU_GF_SA_ROW    = 1 << 3, /* SA is one scale per row m (per-token), not per block */
   NPU_GF_ALPHA_VEC = 1 << 4, /* alpha per batch from the vector at slots 26,27 (stride slot 31) */
   NPU_GF_BETA_VEC  = 1 << 5, /* beta per batch from that vector (both flags: the same value for both) */
+  NPU_GF_A_KM      = 1 << 6, /* A stored K x M (row k at A + k * lda, M contiguous elements): float A, no SA, K within
+                                one A buffer (NPU_CAPS_AKM).  E.g. a rank-K update S += X^T Y from X, Y both K x .  */
 };
 
 /* -------------------------------------------------------------- VEC ------ *

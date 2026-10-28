@@ -195,6 +195,7 @@ void Sim::gemm(const npu_desc_t &d, DescStats &st) {
   auto esh = [](unsigned dt) { return dt == NPU_DT_F32 ? 2u : dt == NPU_DT_I8 ? 0u : 1u; };  // as the RTL's eshOf
   const uint64_t K = slot(d, 4);
   if ((K << esh(dtA)) <= abuf_bytes) return gemm1(d, st);
+  if (NPU_D_FLAGS(d.s[0]) & NPU_GF_A_KM) { error |= 2; return; }  // A stored K x M: one A buffer
   npu_desc_t r = d;  // resolved: no indirect slots
   r.s[1] = 0;
   for (unsigned i = 2; i < NPU_DESC_WORDS; i++) r.s[i] = slot(d, i);
@@ -250,6 +251,8 @@ void Sim::gemm1(const npu_desc_t &d, DescStats &st) {
   const int64_t bdiv = std::max<uint32_t>(1, slot(d, 30));
   const bool kn = flags & NPU_GF_B_KN, accum = flags & NPU_GF_ACCUM;
   const bool intmode = (dtA == NPU_DT_I8);
+  const bool km = flags & NPU_GF_A_KM;  // A[m][k] at A + k * lda + m * elemsize: float A, no SA
+  if (km && (intmode || SA || !akm)) { error |= 2; return; }
   if (intmode && !(dtB == NPU_DT_I8 || dtB == NPU_DT_I4)) { error |= 2; return; }
   if (!intmode && (dtB == NPU_DT_I4 || dtB == NPU_DT_I8)) { error |= 2; return; }
   // the rest of the RTL's descriptor check (GemmEngine cOk): float A unless int8, float C, float or no scales,
@@ -286,7 +289,15 @@ void Sim::gemm1(const npu_desc_t &d, DescStats &st) {
     std::vector<float> af, sa((size_t)M * nblk, 1.f);
     if (intmode) ai.assign((size_t)M * nblk * NPU_QBLK, 0);
     else af.assign((size_t)M * nblk * NPU_QBLK, 0.f);
-    for (int64_t m = 0; m < M; m++) {
+    if (km) {  // K rows of M elements
+      for (int64_t k = 0; k < K; k++) {
+        uint64_t ra = A + b * bsA + k * lda;
+        const uint8_t *pa = mem_->ptr(ra, (size_t)(M * esize(dtA)), false);
+        for (int64_t m = 0; m < M; m++) af[(size_t)m * nblk * NPU_QBLK + k] = load_elem(pa, dtA, m);
+        mem_->done(ra, (size_t)(M * esize(dtA)), false);
+      }
+    }
+    for (int64_t m = 0; m < M && !km; m++) {
       uint64_t ra = A + b * bsA + m * lda;
       const uint8_t *pa = mem_->ptr(ra, (size_t)(K * esize(dtA)), false);
       if (intmode) memcpy(&ai[(size_t)m * nblk * NPU_QBLK], pa, (size_t)K);

@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <stdexcept>
 
@@ -13,6 +14,7 @@
 #include "tiles.h"
 #include "npu_rocc.h"
 #include "npu_ucode_lib.h"
+#include "npu_runtime.h"
 
 namespace nl {
 
@@ -887,6 +889,16 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
 }
 
 
+// The DeltaNet state update S += (k * d)^T V' contracts over the tokens, the row index of both operands: with
+// NPU_GF_A_KM the GEMM reads k * d (rows = tokens) as its A operand stored K x M; NPUs without it transpose k * d
+// through an identity GEMM first (one FP32 MXU step per head_dim element: 1,024 cycles per (sequence, head) on the
+// headline MXU).  NL_NO_AKM=1 forces the transpose.
+static bool use_akm() {
+  static const char *e = getenv("NL_NO_AKM");
+  static const bool v = (npurt::caps() & NPU_CAPS_AKM) && !(e && atoi(e));
+  return v;
+}
+
 // Deferred verify of B sequences x T tokens, every op batched over the B x Hv (sequence, head) pairs: the chunked WY
 // form of emit_dn_chunked (one chunk of TD_ rows, rows T..TD_-1 padding that only feeds discarded outputs) on
 // per-(sequence, head) blocks [B Hv][TD][.], so the descriptor count does not grow with B; the token-major inputs
@@ -1175,9 +1187,18 @@ void Qwen35::emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg, float 
     }
     if (!defer) {
       vec_mul(kp, Hv * pk * 4, pk * 4, dm + (Cn - 1) * TM, 4, 0, TM * TM * 4, kb_, Dk * 4, TM * Dk * 4, Cn, Dk);
-      gemm(Dk, Cn, Dk, ident_, Dk * 4, 0, kb_, Dk * 4, TM * Dk * 4, false, kdT_, TM * 4, Dk * TM * 4, 1.f, false, Hv);
-      gemm(Dk, Dv, Cn, kdT_, TM * 4, Dk * TM * 4, uu, Dv * 4, TM * Dv * 4, true, S0, Dv * sb(), Dk * Dv * sb(), 1.f, true, Hv,
-           {}, NPU_DT_F32, sdt());
+      if (use_akm()) {  // S += (k * d)^T U: kb_ rows (tokens) as A stored K x M
+        GemmOp o;
+        o.batch = Hv; o.M = Dk; o.N = Dv; o.K = Cn;
+        o.A = kb_; o.lda = Dk * 4; o.bsA = TM * Dk * 4; o.flags = NPU_GF_A_KM | NPU_GF_B_KN | NPU_GF_ACCUM;
+        o.B = uu; o.ldb = Dv * 4; o.bsB = TM * Dv * 4;
+        o.C = S0; o.dtC = sdt(); o.ldc = Dv * sb(); o.bsC = Dk * Dv * sb(); o.beta = 1.f;
+        g.gemm(o);
+      } else {
+        gemm(Dk, Cn, Dk, ident_, Dk * 4, 0, kb_, Dk * 4, TM * Dk * 4, false, kdT_, TM * 4, Dk * TM * 4, 1.f, false, Hv);
+        gemm(Dk, Dv, Cn, kdT_, TM * 4, Dk * TM * 4, uu, Dv * 4, TM * Dv * 4, true, S0, Dv * sb(), Dk * Dv * sb(), 1.f, true,
+             Hv, {}, NPU_DT_F32, sdt());
+      }
     }
     g.label("dn.recur", g.layer());
     t0 += Cn;
@@ -1651,16 +1672,20 @@ Graph &Qwen35::fixup_graph(int s0, int B, int T) {
     k.s1 = fxd_; k.rs1 = 4; k.cs1 = 0; k.bs1 = TD * 4;
     k.d = kbB_; k.rsD = Dk * 4; k.bsD = TD * Dk * 4;
     g->vec(k);
-    GemmOp tr;
-    tr.batch = NBH; tr.M = Dk; tr.N = TD; tr.K = Dk;
-    tr.A = ident_; tr.lda = Dk * 4; tr.bsA = 0;
-    tr.B = kbB_; tr.ldb = Dk * 4; tr.bsB = TD * Dk * 4;
-    tr.C = kdB_; tr.ldc = TD * 4; tr.bsC = Dk * TD * 4;
-    g->gemm(tr);
     GemmOp up;  // S = e S + kd^T V' (the decay e = exp(cum[n-1]) per (sequence, head) as the epilogue's beta)
     up.batch = NBH; up.M = Dk; up.N = Dv; up.K = TD;
-    up.A = kdB_; up.lda = TD * 4; up.bsA = Dk * TD * 4;
-    up.B = uL_ + blk * TD * Dv; up.ldb = Dv * 4; up.bsB = TD * Dv * 4; up.flags = NPU_GF_B_KN | NPU_GF_ACCUM;
+    if (use_akm()) {  // kd rows (tokens) as A stored K x M
+      up.A = kbB_; up.lda = Dk * 4; up.bsA = TD * Dk * 4; up.flags = NPU_GF_A_KM;
+    } else {
+      GemmOp tr;
+      tr.batch = NBH; tr.M = Dk; tr.N = TD; tr.K = Dk;
+      tr.A = ident_; tr.lda = Dk * 4; tr.bsA = 0;
+      tr.B = kbB_; tr.ldb = Dk * 4; tr.bsB = TD * Dk * 4;
+      tr.C = kdB_; tr.ldc = TD * 4; tr.bsC = Dk * TD * 4;
+      g->gemm(tr);
+      up.A = kdB_; up.lda = TD * 4; up.bsA = Dk * TD * 4;
+    }
+    up.B = uL_ + blk * TD * Dv; up.ldb = Dv * 4; up.bsB = TD * Dv * 4; up.flags |= NPU_GF_B_KN | NPU_GF_ACCUM;
     up.C = dn_addr(s0, 0, di); up.dtC = sdt(); up.ldc = Dv * sb(); up.bsC = Dk * Dv * sb(); up.beta = 1.f;
     up.flags |= NPU_GF_BETA_VEC; up.svec = fxe_; up.sstride = 4;
     g->gemm(up);
