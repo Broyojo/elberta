@@ -187,6 +187,15 @@ At 2k tokens the INT4 cache adds ~0.006 KLD to the production numerics and no me
 does what the per-channel V scales do (and keeps every token's quantisation independent, so speculative verify still
 reproduces greedy decoding exactly).
 
+The smaller Qwen3.5 models with the production weights (72 windows):
+
+| model | W4 GPTQ A8 KV8 | W4 GPTQ A8 KV4 rotated | Δppl | KLD KV8 → KV4 |
+|---|---:|---:|---:|---:|
+| Qwen3.5-4B | 9.1004 (+1.56 % vs fp32) | 9.1235 (+1.82 %) | +0.25 % | 0.025 → 0.031 |
+| Qwen3.5-2B | 11.6053 (+3.20 %) | 11.7360 (+4.37 %) | +1.13 % | 0.023 → 0.032 |
+
+The 4B takes the INT4 cache like the 9B; the 2B, already borderline with KV8, keeps INT8 (`model/dse.py` KVFMT).
+
 At the headline context (8 windows of 8,192 tokens, `run_ppl.py --seqlen 8192`, bf16 weights + A8):
 
 | config | ppl | Δppl vs fp32 | KLD | top-1 |

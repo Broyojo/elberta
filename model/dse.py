@@ -27,8 +27,9 @@ TASK = dict(sys_ctx=6000, turns=15, in_tok=800, out_tok=250)
 # KV-cache storage format: "q8" (INT8, per-32 fp16 scales) by default; "q4" feeds the MXU's INT8xINT4 path directly
 NUMERICS = dict(kvfmt=None, headfmt=None)  # None: the model's deployed KV-cache (KVFMT) / LM-head (HEADFMT) format
 # INT4 KV (Hadamard-rotated, npu-llm --kv int4) where it is validated: Qwen3.5-9B wikitext at 2k and 8k tokens,
-# GSM8K (eval/reports/quality.md) and the FPGA board (docs/fpga.md); INT8 elsewhere
-KVFMT = {"Qwen3.5-9B": "q4r"}
+# GSM8K (eval/reports/quality.md) and the FPGA board (docs/fpga.md); Qwen3.5-4B wikitext at 2k (+0.25 %, the same
+# npu-llm path). INT8 elsewhere (the 2B is borderline with INT8 KV already)
+KVFMT = {"Qwen3.5-9B": "q4r", "Qwen3.5-4B": "q4r"}
 
 
 def kvfmt(m):
