@@ -344,10 +344,13 @@ class GemmEngine(np: NpuParams) extends Module {
   // A prefetch: the next mBlock's rows (same batch, no SA) load during the epilogue of this mBlock's last column
   // group, when the compute no longer reads the A banks; the block switch then goes straight to its compute
   val aPf = RegInit(false.B)
+  val aPfX = RegInit(false.B)        // the prefetch is the next batch's first mBlock (cross-batch, below)
   val aPfM = cl.m + MR.U
-  val aPfRows = Mux(M - aPfM > MR.U, MR.U, M - aPfM)
-  val aPfBase = RegNext(aBase + (lda << log2Ceil(MR)))
-  val aPfBaseOk = aBaseOk && RegNext(aBaseOk, false.B)
+  val aBatchBase = RegEnable(aBase, aBaseOk && cl.m === 0.U)  // A base of this batch's first mBlock
+  val aPfRows = Mux(aPfX, Mux(M > MR.U, MR.U, M), Mux(M - aPfM > MR.U, MR.U, M - aPfM))
+  val aPfBase = RegNext(Mux(aPfX, aBatchBase + bsA, aBase + (lda << log2Ceil(MR))))
+  // (aPfBase is registered: valid once aPfX, set when the prefetch starts, has been stable for a cycle)
+  val aPfBaseOk = aBaseOk && RegNext(aBaseOk, false.B) && RegNext(aPfX, false.B) === aPfX
   val aRowsL = Mux(aPf, aPfRows, aRowsRes)       // rows of the A block being loaded
   val (saBase, saBaseOk) = slowBase(aSA + cl.b * bsSA + cl.m * ldsa, cl.b, cl.m)
   val aRowOff = RegInit(0.U(64.W))   // aRowReq * lda
@@ -686,24 +689,49 @@ class GemmEngine(np: NpuParams) extends Module {
   // rows past aRowsRes in cReqRow / cFillRow belong to the next block and carry over at the block switch.  Its base
   // follows from this block's (n + NG, or the next MR rows from column 0), so no multiplier.
   val nxLastN = cl.n + NG.U >= N
-  val nxHas = !(nxLastN && cl.m + MR.U >= M) && !hasBias
-  val nxM = Mux(nxLastN, cl.m + MR.U, cl.m)
+  val nxLastBlk = nxLastN && cl.m + MR.U >= M    // this batch's last block
+  // Cross-batch: during a batch's last block, the next batch's first block's old C rows (and its alpha / beta
+  // scale first, then nothing else is on the epilogue read client) and A rows are read the same way, when the
+  // batches' C regions cannot overlap (bsC >= ldc x 2^ceil(log2 M)) and there is no bias
+  val mPow = Mux(M <= 1.U, 0.U, Log2(M - 1.U) + 1.U)
+  val xbOk = accum && !hasBias && cl.b =/= BATCH - 1.U && bsC >= (ldc << mPow)
+  val cBatchBase = RegEnable(cBase, cBaseOk && cl.m === 0.U && cl.n === 0.U)  // C base of this batch's first block
+  val xs = RegInit(0.U(2.W))          // next batch's scale: 0 none, 1 requested, 2 here (sValN)
+  val sValN = Reg(UInt(32.W))
+  val xbC = nxLastBlk && xbOk && (!sVec || xs === 2.U)
+  val nxHas = (!nxLastBlk && !hasBias) || xbC
+  val nxM = Mux(nxLastBlk, 0.U, Mux(nxLastN, cl.m + MR.U, cl.m))
   val nxRows = Mux(M - nxM > MR.U, MR.U, M - nxM)
   val nxCols = Mux(nxLastN, Mux(N > NG.U, NG.U, N), Mux(N - cl.n - NG.U > NG.U, NG.U, N - cl.n - NG.U))
-  val nxBase = RegNext(Mux(nxLastN, cBase - (cl.n << shC) + (ldc << log2Ceil(MR)), cBase + (NG.U << shC)))
+  val nxBase = RegNext(Mux(nxLastBlk, cBatchBase + bsC,
+    Mux(nxLastN, cBase - (cl.n << shC) + (ldc << log2Ceil(MR)), cBase + (NG.U << shC))))
   val nxBaseOk = cBaseOk && RegNext(cBaseOk, false.B)
   val nxReqOff = RegInit(0.U(64.W))
-  when(startRun) { nxReqOff := 0.U }
+  when(startRun) { nxReqOff := 0.U; xs := 0.U }
+  // the next batch's scale, once this block's own old C rows are all in (nothing else is then in flight on rd(4))
+  val xsReq = state === sRun && rowsPhase && nxLastBlk && xbOk && sVec && xs === 0.U && !sReqOut &&
+    cReqRow === aRowsRes && cFillRow === cReqRow && sAddrOk
+  when(xsReq) {
+    io.rd(4).req.valid := true.B
+    io.rd(4).req.bits.addr := sAddr + sStride
+    io.rd(4).req.bits.bytes := 4.U
+    when(io.rd(4).req.fire) { xs := 1.U }
+  }
+  when(xs === 1.U) {
+    io.rd(4).resp.ready := true.B
+    when(io.rd(4).resp.fire) { sValN := io.rd(4).resp.bits.data(31, 0); xs := 2.U }
+  }
   // A prefetch for the next mBlock (A loader above): from this mBlock's last column group's epilogue rows on
-  when(state === sRun && rowsPhase && nxLastN && cl.m + MR.U < M && !saNeeded && !aLoading && !aPf) {
+  when(state === sRun && rowsPhase && nxLastN && (cl.m + MR.U < M || xbOk) && !saNeeded && !aLoading && !aPf) {
     aPf := true.B
+    aPfX := cl.m + MR.U >= M
     aLoading := true.B
     aLoaded := false.B
     aRowReq := 0.U
     aRowOff := 0.U
     aBeatsGot := 0.U
   }
-  when(startRun) { aPf := false.B }
+  when(startRun) { aPf := false.B; aPfX := false.B }
   val nxRow = cReqRow - aRowsRes
   val nxWant = accum && nxHas && nxBaseOk && rowsPhase && cReqRow >= aRowsRes && nxRow < nxRows && nxRow < eRowE
   when(cReqWant) {
@@ -903,8 +931,15 @@ class GemmEngine(np: NpuParams) extends Module {
         cl.m := cl.m + MR.U
         cstate := Mux(aPf, sCompute, sNextA)  // a prefetched (or still loading) A block: compute waits on aLoaded
         aPf := false.B
+        aPfX := false.B
         when(lastM) {
           cl.m := 0.U
+          // the next batch's scale: here, or its response still to come (then the ordinary outstanding fetch)
+          val xsResp = xs === 1.U && io.rd(4).resp.fire  // (taken by the xs path above this cycle)
+          when(xs === 2.U || xsResp) {
+            sVal := Mux(xsResp, io.rd(4).resp.bits.data(31, 0), sValN); sValB := cl.b + 1.U; sHave := true.B
+          }.elsewhen(xs === 1.U) { sReqOut := true.B; sReqB := cl.b + 1.U }
+          xs := 0.U
           cl.b := cl.b + 1.U
           val bdLast = cl.bd === BDIV - 1.U
           cl.bd := Mux(bdLast, 0.U, cl.bd + 1.U)

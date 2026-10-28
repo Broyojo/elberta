@@ -158,9 +158,20 @@ quantisation, fused SwiGLU/GeGLU/sigmoid-gate + Q8) use `exp(x) = EXP2(x·log2 e
   RTL matches the C model bit for bit.
 * **FP mode** reuses the same lanes at one K element per cycle (1/32 of INT throughput) for
   generic float GEMMs.
-* **Epilogue:** `nt` lanes per cycle compute α, β·C, bias and bit-exact FP32→BF16/F16 RNE
+* **Epilogue:** `min(nt, 16)` lanes per cycle compute α, β·C, bias and bit-exact FP32→BF16/F16 RNE
   conversion, and pack the results into DMA write beats. With `NPU_GF_ALPHA_VEC`/`BETA_VEC` the epilogue
   first reads the batch's α or β (4 bytes, strided vector) on its read client.
+  * The write packer accepts a step in the cycle a 64-byte beat leaves and ends a row with its last beat, so
+    rows leave at the step rate.
+  * Accumulates (β·C, the DeltaNet state update `S = g S + k dᵀ`) read the old C rows into a ring of the
+    resident block's rows, from the block's compute on. The next block's old C rows are read during this block's
+    rows, into slots already written out; within a batch the next block's base follows from this one's, so no
+    multiplier. During a batch's last block the next batch's α/β (first, alone on the read client), old C and A
+    rows are read too, when batches' C regions cannot overlap (`bsC ≥ ldc·2^⌈log₂M⌉`) and there is no bias.
+  * The next M-block's A rows load during the epilogue of the current M-block's last n-group (the compute no
+    longer reads the A banks); the A / SA request queues hold a whole block (`mres·mt` rows) in flight.
+  * Unit TB, (16,32,4) tile, the 8-head rank-4 fp16 state update: 34,202 → 14,887 cycles at a 150-cycle memory
+    latency (`docs/results/rtl_gemm_epilogue_packer.log`).
 * **KN layout:** a transposed scatter into the B banks (`ByteBank`: one 64-byte-wide single-port array per
   column group with nibble write enables). A KN row write is element aligned, so each bank takes its column's
   element replicated across the word and a nibble mask selects the slot; INT4 (two columns per byte), INT8,

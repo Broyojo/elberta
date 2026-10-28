@@ -142,6 +142,8 @@ class HWConfig:
     epi_overlap: bool = True
     epi_fixed_ov: float = 5.0
     epi_row_ov: float = 2.4
+    # the next batch's scale / old C / A rows prefetched during a batch's last block (RTL after a19faa1)
+    epi_xbatch: bool = True
     # GEMM operand buffers: a bank is read only on its row tile / column group's step, for rows below M, and when its
     # 64-byte word changes (Gemm.scala "stage 0"); False: the earlier RTL that read all mres*mt A / SA and nt*fma_lat
     # B / SB banks on every step (CAL, PrimeTime with RTL macro activity: 96.5 mW of B-buffer reads in 0.50 W)
@@ -289,6 +291,13 @@ class HWConfig:
         # block ahead
         a_load = math.ceil(min(MR, dk) / depth) * lat + min(MR, dk)
         rows_time = min(MR, dk) * min(NG, dv) / min(self.nt, 16)
+        if self.epi_xbatch:
+            # the next batch's scale, old C and A rows are read during a batch's last block too (the scale first,
+            # then its old C: two latencies before the rows): only the descriptor's first block waits in full
+            return (blocks * blk + a_load + max(0.0, lat - cmp_steps)
+                    + (m_blocks - 1) * max(0.0, a_load - rows_time)
+                    + (batches - 1) * max(0.0, 2 * lat - rows_time)
+                    + (blocks - m_blocks) * max(0.0, lat - blk))
         return (blocks * blk + batches * (a_load + max(0.0, lat - cmp_steps))
                 + (m_blocks - batches) * max(0.0, a_load - rows_time)
                 + (blocks - m_blocks) * max(0.0, lat - blk))

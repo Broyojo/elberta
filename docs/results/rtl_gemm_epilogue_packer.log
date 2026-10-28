@@ -677,3 +677,115 @@ PASSED: 0/4 cases failed
 == out/mr_8_16_4_16_8 stall
 PASSED: 0/22 cases failed
 PASSED: 0/4 cases failed
+
+#### + cross-batch prefetch (xc_*): during a batch's last block the next batch's alpha/beta, old C and A rows; 5 tiles incl.
+#### (16,32,4) mres 2 and (8,16,4) mres 8, GEMM + 6 state cases (incl. bsC = 0 shared-C accumulate, batched C) at
+#### latency 1 / 25 / 150, +stall=3 and +lat=200 +bw=0.3 +stall=30. (First build xb_*: a 1-cycle-stale A prefetch base failed
+#### accum_batched_c_b4 on the 16x32 tile; fixed by waiting for aPfX to be stable.)
+== out/xc_4_8_4_16_2 lat 1
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_4_8_4_16_2 lat 25
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_4_8_4_16_2 lat 150
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_4_8_4_16_2 stall
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_4_8_4_16_2 stress
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_2_4_4_8_2 lat 1
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_2_4_4_8_2 lat 25
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_2_4_4_8_2 lat 150
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_2_4_4_8_2 stall
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_2_4_4_8_2 stress
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_4_32_4_16_2 lat 1
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_4_32_4_16_2 lat 25
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_4_32_4_16_2 lat 150
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_4_32_4_16_2 stall
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_4_32_4_16_2 stress
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_16_32_4_16_2 lat 1
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_16_32_4_16_2 lat 25
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_16_32_4_16_2 lat 150
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_16_32_4_16_2 stall
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_16_32_4_16_2 stress
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_8_16_4_16_8 lat 1
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_8_16_4_16_8 lat 25
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_8_16_4_16_8 lat 150
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_8_16_4_16_8 stall
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/xc_8_16_4_16_8 stress
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+out/xc_16_32_4_16_2 lat 25
+state_upd_r1_c0                      ok   cycles=4545      rdB=136200    wrB=131072    macs=32768      vec=0        
+state_upd_r1_c2                      ok   cycles=2728      rdB=70664     wrB=65536     macs=32768      vec=0        
+state_upd_r4_c2                      ok   cycles=3091      rdB=86024     wrB=65536     macs=131072     vec=0        
+state_upd_r4_c2_h8                   ok   cycles=11881     rdB=344096    wrB=262144    macs=524288     vec=0        
+accum_shared_c_b4                    ok   cycles=2102      rdB=53440     wrB=44800     macs=73728      vec=0        
+accum_batched_c_b4                   ok   cycles=2043      rdB=53440     wrB=44800     macs=73728      vec=0        
+PASSED: 0/6 cases failed
+out/xc_16_32_4_16_2 lat 150
+state_upd_r1_c0                      ok   cycles=4905      rdB=136200    wrB=131072    macs=32768      vec=0        
+state_upd_r1_c2                      ok   cycles=3260      rdB=70664     wrB=65536     macs=32768      vec=0        
+state_upd_r4_c2                      ok   cycles=3535      rdB=86024     wrB=65536     macs=131072     vec=0        
+state_upd_r4_c2_h8                   ok   cycles=13405     rdB=344096    wrB=262144    macs=524288     vec=0        
+accum_shared_c_b4                    ok   cycles=2793      rdB=53440     wrB=44800     macs=73728      vec=0        
+accum_batched_c_b4                   ok   cycles=2643      rdB=53440     wrB=44800     macs=73728      vec=0        
+PASSED: 0/6 cases failed
+out/xc_8_16_4_16_8 lat 25
+state_upd_r1_c0                      ok   cycles=4657      rdB=134152    wrB=131072    macs=32768      vec=0        
+state_upd_r1_c2                      ok   cycles=2856      rdB=68616     wrB=65536     macs=32768      vec=0        
+state_upd_r4_c2                      ok   cycles=3632      rdB=77832     wrB=65536     macs=131072     vec=0        
+state_upd_r4_c2_h8                   ok   cycles=14330     rdB=311328    wrB=262144    macs=524288     vec=0        
+accum_shared_c_b4                    ok   cycles=2212      rdB=50080     wrB=44800     macs=61440      vec=0        
+accum_batched_c_b4                   ok   cycles=2139      rdB=50080     wrB=44800     macs=61440      vec=0        
+PASSED: 0/6 cases failed
+out/xc_8_16_4_16_8 lat 150
+state_upd_r1_c0                      ok   cycles=5473      rdB=134152    wrB=131072    macs=32768      vec=0        
+state_upd_r1_c2                      ok   cycles=5290      rdB=68616     wrB=65536     macs=32768      vec=0        
+state_upd_r4_c2                      ok   cycles=5333      rdB=77832     wrB=65536     macs=131072     vec=0        
+state_upd_r4_c2_h8                   ok   cycles=20921     rdB=311328    wrB=262144    macs=524288     vec=0        
+accum_shared_c_b4                    ok   cycles=4154      rdB=50080     wrB=44800     macs=61440      vec=0        
+accum_batched_c_b4                   ok   cycles=3496      rdB=50080     wrB=44800     macs=61440      vec=0        
+PASSED: 0/6 cases failed

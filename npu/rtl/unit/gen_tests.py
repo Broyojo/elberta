@@ -811,6 +811,22 @@ def state_cases():
             P.gemm(D, D, T, k, d, S, P.NPU_DT_F32, P.NPU_DT_F32, dtC, T * 4, D * 4, D * es,
                    flags=P.NPU_GF_B_KN | P.NPU_GF_ACCUM | P.NPU_GF_BETA_VEC, batch=H, bsA=D * T * 4, bsB=T * D * 4,
                    bsC=D * D * es, bias=sc, sstride=16)).out(S))
+    # batches accumulating into one C (bsC = 0): the next batch's old C is this batch's result, so the epilogue must
+    # not read it ahead (cross-batch prefetch guard); M not a power of two, partial blocks
+    M, N, K, NB = 40, 70, 3, 4
+    a = arr(rng.standard_normal((NB, M, K)).astype(np.float32))
+    b = arr(rng.standard_normal((NB, K, N)).astype(np.float32))
+    c = arr(rng.standard_normal((M, N)).astype(np.float32))
+    cases.append(Case("accum_shared_c_b4").inp(a, b, c).run(
+        P.gemm(M, N, K, a, b, c, P.NPU_DT_F32, P.NPU_DT_F32, P.NPU_DT_F32, K * 4, N * 4, N * 4,
+               flags=P.NPU_GF_B_KN | P.NPU_GF_ACCUM, batch=NB, bsA=M * K * 4, bsB=K * N * 4, bsC=0, beta=1.0)).out(c))
+    # batched accumulate with disjoint C (each batch's C padded to 64 rows: bsC >= ldc x 2^ceil(log2 M), so the
+    # cross-batch prefetch is allowed) and no scale vector
+    c2 = arr(rng.standard_normal((NB, 64, N)).astype(np.float32))
+    cases.append(Case("accum_batched_c_b4").inp(a, b, c2).run(
+        P.gemm(M, N, K, a, b, c2, P.NPU_DT_F32, P.NPU_DT_F32, P.NPU_DT_F32, K * 4, N * 4, N * 4,
+               flags=P.NPU_GF_B_KN | P.NPU_GF_ACCUM, batch=NB, bsA=M * K * 4, bsB=K * N * 4, bsC=64 * N * 4,
+               beta=0.5)).out(c2))
     return cases
 
 
