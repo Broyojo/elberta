@@ -1019,8 +1019,20 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
     g.vec(v);
   }
   vec(NPU_V_MUL, TD, Dk, NBH, kbB_, Dk * 4, TD * Dk * 4, ecum, 4, 0, TD * 4, kbeB_, Dk * 4, TD * Dk * 4);
+  // the chunk's TD x TD dot products a_i . k_j (a = k beta or q) on the VXU: per row i one RDOT over the TD rows of k,
+  // batched over all pairs (on the GEMM engine a 4 x 4 x 128 FP32 product costs ~600 cycles per pair)
+  auto dots = [&](const float *a, int64_t rsa, int64_t bsa) {
+    for (int64_t i = 0; i < TD; i++) {
+      VecOp v;
+      v.fn = NPU_V_RDOT; v.rows = TD; v.cols = Dk; v.batch = NBH;
+      v.s0 = a + i * rsa; v.rs0 = 0; v.bs0 = bsa * 4;
+      v.s1 = pB; v.rs1 = pk * 4; v.cs1 = 1; v.bs1 = TD * pk * 4;
+      v.d = qkB_ + i * TD; v.rsD = 4; v.bsD = TD * TD * 4;
+      g.vec(v);
+    }
+  };
   // M = I + strictly_lower((k beta) k^T * D) in the diagonal-block layout (row stride TD, block stride TD (TD + 1))
-  gemm(TD, TD, Dk, kbB_, Dk * 4, TD * Dk * 4, pB, pk * 4, TD * pk * 4, false, qkB_, TD * 4, TD * TD * 4, 1.f, false, NBH);
+  dots(kbB_, Dk, TD * Dk);
   {
     VecOp v;
     v.fn = NPU_V_TRI_UNIT; v.rows = TD; v.cols = TD; v.batch = NBH;
@@ -1053,9 +1065,16 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
     o.imm0 = qscale; o.imm1 = 0.f;
     g.vec(o);
   }
-  // + ((q k^T) * D) V'
-  gemm(TD, TD, Dk, pB + Dk, pk * 4, TD * pk * 4, pB, pk * 4, TD * pk * 4, false, qkB_, TD * 4, TD * TD * 4, qscale, false,
-       NBH);
+  // + ((q k^T) * D) V' (the dot products scaled by 1 / sqrt(Dk))
+  dots(pB + Dk, pk, TD * pk);
+  {
+    VecOp o;
+    o.fn = NPU_V_AXPBY; o.rows = TD; o.cols = TD; o.batch = NBH;
+    o.s0 = qkB_; o.rs0 = TD * 4; o.bs0 = TD * TD * 4;
+    o.d = qkB_; o.rsD = TD * 4; o.bsD = TD * TD * 4;
+    o.imm0 = qscale; o.imm1 = 0.f;
+    g.vec(o);
+  }
   vec(NPU_V_MUL, TD, TD, NBH, qkB_, TD * 4, TD * TD * 4, dm, TD * 4, 1, TD * TD * 4, qkB_, TD * 4, TD * TD * 4);
   // o += ((q k^T) * D) V': the product into xB_'s free first TD rows, then added (as the GEMM epilogue: acc + C)
   small_mm(qkB_, TD, TD * TD, uu, TD * Dv, xB_, Dv, 2 * TD * Dv, Dv);
