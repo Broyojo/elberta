@@ -103,6 +103,7 @@ class HWConfig:
     # 1.17, the norms and gates 0.36-0.55: many uniform one-beat uops)
     vxu_overhead_dn: float = 0.67
     dram_lat_cycles: int = 150  # DRAM round trip seen by the NPU (sets DMA in-flight buffer)
+    state_ng_lat: float = 4.27   # state GEMM: cycles per column group per cycle of memory latency (see op_time "state")
     desc_overhead_ns: float = 1200.0  # CAL (SoC RTL MLP block, 51.4k cycles for 6 descriptors with the pipelined GEMM address/epilogue): fetch, uprog load, fill/drain
     # Several DMA ports = several NPU tiles running one step tensor-parallel (sw/npu_llm/src/tiles.h): every
     # split op costs two tile-barrier latencies (STORER + WAITR, fork and join), and VEC ops too small to split
@@ -198,7 +199,8 @@ class HWConfig:
 
     @property
     def macs_per_cycle(self):
-        return self.mt * self.nt * self.kt
+        """all tiles: every NPU tile (one per DMA port, npu_ports) has its own mt x nt x kt MXU, A buffer and engines"""
+        return self.mt * self.nt * self.kt * self.npu_ports
 
     @property
     def tops(self):
@@ -222,7 +224,7 @@ class HWConfig:
         if op.kind == "gemm":
             # cycles: each cycle consumes one (nt x kt) weight block for one mt row-block
             m_tiles = math.ceil(op.M / self.mt)
-            cyc = m_tiles * math.ceil(op.N / self.nt) * math.ceil(op.K / self.kt)
+            cyc = m_tiles * math.ceil(op.N / (self.nt * P)) * math.ceil(op.K / self.kt)  # tiles split the columns
             # the engine keeps mres x mt rows of A resident and streams the weights once per such block of rows
             # (CAL, FPGA board: Gemma-4-12B decode reads 7.7 GB per step at B = 1 and 16.0 GB at B = 16 with 8 rows)
             restream = math.ceil(op.M / (self.mres * self.mt))
@@ -257,17 +259,24 @@ class HWConfig:
             st = op.dram_bytes / 3  # bytes of state
             seqs = max(1, op.epi_elems // max(1, heads * dk * dv))
             T = max(1, op.M // seqs)  # tokens per sequence (rank of the update)
-            # every (sequence, head) state is its own B operand: the GEMM's rows are that sequence's 2T k / q rows
-            up = heads * seqs * math.ceil(2 * T / self.mt) * math.ceil(dv / self.nt) * dk * self.state_gemm_factor / P / f
+            # every (sequence, head) state is its own B operand: the GEMM's rows are that sequence's 2T k / q rows; the
+            # NPU tiles take a share of the pairs each. Per pair the state's B stream
+            # and the column group's fill do not overlap its FP32 compute: ~4.3 x latency per column group (CAL, RTL unit
+            # testbench gen_tests.py chunk, 64 pairs, latency 150: 1,258 cycles per pair on a 16 x 32 tile against
+            # 614 of compute, 2,497 on 8 x 16 against 1,229)
+            lat0 = self.l2_lat_cycles if op.dram_bytes / 3 <= self.l2_mb * 2**20 else self.dram_lat_cycles
+            n_ng = math.ceil(dv / (self.nt * self.fma_lat))
+            up = heads * seqs * (math.ceil(2 * T / self.mt) * math.ceil(dv / self.nt) * dk * self.state_gemm_factor
+                                 + n_ng * self.state_ng_lat * lat0) / P / f  # tiles split the pairs
             MR, NG = self.mres * self.mt, self.nt * self.fma_lat
             blocks = heads * math.ceil(dk / MR) * math.ceil(dv / NG) * seqs
             lat = self.l2_lat_cycles if st <= self.l2_mb * 2**20 else self.dram_lat_cycles
             blk = self.epi_block_fixed + MR * NG / min(self.nt, 16) + lat
             if self.epi_row_serial:
                 epi = max(blocks * MR * (19.2 + 0.95 * lat) / P / f, 2 * st / self.bw)
-            elif self.epi_overlap:
+            elif self.epi_overlap:  # per tile one client port (CAL: the unit testbench's batched update within 7 %)
                 sb = st / max(1, heads * dk * dv * seqs)
-                epi = self.epi_overlap_cycles(heads * seqs, T, dk, dv, sb, lat, self.bw / P / f) / P / f
+                epi = self.epi_overlap_cycles(heads * seqs, T, dk, dv, sb, lat, min(64.0, self.bw / P / f)) / P / f
             else:
                 epi = blocks * blk / P / f + 2 * st / self.bw
             vx *= self.vxu_overhead_dn / self.vxu_overhead
@@ -391,10 +400,11 @@ class HWConfig:
         n = self.node_p
         u = UNIT28
         la = n["la"]
-        mxu = (self.macs_per_cycle * u["mac_area_um2"] + self.mt * self.nt * (self.kt // 32) * u["fma_area_um2"]) * 1e-6 * la * LOGIC_PNR
+        T = self.npu_ports  # NPU tiles: each its own MXU, A buffer (the scratchpad) and epilogue ring
+        mxu = (self.macs_per_cycle * u["mac_area_um2"] + T * self.mt * self.nt * (self.kt // 32) * u["fma_area_um2"]) * 1e-6 * la * LOGIC_PNR
         vxu = (self.vxu_lanes * u["vxu_lane_um2"] + self.sfu_lanes * u["sfu_lane_um2"]) * 1e-6 * la * LOGIC_PNR
         sram_mm2_per_mb = 8.0 / n["sram"] * 1.15  # MB -> Mb, plus periphery
-        spm = self.spm_mb * sram_mm2_per_mb
+        spm = self.spm_mb * T * sram_mm2_per_mb
         l2 = self.l2_mb * sram_mm2_per_mb
         cpu = self.cpu_cores * u["cpu_core_mm2"] * la
         ctrl = u["ctrl_mm2"] * la * LOGIC_PNR
@@ -406,7 +416,7 @@ class HWConfig:
         ctrl += dma_buf_mb * sram_mm2_per_mb
         # the GEMM epilogue's old-C ring: the resident block's MR x NG fp32 values (registers in the RTL; costed at
         # twice SRAM density)
-        ctrl += self.mres * self.mt * self.nt * self.fma_lat * 4 / 2**20 * sram_mm2_per_mb * 2
+        ctrl += T * self.mres * self.mt * self.nt * self.fma_lat * 4 / 2**20 * sram_mm2_per_mb * 2
         phy = n["phy"] * self.bus_bits / 64
         misc = u["misc_io_mm2"] * (0.5 + 0.5 * la)
         return dict(mxu=mxu, vxu=vxu, spm=spm, l2=l2, cpu=cpu, npu_ctrl=ctrl, dram_phy=phy, misc_io=misc)
@@ -447,7 +457,7 @@ class HWConfig:
         # routed 28 nm SoC): 0.37 mW per macro at 1 GHz with the macro disabled (icache arrays in an NPU-only window);
         # here one macro per 32 KB of SPM / L2 / DMA buffering
         dma_buf_mb = self.peak_bw / (self.f_ghz * 1e9) * self.dram_lat_cycles * 1.5 / 2**20
-        macros = (self.spm_mb + self.l2_mb + dma_buf_mb) * 32
+        macros = (self.spm_mb * self.npu_ports + self.l2_mb + dma_buf_mb) * 32
         mclk = 0.0 if self.macro_clock_gated else macros * MACRO_IDLE_MW_GHZ * self.f_ghz * self.node_p["en"] * 1e-3
         return leak + clk + mclk + self.dram_gb * DRAM_IDLE_MW_PER_GB * 1e-3 + 0.3  # + always-on/PMIC losses
 
@@ -456,7 +466,8 @@ class HWConfig:
         e = self.node_p["en"]
         u = UNIT28
         f = self.f_ghz * 1e9
-        mxu = self.macs_per_cycle * f * u["mac_pj"] * e * 1e-12 + self.mt * self.nt * (self.kt // 32) * f * u["fma_pj"] * e * 1e-12
+        mxu = (self.macs_per_cycle * f * u["mac_pj"] * e * 1e-12
+               + self.npu_ports * self.mt * self.nt * (self.kt // 32) * f * u["fma_pj"] * e * 1e-12)
         vxu = self.vxu_lanes * f * u["vxu_pj_elem"] * e * 1e-12 * 0.5
         dram = self.bw * 8 * DRAM_PJ_BIT * 1e-12
         return (mxu * self.mxu_eff + vxu) * POWER_PNR + dram + self.static_w() + self.cpu_cores * u["cpu_active_mw"] * 1e-3

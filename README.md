@@ -93,26 +93,31 @@ These are updated as work completes; `docs/` has the details.
   scratchpad, 64–512-bit LPDDR5X, batch, draft length) under a 25 W budget, with the performance model
   calibrated on the RTL and the FPGA board (Qwen3.5-0.8B and 9B decode within 0.3–3 % of the board's measured cycles per
   token, the 0.8B at 40 and 21k tokens of context; per-descriptor profiles for every op category). The
-  headline SoC is the cheapest multi-agent design for Qwen3.5-9B: N12 at 1.3 GHz, a 16×32×64 MXU that keeps 128
-  token rows resident (2 MB scratchpad, so a 32-agent verify step streams every weight once), 1024 VXU lanes and
-  12 GB of 256-bit LPDDR5X-9600, with a $261 BOM (83 mm² die; $180 of it is DRAM, $25 amortised NRE):
+  headline SoC is the cheapest multi-agent design for Qwen3.5-9B within a 25 W peak budget: N4 at 1.7 GHz, three NPU
+  tiles (one per LPDDR5X DMA port), each with a 16×32×32 MXU and a 4 MB scratchpad (256 token rows resident, so a
+  32-agent verify step streams every weight once), 1024 VXU lanes and 12 GB of 256-bit LPDDR5X-9600, with a $334 BOM
+  (48 mm² die; $180 of it is DRAM, $90 amortised N4 NRE):
 
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
-  | one agent (MTP, 5 drafts) | 146 tok/s | $0.043 per million tokens | 0.094 J/token |
-  | 32 concurrent agents (MTP, 3 drafts) | 32 × 41 = 1299 tok/s | $0.0048 per million tokens | 0.0112 J/token |
-  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 33 s | $0.00021 | 457 J |
+  | one agent (MTP, 5 drafts) | 147 tok/s | $0.052 per million tokens | 0.088 J/token |
+  | 32 concurrent agents (MTP, 4 drafts) | 32 × 48 = 1550 tok/s | $0.0050 per million tokens | 0.0090 J/token |
+  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 32 s | $0.00025 | 410 J |
   | cheapest commercial devices, same model and method | 7–43 tok/s | $0.48–0.95 per million tokens | – |
 
-  Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 3× less per token
-  than the cheapest commercial device (Jetson Orin Nano Super); with multi-token prediction about 7.5× less, and
-  32 agents sharing the chip about 65× less. A single-agent design with a 384-bit bus reaches 200 tok/s at
-  $0.042 per million tokens.
+  Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 2.3× less per token
+  than the cheapest commercial device (Jetson Orin Nano Super); with multi-token prediction about 6× less, and
+  32 agents sharing the chip about 64× less. A single-agent N12 design (one 16×16×32 tile per port) reaches
+  144 tok/s at $0.043 per million tokens.
+  The multi-agent step is bound by the Gated-DeltaNet state work as much as by the weights: every (sequence, head)
+  state is its own small FP32 GEMM, which the RTL unit testbench measures at about twice its arithmetic (the state
+  stream and pipeline fill do not overlap one pair's compute), so the model charges it that way and splits it over
+  the NPU tiles; the board's batched-MTP profile confirmed the DeltaNet layers as the cost the earlier model missed.
   The 9B's KV cache is INT4 (`npu-llm --kv int4`: q, k, v Hadamard-rotated per head, K with a scale per 32 of
   head_dim, V one scale per token), which lets 32 agents share the 12 GB: wikitext perplexity on the production
   weights 8.190 against 8.198 with INT8 KV at 2k tokens and 7.992 against 8.003 (fp32) at 8k, GSM8K 94/100 as with
   INT8, and on the FPGA board tokens identical to host emulation and to the INT8-KV run; with INT8 KV the pick is
-  24 agents at $0.0056 per million tokens.
+  24 agents at $0.0062 per million tokens.
   The design space ties the GEMM engine's resident rows to the scratchpad (its A buffer is mres × mt rows of
   16 KB; RTL unit tests bit-exact at mres 2, 4 and 8): before, a larger scratchpad cost area without buying rows,
   and the pick was an N4 32×32×64 / 1 MB design at 16 × 66 tok/s and $0.0073 per million tokens.

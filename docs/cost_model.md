@@ -69,6 +69,7 @@ cycle.
 | `eff_mxu` | 0.78 | RTL: 71–81 % MXU utilisation on prefill-shaped W4A8 GEMMs (16×512×2048, 32×256×2048, 64×256×1024) |
 | VXU overhead | 1.3 | RTL: VXU cycle counts against ideal lane throughput (silu, softmax, rmsnorm at vlanes 8–64) |
 | descriptor overhead | 900 ns | SoC RTL: whole-MLP-block command buffer measured 49.0k cycles vs 42.0k predicted without fixed costs → ≈1.2–1.4k cycles per descriptor (descriptor + microprogram fetch, prefetch fill, GEMM drain/epilogue; the v1 frontend does not overlap them) |
+| DeltaNet state GEMM per (sequence, head) | FP32 compute × 1.2 + 4.27 × latency per column group | RTL unit testbench (`gen_tests.py chunk`, 64 pairs, latency 150): the state product [W ; q e^cum] S costs 1,258 cycles per pair on a 16 × 32 tile against 614 of compute, 2,497 on 8 × 16 against 1,229: the state's B stream and the column group's fill do not overlap a pair's compute. The update's epilogue model (old C read + write) is within 7 % of the same runs (1,649 / 2,600) |
 
 ### 3.2 Design rules learned from the RTL
 
@@ -104,12 +105,16 @@ cycle.
 * Engine-local memories are costed at dense-macro density. About a third of the GEMM engine's bits are
   in very small arrays (ByteBank lanes of 32 × 8 bits with two write ports, 8 × 512 scale buffers) that a
   real design builds as register files or latch arrays, at several times the area per bit. In the headline
-  design all engine-local memory is the 1 MB scratchpad (1.1 mm² of 81 mm²), so even 5× the area for that
-  third adds about 1.6 mm² (2 % of the die, about $0.15 of the $261 BOM). The die is set by the
-  LPDDR5X PHY (34 mm²) and the MXU logic (15 mm²).
+  design (N4, three tiles) the engine-local memory is the tiles' scratchpads (3 × 4 MB, 3.7 mm² of 48 mm²), so even
+  5× the area for that third adds about 5 mm² (about $1.5 of the $334 BOM). The die is set by the LPDDR5X PHY
+  (26 mm²) and the three MXUs (4.9 mm²).
 * NPU memory ports: one DMA port sustains 64 B/cycle × 0.83 in RTL, so a design gets
   ⌈peak bandwidth / (64 B × f × 0.83)⌉ ports, each beyond the first charged a frontend/DMA/TLB (0.25 mm² at
-  28 nm × the P&R factor). The headline design needs 5 (about +1 mm²).
+  28 nm × the P&R factor). Each port is an NPU tile (the RTL's multi-tile NPUs, `NpuQuadPerf64Config`, npu-llm
+  `--tiles`): its own mt × nt × kt MXU, A buffer (the scratchpad), epilogue ring and engines, so the design's MXU,
+  scratchpad and ring area are those of one tile × the tile count; a step runs tensor-parallel (GEMMs split by
+  columns, the DeltaNet state work by (sequence, head) pairs). Until October 28 the model divided the state work
+  by the port count but charged one MXU's area.
 * LPDDR5X PHY + controller: 7.5 mm² per 64 bits at N6, 6.5 at N4, 9.5 at N28 (PHYs barely
   shrink).
 
@@ -242,15 +247,14 @@ per verify row.
 
 ## 6. Where the headline step goes, and the next levers
 
-Qwen3.5-9B on the headline SoC (N12, 16×32×64 MXU with 128 resident rows, 1024 VXU lanes, 256-bit LPDDR5X-9600),
-32 agents, INT4 KV, MTP with 3 drafts at 8k context: about 75 ms per step for 98 tokens. MLP weight GEMMs 25 % (one
-pass over the weights for the 128 verify rows), attention 23 % (per verify layer: INT4 K / V, scores, softmax and P'
-quantisation on the VXU, run in sequence, and about 10 descriptors per sequence), the DeltaNet state 20 % (three
-passes per step: the chunked verify reads it once, the fix-up after acceptance reads and writes it), the three
-draft passes 12 %, DeltaNet projections 6 %, LM head 5 %, other VXU 4 %. Descriptor overhead (1.2 µs each,
-latency-bound: the unit testbench's small GEMMs take 3.4× as long at a 150-cycle memory latency as at 1 cycle) is
-about 9 % of the step; npu-llm issues the verify's DeltaNet layers in a fixed ~35 descriptors per layer for any
-number of sequences (`emit_dn_defer`), its attention per sequence.
+Qwen3.5-9B on the headline SoC (N4 at 1.7 GHz, three tiles of a 16×32×32 MXU with 4 MB scratchpad, 1024 VXU lanes,
+256-bit LPDDR5X-9600), 32 agents, INT4 KV, MTP with 4 drafts at 8k context: about 72 ms per step for 111 tokens.
+The DeltaNet state 26 % (per (sequence, head) pair and layer a state GEMM and the fix-up's update on a tile's GEMM
+engine, calibrated on the RTL unit testbench: about twice their FP32 arithmetic, the state stream and fill not
+overlapping one pair's compute), attention 26 % (per verify layer: INT4 K / V, scores, softmax and P' quantisation
+on the VXU, run in sequence, and about 10 descriptors per sequence), MLP weight GEMMs 17 % (one pass over the weights
+for the 160 verify rows), the four draft passes 16 %, DeltaNet projections 4 %, other VXU 4 %, LM head 3.5 %,
+attention projections 3 %. Descriptor overhead (1.2 µs each, latency-bound) is about 8 % of the step.
 
 The model charged the state three passes before npu-llm achieved it: until the batched deferred verify (October 28)
 a multi-sequence verify kept a state per token (five passes per token: 15 per step at k = 2).
