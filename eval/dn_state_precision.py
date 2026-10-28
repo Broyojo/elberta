@@ -1,5 +1,6 @@
 #!/usr/bin/env python
-"""Gated DeltaNet state precision: the recurrent state stored as fp32 / bf16 / fp16 between tokens.
+"""Gated DeltaNet state precision: the recurrent state stored as fp32 / bf16 / fp16 / 8-bit (INT8 or FP8 E4M3 with a
+scale per state row, or plain FP8) between tokens.
 
 The NPU decodes a DeltaNet layer by reading the state, computing in fp32 and writing it back (model/hw.py: the state is
 3x its bytes of DRAM traffic per step), so storing it in 16 bits halves the largest per-sequence traffic of a batched
@@ -18,7 +19,22 @@ import time
 import numpy as np
 import torch
 
-FMT = {"f32": None, "bf16": torch.bfloat16, "f16": torch.float16}
+FMT = {"f32": None, "bf16": torch.bfloat16, "f16": torch.float16, "i8r": "i8r", "f8r": "f8r", "f8": torch.float8_e4m3fn}
+
+
+def store_state(S, store):
+    """S [B, H, Dk, Dv] rounded to the storage format.  i8r / f8r: one fp16 scale per state row (per head and k
+    index, over the Dv values: 2 bytes per 128), INT8 symmetric / FP8 E4M3 scaled to its range"""
+    if store is None:
+        return S
+    if store in ("i8r", "f8r"):
+        amax = S.abs().amax(-1, keepdim=True).clamp_min(1e-30)
+        top = 127.0 if store == "i8r" else 448.0
+        sc = (amax / top).to(torch.float16).to(torch.float32).clamp_min(1e-30)
+        x = S / sc
+        x = x.round().clamp(-127, 127) if store == "i8r" else x.to(torch.float8_e4m3fn).to(torch.float32)
+        return x * sc
+    return S.to(store).to(torch.float32)
 
 
 def make_rule(store):
@@ -40,8 +56,7 @@ def make_rule(store):
             d = (v - (S * k.unsqueeze(-1)).sum(-2)) * beta[:, :, i].unsqueeze(-1)
             S = S + k.unsqueeze(-1) * d.unsqueeze(-2)
             out[:, :, i] = (S * q.unsqueeze(-1)).sum(-2)
-            if store is not None:
-                S = S.to(store).to(torch.float32)  # written back in the storage format, read back for the next token
+            S = store_state(S, store)  # written back in the storage format, read back for the next token
         return out.transpose(1, 2).contiguous().to(dt), (S if output_final_state else None)
     return rule
 

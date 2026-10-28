@@ -30,6 +30,34 @@
    "ppl_ratio": 0.9997484683990479,
    "mean_kl_last_quarter": 9.090003004530445e-05,
    "seconds": 53.0
+  },
+  "i8r": {
+   "positions": 2191,
+   "top1_agree": 0.8160657234139662,
+   "mean_kl": 0.19272996485233307,
+   "max_kl": 8.979161262512207,
+   "ppl_ratio": 1.0862226486206055,
+   "mean_kl_last_quarter": 0.22564946115016937,
+   "seconds": 65.7
+  },
+  "f8r": {
+   "positions": 2191,
+   "top1_agree": 0.8863532633500685,
+   "mean_kl": 0.06953240931034088,
+   "max_kl": 4.626163959503174,
+   "ppl_ratio": 1.0516407489776611,
+   "mean_kl_last_quarter": 0.08847738057374954,
+   "seconds": 75.3
+  },
+  "f8": {
+   "positions": 2191,
+   "top1_agree": 0.6417161113646737,
+   "mean_kl": 0.6325230002403259,
+   "max_kl": 22.22167205810547,
+   "ppl_ratio": 1.663179874420166,
+   "mean_kl_last_quarter": 0.7931554317474365,
+   "seconds": 66.5
   }
- }
+ },
+ "note_8bit": "i8r / f8r: INT8 / FP8 E4M3 with one fp16 scale per state row (head, k index; over Dv), f8: plain FP8 E4M3; state rounded after every token"
 }

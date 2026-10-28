@@ -257,6 +257,11 @@ a multi-sequence verify kept a state per token (five passes per token: 15 per st
 
 Changes that would still move it, none implemented:
 
+* **(Rejected) an 8-bit DeltaNet state.** The state is 20 % of the step, all traffic; stored in 8 bits it would be
+  about half. But the recurrence compounds the rounding: Qwen3.5-9B teacher-forced over 2.2k tokens against fp32
+  (`eval/dn_state_precision.py`, `eval/reports/dn_state_qwen3.5-9b.json`), top-1 agreement / perplexity: fp16 99.6 % /
+  −0.03 %, FP8 E4M3 with a scale per state row 88.6 % / +5.2 %, INT8 per row 81.6 % / +8.6 %, plain FP8 64 % / +66 %.
+  The state stays fp16.
 * **Attention descriptors for all sequences at once.** The QK, softmax and P·V of every sequence are separate
   descriptors because each has its own KV length (a P-register). A per-batch-entry length (and cache write
   position) read from a table by the GEMM and VXU address generators would issue them once per layer: about −5 % on
