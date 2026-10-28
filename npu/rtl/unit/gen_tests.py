@@ -830,6 +830,48 @@ def state_cases():
     return cases
 
 
+def chunk_cases():
+    """The GEMMs of npu-llm's batched deferred DeltaNet verify (sw/npu_llm emit_dn_defer, fixup_graph) at their real
+    shapes, head_dim 128, chunk TD = 4 rows, batched over 64 (sequence, head) pairs: per-batch cost of small FP32
+    GEMMs (performance model).  ch_upd_akm: the state update with A stored K x M (NPU_GF_A_KM)."""
+    cases = []
+    D, TD, NB, pk = 128, 4, 64, 2 * 128 + 8
+    F32, F16 = P.NPU_DT_F32, P.NPU_DT_F16
+    f = lambda *sh: arr(rng.standard_normal(sh).astype(np.float32))
+    for M, nm in ((TD, "ch_qk"), (2 * TD, "ch_qk2")):  # (k beta) k^T, [k beta ; q] k^T
+        a, b, c = f(NB, M, D), f(NB, TD, pk), arr(np.zeros((NB, M, TD), np.float32))
+        cases.append(Case(nm).inp(a, b, c).run(P.gemm(M, TD, D, a, b, c, F32, F32, F32, D * 4, pk * 4, TD * 4, batch=NB,
+                                                      bsA=M * D * 4, bsB=TD * pk * 4, bsC=M * TD * 4)).out(c))
+    a = f(NB, TD, TD + 1)  # inverse blocks: row stride TD, block stride TD (TD + 1)
+    b, c = f(NB, TD, D), arr(np.zeros((NB, TD, D), np.float32))
+    cases.append(Case("ch_u").inp(a, b, c).run(P.gemm(TD, D, TD, a, b, c, F32, F32, F32, TD * 4, D * 4, D * 4,
+                                                      flags=P.NPU_GF_B_KN, batch=NB, bsA=TD * (TD + 1) * 4,
+                                                      bsB=TD * D * 4, bsC=TD * D * 4)).out(c))
+    a = f(NB, 2 * TD, D)  # [W ; q exp(cum)] S, the state fp16
+    s16 = arr(rng.standard_normal((NB, D, D)).astype(np.float16).view(np.uint16))
+    c = arr(np.zeros((NB, 2 * TD, D), np.float32))
+    cases.append(Case("ch_x").inp(a, s16, c).run(P.gemm(2 * TD, D, D, a, s16, c, F32, F16, F32, D * 4, D * 2, D * 4,
+                                                        flags=P.NPU_GF_B_KN, batch=NB, bsA=2 * TD * D * 4,
+                                                        bsB=D * D * 2, bsC=2 * TD * D * 4)).out(c))
+    eye = arr(np.eye(D, dtype=np.float32))  # the fix-up's transpose of k * d through the identity
+    b, c = f(NB, TD, D), arr(np.zeros((NB, D, TD), np.float32))
+    cases.append(Case("ch_tr").inp(eye, b, c).run(P.gemm(D, TD, D, eye, b, c, F32, F32, F32, D * 4, D * 4, TD * 4,
+                                                         batch=NB, bsA=0, bsB=TD * D * 4, bsC=D * TD * 4)).out(c))
+    for akm, nm in ((False, "ch_upd"), (True, "ch_upd_akm")):  # S = e S + (k d)^T V', S fp16, e per batch
+        kd = f(NB, D, TD) if not akm else f(NB, TD, D)
+        v = f(NB, TD, D)
+        S = arr(rng.standard_normal((NB, D, D)).astype(np.float16).view(np.uint16))
+        e = arr(np.zeros((NB,), np.float32)); e[:] = rng.random(NB).astype(np.float32) * 0.9 + 0.05
+        fl = P.NPU_GF_B_KN | P.NPU_GF_ACCUM | P.NPU_GF_BETA_VEC | (P.NPU_GF_A_KM if akm else 0)
+        cases.append(Case(nm).inp(kd, v, S, e).run(
+            P.gemm(D, D, TD, kd, v, S, F32, F32, F16, (D if akm else TD) * 4, D * 4, D * 2, flags=fl, batch=NB,
+                   bsA=D * TD * 4, bsB=TD * D * 4, bsC=D * D * 2, bias=e, sstride=4)).out(S))
+    a, b, c = f(4 * NB, 1, 1), f(4 * NB, 1, 1), arr(np.zeros((4 * NB, 1, 1), np.float32))  # the inverse's 1 x 1 level
+    cases.append(Case("ch_tiny").inp(a, b, c).run(P.gemm(1, 1, 1, a, b, c, F32, F32, F32, 4, 4, 4, flags=P.NPU_GF_B_KN,
+                                                         batch=4 * NB, bsA=4, bsB=4, bsC=4)).out(c))
+    return cases
+
+
 def copy_cases():
     src = arr(rng.integers(0, 256, 8192, dtype=np.uint8))
     dst = arr(np.zeros(8192, np.uint8))
@@ -854,8 +896,8 @@ def copy_cases():
 if __name__ == "__main__":
     which, outdir = sys.argv[1], sys.argv[2]
     os.makedirs(outdir, exist_ok=True)
-    gens = {"vxu": vxu_cases, "gemm": gemm_cases, "copy": copy_cases, "state": state_cases}
-    for k in ([g for g in gens if g != "state"] if which == "all" else [which]):
+    gens = {"vxu": vxu_cases, "gemm": gemm_cases, "copy": copy_cases, "state": state_cases, "chunk": chunk_cases}
+    for k in ([g for g in gens if g not in ("state", "chunk")] if which == "all" else [which]):
         cs = gens[k]()
         with open(os.path.join(outdir, f"{k}.tests"), "wb") as f:
             for c in cs:
