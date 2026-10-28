@@ -105,7 +105,7 @@ class HWConfig:
     dram_lat_cycles: int = 150  # DRAM round trip seen by the NPU (sets DMA in-flight buffer)
     state_lazy: int = 1          # DeltaNet verify: rank-T updates folded into the state every R steps (1: every step)
     state_ng_lat: float = 2.41   # state GEMM: cycles per column group per cycle of memory latency (see op_time "state")
-    dn_vec_bpe: float = 146.0    # DeltaNet VXU bytes per (row x head x (dk + dv)) element (verify steps; op_time "state")
+    dn_vec_bpe: float = 124.0    # DeltaNet VXU bytes per (row x head x (dk + dv)) element (verify steps; op_time "state")
     desc_overhead_ns: float = 1200.0  # CAL (SoC RTL MLP block, 51.4k cycles for 6 descriptors with the pipelined GEMM address/epilogue): fetch, uprog load, fill/drain
     # Several DMA ports = several NPU tiles running one step tensor-parallel (sw/npu_llm/src/tiles.h): every
     # split op costs two tile-barrier latencies (STORER + WAITR, fork and join), and VEC ops too small to split
@@ -307,8 +307,9 @@ class HWConfig:
             chunk = heads * seqs * (g1 + fin) / P / f
             # the DeltaNet VXU ops (short conv, l2 norms, gates, the chunk's elementwise ops, output norm) are bound by
             # their requested bytes at this size: CAL (host emulation of npu-llm, NL_HWPROF, Qwen3.5-9B, 32 sequences,
-            # T = 5): 4.60 GB per step = 146 bytes per (row x head x (dk + dv)) element and layer (the earlier chained
-            # chunk: 18.1 GB; docs/results/dn_chunk_gemm.log)
+            # T = 5): 3.90 GB per step = 124 bytes per (row x head x (dk + dv)) element and layer with the one-pass conv
+            # (VXU row offsets, NPU_CAPS_LDOFF; 4.60 GB = 146 without; the earlier chained chunk: 18.1 GB;
+            # docs/results/dn_chunk_gemm.log, vxu_ldoff.log)
             vx = max(vx, op.M * heads * (dk + dv) * self.dn_vec_bpe / self.bw)
             # descriptors: the chunk and fix-up ~46, per sequence block (B <= TD) or chunk row: the l2 norms, v beta and
             # the output moves 6 each (sw/npu_llm emit_dn_defer; the short conv batched over the sequences)
