@@ -360,6 +360,12 @@ The performance model with this epilogue (unit-testbench calibrated, without the
 socperf_v13 adds) gives 72.9 k cycles per layer for the update (−13 % against the board) and decode totals −1.4 % / −2.4 % (0.8B),
 −3.0 % (9B; DeltaNet 7.21 M against 7.92 / 7.82 M) (`model/fpga_calib.py v12`). Logs: `docs/results/fpga/v12/`.
 
+The multi-agent headline is dominated by speculative verify steps, so the board also profiled one
+(`fpga/host/runs/mtpprof.sh`: MTP k = 3, the T = 4 verify graph, fp16 state + scores; `model/fpga_calib.py v12mtp`).
+Qwen3.5-0.8B: 16.9 M cycles per verify step measured, 17.5 M modelled (+3.9 %): LM head 5.13 / 5.03 M, weight GEMMs
+5.30 / 5.22 M, DeltaNet (chunked path, `dn.chunk` + `dn.recur` + conv / norms) 4.96 / 5.90 M (the model 19 %
+conservative), attention 0.36 / 0.20 M, other VXU 1.12 / 1.18 M.
+
 ### Qwen3.5-9B with the INT4 KV cache on the board (`socperf_v12`, `fpga/host/runs/kv4_9.sh`, `npu-llm --kv int4`)
 
 The KV cache in INT4 (q, k, v Hadamard-rotated per head; K with a scale per 32 of head_dim per token, V one scale per

@@ -30,7 +30,8 @@ BOARD = HWConfig(name="fpga-perf-tile", node="N28", f_ghz=F, mt=4, nt=8, kt=32, 
 CATS = {
     "LM head": ["lm_head", "argmax"],
     "weight GEMMs": ["mlp.gate_up", "mlp.down", "dn.in_proj", "dn.out_proj", "attn.qkv", "attn.o_proj"],
-    "DeltaNet": ["dn.recur", "dn.conv", "dn.gates", "dn.qk_l2norm", "dn.out_norm", "dn.conv_shift", "dn.regs"],
+    "DeltaNet": ["dn.recur", "dn.chunk", "dn.chunk_inv", "dn.conv", "dn.gates", "dn.qk_l2norm", "dn.out_norm", "dn.conv_shift",
+                 "dn.regs"],
     "attention": ["attn.qk", "attn.pv", "attn.softmax", "attn.q_quant", "attn.kv_write", "attn.rope", "attn.qk_norm",
                   "attn.gate", "attn.regs"],
 }
@@ -43,12 +44,18 @@ def model_cat(op):
 
 
 def runs():
-    """(model, label, profile, state bytes, fp16 scores, context)"""
-    if BUILD not in ("v10", "v12"):
+    """(model, label, profile, state bytes, fp16 scores, context, rows per sequence T)"""
+    if BUILD not in ("v10", "v12", "v12mtp"):
         for key, tag in (("qwen3.5-2b", "2b"), ("qwen3.5-4b", "4b"), ("qwen3.5-9b", "9b")):
-            yield key, key, json.load(open(PROF.format(tag))), 4, False, 25 + 16 // 2  # the board runs kept fp32 state
+            yield key, key, json.load(open(PROF.format(tag))), 4, False, 25 + 16 // 2, 1  # the board runs kept fp32 state
         return
     from prof_analyze import analyze, load_rows
+    if BUILD == "v12mtp":  # fpga/host/runs/mtpprof.sh: the MTP k = 3 verify step (T = 4), fp16 state + scores
+        d = os.path.join(ROOT, "docs/results/fpga/v12")
+        for key, log in (("qwen3.5-0.8b", "v12_mtpprof.log"), ("qwen3.5-9b", "v12_mtpprof9.log")):
+            if os.path.exists(os.path.join(d, log)):
+                yield key, f"{key} verify T=4", analyze(load_rows(os.path.join(d, log), 0), "_T4_"), 2, True, 25 + 8, 4
+        return
     d = os.path.join(ROOT, f"docs/results/fpga/{BUILD}")
     for key, log, prompt, blocks in (("qwen3.5-0.8b", f"{BUILD}_numerics.log", 25, ((0, 4, False), (1, 2, False), (2, 2, True))),
                                      ("qwen3.5-9b", f"{BUILD}_numerics9.log", 24, ((0, 4, False), (1, 2, True)))):
@@ -56,12 +63,12 @@ def runs():
             continue
         for b, sb, s16 in blocks:
             tag = f"{key} state fp{8 * sb}" + (" + fp16 scores" if s16 else "")
-            yield key, tag, analyze(load_rows(os.path.join(d, log), b)), sb, s16, prompt + 16 // 2
+            yield key, tag, analyze(load_rows(os.path.join(d, log), b)), sb, s16, prompt + 16 // 2, 1
 
 
 def main():
     out = []
-    for key, tag, prof, sb, s16, ctx in runs():
+    for key, tag, prof, sb, s16, ctx, T in runs():
         lab = prof["by_label"]
         meas = {c: 0.0 for c in list(CATS) + ["other VXU"]}
         for name, v in lab.items():
@@ -70,9 +77,9 @@ def main():
         wl = [l for l in CATS["weight GEMMs"] if l in lab]
         stream = sum(lab[l]["bytes_rd"] for l in wl) / sum(lab[l]["busy"] for l in wl)
         hw = replace(BOARD, dram_eff=stream / 64, epi_row_serial=BUILD in ("v3", "v4"),  # v5: old-C ring epilogue
-                     scores_f16=s16, epi_overlap=BUILD == "v12", epi_xbatch=False, epi_apf=False)
+                     scores_f16=s16, epi_overlap=BUILD.startswith("v12"), epi_xbatch=False, epi_apf=False)
         # (boards up to socperf_v11: the serial-C epilogue; socperf_v12: the step-rate packer + next-block old C)
-        ops = decode_step_ops(replace(MODELS[key], la_state_bytes=sb), ctx)
+        ops = decode_step_ops(replace(MODELS[key], la_state_bytes=sb), ctx, T=T)
         mod = {c: 0.0 for c in meas}
         for o in ops:
             mod[model_cat(o)] += hw.op_time(o) * F * 1e9
