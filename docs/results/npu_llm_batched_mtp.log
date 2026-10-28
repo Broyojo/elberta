@@ -50,3 +50,10 @@ B=3 k=2 prod (padded chunk): every sequence == its B=1 run: True
 B=10 k=2 prod: every sequence == the B=3 run of its prompt: True
 B=3 k=2 --gdn mxu-slots == the previous commit's B=3 run: True
 B=3 k=2 fp32 deferred == batched greedy, per sequence: [True, False, True] (sequence 1 leaves greedy after 20 tokens at a near-tie: 'Analy' / 'Begin')
+
+# The headline configuration (32 sequences, 3 drafts, production numerics) on dae03d1: batched deferred verify, small
+# conv windows, B x T verify rows above the prefill chunk
+== B=32 prod, k=3
+prompt 767 tok, generated 768 tok; prefill 30.75s; decode 85.53s (8.61 tok/s host emulation); steps 13, tokens/step 56.615, descriptors/step 7475, npu.exec/step 3.00
+speculation (mtp, k=3): drafted 996 accepted 404 (40.6%), accept histogram: 98 129 40 65
+every sequence == the B=3 k=3 run of its prompt: True
