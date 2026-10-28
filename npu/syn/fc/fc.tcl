@@ -22,6 +22,10 @@ read_parasitic_tech -name para_tt \
 analyze -f sverilog [split $env(FC_RTL)]
 elaborate $top
 set_top_module $top
+# the DMA's replicated zero-flag registers (one per 64 data bits, Dma.scala rdZero) must stay separate
+if {[catch {set_register_merging [get_cells -hierarchical -quiet -filter "full_name =~ *rdZero*"] false} e]} {
+  puts "set_register_merging: $e"
+}
 # FC_SAIF_MAP=1: record RTL -> gate name changes through the flow, so PrimeTime can annotate an RTL SAIF (pt.tcl PT_SAIF_MAP)
 if {[info exists env(FC_SAIF_MAP)]} { if {[catch {saif_map -start} e]} { puts "saif_map -start failed: $e" } }
 

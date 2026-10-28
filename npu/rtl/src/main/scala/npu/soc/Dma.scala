@@ -341,11 +341,14 @@ class NpuDma(val nRead: Int, val nWrite: Int, val p0: NpuParams, val deepRead: S
       val inflight = RegInit(false.B)
       val issueRd = robValid(c)(rdPtr) && (skidIn.io.count +& skid.io.count +& inflight.asUInt) < 4.U
       val rdData = robData(c).read(rdPtr, issueRd)
-      val rdZero = RegNext(robZero(c)(rdPtr))
+      // the zero flag gates the whole 512-bit line into the skid queue: one register per 64 bits (P&R v12: one
+      // register fanning out to all 512 data bits was the worst reg->reg path, -0.04 ns)
+      val rdZero = Seq.fill(Dma.lineBits / 64)(RegNext(robZero(c)(rdPtr)))
+      rdZero.foreach(dontTouch(_))
       when(issueRd) { rdPtr := rdPtr + 1.U }
       inflight := issueRd
       skidIn.io.enq.valid := inflight
-      skidIn.io.enq.bits := Mux(rdZero, 0.U, rdData)
+      skidIn.io.enq.bits := Cat((Dma.lineBits / 64 - 1 to 0 by -1).map(i => Mux(rdZero(i), 0.U(64.W), rdData(64 * i + 63, 64 * i))))
       val headValid = skid.io.deq.valid
       val headData = skid.io.deq.bits
       val needNext = linesTaken < linesInReq
