@@ -185,7 +185,19 @@ basis and quantises V per channel over 32-token blocks (the P·V GEMM's int4 B s
 
 At 2k tokens the INT4 cache adds ~0.006 KLD to the production numerics and no measurable perplexity; the rotation
 does what the per-channel V scales do (and keeps every token's quantisation independent, so speculative verify still
-reproduces greedy decoding exactly). Long context (8 x 8192 tokens) and GSM8K with `kv4r` are in progress.
+reproduces greedy decoding exactly).
+
+At the headline context (8 windows of 8,192 tokens, `run_ppl.py --seqlen 8192`, bf16 weights + A8):
+
+| config | ppl | Δppl vs fp32 | KLD | top-1 |
+|---|---:|---:|---:|---:|
+| fp32 | 8.0029 | – | – | – |
+| KV8 | 8.0088 | +0.07 % | 0.0093 | 98.5 % |
+| KV4 per-channel V (`kv4`) | 7.9929 | −0.12 % | 0.0217 | 96.7 % |
+| **KV4 rotated (`kv4r`, npu-llm `--kv int4`)** | 7.9920 | −0.14 % | 0.0222 | 96.2 % |
+
+The KV error grows with length (KV8: KLD 0.006 at 2k, 0.009 at 8k; KV4 0.017 → 0.022) but perplexity does not move
+at 8k. GSM8K with the production weights and `kv4r` is in progress.
 
 ## 5. Results: Gemma-4-12B-it
 
