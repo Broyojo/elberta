@@ -1,0 +1,54 @@
+{
+ "label": "Whole SoC, P&R v12: v11 + the VXU registered VRF read (SR stage: each bank's output registered next to its macro; e4f652e)",
+ "_note": "run_soc.sh NpuLinuxV12Config 1.0 soc_linux_v12 (NpuLinuxConfig under another name) with MEM_FLOP_DEPTH=8 MEM_CLOCK_GATE=1 FC_SAIF_MAP=1 FC_MAX_TRAN=\"0.15 0.3\" FC_CCD=1, a fresh run from RTL. Areas in um^2. Sign-off chain (v12signoff3.sh): gate-level simulation, PrimeTime with the 0.85 ns port latency and SAIF power, hold-only ECO -- fields below filled as they finish.",
+ "memories": {
+  "macros": 268,
+  "macro_area_um2": 2707702
+ },
+ "std_cell_area_um2": {
+  "total": 1740477,
+  "combinational": 734859,
+  "buf_inv": 60906,
+  "noncombinational": 1005619
+ },
+ "sequential_cells": 416035,
+ "utilization": 0.333,
+ "route": {
+  "drc_after_route_opt": 3
+ },
+ "timing_1ghz": {
+  "fc_after_compile": {
+   "wns_ns": -0.01,
+   "tns_ns": -0.08,
+   "violators": 217
+  },
+  "fc_after_clock_opt": {
+   "wns_ns": -0.04,
+   "tns_ns": -1.81,
+   "violators": 412
+  },
+  "fc_after_route_opt": {
+   "wns_ns": -0.05,
+   "tns_ns": -21.2,
+   "violators": 4074
+  },
+  "primetime_reg2reg": {
+   "wns_ns": -0.04,
+   "tns_ns": -0.67,
+   "violators": 95,
+   "hold_wns_ns": -0.31
+  },
+  "remaining": "worst: one DMA register (the reorder buffer's zero flag) fanning out to the 512 data bits of a skid queue, -0.04 ns (17 endpoints); every other endpoint at -0.01 ns or better (the VXU special unit's accumulator and reduction stack, GEMM epilogue registers, DMA response queues, the Rocket FPU). RTL fix: the flag replicated per 64 bits (P&R v14)"
+ },
+ "power_w_primetime": {
+  "vectorless": {
+   "total": 0.1893,
+   "net_switching": 0.0431,
+   "cell_internal": 0.132,
+   "leakage": 0.0143
+  }
+ },
+ "gate_level_simulation": "v12 compiled netlist (VCS, SDF-free, TSMC SRAM models with hold copies): test_vec, test_copy, test_gemm, test_stream PASS, test_mlp SAIF window PASS; tiny2 LLM running",
+ "runtime_h": 16.8,
+ "finding": "The SR stage closes the VXU: PrimeTime reg->reg WNS -0.26 (v10) / -0.15 (v11) -> -0.04 ns, 612 / 827 -> 95 endpoints, TNS -55.9 / -42.9 -> -0.67 ns; standard-cell area -1.1 % against v11."
+}

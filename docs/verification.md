@@ -248,8 +248,13 @@ Kernel findings:
   **P&R v11** (`docs/results/pnr/soc_linux_v11.json`: v10 + the GEMM K split and DMA read-path rounds 1–4, without
   the SR stage): PrimeTime reg→reg WNS −0.26 → −0.15 ns (827 endpoints, every one still in the VXU: the special unit's
   accumulator and buffer, the ALU operand registers, the VRF banks), standard-cell area +1.2 %, vectorless power
-  0.209 W. The new DMA and GEMM logic adds no failing path. P&R v12 (running) adds the SR stage; v13 (queued behind
-  its SoC regression) the GEMM epilogue changes.
+  0.209 W. The new DMA and GEMM logic adds no failing path.
+  **P&R v12** (`docs/results/pnr/soc_linux_v12.json`: v11 + the VXU SR stage): the VXU paths are gone. PrimeTime
+  reg→reg WNS **−0.04 ns**, TNS −0.67 ns, 95 endpoints (v10 −0.26 / −55.9 / 612, v11 −0.15 / −42.9 / 827); the worst
+  is one DMA flag register fanning out to a 512-bit skid queue (−0.04 ns, now replicated per 64 bits for v14), every
+  other endpoint −0.01 ns or better. Gate-level simulation of the v12 netlist: vec, copy, gemm, stream and the
+  test_mlp SAIF window PASS (tiny LLM, PrimeTime with port latency and SAIF power, and the hold ECO running).
+  P&R v14 = v12 + the GEMM epilogue changes + the replicated DMA flag.
 * **FPGA SoC with the VRF read gating (`socperf_v6`):** bare-metal regression PASS (tiny Qwen3.5 tokens identical),
   stream unchanged, Qwen3.5-0.8B greedy / MTP / profiled runs on Linux generate text identical to `socperf_v5` with
   NPU busy cycles within 0.14 % (`docs/results/fpga/v6/`, `docs/fpga.md`).
