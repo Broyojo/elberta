@@ -182,7 +182,9 @@ Per decode step the CPU therefore executes ~8 `npu.setr` + 1 `npu.exec` +
   (0.8B, fp32 state, 3 × 24 tokens: one sequence after 20 tokens).
   Alternative (`--gdn mxu-slots`): token t writes its state into slot t and the
   next step starts from slot n−1 (P-register `ST`), the decode step's
-  arithmetic exactly, at five state passes per token instead of four per step.
+  arithmetic exactly, at five state passes per token instead of three per step
+  (the chunk reads the state once: one GEMM of [W ; q e^{cum}] against S, then
+  V' = U − X[:T] and o = s X[T:] on the VXU; the fix-up reads and writes it).
 * **Batches** (`--batch B --spec mtp`): one verify graph for all B × (k+1) rows
   (more than 7 sequences share one P-register bank and LOAD their attention,
   state and conv registers from a table), one fix-up graph, and one MTP graph

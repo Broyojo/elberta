@@ -964,14 +964,33 @@ void Qwen35::emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg, float 
     const int64_t bsM = Cn * (NB + 1) * 4;
     gemm(Cn, Dv, Cn, big_, NB * 4, bsM, vb_, Dv * 4, TM * Dv * 4, true, uu, Dv * 4, UH * 4, 1.f, false, Hv);
     gemm(Cn, Dk, Cn, big_, NB * 4, bsM, kbe_, Dk * 4, TM * Dk * 4, true, w_, Dk * 4, TM * Dk * 4, 1.f, false, Hv);
-    // V' = U - W S
-    gemm(Cn, Dv, Dk, w_, Dk * 4, TM * Dk * 4, S0, Dv * sb(), Dk * Dv * sb(), true, uu, Dv * 4, UH * 4, -1.f, true, Hv,
-         rd, sdt());
-    // o = s * ((q exp(cum)) S + ((q k^T) * D) V')
-    vec_mul(qp, Hv * pk * 4, pk * 4, ecum + t0, 4, 0, EH * 4, qe_, Dk * 4, TM * Dk * 4, Cn, Dk);
+    // V' = U - W S;  o = s * ((q exp(cum)) S + ((q k^T) * D) V').  The state is read once: [W ; q exp(cum)] (the
+    // second block in rows Cn.. of w_) times S into vb_ (free after U), then V' = U - X[:Cn] and o = s X[Cn:]
+    // (bit-identical to the GEMM epilogues' -1 / s scaling)
     float *och = och_ + (r0 + t0) * Dv;
-    gemm(Cn, Dv, Dk, qe_, Dk * 4, TM * Dk * 4, S0, Dv * sb(), Dk * Dv * sb(), true, och, Dv * 4, TM * Dv * 4, qscale, false,
-         Hv, rd, sdt());
+    if (2 * Cn <= TM) {
+      vec_mul(qp, Hv * pk * 4, pk * 4, ecum + t0, 4, 0, EH * 4, w_ + Cn * Dk, Dk * 4, TM * Dk * 4, Cn, Dk);
+      gemm(2 * Cn, Dv, Dk, w_, Dk * 4, TM * Dk * 4, S0, Dv * sb(), Dk * Dv * sb(), true, vb_, Dv * 4, TM * Dv * 4, 1.f,
+           false, Hv, rd, sdt());
+      VecOp v;
+      v.fn = NPU_V_SUB; v.rows = Cn; v.cols = Dv; v.batch = Hv;
+      v.s0 = uu; v.rs0 = Dv * 4; v.bs0 = UH * 4;
+      v.s1 = vb_; v.rs1 = Dv * 4; v.bs1 = TM * Dv * 4;
+      v.d = uu; v.rsD = Dv * 4; v.bsD = UH * 4;
+      g.vec(v);
+      VecOp o;
+      o.fn = NPU_V_AXPBY; o.rows = Cn; o.cols = Dv; o.batch = Hv;
+      o.s0 = vb_ + Cn * Dv; o.rs0 = Dv * 4; o.bs0 = TM * Dv * 4;
+      o.d = och; o.rsD = Dv * 4; o.bsD = TM * Dv * 4;
+      o.imm0 = qscale; o.imm1 = 0.f;
+      g.vec(o);
+    } else {
+      gemm(Cn, Dv, Dk, w_, Dk * 4, TM * Dk * 4, S0, Dv * sb(), Dk * Dv * sb(), true, uu, Dv * 4, UH * 4, -1.f, true, Hv,
+           rd, sdt());
+      vec_mul(qp, Hv * pk * 4, pk * 4, ecum + t0, 4, 0, EH * 4, qe_, Dk * 4, TM * Dk * 4, Cn, Dk);
+      gemm(Cn, Dv, Dk, qe_, Dk * 4, TM * Dk * 4, S0, Dv * sb(), Dk * Dv * sb(), true, och, Dv * 4, TM * Dv * 4, qscale,
+           false, Hv, rd, sdt());
+    }
     gemm(Cn, Cn, Dk, qp, Hv * pk * 4, pk * 4, kp, Hv * pk * 4, pk * 4, false, qk_, TM * 4, TM * TM * 4, qscale, false, Hv);
     vec_mul(qk_, TM * 4, TM * TM * 4, dm, DR * 4, 1, DH * 4, qk_, TM * 4, TM * TM * 4, Cn, Cn);
     gemm(Cn, Dv, Cn, qk_, TM * 4, TM * TM * 4, uu, Dv * 4, UH * 4, true, och, Dv * 4, TM * Dv * 4, 1.f, true, Hv);
