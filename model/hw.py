@@ -104,7 +104,7 @@ class HWConfig:
     vxu_overhead_dn: float = 0.67
     dram_lat_cycles: int = 150  # DRAM round trip seen by the NPU (sets DMA in-flight buffer)
     state_lazy: int = 1          # DeltaNet verify: rank-T updates folded into the state every R steps (1: every step)
-    state_ng_lat: float = 4.27   # state GEMM: cycles per column group per cycle of memory latency (see op_time "state")
+    state_ng_lat: float = 2.41   # state GEMM: cycles per column group per cycle of memory latency (see op_time "state")
     dn_vec_bpe: float = 146.0    # DeltaNet VXU bytes per (row x head x (dk + dv)) element (verify steps; op_time "state")
     desc_overhead_ns: float = 1200.0  # CAL (SoC RTL MLP block, 51.4k cycles for 6 descriptors with the pipelined GEMM address/epilogue): fetch, uprog load, fill/drain
     # Several DMA ports = several NPU tiles running one step tensor-parallel (sw/npu_llm/src/tiles.h): every
@@ -263,9 +263,9 @@ class HWConfig:
             T = max(1, op.M // seqs)  # tokens per sequence (rank of the update)
             # every (sequence, head) state is its own B operand: the GEMM's rows are that sequence's 2T k / q rows; the
             # NPU tiles take a share of the pairs each. Per pair the state's B stream
-            # and the column group's fill do not overlap its FP32 compute: ~4.3 x latency per column group (CAL, RTL unit
-            # testbench gen_tests.py chunk, 64 pairs, latency 150: 1,258 cycles per pair on a 16 x 32 tile against
-            # 614 of compute, 2,497 on 8 x 16 against 1,229)
+            # and the column group's fill do not overlap its FP32 compute: ~2.4 x latency per column group (CAL, RTL unit
+            # testbench gen_tests.py chunk8, 64 pairs, latency 150, the SoC's 128 DMA read slots: 976 cycles per pair on a
+            # 16 x 32 tile against 614 of compute; the testbench default of 16 slots gave 1,298, i.e. 4.27 x latency)
             lat0 = self.l2_lat_cycles if op.dram_bytes / 3 <= self.l2_mb * 2**20 else self.dram_lat_cycles
             n_ng = math.ceil(dv / (self.nt * self.fma_lat))
             up = heads * seqs * (math.ceil(2 * T / self.mt) * math.ceil(dv / self.nt) * dk * self.state_gemm_factor
@@ -279,12 +279,16 @@ class HWConfig:
             elif self.epi_overlap:  # per tile one client port (CAL: the unit testbench's batched update within 7 %)
                 sb = st / max(1, heads * dk * dv * seqs)
                 R = self.state_lazy if T > 1 else 1
-                # lazy update (verify steps): the fix-up keeps the rank-T update aside and folds R of them into the
-                # state at once (K = R T); every step corrects the state product with them on the VXU
+                # lazy update (npu-llm --dn-lazy, R = 2): the fix-up keeps every other step's rank-T update pending and
+                # folds it with the next one (K = 2T); the pending step's dot products ride in the chunk's dot-product
+                # GEMM (its cost is K), and its state product is corrected by one output-sized GEMM per pair (M = TD +
+                # T, K = T, N = dv, accumulating: the output GEMM's cycles plus its old-C rows)
                 epi = self.epi_overlap_cycles(heads * seqs, T * R, dk, dv, sb, lat, min(64.0, self.bw / P / f)) / P / f / R
                 if R > 1:
-                    corr = heads * seqs * (2 * T * R * T * dk + 2 * T * dv * R * T) * (R - 1) / R  # mean pending rank
-                    vx += corr / self.vxu_lanes * self.vxu_overhead * self.vxu_beat_factor / f
+                    TDc = 1 << max(0, (T - 1).bit_length())
+                    rows_c = TDc + T
+                    corr_pp = rows_c * dv / min(self.nt, 16) + 65 + self.dram_lat_cycles + rows_c * dv * 4 / 64
+                    epi += heads * seqs * corr_pp / P / f * (R - 1) / R
             else:
                 epi = blocks * blk / P / f + 2 * st / self.bw
             vx *= self.vxu_overhead_dn / self.vxu_overhead

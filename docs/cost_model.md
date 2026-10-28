@@ -249,7 +249,7 @@ per verify row.
 
 Qwen3.5-9B on the headline SoC (N4 at 1.7 GHz, three tiles of a 16×32×32 MXU with 4 MB scratchpad, 1024 VXU lanes,
 256-bit LPDDR5X-9600), 32 agents, INT4 KV, MTP with 4 drafts at 8k context (drafts attending to the last 2,048
-positions): about 86 ms per step for 109 tokens.  The DeltaNet layers 45 % (1.61 ms per layer: their VXU ops 0.71 ms,
+positions): about 85 ms per step for 109 tokens.  The DeltaNet layers 45 % (1.61 ms per layer: their VXU ops 0.71 ms,
 bound by the bytes they request; the fix-up's state update 0.33; the state GEMM 0.25; the chunk's two batched GEMMs
 0.22, the dot-product GEMM [k β ; q] kᵀ latency-bound over K = 128 on one FP32 accumulator tile; descriptors 0.09),
 attention 17.5 % (per verify layer: INT4 K / V, scores, softmax and P' quantisation on the VXU, run in sequence, and
@@ -269,8 +269,9 @@ N = s ((q kᵀ) ⊙ D) M⁻¹): 4.6 GB per step.  The model charges the DeltaNet
 head × (dk + dv) element at the DRAM rate) — the functional model's request bytes, which count a per-row scalar
 stream as full chunks where the RTL merges them into lines, so this errs high by ~7 % — the two GEMMs per pair from
 the RTL unit testbench (`gen_tests.py chunk8`: 806 and 315 cycles at a 150-cycle latency), the per-row elementwise
-ops (RMSNorm, SwiGLU) by their bytes too, and the descriptor count `npu-llm` issues.  Result: 86 ms, $0.0061 per
-million tokens at 40 tok/s per agent, the same design (`docs/results/dn_chunk_gemm.log`).  The FPGA board with the
+ops (RMSNorm, SwiGLU) by their bytes too, and the descriptor count `npu-llm` issues.  Result: 85 ms, $0.0060 per
+million tokens at 40 tok/s per agent, the same design (with the state GEMM recalibrated on the testbench with the
+SoC's 128 DMA read slots: 976 cycles per pair at a 150-cycle latency, 1,298 with the default 16) (`docs/results/dn_chunk_gemm.log`).  The FPGA board with the
 A_KM bitstream (v14) and this `npu-llm` is the next check of the DeltaNet term.
 
 The model charged the state three passes before npu-llm achieved it: until the batched deferred verify (October 28)
@@ -286,10 +287,12 @@ Changes that would still move it, none implemented:
 * **The dot-product GEMM's FMA chain.**  [k β ; q] kᵀ is 806 cycles per pair, 512 of them the FP32 FMA latency over
   K = 128 with a single accumulator tile; rotating fmaLat batch entries through the MXU pipeline (or splitting K
   over partial accumulators) would bring it to ~300.
-* **Lazy state update on the GEMMs.**  Fold every other step's rank-T update into the next (K = 2T): the pending
-  factor's dot products ride free in the dot-product GEMM (its cost is K, not N), and the state product's
-  correction is one output-sized GEMM accumulated into it: about −0.13 ms per layer (−3.7 %).
-
+* **Lazy state update** (`npu-llm --dn-lazy`, implemented, off by default): every other step's rank-T update is
+  kept pending and folded into the next (K = 2T); the pending step's dot products ride in the dot-product GEMM and its
+  state product takes alpha = E plus one accumulating output-sized GEMM.  Texts agree with the default at the rounding
+  level (`docs/results/dn_lazy.log`); the model (`state_lazy = 2`) puts it at −2.5 % of the headline step, pending the
+  board.  (Widening the GEMM epilogue to 32 fp16 columns per cycle would halve the update in the unit testbench, but at
+  the headline the update is bound by each tile's share of DRAM bandwidth already.)
 * **(Rejected) an 8-bit DeltaNet state.** The state is 20 % of the step, all traffic; stored in 8 bits it would be
   about half. But the recurrence compounds the rounding: Qwen3.5-9B teacher-forced over 2.2k tokens against fp32
   (`eval/dn_state_precision.py`, `eval/reports/dn_state_qwen3.5-9b.json`), top-1 agreement / perplexity: fp16 99.6 % /
@@ -303,7 +306,7 @@ Changes that would still move it, none implemented:
 
 * **Concurrent engines.** The sequencer runs one descriptor at a time (`NpuRoCC.scala`: launch, wait for done,
   drain), and the engines share the DMA's client ports, switched by the active engine. Overlapping the VXU's softmax
-  for one sequence with the GEMM engine's QK / P·V of the next (about 3.6 ms of the 86 ms, −4 %) needs per-engine
+  for one sequence with the GEMM engine's QK / P·V of the next (about 3.6 ms of the 85 ms, −4 %) needs per-engine
   DMA clients (11 read / 4 write instead of 5 / 2, each with its reorder buffer), an async descriptor flag and fence,
   and npu-llm emitting sequences with two register banks and double-buffered scores. (A sequencer-only version was
   tried in RTL: the asynchronous engine lost its DMA port when the next descriptor took it, and hung.)
