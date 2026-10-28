@@ -68,7 +68,7 @@ def main():
         wl = [l for l in CATS["weight GEMMs"] if l in lab]
         stream = sum(lab[l]["bytes_rd"] for l in wl) / sum(lab[l]["busy"] for l in wl)
         hw = replace(BOARD, dram_eff=stream / 64, epi_row_serial=BUILD in ("v3", "v4"),  # v5: old-C ring epilogue
-                     scores_f16=s16)
+                     scores_f16=s16, epi_overlap=False)  # the boards up to socperf_v11 have the serial-C epilogue
         ops = decode_step_ops(replace(MODELS[key], la_state_bytes=sb), ctx)
         mod = {c: 0.0 for c in meas}
         for o in ops:

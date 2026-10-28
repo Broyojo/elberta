@@ -480,3 +480,126 @@ state_upd_r1_c2                      ok   cycles=7210      rdB=70664     wrB=655
 state_upd_r4_c2                      ok   cycles=7508      rdB=86024     wrB=65536     macs=131072     vec=0        
 state_upd_r4_c2_h8                   ok   cycles=30344     rdB=344096    wrB=262144    macs=524288     vec=0        
 PASSED: 0/4 cases failed
+
+#### + A / SA request queues MR deep (aq_*): a block's A rows in flight at once (they were 8 at a time: a 32-row
+#### A block took 4 memory latencies, longer than the epilogue the prefetch hides it behind); 4 tiles + stall, 16x32 at +depth=32
+== out/aq_4_8_4_16_2 lat 1
+gemm_rank1_decode_128                ok   cycles=7965      rdB=148488    wrB=131072    macs=32768      vec=0        
+PASSED: 0/22 cases failed
+state_upd_r1_c0                      ok   cycles=7965      rdB=148488    wrB=131072    macs=32768      vec=0        
+state_upd_r1_c2                      ok   cycles=7965      rdB=82952     wrB=65536     macs=32768      vec=0        
+state_upd_r4_c2                      ok   cycles=11043     rdB=135176    wrB=65536     macs=131072     vec=0        
+state_upd_r4_c2_h8                   ok   cycles=44145     rdB=540704    wrB=262144    macs=524288     vec=0        
+PASSED: 0/4 cases failed
+== out/aq_4_8_4_16_2 lat 25
+gemm_rank1_decode_128                ok   cycles=8024      rdB=148488    wrB=131072    macs=32768      vec=0        
+PASSED: 0/22 cases failed
+state_upd_r1_c0                      ok   cycles=8024      rdB=148488    wrB=131072    macs=32768      vec=0        
+state_upd_r1_c2                      ok   cycles=8023      rdB=82952     wrB=65536     macs=32768      vec=0        
+state_upd_r4_c2                      ok   cycles=11097     rdB=135176    wrB=65536     macs=131072     vec=0        
+state_upd_r4_c2_h8                   ok   cycles=44343     rdB=540704    wrB=262144    macs=524288     vec=0        
+PASSED: 0/4 cases failed
+== out/aq_4_8_4_16_2 lat 150
+gemm_rank1_decode_128                ok   cycles=22005     rdB=148488    wrB=131072    macs=32768      vec=0        
+PASSED: 0/22 cases failed
+state_upd_r1_c0                      ok   cycles=22005     rdB=148488    wrB=131072    macs=32768      vec=0        
+state_upd_r1_c2                      ok   cycles=21877     rdB=82952     wrB=65536     macs=32768      vec=0        
+state_upd_r4_c2                      ok   cycles=21903     rdB=135176    wrB=65536     macs=131072     vec=0        
+state_upd_r4_c2_h8                   ok   cycles=87489     rdB=540704    wrB=262144    macs=524288     vec=0        
+PASSED: 0/4 cases failed
+== out/aq_4_8_4_16_2 stall
+PASSED: 0/22 cases failed
+PASSED: 0/4 cases failed
+== out/aq_2_4_4_8_2 lat 1
+gemm_rank1_decode_128                ok   cycles=23572     rdB=164872    wrB=131072    macs=32768      vec=0        
+PASSED: 0/22 cases failed
+state_upd_r1_c0                      ok   cycles=23572     rdB=164872    wrB=131072    macs=32768      vec=0        
+state_upd_r1_c2                      ok   cycles=23572     rdB=99336     wrB=65536     macs=32768      vec=0        
+state_upd_r4_c2                      ok   cycles=35863     rdB=200712    wrB=65536     macs=131072     vec=0        
+state_upd_r4_c2_h8                   ok   cycles=143437    rdB=802848    wrB=262144    macs=524288     vec=0        
+PASSED: 0/4 cases failed
+== out/aq_2_4_4_8_2 lat 25
+gemm_rank1_decode_128                ok   cycles=23938     rdB=164872    wrB=131072    macs=32768      vec=0        
+PASSED: 0/22 cases failed
+state_upd_r1_c0                      ok   cycles=23938     rdB=164872    wrB=131072    macs=32768      vec=0        
+state_upd_r1_c2                      ok   cycles=23938     rdB=99336     wrB=65536     macs=32768      vec=0        
+state_upd_r4_c2                      ok   cycles=36221     rdB=200712    wrB=65536     macs=131072     vec=0        
+state_upd_r4_c2_h8                   ok   cycles=144869    rdB=802848    wrB=262144    macs=524288     vec=0        
+PASSED: 0/4 cases failed
+== out/aq_2_4_4_8_2 lat 150
+gemm_rank1_decode_128                ok   cycles=86348     rdB=164872    wrB=131072    macs=32768      vec=0        
+PASSED: 0/22 cases failed
+state_upd_r1_c0                      ok   cycles=86348     rdB=164872    wrB=131072    macs=32768      vec=0        
+state_upd_r1_c2                      ok   cycles=86348     rdB=99336     wrB=65536     macs=32768      vec=0        
+state_upd_r4_c2                      ok   cycles=86351     rdB=200712    wrB=65536     macs=131072     vec=0        
+state_upd_r4_c2_h8                   ok   cycles=345377    rdB=802848    wrB=262144    macs=524288     vec=0        
+PASSED: 0/4 cases failed
+== out/aq_2_4_4_8_2 stall
+PASSED: 0/22 cases failed
+PASSED: 0/4 cases failed
+== out/aq_4_32_4_16_2 lat 1
+gemm_rank1_decode_128                ok   cycles=4727      rdB=148488    wrB=131072    macs=32768      vec=0        
+PASSED: 0/22 cases failed
+state_upd_r1_c0                      ok   cycles=4727      rdB=148488    wrB=131072    macs=32768      vec=0        
+state_upd_r1_c2                      ok   cycles=3091      rdB=82952     wrB=65536     macs=32768      vec=0        
+state_upd_r4_c2                      ok   cycles=4256      rdB=135176    wrB=65536     macs=131072     vec=0        
+state_upd_r4_c2_h8                   ok   cycles=16742     rdB=540704    wrB=262144    macs=524288     vec=0        
+PASSED: 0/4 cases failed
+== out/aq_4_32_4_16_2 lat 25
+gemm_rank1_decode_128                ok   cycles=4716      rdB=148488    wrB=131072    macs=32768      vec=0        
+PASSED: 0/22 cases failed
+state_upd_r1_c0                      ok   cycles=4716      rdB=148488    wrB=131072    macs=32768      vec=0        
+state_upd_r1_c2                      ok   cycles=3193      rdB=82952     wrB=65536     macs=32768      vec=0        
+state_upd_r4_c2                      ok   cycles=4891      rdB=135176    wrB=65536     macs=131072     vec=0        
+state_upd_r4_c2_h8                   ok   cycles=19537     rdB=540704    wrB=262144    macs=524288     vec=0        
+PASSED: 0/4 cases failed
+== out/aq_4_32_4_16_2 lat 150
+gemm_rank1_decode_128                ok   cycles=6836      rdB=148488    wrB=131072    macs=32768      vec=0        
+PASSED: 0/22 cases failed
+state_upd_r1_c0                      ok   cycles=6836      rdB=148488    wrB=131072    macs=32768      vec=0        
+state_upd_r1_c2                      ok   cycles=6094      rdB=82952     wrB=65536     macs=32768      vec=0        
+state_upd_r4_c2                      ok   cycles=6903      rdB=135176    wrB=65536     macs=131072     vec=0        
+state_upd_r4_c2_h8                   ok   cycles=27267     rdB=540704    wrB=262144    macs=524288     vec=0        
+PASSED: 0/4 cases failed
+== out/aq_4_32_4_16_2 stall
+PASSED: 0/22 cases failed
+PASSED: 0/4 cases failed
+== out/aq_16_32_4_16_2 lat 1
+gemm_rank1_decode_128                ok   cycles=4475      rdB=136200    wrB=131072    macs=32768      vec=0        
+PASSED: 0/22 cases failed
+state_upd_r1_c0                      ok   cycles=4475      rdB=136200    wrB=131072    macs=32768      vec=0        
+state_upd_r1_c2                      ok   cycles=2715      rdB=70664     wrB=65536     macs=32768      vec=0        
+state_upd_r4_c2                      ok   cycles=3019      rdB=86024     wrB=65536     macs=131072     vec=0        
+state_upd_r4_c2_h8                   ok   cycles=11899     rdB=344096    wrB=262144    macs=524288     vec=0        
+PASSED: 0/4 cases failed
+== out/aq_16_32_4_16_2 lat 25
+gemm_rank1_decode_128                ok   cycles=4546      rdB=136200    wrB=131072    macs=32768      vec=0        
+PASSED: 0/22 cases failed
+state_upd_r1_c0                      ok   cycles=4546      rdB=136200    wrB=131072    macs=32768      vec=0        
+state_upd_r1_c2                      ok   cycles=2853      rdB=70664     wrB=65536     macs=32768      vec=0        
+state_upd_r4_c2                      ok   cycles=3194      rdB=86024     wrB=65536     macs=131072     vec=0        
+state_upd_r4_c2_h8                   ok   cycles=12644     rdB=344096    wrB=262144    macs=524288     vec=0        
+PASSED: 0/4 cases failed
+== out/aq_16_32_4_16_2 lat 150
+gemm_rank1_decode_128                ok   cycles=5107      rdB=136200    wrB=131072    macs=32768      vec=0        
+PASSED: 0/22 cases failed
+state_upd_r1_c0                      ok   cycles=5107      rdB=136200    wrB=131072    macs=32768      vec=0        
+state_upd_r1_c2                      ok   cycles=3458      rdB=70664     wrB=65536     macs=32768      vec=0        
+state_upd_r4_c2                      ok   cycles=3751      rdB=86024     wrB=65536     macs=131072     vec=0        
+state_upd_r4_c2_h8                   ok   cycles=14887     rdB=344096    wrB=262144    macs=524288     vec=0        
+PASSED: 0/4 cases failed
+== out/aq_16_32_4_16_2 stall
+PASSED: 0/22 cases failed
+PASSED: 0/4 cases failed
+== out/aq_16_32_4_16_2 lat 150 depth 32
+state_upd_r1_c0                      ok   cycles=5101      rdB=136200    wrB=131072    macs=32768      vec=0        
+state_upd_r1_c2                      ok   cycles=3372      rdB=70664     wrB=65536     macs=32768      vec=0        
+state_upd_r4_c2                      ok   cycles=3725      rdB=86024     wrB=65536     macs=131072     vec=0        
+state_upd_r4_c2_h8                   ok   cycles=15005     rdB=344096    wrB=262144    macs=524288     vec=0        
+PASSED: 0/4 cases failed
+== out/ap_16_32_4_16_2 lat 150 depth 32
+state_upd_r1_c0                      ok   cycles=5606      rdB=136200    wrB=131072    macs=32768      vec=0        
+state_upd_r1_c2                      ok   cycles=5602      rdB=70664     wrB=65536     macs=32768      vec=0        
+state_upd_r4_c2                      ok   cycles=5816      rdB=86024     wrB=65536     macs=131072     vec=0        
+state_upd_r4_c2_h8                   ok   cycles=23324     rdB=344096    wrB=262144    macs=524288     vec=0        
+PASSED: 0/4 cases failed

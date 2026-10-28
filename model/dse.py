@@ -89,7 +89,7 @@ def decode_point(hw, m, ctx, B, k, alpha, draft_vocab=32768):
     t = e = 0.0
     if k > 0 and m.mtp_layers:
         for _ in range(k):
-            dt, de = run_ops(hw, mtp_draft_ops(m, ctx, B=B, draft_vocab=draft_vocab))
+            dt, de = run_ops(hw, mtp_draft_ops(m, ctx, B=B, draft_vocab=draft_vocab, kvfmt=NUMERICS["kvfmt"]))
             t += dt + CPU_STEP_S * 0.3
             e += de
     elif k > 0 and m.draft_params:

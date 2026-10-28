@@ -133,6 +133,15 @@ class HWConfig:
     # the epilogue before the old-C ring (socperf_v3 and earlier): rows one after another, each 19.2 + 0.95 x the
     # old-C latency (RTL unit tests at latency 1 / 150: 20.1 / 161.5 cycles per row)
     epi_row_serial: bool = False
+    # the epilogue with the step-rate packer and the next block's old-C rows read during this block's rows (commit
+    # e41c414, A prefetch and MR-deep A queues after it): a block takes max(compute, its traffic at the port rate),
+    # compute = epi_fixed_ov + K x mres x fmaLat issue steps + rows x (NG / min(nt, 16) steps + epi_row_ov);
+    # latencies in epi_overlap_cycles.  CAL (RTL unit TB, latency 1, rank 1 / 4, fp32 / fp16 state, 2 / 8 heads of
+    # 128 x 128, tiles 4x8, 4x32, 16x32 mres 2): least-squares 5 + 2.4 per row, 4 % rms, -10 % to +3 %
+    # False: the RTL on the boards up to socperf_v11 (C traffic serial with the block's compute, calibrated above)
+    epi_overlap: bool = True
+    epi_fixed_ov: float = 5.0
+    epi_row_ov: float = 2.4
     # GEMM operand buffers: a bank is read only on its row tile / column group's step, for rows below M, and when its
     # 64-byte word changes (Gemm.scala "stage 0"); False: the earlier RTL that read all mres*mt A / SA and nt*fma_lat
     # B / SB banks on every step (CAL, PrimeTime with RTL macro activity: 96.5 mW of B-buffer reads in 0.50 W)
@@ -214,6 +223,11 @@ class HWConfig:
             dram = op.w_bytes * restream + (op.M * op.K + op.M * op.N * 2 if op.M > 64 else 0)
             eff = self.mxu_eff if op.M > self.mt else 1.0
             return max(cyc / f / eff, dram / self.bw) + ov
+        if op.kind == "fgemm":
+            # FP32 MXU mode: one K element per issue step (as the DeltaNet state GEMM), B re-streamed per mBlock
+            cyc = math.ceil(op.M / self.mt) * math.ceil(op.N / self.nt) * op.K * self.state_gemm_factor / P
+            dram = op.w_bytes * math.ceil(op.M / (self.mres * self.mt))
+            return max(cyc / f, dram / self.bw) + ov
         vx = op.vec_elems / self.vxu_lanes * self.vxu_overhead * self.vxu_beat_factor / f
         if P > 1 and op.kind == "vec" and op.M < P:
             vx *= P  # unsplit VEC op on tile 0's lanes
@@ -235,13 +249,19 @@ class HWConfig:
             heads, dk = op.N, int(round(math.sqrt(op.K)))
             dv = op.K // max(dk, 1)
             st = op.dram_bytes / 3  # bytes of state
-            up = heads * math.ceil(2 * op.M / self.mt) * math.ceil(dv / self.nt) * dk * self.state_gemm_factor / P / f
+            seqs = max(1, op.epi_elems // max(1, heads * dk * dv))
+            T = max(1, op.M // seqs)  # tokens per sequence (rank of the update)
+            # every (sequence, head) state is its own B operand: the GEMM's rows are that sequence's 2T k / q rows
+            up = heads * seqs * math.ceil(2 * T / self.mt) * math.ceil(dv / self.nt) * dk * self.state_gemm_factor / P / f
             MR, NG = self.mres * self.mt, self.nt * self.fma_lat
-            blocks = heads * math.ceil(dk / MR) * math.ceil(dv / NG) * max(1, op.epi_elems // max(1, heads * dk * dv))
+            blocks = heads * math.ceil(dk / MR) * math.ceil(dv / NG) * seqs
             lat = self.l2_lat_cycles if st <= self.l2_mb * 2**20 else self.dram_lat_cycles
             blk = self.epi_block_fixed + MR * NG / min(self.nt, 16) + lat
             if self.epi_row_serial:
                 epi = max(blocks * MR * (19.2 + 0.95 * lat) / P / f, 2 * st / self.bw)
+            elif self.epi_overlap:
+                sb = st / max(1, heads * dk * dv * seqs)
+                epi = self.epi_overlap_cycles(heads * seqs, T, dk, dv, sb, lat, self.bw / P / f) / P / f
             else:
                 epi = blocks * blk / P / f + 2 * st / self.bw
             vx *= self.vxu_overhead_dn / self.vxu_overhead
@@ -249,6 +269,29 @@ class HWConfig:
         if op.kind == "vec":
             return vx + 6 * ov
         raise ValueError(op.kind)
+
+    def epi_overlap_cycles(self, batches, T, dk, dv, sb, lat, port_bpc, depth=32):
+        """cycles of a rank-T accumulate S (dk x dv, sb bytes per element) += k d^T over `batches` heads x sequences,
+        epilogue with the step-rate packer and the next block's old-C prefetch (epi_overlap)"""
+        MR, NG = self.mres * self.mt, self.nt * self.fma_lat
+        cmp_steps = T * self.mres * self.fma_lat + self.fma_lat + 7  # compute + MXU drain
+        comp = self.epi_fixed_ov + T * self.mres * self.fma_lat + min(MR, dk) * (min(NG, dv) / min(self.nt, 16)
+                                                                               + self.epi_row_ov)
+        # old C read + new C written, the block's B rows (T x NG fp32) and its A rows (one beat per row)
+        traffic = (2 * min(MR, dk) * min(NG, dv) * sb + math.ceil(T * min(NG, dv) * 4 / 64) * 64
+                   + min(MR, dk) * 64) / port_bpc
+        blk = max(comp, traffic)
+        blocks = batches * math.ceil(dk / MR) * math.ceil(dv / NG)
+        m_blocks = batches * math.ceil(dk / MR)
+        # A rows: one request per row, `depth` in flight per DMA client (a latency per `depth` rows, plus a beat per
+        # row).  A batch's first block loads them, then reads its old C from its compute on; a later mBlock's A rows
+        # load during the previous block's epilogue rows (commit after e41c414), and the other blocks' old C one
+        # block ahead
+        a_load = math.ceil(min(MR, dk) / depth) * lat + min(MR, dk)
+        rows_time = min(MR, dk) * min(NG, dv) / min(self.nt, 16)
+        return (blocks * blk + batches * (a_load + max(0.0, lat - cmp_steps))
+                + (m_blocks - batches) * max(0.0, a_load - rows_time)
+                + (blocks - m_blocks) * max(0.0, lat - blk))
 
     def attn_split(self, op: Op):
         """(K / V cache bytes incl. re-streams and the cache write, score bytes) of an attention op as issued."""

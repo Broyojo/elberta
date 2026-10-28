@@ -332,8 +332,10 @@ class GemmEngine(np: NpuParams) extends Module {
   val aRowBytes = K << shA
   val saBytes = Mux(saRow, 1.U << shS, nBlk << shS)
   class AMeta extends Bundle { val row = UInt(16.W); val beats = UInt(16.W) }
-  val aMetaQ = Module(new Queue(new AMeta, 8))
-  val saMetaQ = Module(new Queue(new AMeta, 8))
+  // one entry per A / SA row request in flight: a whole resident block (MR rows), so that loading it takes about one
+  // memory latency rather than one per 8 rows (a DeltaNet update's A rows are 4-16 bytes, one request each)
+  val aMetaQ = Module(new Queue(new AMeta, MR max 8))
+  val saMetaQ = Module(new Queue(new AMeta, MR max 8))
   aMetaQ.io.enq.valid := false.B
   aMetaQ.io.enq.bits := DontCare
   saMetaQ.io.enq.valid := false.B

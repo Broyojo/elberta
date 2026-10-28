@@ -19,6 +19,9 @@ WEIGHT_BPW = {
     "bf16": 16.0,
 }
 KV_BYTES = {"q4": 0.5 + 2 / 32, "q8": 1.0 + 2 / 32, "bf16": 2.0}  # per element, K blocks along head_dim
+# q4r: sw/npu_llm --kv int4 (kv_rot on): the q4 cache with q, k, v and the attention output Hadamard-rotated per head
+# (four FP32 GEMMs per attention layer against a D x D matrix)
+KV_BYTES["q4r"] = KV_BYTES["q4"]
 
 
 @dataclass
@@ -151,7 +154,7 @@ MODELS = {
 # ---------------------------------------------------------------- ops -------
 @dataclass
 class Op:
-    kind: str            # "gemm" | "attn" | "state" | "vec"
+    kind: str            # "gemm" | "fgemm" (FP32 MXU mode) | "attn" | "state" | "vec"
     name: str
     M: int = 0           # token rows (T*B)
     N: int = 0
@@ -217,6 +220,10 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
             # with G rows
             G = max(1, nh // nkv)
             rows = G if T == 1 else (T + G) / 2
+            if kvfmt == "q4r":
+                for nm, rr in (("q", nh), ("k", nkv), ("v", nkv), ("o", nh)):
+                    ops.append(Op("fgemm", f"L{li}.rot_{nm}", M=MT * rr, N=hd, K=hd, w_bytes=hd * hd * 4,
+                                  fmacs=MT * rr * hd * hd, io_bytes=MT * rr * hd * 8))
             ops.append(Op("attn", f"L{li}.attn", M=rows, N=L, K=hd, T=T, grouped=m.attn_grouped, heads=nh, kv_heads=nkv, seqs=B,
                           w_bytes=kv_read, macs=B * T * nh * L * hd * 2,
                           vec_elems=B * T * nh * L * 27.8 + B * T * nh * hd * 60,
@@ -239,15 +246,16 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
     ops.append(Op("gemm", "lm_head", rows, vocab, h, w_bytes=vocab * h * hbpw / 8, macs=rows * vocab * h,
                   vec_elems=rows * vocab * 2))
     for o in ops:
-        if o.kind == "gemm":
+        if o.kind in ("gemm", "fgemm"):
             o.dram_bytes = o.w_bytes
     return ops
 
 
-def mtp_draft_ops(m: ModelArch, ctx: int, B: int = 1, wfmt="q4", draft_vocab: Optional[int] = None) -> List[Op]:
+def mtp_draft_ops(m: ModelArch, ctx: int, B: int = 1, wfmt="q4", draft_vocab: Optional[int] = None,
+                  kvfmt="q8") -> List[Op]:
     """One MTP draft token: one extra full-attention transformer layer + LM head."""
     one = ModelArch(**{**m.__dict__, "layer_types": ["full"], "layers": 1})
-    ops = decode_step_ops(one, ctx, T=1, B=B, wfmt=wfmt, draft_vocab=draft_vocab)
+    ops = decode_step_ops(one, ctx, T=1, B=B, wfmt=wfmt, kvfmt=kvfmt, draft_vocab=draft_vocab)
     # MTP fuses [embed; hidden] -> hidden first (2h x h projection)
     ops.append(Op("gemm", "mtp.fc", B, m.hidden, 2 * m.hidden, w_bytes=2 * m.hidden * m.hidden * WEIGHT_BPW[wfmt] / 8,
                   macs=B * 2 * m.hidden * m.hidden, dram_bytes=2 * m.hidden * m.hidden * WEIGHT_BPW[wfmt] / 8))
