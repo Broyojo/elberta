@@ -198,7 +198,10 @@ class Qwen35 : public Engine {
   int verify_mode() const override { return 4 | (o_.mtp ? 8 : 0); }
 
   // MTP speculative decoding (generate.cc)
-  Graph &mtp_graph(int R, bool chain_verify, int k);
+  // si: the sequence whose MTP cache the graph uses; row0: first row of its hidden / argmax rows in hf_ / amax_
+  Graph &mtp_graph(int R, bool chain_verify, int k, int si = 0, int row0 = 0);
+  // one verify step of T rows for each of the sequences sids (toks: B x T, row-major); argmax of every row
+  std::vector<int32_t> verify_seqs(const std::vector<int> &sids, const std::vector<int32_t> &toks, int T);
   void set_seq_regs(int b, Seq &s, int T);
   void set_seq_table(int b, Seq &s);
   void set_mtp_batch_regs(Seq &s, int pos, int R);
@@ -276,7 +279,7 @@ class Qwen35 : public Engine {
   void emit_dn(Graph &g, const LayerW &w, int didx, int64_t M, int T, const std::vector<Seq *> &ss,
                const std::vector<int> &st_regs, bool inplace, bool bat = false, bool slot0 = false);
   void emit_mlp(Graph &g, const LayerW &w, float *res, int64_t M);
-  void emit_mtp(Graph &g, int64_t R, const float *hid_in, const int32_t *tok_in, const int32_t *pos_in,
+  void emit_mtp(Graph &g, int si, int64_t R, const float *hid_in, const int32_t *tok_in, const int32_t *pos_in,
                 const std::array<int, 6> &regs, bool causal, const int32_t *sel, int32_t *draft_out);
 };
 

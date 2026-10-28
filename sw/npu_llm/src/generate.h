@@ -38,6 +38,8 @@ std::vector<int32_t> gen_spec_mtp(Qwen35 &e, int seq, const std::vector<int32_t>
                                   GenStats &st, const TokenCb &cb = nullptr);
 std::vector<int32_t> gen_spec_ngram(Engine &e, int seq, const std::vector<int32_t> &prompt, int n, int k,
                                     GenStats &st, const TokenCb &cb = nullptr, int max_ngram = 3);
+std::vector<std::vector<int32_t>> gen_batch_mtp(Qwen35 &e, const std::vector<std::vector<int32_t>> &prompts, int n,
+                                                int k, GenStats &st);
 std::vector<std::vector<int32_t>> gen_batch(Engine &e, const std::vector<std::vector<int32_t>> &prompts, int n,
                                             GenStats &st);
 

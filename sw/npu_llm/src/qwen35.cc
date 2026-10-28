@@ -1084,10 +1084,10 @@ Graph &Qwen35::step_graph(const std::vector<int> &seq_ids, int T, int mode) {
 // KV cache (regs).  The normed output of row *sel is selected, the LM head
 // produces the greedy draft *draft_out, and the selected hidden is kept in
 // msel_h_ for chained drafting.
-void Qwen35::emit_mtp(Graph &g, int64_t R, const float *hid_in, const int32_t *tok_in, const int32_t *pos_in,
+void Qwen35::emit_mtp(Graph &g, int si, int64_t R, const float *hid_in, const int32_t *tok_in, const int32_t *pos_in,
                       const std::array<int, 6> &regs, bool causal, const int32_t *sel, int32_t *draft_out) {
   const int64_t H = c.H;
-  Seq &s = seqs_[0];
+  Seq &s = seqs_[(size_t)si];  // its MTP KV cache
   g.label("mtp.embed", -2);
   emit_embed(g, R, tok_in, ef_);
   g.label("mtp.rope", -2);
@@ -1141,22 +1141,23 @@ void Qwen35::emit_mtp(Graph &g, int64_t R, const float *hid_in, const int32_t *t
 // MTP batch over R rows (prefill chunk or the k+1 rows of the last verify),
 // optionally followed by k-1 chained draft steps and the verify step of the
 // k+1 tokens [vtok[0], drafts...] -- the whole speculative round in one graph.
-Graph &Qwen35::mtp_graph(int R, bool chain_verify, int k) {
-  char name[64];
+Graph &Qwen35::mtp_graph(int R, bool chain_verify, int k, int si, int row0) {
+  char name[80];
   snprintf(name, sizeof name, "mtp_R%d_%s_k%d", R, chain_verify ? "round" : "batch", k);
+  if (si || row0) snprintf(name + strlen(name), sizeof name - strlen(name), "_s%d_r%d", si, row0);
   auto it = mgraphs_.find(name);
   if (it != mgraphs_.end()) return *it->second;
   auto g = std::make_unique<Graph>(name);
   // batch: hidden = hf_ rows of the previous main step, tokens = mtok (prefill: CPU)
   // or amax of the previous verify (round), positions mpos
-  const int32_t *btok = chain_verify ? amax_ : mtok_;
+  const int32_t *btok = chain_verify ? amax_ + row0 : mtok_;
   std::array<int, 6> breg{preg::M_LEN, preg::M_COFS, preg::M_KW, preg::M_KSW, preg::M_VW, preg::M_VSW};
-  if (R > 0) emit_mtp(*g, R, hf_, btok, mpos_, breg, true, msel_, vtok_ + 1);
+  if (R > 0) emit_mtp(*g, si, R, hf_ + (int64_t)row0 * c.H, btok, mpos_, breg, true, msel_, vtok_ + 1);
   if (chain_verify) {
     std::array<int, 6> creg{preg::C_LEN, preg::C_LEN, preg::C_KW, preg::C_KSW, preg::C_VW, preg::C_VSW};
     for (int j = 1; j < k; j++) {
       // input: previous draft vtok[j] and its selected hidden; position mpos[R + j - 1]
-      emit_mtp(*g, 1, msel_h_, vtok_ + j, mpos_ + R + j - 1, creg, false, msel_ + 1, vtok_ + 1 + j);
+      emit_mtp(*g, si, 1, msel_h_, vtok_ + j, mpos_ + R + j - 1, creg, false, msel_ + 1, vtok_ + 1 + j);
       g->label("mtp.chain_regs", -2);
       g->addr(preg::C_LEN, 1);
       g->addr(preg::C_KW, kv_row(c.D));
@@ -1255,7 +1256,7 @@ int Qwen35::prefill(int si, const std::vector<int32_t> &toks, std::vector<float>
         mpos_[t] = s.pos - T + t;
       }
       msel_[0] = T - 1;
-      Graph &mg = mtp_graph(T, false, 0);
+      Graph &mg = mtp_graph(T, false, 0, si);
       set_mtp_batch_regs(s, s.pos - T, T);
       run(mg);
       s.mtp_pos = s.pos;
@@ -1326,6 +1327,24 @@ std::vector<int32_t> Qwen35::verify(int si, const std::vector<int32_t> &toks, st
   return std::vector<int32_t>(amax_, amax_ + T);
 }
 
+
+std::vector<int32_t> Qwen35::verify_seqs(const std::vector<int> &sids, const std::vector<int32_t> &toks, int T) {
+  const int B = (int)sids.size();
+  if (B > 7) throw std::runtime_error("batched verify: at most 7 sequences");
+  if (deferred(T) && B > 1) throw std::runtime_error("batched verify needs a non-deferred T (k + 1 not a power of two)");
+  Graph &g = step_graph(sids, T, 4 | (o_.mtp ? 8 : 0));
+  for (int b = 0; b < B; b++) {
+    Seq &s = seqs_[(size_t)sids[(size_t)b]];
+    if (s.pos + T > Lmax_) throw std::runtime_error("context overflow");
+    for (int t = 0; t < T; t++) {
+      tok_[b * T + t] = toks[(size_t)(b * T + t)];
+      posb_[b * T + t] = s.pos + t;
+    }
+    set_seq_regs(b, s, T);
+  }
+  run(g);
+  return std::vector<int32_t>(amax_, amax_ + (int64_t)B * T);
+}
 
 // Post-acceptance DeltaNet update of a deferred verify step (n = accepted tokens in
 // P-registers): S <- exp(cum[n-1]) S + (k * D[n-1, :n])^T V'[:n] for every layer.

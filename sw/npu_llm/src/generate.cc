@@ -199,6 +199,102 @@ std::vector<int32_t> gen_spec_ngram(Engine &e, int si, const std::vector<int32_t
   return out;
 }
 
+// Batched speculative decoding with the MTP head: every sequence drafts k tokens, one verify step checks all of them
+// (k + 1 rows per sequence), each sequence accepts its own prefix. A sequence's tokens equal its greedy decode.
+std::vector<std::vector<int32_t>> gen_batch_mtp(Qwen35 &e, const std::vector<std::vector<int32_t>> &prompts, int n,
+                                                int k, GenStats &st) {
+  const int B = (int)prompts.size(), T = k + 1;
+  if (B > e.max_seqs()) throw std::runtime_error("batch larger than --seqs");
+  if (k < 1 || k > e.opts().max_draft) throw std::runtime_error("bad draft length");
+  std::vector<std::vector<int32_t>> out((size_t)B), drafts((size_t)B, std::vector<int32_t>((size_t)k));
+  std::vector<int32_t> y((size_t)B);
+  std::vector<int> sids;
+  st.accept_hist.assign((size_t)k + 1, 0);
+  int32_t *vt = e.vtok_buf(), *mpos = e.mpos_buf(), *msel = e.msel_buf();
+  const npurt::Perf pp0 = npurt::perf_read();
+  double t0 = now_s();
+  for (int b = 0; b < B; b++) {
+    sids.push_back(b);
+    Seq &s = e.seq(b);
+    y[(size_t)b] = e.prefill(b, prompts[(size_t)b], nullptr, true);  // d_1 of this sequence in vtok[1]
+    st.prompt_tokens += (int)prompts[(size_t)b].size();
+    msel[1] = 0;
+    if (k > 1) {
+      for (int j = 1; j < k; j++) mpos[j - 1] = s.pos - 1 + j;
+      e.set_mtp_chain_regs(s, s.pos);
+      e.run(e.mtp_graph(0, true, k, b));
+    }
+    for (int j = 0; j < k; j++) drafts[(size_t)b][(size_t)j] = vt[j + 1];
+  }
+  double t1 = now_s();
+  const npurt::Perf p0 = npurt::perf_read();
+  st.prefill_s += t1 - t0;
+  st.add_npu_prefill(p0 - pp0);
+  const uint64_t e0 = e.exec_count, d0 = e.desc_count;
+  e.trace_tag = "decode";
+  std::vector<bool> done((size_t)B, false);
+  for (int b = 0; b < B; b++) {
+    out[(size_t)b].push_back(y[(size_t)b]);
+    if (is_eos(e, y[(size_t)b]) || (int)out[(size_t)b].size() >= n) done[(size_t)b] = true;
+  }
+  std::vector<int32_t> toks((size_t)B * T);
+  while (true) {
+    bool all = true;
+    for (int b = 0; b < B; b++) all = all && done[(size_t)b];
+    if (all) break;
+    // finished sequences keep verifying (outputs ignored) so the graph stays the same
+    std::vector<int> p((size_t)B);
+    for (int b = 0; b < B; b++) {
+      p[(size_t)b] = e.seq(b).pos;
+      toks[(size_t)b * T] = y[(size_t)b];
+      for (int j = 0; j < k; j++) toks[(size_t)b * T + 1 + j] = drafts[(size_t)b][(size_t)j];
+    }
+    auto g = e.verify_seqs(sids, toks, T);
+    st.steps++;
+    std::vector<int> na((size_t)B);
+    for (int b = 0; b < B; b++) {
+      int a = 0;
+      while (a < k && toks[(size_t)b * T + a + 1] == g[(size_t)b * T + a]) a++;
+      na[(size_t)b] = a;
+      Seq &s = e.seq(b);
+      e.commit(b, a + 1, T);
+      s.hist.insert(s.hist.end(), toks.begin() + (int64_t)b * T, toks.begin() + (int64_t)b * T + a + 1);
+      y[(size_t)b] = g[(size_t)b * T + a];
+      if (done[(size_t)b]) continue;
+      st.draft_tokens += k;
+      st.accepted += a;
+      st.accept_hist[(size_t)a]++;
+      for (int j = 0; j <= a && !done[(size_t)b]; j++) {
+        int32_t t = j < a ? toks[(size_t)b * T + j + 1] : g[(size_t)b * T + a];
+        out[(size_t)b].push_back(t);
+        if (is_eos(e, t) || (int)out[(size_t)b].size() >= n) done[(size_t)b] = true;
+      }
+    }
+    // next drafts per sequence: MTP batch over its k+1 verified rows (selecting row na), then the chain
+    for (int b = 0; b < B; b++) {
+      Seq &s = e.seq(b);
+      for (int i = 0; i <= k; i++) mpos[i] = p[(size_t)b] + i;
+      for (int j = 1; j < k; j++) mpos[k + 1 + j - 1] = s.pos - 1 + j;
+      msel[0] = na[(size_t)b];
+      msel[1] = 0;
+      e.set_mtp_batch_regs(s, p[(size_t)b], T);
+      e.set_mtp_chain_regs(s, s.pos);
+      e.run(e.mtp_graph(T, true, k, b, b * T));
+      s.mtp_pos = s.pos;
+      for (int j = 0; j < k; j++) drafts[(size_t)b][(size_t)j] = vt[j + 1];
+    }
+  }
+  st.decode_s += now_s() - t1;
+  st.add_npu_perf(npurt::perf_read() - p0);
+  st.execs += e.exec_count - e0;
+  st.descs += e.desc_count - d0;
+  for (auto &o : out) {
+    if ((int)o.size() > n) o.resize((size_t)n);
+    st.gen_tokens += (int)o.size();
+  }
+  return out;
+}
+
 std::vector<std::vector<int32_t>> gen_batch(Engine &e, const std::vector<std::vector<int32_t>> &prompts, int n,
                                             GenStats &st) {
   const int B = (int)prompts.size();

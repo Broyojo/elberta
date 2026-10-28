@@ -317,7 +317,15 @@ int main(int argc, char **argv) {
       if (tok) printf("%s", tok->decode(prompts[0]).c_str());
       printf("\n---\n");
     }
-    if (batch > 1) {
+    if (batch > 1 && spec == "mtp") {
+      auto *q = dynamic_cast<Qwen35 *>(&e);
+      if (!q) throw std::runtime_error("--spec mtp needs a Qwen3.5 model with an MTP head");
+      outs = gen_batch_mtp(*q, prompts, n, k, st);
+      if (!quiet)
+        for (size_t b = 0; b < outs.size(); b++)
+          printf("[%zu] %s\n", b, tok ? tok->decode(outs[b]).c_str() : "");
+    } else if (batch > 1) {
+      if (spec != "none") throw std::runtime_error("--batch > 1 supports --spec mtp or none");
       outs = gen_batch(e, prompts, n, st);
       if (!quiet)
         for (size_t b = 0; b < outs.size(); b++)
@@ -350,7 +358,7 @@ int main(int argc, char **argv) {
              (unsigned long long)st.npu_prefill[NPU_PERF_CYCLES_BUSY],
              (unsigned long long)st.npu_prefill[NPU_PERF_BYTES_RD], (unsigned long long)st.npu_prefill[NPU_PERF_BYTES_WR],
              (unsigned long long)st.npu_prefill[NPU_PERF_DESCS], (unsigned long long)st.npu_prefill[NPU_PERF_TLB_MISSES]);
-    if (spec != "none" && batch == 1) {
+    if (spec != "none") {
       printf("speculation (%s, k=%d): drafted %d accepted %d (%.1f%%), accept histogram:", spec.c_str(), k,
              st.draft_tokens, st.accepted, 100.0 * st.accepted / std::max(1, st.draft_tokens));
       for (int x : st.accept_hist) printf(" %d", x);
