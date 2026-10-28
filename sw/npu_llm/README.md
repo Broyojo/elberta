@@ -166,16 +166,28 @@ Per decode step the CPU therefore executes ~8 `npu.setr` + 1 `npu.exec` +
 
 ### Speculative decoding
 
-* **Verify** (`T = k+1` tokens).  Default (`T` a power of two): the DeltaNet
-  layers run the chunked WY form over the T tokens *without* updating the state
-  (the corrected values `V'` are causal, so they hold for any accepted prefix);
-  after the CPU has counted the n accepted tokens, a small fix-up graph applies
-  `S ← e^{cum[n-1]} S + (k ∘ D[n-1,:n])ᵀ V'[:n]` to every layer with n taken from
-  P-registers (indirect VEC rows / GEMM N, K and row addresses).  The conv
+* **Verify** (`T = k+1` tokens, any number of sequences).  Default: the DeltaNet
+  layers run the chunked WY form over the T tokens of each sequence *without*
+  updating the state (the corrected values `V'` are causal, so they hold for any
+  accepted prefix), one chunk of the next power of two ≥ T rows (a padded row
+  only feeds outputs that are discarded: the system is lower-triangular); after
+  the CPU has counted each sequence's accepted tokens, one fix-up graph applies
+  `S ← e^{cum[n-1]} S + (k ∘ D[n-1,:n])ᵀ V'[:n]` to every layer of every
+  sequence, n and the addresses of `e^{cum[n-1]}` / mask row n−1 LOADed per
+  sequence from a table (indirect VEC rows / GEMM N, K and row addresses).  The
+  state stays in slot 0, so no per-token state slots are allocated.  The conv
   window is shifted by n (`CV`) and the KV length set to `pos + n` (rejected KV
-  rows are overwritten later).  Alternative (`--gdn mxu-slots`, and any T that
-  is not a power of two): token t writes its state into slot t and the next
-  step starts from slot n−1 (P-register `ST`).
+  rows are overwritten later).  The chunked arithmetic is not bit-identical to
+  T sequential decode steps: an MTP run can leave greedy decoding at a near-tie
+  (0.8B, fp32 state, 3 × 24 tokens: one sequence after 20 tokens).
+  Alternative (`--gdn mxu-slots`): token t writes its state into slot t and the
+  next step starts from slot n−1 (P-register `ST`), the decode step's
+  arithmetic exactly, at five state passes per token instead of four per step.
+* **Batches** (`--batch B --spec mtp`): one verify graph for all B × (k+1) rows
+  (more than 7 sequences share one P-register bank and LOAD their attention,
+  state and conv registers from a table), one fix-up graph, and one MTP graph
+  that drafts for every sequence (`mtp_batch_graph`): 3 `npu.exec` per round
+  at any B.
 * **MTP** (Qwen3.5): after a verify, one graph runs the MTP layer over all k+1
   verified rows (hidden = main model's final-norm output, tokens = verify argmax;
   its KV entries for every accepted anchor), selects the row of the last

@@ -191,6 +191,8 @@ class Qwen35 : public Engine {
                               std::vector<float> *logits = nullptr) override;
   std::vector<int32_t> verify(int s, const std::vector<int32_t> &toks, std::vector<float> *logits = nullptr) override;
   void commit(int s, int n_accepted, int T) override;
+  // commit the verify step of sequences sids (consecutive) with ns[b] accepted tokens + 1 each: one fix-up graph
+  void commit_seqs(const std::vector<int> &sids, const std::vector<int> &ns, int T);
   void reset(int s) override;
   Graph &step_graph(const std::vector<int> &seqs, int T, int mode) override;
   uint64_t weight_bytes() const override;
@@ -259,11 +261,16 @@ class Qwen35 : public Engine {
   int sdt() const { return o_.gdn_f16 ? NPU_DT_F16 : NPU_DT_F32; }  // DeltaNet state storage
   int64_t sb() const { return o_.gdn_f16 ? 2 : 4; }
   int64_t pack_stride() const { return o_.gdn_vxu ? 2 * (c.Dk + 1) : 2 * c.Dk + 8; }
-  void emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg, float *pkb, bool defer);
+  void emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg, float *pkb, bool defer, int64_t r0 = 0);
   // deferred-verify buffers (per DeltaNet layer) and the post-acceptance fix-up graph
+  // packL_ [layer][MP_ rows] of pack_; per (layer, sequence) blocks of the chunk's exp(cum) [Hv][TD_], decay mask
+  // [Hv][TD_][TD_] and V' [Hv][TD_][Dv] (T = k + 1 tokens in one chunk of TD_ = the next power of two >= max_draft + 1
+  // rows: a padded row only feeds outputs that are discarded; rows of the M-row buffers have MP_ - Mmax_ rows of slack)
   float *packL_ = nullptr, *dmL_ = nullptr, *ecL_ = nullptr, *uL_ = nullptr;
-  Graph &fixup_graph(int T, bool slot0 = false);
-  bool deferred(int T) const { return !o_.gdn_vxu && o_.gdn_deferred && T > 1 && (T & (T - 1)) == 0; }
+  int64_t TD_ = 1, MP_ = 0;
+  uint64_t *fxtab_ = nullptr;  // per sequence of a batched fix-up: {n, &exp(cum)[n-1], &mask row n-1} of layer 0
+  Graph &fixup_graph(int s0, int B, int T);
+  bool deferred(int T) const { return !o_.gdn_vxu && o_.gdn_deferred && T > 1 && T <= TD_ && TD_ <= 64; }
 
   // per-sequence memory geometry
   int64_t k_layer_ = 0, ks_layer_ = 0, v_layer_ = 0, vs_layer_ = 0;  // bytes per attention layer

@@ -253,13 +253,17 @@ std::vector<std::vector<int32_t>> gen_batch_mtp(Qwen35 &e, const std::vector<std
     }
     auto g = e.verify_seqs(sids, toks, T);
     st.steps++;
-    std::vector<int> na((size_t)B);
+    std::vector<int> na((size_t)B), nc((size_t)B);
     for (int b = 0; b < B; b++) {
       int a = 0;
       while (a < k && toks[(size_t)b * T + a + 1] == g[(size_t)b * T + a]) a++;
       na[(size_t)b] = a;
+      nc[(size_t)b] = a + 1;
+    }
+    e.commit_seqs(sids, nc, T);  // deferred DeltaNet verify: one fix-up graph for all sequences
+    for (int b = 0; b < B; b++) {
+      const int a = na[(size_t)b];
       Seq &s = e.seq(b);
-      e.commit(b, a + 1, T);
       s.hist.insert(s.hist.end(), toks.begin() + (int64_t)b * T, toks.begin() + (int64_t)b * T + a + 1);
       y[(size_t)b] = g[(size_t)b * T + a];
       if (done[(size_t)b]) continue;

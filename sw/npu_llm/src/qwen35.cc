@@ -98,13 +98,16 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   Pmax_ = std::max<int64_t>({Wq, Wdn, 2 * c.I});
   Kmax_ = std::max<int64_t>({H, c.Hv * c.Dv, c.Hq * D, c.I, 2 * H});
   const int64_t M = Mmax_;
+  TD_ = 1;
+  while (TD_ < o_.max_draft + 1) TD_ *= 2;
+  MP_ = M + TD_;
   alloc_common(M, Kmax_, M);
   h_ = arena_.alloc_t<float>((size_t)(M * H));
   emb_ = arena_.alloc_t<uint16_t>((size_t)(M * H));
   ef_ = arena_.alloc_t<float>((size_t)(M * H));
   proj_ = arena_.alloc_t<float>((size_t)(M * Pmax_));
-  conv_ = arena_.alloc_t<float>((size_t)(M * c.C));
-  pack_ = arena_.alloc_t<float>((size_t)(M * c.Hv * pack_stride() + 64));
+  conv_ = arena_.alloc_t<float>((size_t)(MP_ * c.C));
+  pack_ = arena_.alloc_t<float>((size_t)(MP_ * c.Hv * pack_stride() + 64));
   if (!o_.gdn_vxu) {
     const int64_t Hv = c.Hv, Dk = c.Dk, Dv = c.Dv, TM = Tmax_;
     sc_ = arena_.alloc_t<float>((size_t)(M * Hv * 4 + 64));
@@ -125,10 +128,12 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
     ident_ = arena_.alloc_t<float>((size_t)(Dk * Dk));
     if (o_.gdn_deferred && o_.max_draft >= 1) {
       const int64_t nd = std::max(1, c.n_dn);
-      packL_ = arena_.alloc_t<float>((size_t)(nd * M * Hv * pack_stride() + 64));
-      dmL_ = arena_.alloc_t<float>((size_t)(nd * Hv * TM * TM));
-      ecL_ = arena_.alloc_t<float>((size_t)(nd * Hv * TM));
-      uL_ = arena_.alloc_t<float>((size_t)(nd * Hv * TM * Dv));
+      const int64_t ns = o_.max_seqs;
+      packL_ = arena_.alloc_t<float>((size_t)(nd * MP_ * Hv * pack_stride() + 64));
+      dmL_ = arena_.alloc_t<float>((size_t)(nd * ns * Hv * TD_ * TD_));
+      ecL_ = arena_.alloc_t<float>((size_t)(nd * ns * Hv * TD_));
+      uL_ = arena_.alloc_t<float>((size_t)(nd * ns * Hv * TD_ * Dv));
+      fxtab_ = static_cast<uint64_t *>(arena_.alloc((size_t)ns * 3 * 8));
     }
     for (int64_t i = 0; i < Dk; i++) ident_[i * Dk + i] = 1.f;
   }
@@ -183,7 +188,8 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
     }
 
   // ---- per-sequence state
-  n_slots_ = std::max(1, o_.max_draft + 1);
+  // per-token state slots for verify steps; a deferred verify keeps the state in slot 0 (fix-up after acceptance)
+  n_slots_ = deferred(o_.max_draft + 1) || o_.max_draft < 1 ? 1 : o_.max_draft + 1;
   k_layer_ = c.Hkv * Lmax_ * kv_row(D);
   v_layer_ = k_layer_;
   ks_layer_ = o_.kv8 ? c.Hkv * Lmax_ * D / 32 * 2 : 0;
@@ -666,8 +672,10 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
   }
   const bool vx = o_.gdn_vxu;
   // deferred chunked verify (T = power of two drafts+1, one sequence): no per-token state slots
-  const bool defer = !vx && !inplace && o_.gdn_deferred && ss.size() == 1 && T > 1 && (T & (T - 1)) == 0;
-  float *pkb = defer ? packL_ + (int64_t)di * Mmax_ * Hv * pk : pack_;
+  // deferred verify (T <= TD_, any number of sequences): chunked, no per-token state slots, fix-up after acceptance
+  const bool defer = !vx && !inplace && deferred(T);
+  if (defer && (int64_t)ss.size() * T + TD_ > Tmax_) throw std::runtime_error("deferred verify: B x T exceeds Tmax");
+  float *pkb = defer ? packL_ + (int64_t)di * MP_ * Hv * pk : pack_;
   // pack per (token, v-head).  MXU mapping: [k | q | pad] (+ per-head scalars sc_ = [g, beta, k.q, -]);
   // fused-VXU mapping: [g | k | beta | q] (both l2-normalised)
   g.label("dn.qk_l2norm", layer);
@@ -681,7 +689,7 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
       v.imm0 = 1e-6f;
       g.vec(v);
     }
-  const bool chunked = !vx && ss.size() == 1 && T > 1 && (inplace || defer);
+  const bool chunked = !vx && T > 1 && ((inplace && ss.size() == 1) || defer);
   g.label("dn.gates", layer);
   {
     VecOp v;
@@ -827,7 +835,7 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
         g.gemm(r1);
       }
     } else {
-      emit_dn_chunked(g, di, T, s, st_regs[b], pkb, defer);
+      emit_dn_chunked(g, di, T, s, st_regs[b], pkb, defer, (int64_t)b * T);
     }
     if (!rtab_emit_) {
       g.label("dn.regs", layer);
@@ -875,21 +883,25 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
 //   U = M^-1 (v*beta),  W = M^-1 (k*beta*exp(cum));  V' = U - W S;
 //   o = s*((q*exp(cum)) S + ((q k^T) * D) V');
 //   S = exp(cum_last) S + (k*D[last,:])^T V'   (transpose via an identity GEMM).
-void Qwen35::emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg, float *pkb, bool defer) {
+void Qwen35::emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg, float *pkb, bool defer, int64_t r0) {
   const int64_t Hv = c.Hv, Dk = c.Dk, Dv = c.Dv, C = c.C, Hk = c.Hk, pk = pack_stride(), TM = Tmax_;
   const float qscale = 1.f / std::sqrt((float)Dk);
   float *S0 = dn_addr(s.idx, 0, di);  // slot 0
-  // deferred verify: per-layer copies of everything the post-acceptance fix-up needs
-  float *dm = defer ? dmL_ + di * Hv * TM * TM : dm_;
-  float *ecum = defer ? ecL_ + di * Hv * TM : ecum_;
-  float *uu = defer ? uL_ + di * Hv * TM * Dv : u_;
+  // deferred verify: this (layer, sequence)'s copies of everything the post-acceptance fix-up needs; r0: the
+  // sequence's first row in the step's M-row buffers (gates gam_ / bet_ columns, pack, conv, output och_)
+  const int64_t fb = ((int64_t)di * o_.max_seqs + s.idx) * Hv;
+  float *dm = defer ? dmL_ + fb * TD_ * TD_ : dm_;
+  float *ecum = defer ? ecL_ + fb * TD_ : ecum_;
+  float *uu = defer ? uL_ + fb * TD_ * Dv : u_;
+  const int64_t DR = defer ? TD_ : TM, DH = DR * DR, EH = defer ? TD_ : TM, UH = (defer ? TD_ : TM) * Dv;
   int t0 = 0;
   bool first = true;
   while (t0 < T) {
     int Cn = 1;
     while (Cn * 2 <= std::min(64, T - t0)) Cn *= 2;
+    if (defer) Cn = (int)TD_;  // one chunk (T <= TD_; rows T..TD_-1 are padding)
     const int64_t NB = Hv * Cn;
-    const float *kp = pkb + (int64_t)t0 * Hv * pk, *qp = kp + Dk;
+    const float *kp = pkb + (r0 + t0) * Hv * pk, *qp = kp + Dk;
     const std::vector<Ind> rd = first ? std::vector<Ind>{{10, st_reg}} : std::vector<Ind>{};
     auto vec_mul = [&](const void *s0, int64_t rs0, int64_t bs0, const void *s1, int64_t rs1, int64_t cs1, int64_t bs1,
                        void *d, int64_t rsD, int64_t bsD, int64_t rows, int64_t cols) {
@@ -914,28 +926,29 @@ void Qwen35::emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg, float 
     {
       VecOp v;
       v.fn = NPU_V_CUMSUM; v.rows = Hv; v.cols = Cn;
-      v.s0 = gam_ + t0; v.rs0 = TM * 4; v.d = cum_ + t0; v.rsD = TM * 4;
+      v.s0 = gam_ + r0 + t0; v.rs0 = TM * 4; v.d = cum_ + t0; v.rsD = TM * 4;
       g.vec(v);
-      v.fn = NPU_V_EXP; v.s0 = cum_ + t0; v.d = ecum + t0;
+      v.fn = NPU_V_EXP; v.s0 = cum_ + t0; v.d = ecum + t0; v.rsD = EH * 4;
       g.vec(v);
       VecOp m;
       m.fn = NPU_V_DECAY_MASK; m.rows = Cn; m.cols = Cn; m.batch = Hv;
       m.s0 = cum_ + t0; m.rs0 = 4; m.cs0 = 0; m.bs0 = TM * 4;
       m.s1 = cum_ + t0; m.rs1 = 0; m.cs1 = 1; m.bs1 = TM * 4;
-      m.d = dm; m.rsD = TM * 4; m.bsD = TM * TM * 4;
+      m.d = dm; m.rsD = DR * 4; m.bsD = DH * 4;
       g.vec(m);
     }
     // k*beta, v*beta, k*beta*exp(cum)
-    vec_mul(kp, Hv * pk * 4, pk * 4, bet_ + t0, 4, 0, TM * 4, kb_, Dk * 4, TM * Dk * 4, Cn, Dk);
-    vec_mul(conv_ + (int64_t)t0 * C + 2 * Hk * Dk, C * 4, Dv * 4, bet_ + t0, 4, 0, TM * 4, vb_, Dv * 4, TM * Dv * 4, Cn, Dv);
-    vec_mul(kb_, Dk * 4, TM * Dk * 4, ecum + t0, 4, 0, TM * 4, kbe_, Dk * 4, TM * Dk * 4, Cn, Dk);
+    vec_mul(kp, Hv * pk * 4, pk * 4, bet_ + r0 + t0, 4, 0, TM * 4, kb_, Dk * 4, TM * Dk * 4, Cn, Dk);
+    vec_mul(conv_ + (r0 + t0) * C + 2 * Hk * Dk, C * 4, Dv * 4, bet_ + r0 + t0, 4, 0, TM * 4, vb_, Dv * 4, TM * Dv * 4, Cn,
+            Dv);
+    vec_mul(kb_, Dk * 4, TM * Dk * 4, ecum + t0, 4, 0, EH * 4, kbe_, Dk * 4, TM * Dk * 4, Cn, Dk);
     // M = I + strictly_lower((k beta) k^T * D), written block-diagonally into big_
     gemm(Cn, Cn, Dk, kb_, Dk * 4, TM * Dk * 4, kp, Hv * pk * 4, pk * 4, false, qk_, TM * 4, TM * TM * 4, 1.f, false, Hv);
     {
       VecOp v;
       v.fn = NPU_V_TRI_UNIT; v.rows = Cn; v.cols = Cn; v.batch = Hv;
       v.s0 = qk_; v.rs0 = TM * 4; v.bs0 = TM * TM * 4;
-      v.s1 = dm; v.rs1 = TM * 4; v.bs1 = TM * TM * 4;
+      v.s1 = dm; v.rs1 = DR * 4; v.bs1 = DH * 4;
       v.d = big_; v.rsD = NB * 4; v.bsD = Cn * (NB + 1) * 4;
       g.vec(v);
     }
@@ -949,19 +962,19 @@ void Qwen35::emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg, float 
     }
     g.label("dn.chunk", g.layer());
     const int64_t bsM = Cn * (NB + 1) * 4;
-    gemm(Cn, Dv, Cn, big_, NB * 4, bsM, vb_, Dv * 4, TM * Dv * 4, true, uu, Dv * 4, TM * Dv * 4, 1.f, false, Hv);
+    gemm(Cn, Dv, Cn, big_, NB * 4, bsM, vb_, Dv * 4, TM * Dv * 4, true, uu, Dv * 4, UH * 4, 1.f, false, Hv);
     gemm(Cn, Dk, Cn, big_, NB * 4, bsM, kbe_, Dk * 4, TM * Dk * 4, true, w_, Dk * 4, TM * Dk * 4, 1.f, false, Hv);
     // V' = U - W S
-    gemm(Cn, Dv, Dk, w_, Dk * 4, TM * Dk * 4, S0, Dv * sb(), Dk * Dv * sb(), true, uu, Dv * 4, TM * Dv * 4, -1.f, true, Hv,
+    gemm(Cn, Dv, Dk, w_, Dk * 4, TM * Dk * 4, S0, Dv * sb(), Dk * Dv * sb(), true, uu, Dv * 4, UH * 4, -1.f, true, Hv,
          rd, sdt());
     // o = s * ((q exp(cum)) S + ((q k^T) * D) V')
-    vec_mul(qp, Hv * pk * 4, pk * 4, ecum + t0, 4, 0, TM * 4, qe_, Dk * 4, TM * Dk * 4, Cn, Dk);
-    float *och = och_ + (int64_t)t0 * Dv;
+    vec_mul(qp, Hv * pk * 4, pk * 4, ecum + t0, 4, 0, EH * 4, qe_, Dk * 4, TM * Dk * 4, Cn, Dk);
+    float *och = och_ + (r0 + t0) * Dv;
     gemm(Cn, Dv, Dk, qe_, Dk * 4, TM * Dk * 4, S0, Dv * sb(), Dk * Dv * sb(), true, och, Dv * 4, TM * Dv * 4, qscale, false,
          Hv, rd, sdt());
     gemm(Cn, Cn, Dk, qp, Hv * pk * 4, pk * 4, kp, Hv * pk * 4, pk * 4, false, qk_, TM * 4, TM * TM * 4, qscale, false, Hv);
-    vec_mul(qk_, TM * 4, TM * TM * 4, dm, TM * 4, 1, TM * TM * 4, qk_, TM * 4, TM * TM * 4, Cn, Cn);
-    gemm(Cn, Dv, Cn, qk_, TM * 4, TM * TM * 4, uu, Dv * 4, TM * Dv * 4, true, och, Dv * 4, TM * Dv * 4, 1.f, true, Hv);
+    vec_mul(qk_, TM * 4, TM * TM * 4, dm, DR * 4, 1, DH * 4, qk_, TM * 4, TM * TM * 4, Cn, Cn);
+    gemm(Cn, Dv, Cn, qk_, TM * 4, TM * TM * 4, uu, Dv * 4, UH * 4, true, och, Dv * 4, TM * Dv * 4, 1.f, true, Hv);
     // S = exp(cum_last) S + (k * D[last, :])^T V'   (deferred verify: applied after acceptance, fixup_graph)
     if (!defer) {
       VecOp v;
@@ -1028,7 +1041,7 @@ Graph &Qwen35::step_graph(const std::vector<int> &seq_ids, int T, int mode) {
   if (it != graphs_.end()) return *it->second;
   if ((int64_t)B * T > Mmax_ || T > Tmax_) throw std::runtime_error("step graph larger than the scratch buffers");
   const bool inplace = mode & 1;
-  if (!inplace && T > n_slots_) throw std::runtime_error("verify T exceeds DeltaNet state slots");
+  if (!inplace && T > n_slots_ && !deferred(T)) throw std::runtime_error("verify T exceeds DeltaNet state slots");
   char name[64];
   snprintf(name, sizeof name, "step_B%d_T%d_m%d", B, T, mode);
   auto g = std::make_unique<Graph>(name);
@@ -1406,7 +1419,6 @@ std::vector<int32_t> Qwen35::verify(int si, const std::vector<int32_t> &toks, st
 
 std::vector<int32_t> Qwen35::verify_seqs(const std::vector<int> &sids, const std::vector<int32_t> &toks, int T) {
   const int B = (int)sids.size();
-  if (deferred(T) && B > 1) throw std::runtime_error("batched verify needs a non-deferred T (k + 1 not a power of two)");
   Graph &g = step_graph(sids, T, 4 | (o_.mtp ? 8 : 0));
   for (int b = 0; b < B; b++) {
     Seq &s = seqs_[(size_t)sids[(size_t)b]];
@@ -1422,54 +1434,52 @@ std::vector<int32_t> Qwen35::verify_seqs(const std::vector<int> &sids, const std
   return std::vector<int32_t>(amax_, amax_ + (int64_t)B * T);
 }
 
-// Post-acceptance DeltaNet update of a deferred verify step (n = accepted tokens in
-// P-registers): S <- exp(cum[n-1]) S + (k * D[n-1, :n])^T V'[:n] for every layer.
-constexpr int FX_N = 61, FX_E = 62, FX_D = 63, FX_S = 55;  // FX_S: state slot read by the verify
-Graph &Qwen35::fixup_graph(int T, bool slot0) {
-  char name[48];
-  snprintf(name, sizeof name, "gdn_fixup_T%d%s", T, slot0 ? "_s0" : "");
+// Post-acceptance DeltaNet update of a deferred verify step of sequences s0..s0+B-1 (row b T.. of the step), for
+// sequence b with n accepted tokens (+1): S <- exp(cum[n-1]) S + (k * D[n-1, :n])^T V'[:n] in every layer.  n and the
+// addresses of exp(cum)[n-1] / mask row n-1 come from fxtab_ (LOADR per sequence; ADDR per layer).
+constexpr int FX_N = 61, FX_E = 62, FX_D = 63;
+Graph &Qwen35::fixup_graph(int s0, int B, int T) {
+  char name[64];
+  snprintf(name, sizeof name, "gdn_fixup_s%d_B%d_T%d", s0, B, T);
   auto it = mgraphs_.find(name);
   if (it != mgraphs_.end()) return *it->second;
   auto g = std::make_unique<Graph>(name);
-  const int64_t Hv = c.Hv, Dk = c.Dk, Dv = c.Dv, pk = pack_stride(), TM = Tmax_;
-  for (int di = 0; di < c.n_dn; di++) {
-    float *S = dn_addr(0, 0, di);
-    g->label("dn.fixup", -3);
-    VecOp v;
-    v.fn = NPU_V_MUL; v.rows = 1; v.cols = Dk * Dv; v.batch = Hv;
-    v.s0 = S; v.dt0 = sdt(); v.bs0 = Dk * Dv * sb(); v.rs0 = 0;
-    v.s1 = nullptr; v.rs1 = 0; v.cs1 = 0; v.bs1 = TM * 4;
-    v.d = S; v.dtD = sdt(); v.rsD = 0; v.bsD = Dk * Dv * sb();
-    v.ind = {{6, FX_S}, {8, FX_E}};
-    if (!slot0) g->vec(v);  // slot0: S = e*S is folded into the update GEMM below (beta per head, bit-identical)
-    VecOp k;
-    k.fn = NPU_V_MUL; k.rows = 1; k.cols = Dk; k.batch = Hv;
-    k.s0 = packL_ + (int64_t)di * Mmax_ * Hv * pk; k.rs0 = Hv * pk * 4; k.bs0 = pk * 4;
-    k.s1 = nullptr; k.rs1 = 4; k.cs1 = 0; k.bs1 = TM * TM * 4;
-    k.d = kb_; k.rsD = Dk * 4; k.bsD = TM * Dk * 4;
-    k.ind = {{2, FX_N}, {8, FX_D}};
-    g->vec(k);
-    GemmOp tr;
-    tr.batch = Hv; tr.M = Dk; tr.N = 1; tr.K = Dk;
-    tr.A = ident_; tr.lda = Dk * 4; tr.bsA = 0;
-    tr.B = kb_; tr.ldb = Dk * 4; tr.bsB = TM * Dk * 4;
-    tr.C = kdT_; tr.ldc = TM * 4; tr.bsC = Dk * TM * 4;
-    tr.ind = {{3, FX_N}};
-    g->gemm(tr);
-    GemmOp up;
-    up.batch = Hv; up.M = Dk; up.N = Dv; up.K = 1;
-    up.A = kdT_; up.lda = TM * 4; up.bsA = Dk * TM * 4;
-    up.B = uL_ + (int64_t)di * Hv * TM * Dv; up.ldb = Dv * 4; up.bsB = TM * Dv * 4; up.flags = NPU_GF_B_KN | NPU_GF_ACCUM;
-    up.C = S; up.dtC = sdt(); up.ldc = Dv * sb(); up.bsC = Dk * Dv * sb(); up.beta = 1.f;
-    up.ind = {{4, FX_N}};
-    if (slot0) {
-      up.flags |= NPU_GF_BETA_VEC; up.svec = ecL_; up.sstride = TM * 4;
-      up.ind.push_back({26, FX_E});
+  const int64_t Hv = c.Hv, Dk = c.Dk, Dv = c.Dv, pk = pack_stride(), TM = Tmax_, ns = o_.max_seqs;
+  for (int b = 0; b < B; b++) {
+    const Seq &s = seqs_[(size_t)(s0 + b)];
+    g->label("dn.fixup_regs", -3);
+    for (int k = 0; k < 3; k++) g->loadr(k == 0 ? FX_N : k == 1 ? FX_E : FX_D, fxtab_ + b * 3 + k);
+    for (int di = 0; di < c.n_dn; di++) {
+      const int64_t fb = ((int64_t)di * ns + s.idx) * Hv;
+      float *S = dn_addr(s.idx, 0, di);
+      g->label("dn.fixup", -3);
+      VecOp k;  // k rows of this sequence x mask row n-1
+      k.fn = NPU_V_MUL; k.rows = 1; k.cols = Dk; k.batch = Hv;
+      k.s0 = packL_ + (int64_t)di * MP_ * Hv * pk + (int64_t)b * T * Hv * pk; k.rs0 = Hv * pk * 4; k.bs0 = pk * 4;
+      k.s1 = nullptr; k.rs1 = 4; k.cs1 = 0; k.bs1 = TD_ * TD_ * 4;
+      k.d = kb_; k.rsD = Dk * 4; k.bsD = TM * Dk * 4;
+      k.ind = {{2, FX_N}, {8, FX_D}};
+      g->vec(k);
+      GemmOp tr;
+      tr.batch = Hv; tr.M = Dk; tr.N = 1; tr.K = Dk;
+      tr.A = ident_; tr.lda = Dk * 4; tr.bsA = 0;
+      tr.B = kb_; tr.ldb = Dk * 4; tr.bsB = TM * Dk * 4;
+      tr.C = kdT_; tr.ldc = TM * 4; tr.bsC = Dk * TM * 4;
+      tr.ind = {{3, FX_N}};
+      g->gemm(tr);
+      GemmOp up;  // S = e S + kd^T V' (the decay e = exp(cum[n-1]) per head as the epilogue's beta)
+      up.batch = Hv; up.M = Dk; up.N = Dv; up.K = 1;
+      up.A = kdT_; up.lda = TM * 4; up.bsA = Dk * TM * 4;
+      up.B = uL_ + fb * TD_ * Dv; up.ldb = Dv * 4; up.bsB = TD_ * Dv * 4; up.flags = NPU_GF_B_KN | NPU_GF_ACCUM;
+      up.C = S; up.dtC = sdt(); up.ldc = Dv * sb(); up.bsC = Dk * Dv * sb(); up.beta = 1.f;
+      up.flags |= NPU_GF_BETA_VEC; up.svec = ecL_; up.sstride = TD_ * 4;
+      up.ind = {{4, FX_N}, {26, FX_E}};
+      g->gemm(up);
+      if (di + 1 < c.n_dn) {
+        g->addr(FX_E, ns * Hv * TD_ * 4);
+        g->addr(FX_D, ns * Hv * TD_ * TD_ * 4);
+      }
     }
-    g->gemm(up);
-    g->addr(FX_S, dn_layer_);
-    g->addr(FX_E, Hv * TM * 4);
-    g->addr(FX_D, Hv * TM * TM * 4);
   }
   g->finalize();
   Graph &ref = *g;
@@ -1477,21 +1487,29 @@ Graph &Qwen35::fixup_graph(int T, bool slot0) {
   return ref;
 }
 
-void Qwen35::commit(int si, int n, int T) {
-  Seq &s = seqs_[(size_t)si];
-  if (deferred(T) && c.n_dn > 0) {
-    if (si != 0) throw std::runtime_error("deferred verify supports sequence 0 only");
-    psetr(FX_N, (uint64_t)n);
-    psetr(FX_S, (uint64_t)(uintptr_t)dn_addr(si, s.slot, 0));
-    psetr(FX_E, (uint64_t)(uintptr_t)(ecL_ + (n - 1)));
-    psetr(FX_D, (uint64_t)(uintptr_t)(dmL_ + (int64_t)(n - 1) * Tmax_));
-    run(fixup_graph(T, s.slot == 0));
-    s.slot = 0;
-  } else {
-    s.slot = n - 1;
+void Qwen35::commit_seqs(const std::vector<int> &sids, const std::vector<int> &ns, int T) {
+  const int B = (int)sids.size();
+  const bool d = deferred(T) && c.n_dn > 0;
+  for (int b = 0; d && b < B; b++) {
+    const Seq &s = seqs_[(size_t)sids[(size_t)b]];
+    const int n = ns[(size_t)b];
+    if (s.slot != 0 || sids[(size_t)b] != sids[0] + b || n < 1 || n > T)
+      throw std::runtime_error("deferred commit: consecutive sequences, state in slot 0, 1 <= n <= T");
+    const int64_t fb = (int64_t)s.idx * c.Hv;
+    fxtab_[b * 3 + 0] = (uint64_t)n;
+    fxtab_[b * 3 + 1] = (uint64_t)(uintptr_t)(ecL_ + fb * TD_ + (n - 1));
+    fxtab_[b * 3 + 2] = (uint64_t)(uintptr_t)(dmL_ + (fb * TD_ + (n - 1)) * TD_);
   }
-  s.pos += n;
-  s.shift = n;
+  if (d) run(fixup_graph(sids[0], B, T));
+  for (int b = 0; b < B; b++) {
+    Seq &s = seqs_[(size_t)sids[(size_t)b]];
+    const int n = ns[(size_t)b];
+    s.slot = d ? 0 : n - 1;
+    s.pos += n;
+    s.shift = n;
+  }
 }
+
+void Qwen35::commit(int si, int n, int T) { commit_seqs({si}, {n}, T); }
 
 }  // namespace nl

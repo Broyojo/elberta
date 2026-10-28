@@ -30,3 +30,23 @@ B=10 fp32: batched MTP == batched greedy (all 10): True
 B=10 prod: batched drafts == per-sequence drafts (all 10): True
 B=10 prod: every sequence == the B=3 run of its prompt: True
 B=32 prod: every sequence == the B=3 run of its prompt: True
+
+# Deferred (chunked WY) DeltaNet verify for every batch size and k (one chunk of the next power of two >= k + 1
+# rows), one fix-up graph for all sequences after acceptance; the per-token state slots ('--gdn mxu-slots') before
+== B=3  prod, k=2, deferred
+prompt 72 tok, generated 72 tok; prefill 3.39s; decode 11.27s (6.12 tok/s host emulation); steps 13, tokens/step 5.308, descriptors/step 2249, npu.exec/step 3.00
+speculation (mtp, k=2): drafted 66 accepted 36 (54.5%), accept histogram: 8 14 11
+== B=3  prod, k=2, --gdn mxu-slots
+prompt 72 tok, generated 72 tok; prefill 3.39s; decode 15.99s (4.31 tok/s host emulation); steps 13, tokens/step 5.308, descriptors/step 1562, npu.exec/step 2.00
+speculation (mtp, k=2): drafted 66 accepted 36 (54.5%), accept histogram: 8 14 11
+== B=10 prod, k=2, deferred
+prompt 241 tok, generated 240 tok; prefill 11.34s; decode 31.97s (7.19 tok/s host emulation); steps 13, tokens/step 17.692, descriptors/step 6952, npu.exec/step 3.00
+speculation (mtp, k=2): drafted 224 accepted 118 (52.7%), accept histogram: 29 48 35
+
+== token checks
+B=1 k=3 prod, 3 prompts: tokens, steps, acceptance identical to the previous commit (38a5307): True
+B=3 k=3 prod: every sequence == its B=1 run: True
+B=3 k=2 prod (padded chunk): every sequence == its B=1 run: True
+B=10 k=2 prod: every sequence == the B=3 run of its prompt: True
+B=3 k=2 --gdn mxu-slots == the previous commit's B=3 run: True
+B=3 k=2 fp32 deferred == batched greedy, per sequence: [True, False, True] (sequence 1 leaves greedy after 20 tokens at a near-tie: 'Analy' / 'Begin')
