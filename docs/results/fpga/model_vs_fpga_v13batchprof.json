@@ -2,7 +2,7 @@
  {
   "B": 4,
   "measured_mcycles": 451.172897,
-  "model_mcycles": 365.8936907622473,
+  "model_mcycles": 368.20236020224723,
   "by_category": {
    "draft: LM head": {
     "measured_mcycles": 54.626502666666674,
@@ -22,7 +22,7 @@
    },
    "verify: DeltaNet": {
     "measured_mcycles": 124.48958033333332,
-    "model_mcycles": 53.82486240000002
+    "model_mcycles": 56.133531839999975
    },
    "verify: LM head": {
     "measured_mcycles": 54.910884333333335,
@@ -45,7 +45,7 @@
  {
   "B": 16,
   "measured_mcycles": 1463.4175716666668,
-  "model_mcycles": 1130.3811139253933,
+  "model_mcycles": 1139.615791685393,
   "by_category": {
    "draft: LM head": {
     "measured_mcycles": 110.38171133333333,
@@ -65,7 +65,7 @@
    },
    "verify: DeltaNet": {
     "measured_mcycles": 498.94831766666675,
-    "model_mcycles": 215.0974896000001
+    "model_mcycles": 224.3321673599999
    },
    "verify: LM head": {
     "measured_mcycles": 165.54237333333333,
