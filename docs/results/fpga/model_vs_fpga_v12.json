@@ -1,0 +1,89 @@
+[
+ {
+  "model": "qwen3.5-0.8b",
+  "run": "qwen3.5-0.8b state fp32",
+  "weight_stream_B_per_cycle": 53.35602016385928,
+  "measured_mcycles": 13.565280666666666,
+  "model_mcycles": 13.37965051042366,
+  "by_category": {
+   "LM head": {
+    "measured_mcycles": 4.902248066666666,
+    "model_mcycles": 5.06363406662428
+   },
+   "weight GEMMs": {
+    "measured_mcycles": 5.312607333333333,
+    "model_mcycles": 5.252170045344198
+   },
+   "DeltaNet": {
+    "measured_mcycles": 2.9621531333333335,
+    "model_mcycles": 2.7104543999999993
+   },
+   "attention": {
+    "measured_mcycles": 0.10112973333333333,
+    "model_mcycles": 0.05291199845518323
+   },
+   "other VXU": {
+    "measured_mcycles": 0.2871424,
+    "model_mcycles": 0.3004800000000001
+   }
+  }
+ },
+ {
+  "model": "qwen3.5-0.8b",
+  "run": "qwen3.5-0.8b state fp16",
+  "weight_stream_B_per_cycle": 55.209603002521774,
+  "measured_mcycles": 13.358461066666667,
+  "model_mcycles": 13.033375973752403,
+  "by_category": {
+   "LM head": {
+    "measured_mcycles": 4.902947733333334,
+    "model_mcycles": 4.893631866250507
+   },
+   "weight GEMMs": {
+    "measured_mcycles": 5.1342441999999995,
+    "model_mcycles": 5.076041477015778
+   },
+   "DeltaNet": {
+    "measured_mcycles": 2.9327866666666664,
+    "model_mcycles": 2.7104543999999993
+   },
+   "attention": {
+    "measured_mcycles": 0.10117373333333336,
+    "model_mcycles": 0.05276823048611714
+   },
+   "other VXU": {
+    "measured_mcycles": 0.2873087333333334,
+    "model_mcycles": 0.3004800000000001
+   }
+  }
+ },
+ {
+  "model": "qwen3.5-0.8b",
+  "run": "qwen3.5-0.8b state fp16 + fp16 scores",
+  "weight_stream_B_per_cycle": 55.222357103905146,
+  "measured_mcycles": 13.357731733333333,
+  "model_mcycles": 13.031073859308064,
+  "by_category": {
+   "LM head": {
+    "measured_mcycles": 4.902374,
+    "model_mcycles": 4.892501651696435
+   },
+   "weight GEMMs": {
+    "measured_mcycles": 5.1330584,
+    "model_mcycles": 5.074870532928736
+   },
+   "DeltaNet": {
+    "measured_mcycles": 2.9339588666666665,
+    "model_mcycles": 2.7104543999999993
+   },
+   "attention": {
+    "measured_mcycles": 0.10113326666666668,
+    "model_mcycles": 0.052767274682894064
+   },
+   "other VXU": {
+    "measured_mcycles": 0.2872072,
+    "model_mcycles": 0.3004800000000001
+   }
+  }
+ }
+]

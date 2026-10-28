@@ -344,6 +344,21 @@ stage (`npu/rtl/src/main/scala/npu/core/Vxu.scala`: `bankReg`, the hazard and me
 
 Logs: `docs/results/fpga/v11/`. The same RTL goes through Fusion Compiler as `soc_linux_v12` (`NpuLinuxV12Config`).
 
+### GEMM epilogue at the step rate on the board (`socperf_v12`: v11 + step-rate write packer + next-block old-C prefetch, e41c414; 50 MHz, met, WNS +0.010 ns)
+
+| Item | Result |
+|---|---|
+| Bare-metal regression (`KSPLIT=1 host/regress.sh`) | **all PASS** |
+| W4A8 weight stream / `test_pv` | 59.3 / 62.7 B/cycle; P·V and QK within 0.2 % of v11 |
+| Qwen3.5-0.8B, `numerics.sh` (10 runs) | token ids, step and acceptance counts **identical to v11** in every run |
+| Decode NPU cycles per step | fp32 state −3.7 %, fp16 state −1.5 %, MTP −1.2 to −2.7 %; prefill −0.5 to −0.8 % |
+| DeltaNet state update (per layer, 16 heads of 128 × 128) | fp32 110.7 k → **83.6 k** cycles (−24.5 %), fp16 92.0 k → **82.1 k** (−10.8 %): fp16 no longer saves anything, the update is now compute-bound rather than traffic-bound |
+| FPGA resources | LUTs 766.7 k, registers 305.6 k (v11 767.1 k / 305.6 k) |
+
+The performance model with this epilogue (unit-testbench calibrated, without the A / cross-batch prefetch that
+socperf_v13 adds) gives 72.9 k cycles per layer for the update (−13 % against the board) and decode totals −1.4 % /
+−2.4 % (`model/fpga_calib.py v12`). Logs: `docs/results/fpga/v12/`.
+
 ### Long context with the V cache transposed (`socperf_v10`, `npu-llm --v-layout nk`, `fpga/host/runs/longnk.sh`)
 
 On this tile a K × N V row of a 32-column n-group is half a line, and at 21k tokens a head's V no longer fits the L2,
