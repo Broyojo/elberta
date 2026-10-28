@@ -60,7 +60,7 @@ Boot HART MHPM Info         : 0 (0x00000000)
 Boot HART Debug Triggers    : 1 triggers
 Boot HART MIDELEG           : 0x0000000000000222
 Boot HART MEDELEG           : 0x000000000000b109
-Linux version 6.12.48 (<eda-server>) (riscv64-buildroot-linux-gnu-gcc.br_real (Buildroot 2021.11-12449-g1bef613319) 13.3.0, GNU ld (GNU Binutils) 2.41) #19 SMP Wed Oct 28 09:39:17 EDT 2026
+Linux version 6.12.48 (<user>@<host>) (riscv64-buildroot-linux-gnu-gcc.br_real (Buildroot 2021.11-12449-g1bef613319) 13.3.0, GNU ld (GNU Binutils) 2.41) #19 SMP Wed Oct 28 09:39:17 EDT 2026
 Machine model: ucb-bar,chipyard
 Forcing kernel command line to: earlycon=sbi console=hvc0 loglevel=5
 SBI specification v2.0 detected

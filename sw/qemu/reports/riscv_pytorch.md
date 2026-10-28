@@ -1,6 +1,6 @@
 # PyTorch on RISC-V Linux with the real Xnpu instructions (QEMU linux-user)
 
-Date: 2026-10-14.  Host: EIC server `<eda-server>` (4x Xeon Gold 6148, 160 hw
+Date: 2026-10-14.  Host: EIC server `<host>` (4x Xeon Gold 6148, 160 hw
 threads, RHEL 8.10, shared with other jobs: load average 85-185 during the runs).
 Everything below was run with the scripts in `sw/qemu` (see `../README.md`).
 
