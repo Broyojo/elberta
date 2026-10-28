@@ -111,7 +111,8 @@ def batch_check(build="v13", log="batch9", tag="batch"):
         js = re.search(r'"npu_decode": \{\s*"busy_cycles": (\d+)', body)
         st = re.search(r'"steps": (\d+)', body)
         bw = re.search(r'"bytes_rd": (\d+)', body)
-        if not (js and st) or (mtp and not re.search(r'"accepted": [1-9]', body)):
+        done = re.search(r"^prompt \d+ tok", body, re.M)  # finished (the image has no rm: a failed run reprints the last JSON)
+        if not (js and st and done) or (mtp and not re.search(r'"accepted": [1-9]', body)):
             continue  # the v13 binary had no batched MTP: those runs fell back to greedy and are not MTP steps
         meas = int(js.group(1)) / int(st.group(1))
         hw = replace(BOARD, dram_eff=44.5 / 64, epi_row_serial=False, scores_f16=True, epi_overlap=True,

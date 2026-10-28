@@ -10,8 +10,19 @@ report_timing -delay_type min -from [all_registers -clock_pins] -to [all_registe
 report_timing -delay_type min -from [all_registers -clock_pins] -to [all_registers -data_pins] -max_paths 400 -nworst 1 \
   -path_type end -slack_lesser_than 0.0 -nosplit > $out/pt_eco_hold_ends.rpt
 report_timing -delay_type min -from [remove_from_collection [all_inputs] [get_ports $clkp]] -max_paths 3 -nosplit > $out/pt_eco_hold_in.rpt
-fix_eco_timing -type hold -methods {size_cell insert_buffer} -buffer_list $env(PT_ECO_BUFS) -physical_mode none \
-  -verbose > $out/pt_eco_hold.log
+# PT_ECO_PHYS="<FC design library> <block>": placement-aware hold fixing (occupied_site: buffers go to free sites next
+# to the pins they fix). Without it (physical_mode none) the v12 ECO's buffers were placed by FC far from their nets
+# and route_eco's detours took reg->reg from -0.04 to -0.35 ns. PT_ECO_SETUP_MARGIN (ns): setup slack a hold fix keeps.
+set pm none
+if {[info exists env(PT_ECO_PHYS)]} {
+  set_eco_options -physical_icc2_lib [lindex $env(PT_ECO_PHYS) 0] -physical_icc2_blocks [lindex $env(PT_ECO_PHYS) 1] \
+    -log_file $out/pt_eco_phys.log
+  check_eco > $out/pt_eco_check.rpt
+  set pm occupied_site
+}
+set sm [expr {[info exists env(PT_ECO_SETUP_MARGIN)] ? $env(PT_ECO_SETUP_MARGIN) : 0.0}]
+fix_eco_timing -type hold -methods {size_cell insert_buffer} -buffer_list $env(PT_ECO_BUFS) -physical_mode $pm \
+  -setup_margin $sm -verbose > $out/pt_eco_hold.log
 # setup sizing only with PT_ECO_SETUP=1: on P&R v9 its 22.5k unplaced size changes made route_eco start from 39k DRCs
 # and its detours took reg->reg WNS from -0.16 to -1.06 ns (the 234 hold buffers alone are harmless)
 if {[info exists env(PT_ECO_SETUP)]} {
@@ -20,5 +31,5 @@ if {[info exists env(PT_ECO_SETUP)]} {
 report_global_timing > $out/pt_eco_after.rpt
 report_timing -max_paths 5 -nosplit > $out/pt_eco_after_paths.rpt
 report_timing -delay_type min -max_paths 5 -nosplit >> $out/pt_eco_after_paths.rpt
-write_changes -format icc2tcl -output $out/eco_changes.tcl
+write_changes -format icc2tcl -output $out/[expr {[info exists env(PT_ECO_OUT)] ? $env(PT_ECO_OUT) : "eco_changes.tcl"}]
 exit
