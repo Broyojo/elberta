@@ -93,7 +93,7 @@ few `npu.setr` for position-dependent values (KV length, cache addresses).
 
 | opcode | function |
 |---|---|
-| GEMM | `C = α·A·op(B) + β·C + bias`, batched, with GQA batch mapping (b → b/bdiv). INT mode: A INT8, B INT4 or INT8, block-scaled in blocks of 32 along K: `acc = fma(float(Σ₃₂ a·b), sa·sb, acc)` (exact integer block dot, fused FP32 accumulate). FP mode: F32/BF16/F16 inputs, `acc = fma(a_k, b_k, acc)`. B is N×K (weights, K-cache) or K×N (V-cache), INT4 in both layouts. Per-block or per-row scales. α or β may come per batch from a strided vector (a per-head decay of a recurrent state). |
+| GEMM | `C = α·A·op(B) + β·C + bias`, batched, with GQA batch mapping (b → b/bdiv). INT mode: A INT8, B INT4 or INT8, block-scaled in blocks of 32 along K: `acc = fma(float(Σ₃₂ a·b), sa·sb, acc)` (exact integer block dot, fused FP32 accumulate). FP mode: F32/BF16/F16 inputs, `acc = fma(a_k, b_k, acc)`. B is N×K (weights, K-cache) or K×N (V-cache), INT4 in both layouts; FP-mode A is M×K or stored K×M (`NPU_GF_A_KM`: each 64-byte beat of a K row scatters into the row banks under a byte mask), for the rank-K state update S += Xᵀ Y of a recurrent layer from X, Y with tokens as rows. Per-block or per-row scales. α or β may come per batch from a strided vector (a per-head decay of a recurrent state). |
 | VEC | Runs a microprogram (≤128 uops, 1 KB, in memory) over a strided [rows × cols] view per batch, with 3 input and 2 output streams in any of F32/BF16/F16/I8/U8/I32/I64 (outputs also packed I4). 256-element chunks; 16 vregs, 8 scalar regs. |
 | GATHER | Row gather by I32/I64 index list (embeddings). |
 | COPY2D | Strided 2-D copy (KV-cache append, concat, layout changes). |

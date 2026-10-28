@@ -122,7 +122,7 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
     engines.map(_.macs).reduce(_ + _), 0.U(64.W),
     engines.map(_.vecElems).reduce(_ + _), perfDescs, dma.io.tlbMisses))
   // NPU_PERF_CAPS: what software needs to size its work (npu_caps_make in npu_isa.h)
-  val caps = (BigInt(Isa.NPU_CAPS_MAGIC) << 48) | (BigInt(1) << 32) | (BigInt(np.vlanes) << 24) | (BigInt(np.nt) << 16) |
+  val caps = (BigInt(Isa.NPU_CAPS_MAGIC) << 48) | (BigInt(3) << 32) | (BigInt(np.vlanes) << 24) | (BigInt(np.nt) << 16) |
     (BigInt(np.mt) << 8) | BigInt(log2Ceil(np.abufBytes))
   immResp.valid := io.cmd.valid && isImm && immNeedsResp
   immResp.bits.rd := io.cmd.bits.inst.rd
@@ -243,7 +243,7 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
   val gFlags = resolved.s(0)(15, 8)
   val gDtA = gx(3, 0); val gDtB = gx(7, 4)
   val gDtS = Mux(gx(15, 12) === Isa.NPU_DT_NONE.U, Isa.NPU_DT_F16.U, gx(15, 12))
-  val kLong = (resolved.s(4).pad(35) << eshOf(gDtA)) > np.abufBytes.U
+  val kLong = (resolved.s(4).pad(35) << eshOf(gDtA)) > np.abufBytes.U && !gFlags(6)  // A_KM: no split (rejected)
   val kcSh = log2Ceil(np.abufBytes).U - eshOf(gDtA)       // log2 kc
   val kc = (1.U << kcSh)(log2Ceil(np.abufBytes), 0)
   val kSplit = RegInit(false.B)

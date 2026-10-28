@@ -30,6 +30,7 @@ object Isa {
   val NPU_F_STATUS = 4
   val NPU_GF_ACCUM = 2
   val NPU_GF_ALPHA_VEC = 16
+  val NPU_GF_A_KM = 64
   val NPU_GF_BETA_VEC = 32
   val NPU_GF_B_KN = 1
   val NPU_GF_SA_ROW = 8

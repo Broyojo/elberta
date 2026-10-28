@@ -103,6 +103,7 @@ class HWConfig:
     # 1.17, the norms and gates 0.36-0.55: many uniform one-beat uops)
     vxu_overhead_dn: float = 0.67
     dram_lat_cycles: int = 150  # DRAM round trip seen by the NPU (sets DMA in-flight buffer)
+    state_lazy: int = 1          # DeltaNet verify: rank-T updates folded into the state every R steps (1: every step)
     state_ng_lat: float = 4.27   # state GEMM: cycles per column group per cycle of memory latency (see op_time "state")
     desc_overhead_ns: float = 1200.0  # CAL (SoC RTL MLP block, 51.4k cycles for 6 descriptors with the pipelined GEMM address/epilogue): fetch, uprog load, fill/drain
     # Several DMA ports = several NPU tiles running one step tensor-parallel (sw/npu_llm/src/tiles.h): every
@@ -250,7 +251,7 @@ class HWConfig:
             # softmax 1.53 M + P.V ~1.1 M cycles per token, where one max() over the op gave 3.0 M)
             kv, sc = self.attn_split(op)
             half = max(cyc_mxu / 2 / f / self.mxu_eff, kv / 2 / self.bw)
-            return half + max(vx, sc / self.bw) + half + self.attn_descs(op) * ov
+            return half + max(vx, sc / self.bw) + half + self.attn_descs(op, P) * ov
         if op.kind == "state":
             # descriptors run one after another: the state GEMM [u;p] = g [k;q] S, the VXU ops, then the rank-1 update
             # S = g S + k d^T through the GEMM epilogue (old C read + write); tiles split the heads
@@ -276,7 +277,13 @@ class HWConfig:
                 epi = max(blocks * MR * (19.2 + 0.95 * lat) / P / f, 2 * st / self.bw)
             elif self.epi_overlap:  # per tile one client port (CAL: the unit testbench's batched update within 7 %)
                 sb = st / max(1, heads * dk * dv * seqs)
-                epi = self.epi_overlap_cycles(heads * seqs, T, dk, dv, sb, lat, min(64.0, self.bw / P / f)) / P / f
+                R = self.state_lazy if T > 1 else 1
+                # lazy update (verify steps): the fix-up keeps the rank-T update aside and folds R of them into the
+                # state at once (K = R T); every step corrects the state product with them on the VXU
+                epi = self.epi_overlap_cycles(heads * seqs, T * R, dk, dv, sb, lat, min(64.0, self.bw / P / f)) / P / f / R
+                if R > 1:
+                    corr = heads * seqs * (2 * T * R * T * dk + 2 * T * dv * R * T) * (R - 1) / R  # mean pending rank
+                    vx += corr / self.vxu_lanes * self.vxu_overhead * self.vxu_beat_factor / f
             else:
                 epi = blocks * blk / P / f + 2 * st / self.bw
             vx *= self.vxu_overhead_dn / self.vxu_overhead
@@ -288,13 +295,13 @@ class HWConfig:
         raise ValueError(op.kind)
 
     @staticmethod
-    def attn_descs(op) -> int:
+    def attn_descs(op, tiles: int = 1) -> int:
         """engine descriptors of an attention layer as sw/npu_llm issues them: per sequence the K / V cache writes, QK,
         softmax (+ P' quantiser) and P.V; decode one softmax and P.V, a grouped verify one fused softmax per KV head
         plus the query quantiser and the output copy, a prefill chunk one causal softmax per KV head"""
         kvh = max(1, op.kv_heads)
         per = 5 if op.T <= 1 else (6 + kvh if (op.grouped and op.T <= 8) else 4 + kvh)
-        return 2 + max(1, op.seqs) * per
+        return 2 + math.ceil(max(1, op.seqs) / tiles) * per  # the tiles take a share of the sequences each
 
     def epi_overlap_cycles(self, batches, T, dk, dv, sb, lat, port_bpc, depth=32):
         """cycles of a rank-T accumulate S (dk x dv, sb bytes per element) += k d^T over `batches` heads x sequences,
