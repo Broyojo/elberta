@@ -344,3 +344,22 @@ Reproduce (server): `make -C npu/func && python eval/validate_numerics.py`; then
 `T=16 bash eval/run_all.sh 0 calib:qwen3.5-9b ppl:qwen3.5-9b:40:fp32,w4-gptq_a8_kv8 gen:qwen3.5-9b:w4-gptq_a8_kv8 spec:qwen3.5-9b:w4-gptq_a8_kv8`
 and `python eval/make_report.py`. Config strings: `w{4,8,16}[-rtn|-search|-gptq|-qat][-mix]_a{8,16}_kv{8,16}[_lm{4,8,16}]`,
 `fp32`, `bf16`.
+
+## MTP drafting with an attention window (Qwen3.5-9B, production numerics)
+
+`npu-llm --mtp-window W` lets the batched draft passes attend only to the last W positions of each MTP KV cache
+(the draft passes' attention is 8.5 % of the 32-agent step at 8k context). Acceptance on the self-generated
+agentic sequences (`eval/spec_accept.py --mtp-window`, prompts up to ~3k tokens; `mtp_window_qwen3.5-9b.json`),
+tokens per verify step at k = 4:
+
+| W | math | glaive | sum | swe |
+|---|---|---|---|---|
+| all | 3.882 | 3.929 | 3.435 | 3.886 |
+| 2048 | 3.907 | 3.975 | 3.443 | 3.801 |
+| 1024 | 3.907 | 3.975 | 3.443 | 3.737 |
+| 512 | 3.907 | 3.975 | 3.438 | 3.630 |
+
+Only the SWE-agent sequences (long tool observations the drafts copy from) lose: 2.2 % at W = 2048, 3.8 % at 1024.
+The cost model uses W = 2048 with the SWE loss on the speculative gain of every domain (2.2 %). At 8k context the
+window cuts more of the context than on these ≤ 3k sequences.
+

@@ -67,6 +67,10 @@ def spec_expected(alpha, k):
 # Drafting with the truncated 32k-vocab head keeps 89 % of the speculative gain (sw/npu_llm, Qwen3.5-9B
 # MTP k=3: 3.08 tokens/step with the full head, 2.85 with 32k rows).
 TRUNC_HEAD_GAIN = 0.89
+# MTP drafting attention window (npu-llm --mtp-window), 0 = the whole context; its acceptance cost on the speculative gain
+# (eval/reports/mtp_window_qwen3.5-9b.json: SWE-agent sequences, the domain that loses, -2.2 % tokens/step at W = 2048)
+MTP_WINDOW = 2048
+MTP_WINDOW_GAIN = 0.978
 _ACC_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "eval", "reports", "acceptance.json")
 ACCEPT = {}
 if os.path.exists(_ACC_PATH):
@@ -89,6 +93,8 @@ def alpha_at(m, k, alpha):
 
 def tokens_per_step(m, k, alpha, truncated_head=True):
     e = spec_expected(alpha_at(m, k, alpha), k)
+    if k > 0 and m.mtp_layers and MTP_WINDOW:
+        e = 1 + (e - 1) * MTP_WINDOW_GAIN
     return 1 + (e - 1) * TRUNC_HEAD_GAIN if (truncated_head and k > 0 and m.mtp_layers) else e
 
 
@@ -97,7 +103,8 @@ def decode_point(hw, m, ctx, B, k, alpha, draft_vocab=32768):
     t = e = 0.0
     if k > 0 and m.mtp_layers:
         for j in range(k):  # the first draft's MTP pass covers the k + 1 verified rows of every sequence
-            dt, de = run_ops(hw, mtp_draft_ops(m, ctx, B=B, draft_vocab=draft_vocab, kvfmt=kvfmt(m),
+            dctx = min(ctx, MTP_WINDOW) if MTP_WINDOW else ctx  # npu-llm --mtp-window: drafting attends to the last W
+            dt, de = run_ops(hw, mtp_draft_ops(m, dctx, B=B, draft_vocab=draft_vocab, kvfmt=kvfmt(m),
                                                T=k + 1 if j == 0 else 1))
             t += dt + CPU_STEP_S * 0.3
             e += de
