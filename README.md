@@ -97,13 +97,13 @@ These are updated as work completes; `docs/` has the details.
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
   | one agent (MTP, 5 drafts) | 151 tok/s | $0.041 per million tokens | 0.093 J/token |
-  | 32 concurrent agents (MTP, 2 drafts) | 32 × 45 = 1426 tok/s | $0.0044 per million tokens | 0.0112 J/token |
+  | 32 concurrent agents (MTP, 2 drafts) | 32 × 44 = 1411 tok/s | $0.0045 per million tokens | 0.0114 J/token |
   | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 32 s | $0.00020 | 453 J |
   | cheapest commercial devices, same model and method | 7–43 tok/s | $0.48–0.95 per million tokens | – |
 
   Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 3× less per token
   than the cheapest commercial device (Jetson Orin Nano Super); with multi-token prediction about 8× less, and
-  32 agents sharing the chip about 75× less. A single-agent design with a 384-bit bus reaches 211 tok/s at
+  32 agents sharing the chip about 70× less. A single-agent design with a 384-bit bus reaches 211 tok/s at
   $0.040 per million tokens.
   The 9B's KV cache is INT4 (`npu-llm --kv int4`: q, k, v Hadamard-rotated per head, K with a scale per 32 of
   head_dim, V one scale per token), which lets 32 agents share the 12 GB: wikitext perplexity on the production

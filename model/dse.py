@@ -96,8 +96,9 @@ def decode_point(hw, m, ctx, B, k, alpha, draft_vocab=32768):
     """One speculative step: k MTP drafts (truncated-vocab head) + verify k+1."""
     t = e = 0.0
     if k > 0 and m.mtp_layers:
-        for _ in range(k):
-            dt, de = run_ops(hw, mtp_draft_ops(m, ctx, B=B, draft_vocab=draft_vocab, kvfmt=kvfmt(m)))
+        for j in range(k):  # the first draft's MTP pass covers the k + 1 verified rows of every sequence
+            dt, de = run_ops(hw, mtp_draft_ops(m, ctx, B=B, draft_vocab=draft_vocab, kvfmt=kvfmt(m),
+                                               T=k + 1 if j == 0 else 1))
             t += dt + CPU_STEP_S * 0.3
             e += de
     elif k > 0 and m.draft_params:

@@ -254,13 +254,15 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
 
 
 def mtp_draft_ops(m: ModelArch, ctx: int, B: int = 1, wfmt="q4", draft_vocab: Optional[int] = None,
-                  kvfmt="q8") -> List[Op]:
-    """One MTP draft token: one extra full-attention transformer layer + LM head."""
+                  kvfmt="q8", T: int = 1) -> List[Op]:
+    """One MTP draft token: one extra full-attention transformer layer + LM head.  T > 1: the first draft of a
+    speculative round, whose MTP pass runs over all T = k + 1 verified rows of every sequence (their MTP KV entries)
+    and drafts from the accepted row of each (npu-llm mtp_batch_graph); the head sees B rows."""
     one = ModelArch(**{**m.__dict__, "layer_types": ["full"], "layers": 1})
-    ops = decode_step_ops(one, ctx, T=1, B=B, wfmt=wfmt, kvfmt=kvfmt, draft_vocab=draft_vocab)
+    ops = decode_step_ops(one, ctx, T=T, B=B, wfmt=wfmt, kvfmt=kvfmt, draft_vocab=draft_vocab, lm_rows=B)
     # MTP fuses [embed; hidden] -> hidden first (2h x h projection)
-    ops.append(Op("gemm", "mtp.fc", B, m.hidden, 2 * m.hidden, w_bytes=2 * m.hidden * m.hidden * WEIGHT_BPW[wfmt] / 8,
-                  macs=B * 2 * m.hidden * m.hidden, dram_bytes=2 * m.hidden * m.hidden * WEIGHT_BPW[wfmt] / 8))
+    ops.append(Op("gemm", "mtp.fc", B * T, m.hidden, 2 * m.hidden, w_bytes=2 * m.hidden * m.hidden * WEIGHT_BPW[wfmt] / 8,
+                  macs=B * T * 2 * m.hidden * m.hidden, dram_bytes=2 * m.hidden * m.hidden * WEIGHT_BPW[wfmt] / 8))
     return ops
 
 
