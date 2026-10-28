@@ -25,7 +25,7 @@ static void usage() {
   fprintf(stderr,
           "usage: npu-llm <model.npullm> [options]\n"
           "  input:   --prompt TEXT | --prompt-file F [--chat] | --prompt-ids 1,2,3 | --ids-file FILE | --prompts-file FILE (one per line)\n"
-          "  decode:  -n N  --spec none|mtp|ngram  --k K  --draft-vocab N  --batch B  --ngram N\n"
+          "  decode:  -n N  --spec none|mtp|ngram  --k K  --draft-vocab N  --mtp-window W  --batch B  --ngram N\n"
           "  memory:  --ctx N  --chunk N  --kv int8|int4|bf16|f32 [--kv-rot 0|1 (Hadamard rotation of q/k/v; default on for int4)]  --gdn mxu|mxu-slots|vxu (DeltaNet recurrence mapping)\n"
           "  host:    --threads N\n"
           "  tiles:   --tiles T (tensor-parallel over T NPU tiles, one per hart; WAITR/STORER barriers)\n"
@@ -82,6 +82,7 @@ int main(int argc, char **argv) {
   bool chat = false, quiet = false;
   std::string gdn = "mxu", gdn_state = "f32", attn_scores = "f32", v_layout = "kn";
   long long draft_vocab = 0;
+  int mtp_window = 0;
   bool trace_skip_prefill = false, serve = false;
   int trace_tokens = 6, trace_max = 1000;
   int n = 32, k = 3, batch = 1, ctx = 4096, chunk = 64, threads = 0, split = -1, ngram = 3, ntiles = 1;
@@ -123,6 +124,7 @@ int main(int argc, char **argv) {
     else if (a == "--v-layout") v_layout = next();
     else if (a == "--serve") serve = true;
     else if (a == "--draft-vocab") draft_vocab = atoll(next().c_str());
+    else if (a == "--mtp-window") mtp_window = atoi(next().c_str());
     else { fprintf(stderr, "unknown option %s\n", a.c_str()); usage(); return 1; }
   }
   try {
@@ -174,6 +176,7 @@ int main(int argc, char **argv) {
     if (eo.gdn_f16 && eo.gdn_vxu) throw std::runtime_error("--gdn-state f16 needs --gdn mxu");
     eo.gdn_deferred = gdn != "mxu-slots";
     eo.draft_vocab = draft_vocab;
+    eo.mtp_window = mtp_window;
     eo.max_seqs = std::max(1, batch);
     eo.mtp = spec == "mtp";
     eo.max_draft = (spec == "none" && vmode != "verify") ? 0 : k;

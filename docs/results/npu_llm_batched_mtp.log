@@ -57,3 +57,10 @@ B=3 k=2 fp32 deferred == batched greedy, per sequence: [True, False, True] (sequ
 prompt 767 tok, generated 768 tok; prefill 30.75s; decode 85.53s (8.61 tok/s host emulation); steps 13, tokens/step 56.615, descriptors/step 7475, npu.exec/step 3.00
 speculation (mtp, k=3): drafted 996 accepted 404 (40.6%), accept histogram: 98 129 40 65
 every sequence == the B=3 k=3 run of its prompt: True
+
+# --mtp-window W (batched MTP drafting attends to the last W positions of each MTP KV cache), 0.8B, production numerics
+B=3 k=2, W=100000 vs no window: tokens, steps, acceptance identical: True
+B=3 k=2, W=16: texts identical: True accepted 31 vs 33
+B=3 k=3 with a 168-token prompt, exact per-token verify (--gdn mxu-slots), W=64: texts identical: True accepted 34 vs 35
+  (deferred verify: one sequence leaves at a near-tie after ~20 tokens, the chunk boundaries following the acceptance)
+B=10 W=64: every sequence == its B=3 W=64 run: True

@@ -47,12 +47,13 @@ struct EngineOpts {
   bool kv_rot = false;    // Hadamard-rotate q, k, v per head before the KV quantisers (attention output rotated back)
   bool kv_f32 = false;    // f32 KV cache (validation)
   bool mtp = false;       // allocate / run the MTP head
-  bool gdn_vxu = false;
+  bool gdn_vxu = false;       // Gated-DeltaNet recurrence as one fused VXU program (else FP32 GEMMs on the MXU)
   bool gdn_deferred = true;  // verify steps: chunked WY form, DeltaNet state update deferred until after acceptance
   bool v_nk = false;         // V cache transposed, [D][Lmax] per KV head (int8 KV): P.V reads it N x K
   bool attn_s16 = false;     // attention scores (QK output, read by the fused softmax + P' quantiser) stored in fp16
   bool gdn_f16 = false;      // Gated-DeltaNet state stored in fp16 between steps (GEMM operand / accumulate in fp32)
-  int64_t draft_vocab = 0; // MTP draft head over token ids [0, draft_vocab) only (0 = full vocabulary)   // Gated-DeltaNet recurrence as one fused VXU program (else FP32 GEMMs on the MXU)
+  int64_t draft_vocab = 0;   // MTP draft head over token ids [0, draft_vocab) only (0 = full vocabulary)
+  int mtp_window = 0;        // batched MTP drafting attends to the last W positions of each MTP KV cache (0 = all)
 };
 
 // Per-sequence recurrent state bookkeeping
@@ -288,7 +289,8 @@ class Qwen35 : public Engine {
   int64_t rtab_E_ = 0;
   bool rtab_emit_ = false;
   int rtab_mtp_ = -1;  // >= 0 while an MTP pass is emitted: its table entry (n_attn + rtab_mtp_)
-  uint64_t *rtab_at(int b, int64_t a) const { return rtab_ + ((int64_t)b * rtab_E_ + a) * 6; }
+  static constexpr int RTAB_W = 10;  // u64 per table entry: len, cofs, kw, ksw, vw, vsw (+ MTP window read bases k, ks, v, vs)
+  uint64_t *rtab_at(int b, int64_t a) const { return rtab_ + ((int64_t)b * rtab_E_ + a) * RTAB_W; }
   int64_t dn_layer_ = 0, dn_slot_ = 0, dn_state_ = 0, win_layer_ = 0, pwin_layer_ = 0;
   char *pwin_ = nullptr;  // shared conv window of prefill chunks longer than TD_ rows [layer][3 + Tmax][C]
   int n_slots_ = 1;

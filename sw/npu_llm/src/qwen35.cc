@@ -216,7 +216,7 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   win_all_ = static_cast<char *>(arena_.alloc((size_t)(win_layer_ * std::max(1, c.n_dn) * o_.max_seqs)));
   seqs_.resize((size_t)o_.max_seqs);
   rtab_E_ = std::max<int64_t>(1, c.n_attn) + (o_.mtp ? 1 + std::max(1, o_.max_draft) : 0);
-  if (o_.max_seqs > 7 || o_.mtp) rtab_ = static_cast<uint64_t *>(arena_.alloc((size_t)(o_.max_seqs * rtab_E_ * 6 * 8)));
+  if (o_.max_seqs > 7 || o_.mtp) rtab_ = static_cast<uint64_t *>(arena_.alloc((size_t)(o_.max_seqs * rtab_E_ * RTAB_W * 8)));
   if (o_.max_seqs > 7) {
     stab_ = static_cast<uint64_t *>(arena_.alloc((size_t)o_.max_seqs * std::max(1, c.n_dn) * 8));
     ctab_ = static_cast<uint64_t *>(arena_.alloc((size_t)o_.max_seqs * 8));
@@ -379,6 +379,11 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       g.vec(v);
     }
   }
+  // batched MTP drafting with a window (--mtp-window): K, K scales, V, V scales are read from the window start (P[0..3],
+  // free in the batched MTP graph); the table's length and causal offset are relative to it
+  const bool mwin = aidx < 0 && rtab_emit_ && rtab_mtp_ >= 0 && o_.mtp_window > 0;
+  if (mwin && !o_.kv8) throw std::runtime_error("--mtp-window needs the int8 / int4 KV cache");
+  static constexpr int WIN[4] = {0, 1, 2, 3};
   for (size_t b = 0; b < ss.size(); b++) {
     Seq &s = *ss[b];
     const auto &R = regs[b];
@@ -388,6 +393,8 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       const uint64_t *e = rtab_at((int)b, aidx >= 0 ? aidx : std::max<int64_t>(1, c.n_attn) + rtab_mtp_);
       for (int k = 0; k < 6; k++)
         if (o_.kv8 || (k != 3 && k != 5)) g.loadr(R[(size_t)k], e + k);
+      if (mwin)  // MTP window: the read bases of the K / K-scale / V / V-scale caches at the window start
+        for (int k = 0; k < 4; k++) g.loadr(WIN[k], e + 6 + k);
     }
     void *kc = aidx >= 0 ? mp(s.k, aidx * k_layer_) : s.mk;
     void *vc = aidx >= 0 ? mp(s.v, aidx * v_layer_) : s.mv;
@@ -454,6 +461,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       }
       qk.alpha = scale;
       qk.ind = {{3, R[0]}};
+      if (mwin) { qk.ind.push_back({10, WIN[0]}); qk.ind.push_back({12, WIN[1]}); }
       g.gemm(qk);
     } else {
       g.label(P + "kv_write", layer);
@@ -524,6 +532,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
         v.s2 = ps_ + (int64_t)t * L / 32; v.dt2 = NPU_DT_F32; v.rs2 = T * L / 32 * 4; v.bs2 = G * T * L / 32 * 4;
         v.imm0 = 1.f;
         v.ind = {{3, R[0]}};
+        if (mwin) v.ind.push_back({8, WIN[3]});
         g.vec(v);
         g.label(P + "pv", layer);
         GemmOp pv;
@@ -539,6 +548,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
         pv.ldsa = T * L / 32 * 4; pv.bsSA = G * T * L / 32 * 4;
         pv.ldc = D * 4; pv.bsC = G * D * 4;
         pv.ind = {{4, R[0]}};
+        if (mwin) pv.ind.push_back({10, WIN[2]});
         g.gemm(pv);
         if (T > 1 && t + 1 < T) g.addr(R[0], 1);
       }
@@ -555,8 +565,11 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
         v.s2 = ps_ + h * G * T * L / 32; v.dt2 = NPU_DT_F32; v.rs2 = L / 32 * 4; v.bs2 = T * L / 32 * 4;
         v.imm0 = 1.f;
         v.ind = {{3, R[0]}, {24, R[1]}};
+        if (mwin) v.ind.push_back({8, WIN[3]});
         g.vec(v);
+        if (mwin) g.addr(WIN[3], L * 2);  // the next KV head's V scales
       }
+      if (mwin) g.addr(WIN[3], -Hkv * L * 2);
       g.label(P + "pv", layer);
       GemmOp pv;
       pv.batch = Hq; pv.bdiv = G; pv.M = T; pv.N = D; pv.K = 1;
@@ -565,6 +578,7 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
       pv.B = vc; pv.dtB = kv_qdt(); pv.ldb = o_.v_nk ? L : kv_row(D); pv.bsB = L * kv_row(D); pv.flags = o_.v_nk ? 0 : NPU_GF_B_KN;
       pv.C = ao_ + r0 * Hq * D; pv.dtC = NPU_DT_F32; pv.ldc = Hq * D * 4; pv.bsC = D * 4;
       pv.ind = {{4, R[0]}};
+      if (mwin) pv.ind.push_back({10, WIN[2]});
       g.gemm(pv);
     } else {
       g.label(P + "softmax", layer);
@@ -1549,8 +1563,16 @@ void Qwen35::set_mtp_table(int b, Seq &s, int p, int T, int k) {
   for (int j = 0; j < k; j++) {
     uint64_t *e = rtab_at(b, na + j);
     const int64_t q = j == 0 ? p : s.pos - 1 + j, len = j == 0 ? p + T : q + 1;
-    e[0] = (uint64_t)len;
-    e[1] = (uint64_t)npu_f2u((float)q);
+    // --mtp-window: attend to the last W positions (the pass's rows share the window start)
+    const int64_t w0 = o_.mtp_window > 0 ? std::max<int64_t>(0, len - o_.mtp_window) : 0;
+    e[0] = (uint64_t)(len - w0);
+    e[1] = (uint64_t)npu_f2u((float)(q - w0));
+    e[6] = (uint64_t)(uintptr_t)mp(s.mk, w0 * kv_row(D));
+    e[8] = (uint64_t)(uintptr_t)mp(s.mv, w0 * vstep(D));
+    if (o_.kv8) {
+      e[7] = (uint64_t)(uintptr_t)mp(s.mks, w0 * D / 32 * 2);
+      e[9] = (uint64_t)(uintptr_t)mp(s.mvs, w0 * 2);
+    }
     e[2] = (uint64_t)(uintptr_t)mp(s.mk, q * kv_row(D));
     e[4] = (uint64_t)(uintptr_t)mp(s.mv, q * vstep(D));
     if (o_.kv8) {
