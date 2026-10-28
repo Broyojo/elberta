@@ -679,10 +679,33 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
   // causal depthwise conv (kernel 4) over [3 state rows | T new rows] + SiLU
   g.label("dn.conv", layer);
   // batched T=1 step over consecutive sequences: one descriptor per op (window stride = per-sequence block)
-  const size_t nconv = bat ? 1 : ss.size();
   const int64_t wseq = win_layer_ * c.n_dn;
   const bool pw = T > TD_;  // prefill chunk: the shared window (one sequence)
   if (pw && (bat || ss.size() != 1)) throw std::runtime_error("steps of more than TD rows: one sequence");
+  // a verify step of consecutive sequences: the same three descriptors for all of them (batch = sequences, window
+  // stride = per-sequence block); before: three per sequence (96 of a 32-sequence step's ~170 per DeltaNet layer)
+  bool seqb = !bat && !pw && ss.size() > 1;
+  for (size_t b = 1; seqb && b < ss.size(); b++) seqb = ss[b]->idx == ss[0]->idx + (int)b;
+  if (seqb) {
+    float *win = ss[0]->win + di * win_layer_ / 4;
+    const int64_t B = (int64_t)ss.size();
+    VecOp cp;  // the step's T rows of every sequence into its window rows [3, 3 + T)
+    cp.fn = NPU_V_COPY; cp.rows = T; cp.cols = C; cp.batch = B;
+    cp.s0 = proj_; cp.rs0 = Wdn * 4; cp.bs0 = T * Wdn * 4;
+    cp.d = win + 3 * C; cp.rsD = C * 4; cp.bsD = wseq;
+    g.vec(cp);
+    VecOp v;
+    v.fn = NPU_V_CONV2; v.rows = T; v.cols = 2 * C; v.batch = B;
+    v.s0 = win; v.rs0 = C * 4; v.bs0 = wseq;
+    v.s1 = w.d.convw; v.rs1 = 0; v.bs1 = 0;
+    v.d = conv_; v.rsD = C * 4; v.bsD = T * C * 4;
+    g.vec(v);
+    v.fn = NPU_V_CONV2_SILU;
+    v.s0 = win + 2 * C; v.s1 = w.d.convw + 2 * C;
+    v.s2 = conv_; v.rs2 = C * 4; v.bs2 = T * C * 4;
+    g.vec(v);
+  }
+  const size_t nconv = seqb ? 0 : bat ? 1 : ss.size();
   for (size_t b = 0; b < nconv; b++) {
     float *win = pw ? reinterpret_cast<float *>(pwin_ + di * pwin_layer_) : ss[b]->win + di * win_layer_ / 4;
     float *out = conv_ + (int64_t)b * T * C;

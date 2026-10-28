@@ -89,3 +89,10 @@ c8_f                                 ok   cycles=20186     rdB=180480    wrB=425
 c8_x                                 ok   cycles=83042     rdB=2621440   wrB=524288    macs=16777216   vec=0  
 c8_upd_akm                           ok   cycles=105510    rdB=2916608   wrB=2097152   macs=5242880    vec=0  
 PASSED: 0/4 cases failed
+
+## 5. Verify-step short conv batched over the sequences (3 descriptors per DeltaNet layer instead of 3 per sequence)
+Qwen3.5-0.8B, production numerics, outputs vs the per-sequence build (fe38c2a):
+k=2 B=4 same accepted 50 50 descs 24724 22456
+k=2 B=9 same accepted 109 109 descs 38878 32830
+k=4 B=4 same accepted 60 60 descs 23760 21816
+k=4 B=9 same accepted 132 132 descs 38940 33756
