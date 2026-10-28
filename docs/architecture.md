@@ -170,7 +170,7 @@ quantisation, fused SwiGLU/GeGLU/sigmoid-gate + Q8) use `exp(x) = EXP2(x·log2 e
     rows are read too, when batches' C regions cannot overlap (`bsC ≥ ldc·2^⌈log₂M⌉`) and there is no bias.
   * The next M-block's A rows load during the epilogue of the current M-block's last n-group (the compute no
     longer reads the A banks); the A / SA request queues hold a whole block (`mres·mt` rows) in flight.
-  * Unit TB, (16,32,4) tile, the 8-head rank-4 fp16 state update: 34,202 → 14,887 cycles at a 150-cycle memory
+  * Unit TB, (16,32,4) tile, the 8-head rank-4 fp16 state update: 34,202 → 13,405 cycles (2.55×) at a 150-cycle memory
     latency (`docs/results/rtl_gemm_epilogue_packer.log`).
 * **KN layout:** a transposed scatter into the B banks (`ByteBank`: one 64-byte-wide single-port array per
   column group with nibble write enables). A KN row write is element aligned, so each bank takes its column's

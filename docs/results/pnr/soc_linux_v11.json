@@ -1,0 +1,50 @@
+{
+ "label": "Whole SoC, P&R v11: v10 + GEMM K split in the sequencer (fbfca85) + DMA read path rounds 1-4 (staged next request, realigner without fill cycles, GEMM B request queues 128, four-line reorder-buffer read-ahead; 47a176b)",
+ "_note": "run_soc.sh NpuLinuxV11Config 1.0 soc_linux_v11 (NpuLinuxConfig under another name) with MEM_FLOP_DEPTH=8 MEM_CLOCK_GATE=1 FC_SAIF_MAP=1 FC_MAX_TRAN=\"0.15 0.3\" FC_CCD=1, a fresh run from RTL. Areas in um^2. PrimeTime here without the 0.85 ns port latency (reg->out / in->out not meaningful); no hold ECO or gate-level runs (v12, which adds the VXU registered VRF read, supersedes it).",
+ "memories": {
+  "macros": 268,
+  "macro_area_um2": 2707702
+ },
+ "std_cell_area_um2": {
+  "total": 1760245,
+  "combinational": 757720,
+  "buf_inv": 73321,
+  "noncombinational": 1002525
+ },
+ "sequential_cells": 411545,
+ "utilization": 0.337,
+ "route": {
+  "drc_after_route_opt": 9
+ },
+ "timing_1ghz": {
+  "fc_after_clock_opt": {
+   "wns_ns": -0.37,
+   "tns_ns": -136.6,
+   "violators": 2254
+  },
+  "fc_after_route_opt": {
+   "wns_ns": -0.2,
+   "tns_ns": -122.3,
+   "violators": 6966,
+   "hold_wns_ns": -0.13
+  },
+  "primetime_reg2reg": {
+   "wns_ns": -0.15,
+   "tns_ns": -42.9,
+   "violators": 827,
+   "hold_wns_ns": -0.08,
+   "hold_violators": 336
+  },
+  "remaining": "every failing reg->reg endpoint is in the vector unit (271 in the special unit's accumulator / buffer, 82 in the ALU operand registers, the rest at VRF banks): the VRF-macro paths that the SR stage of v12 registers"
+ },
+ "power_w_primetime": {
+  "vectorless": {
+   "total": 0.2091,
+   "net_switching": 0.0595,
+   "cell_internal": 0.1351,
+   "leakage": 0.0144
+  }
+ },
+ "runtime_h": 16.6,
+ "finding": "The K split and the DMA read-path rounds cost no reg->reg timing (WNS -0.26 -> -0.15 ns; every violator still in the VXU, as in v10) at +1.2 % standard-cell area; FC's route-opt view shows more near-critical paths (6,966 violators at WNS -0.20 against 149) that PrimeTime does not confirm (827 at -0.15). P&R v12 adds the VXU registered VRF read; v13 the GEMM epilogue changes."
+}
