@@ -67,5 +67,21 @@
  },
  "gate_level_simulation": "v12 compiled netlist (VCS, SDF-free, TSMC SRAM models with hold copies): test_vec, test_copy, test_gemm, test_stream PASS, test_mlp SAIF window PASS; bare-metal npu-llm tiny2 tokens 73 489 503 405 782 509 490 889 (identical to RTL)",
  "runtime_h": 16.8,
- "finding": "The SR stage closes the VXU: PrimeTime reg->reg WNS -0.26 (v10) / -0.15 (v11) -> -0.04 ns, 612 / 827 -> 95 endpoints, TNS -55.9 / -42.9 -> -0.67 ns; standard-cell area -1.1 % against v11."
+ "finding": "The SR stage closes the VXU: PrimeTime reg->reg WNS -0.26 (v10) / -0.15 (v11) -> -0.04 ns, 612 / 827 -> 95 endpoints, TNS -55.9 / -42.9 -> -0.67 ns; standard-cell area -1.1 % against v11.",
+ "hold_eco": {
+  "flow": "as v10: pt_eco.tcl hold-only (fix_eco_timing -type hold, physical_mode none, 847 changes) -> fc_eco.tcl (place_eco_cells, route_eco)",
+  "changes": 847,
+  "route_drcs_after": 0,
+  "primetime_after": {
+   "hold_wns_ns": -0.01,
+   "hold_violators": 6,
+   "reg2reg_wns_ns": -0.35,
+   "reg2reg_tns_ns": -6.51,
+   "reg2reg_violators": 260,
+   "reg_to_out_wns_ns": -0.22,
+   "in_to_reg_wns_ns": 0.0,
+   "npu_active_power_w": 0.2105
+  },
+  "verdict": "hold closed (-0.31 -> -0.01 ns) but setup worse (reg->reg -0.04 -> -0.35 ns): every new violator is the DMA reorder-buffer read (robData ra_reg) into the 512-bit skid queue, where the hold buffers PrimeTime placed without placement data landed on the setup-critical path after route_eco's detours. Without the ECO v12 is the better netlist; a physically aware ECO (or hold fixing in FC's route_opt) is the next step"
+ }
 }

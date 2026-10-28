@@ -253,7 +253,12 @@ Kernel findings:
   reg→reg WNS **−0.04 ns**, TNS −0.67 ns, 95 endpoints (v10 −0.26 / −55.9 / 612, v11 −0.15 / −42.9 / 827); the worst
   is one DMA flag register fanning out to a 512-bit skid queue (−0.04 ns, now replicated per 64 bits for v14), every
   other endpoint −0.01 ns or better. Gate-level simulation of the v12 netlist: vec, copy, gemm, stream and the
-  test_mlp SAIF window and the tiny LLM (tokens identical to RTL) PASS; PrimeTime with port latency and SAIF power, and the hold ECO, running.
+  test_mlp SAIF window and the tiny LLM (tokens identical to RTL) PASS. PrimeTime with a 0.85 ns partner latency on
+  the ports: in→reg met, reg→out −0.22 ns (133 endpoints); NPU-active power from the netlist's gate-level SAIF
+  0.2105 W at 1 GHz (memories 30 mW, clock 73 mW). The hold-only ECO (847 changes, route_eco, no DRCs) closes hold
+  (−0.31 → −0.01 ns) but takes reg→reg from −0.04 to −0.35 ns: PrimeTime, placing without physical data, put hold
+  buffers on the DMA reorder-buffer read into the skid queue, which route_eco's detours made setup-critical. v12
+  without the ECO is the better netlist; hold for v14 goes to FC (route_opt) or a physically aware ECO.
   P&R v14 (running; it replaced a v13 run of the same RTL without the DMA change) = v12 + the GEMM epilogue changes
   + the replicated DMA flag.
 * **FPGA SoC with the VRF read gating (`socperf_v6`):** bare-metal regression PASS (tiny Qwen3.5 tokens identical),
