@@ -171,6 +171,8 @@ class HWConfig:
     # scores stored in fp16 (npu-llm --attn-scores f16): QK writes 2 B, the two softmax passes read 4 B, P' 1 + 1 B
     # (docs/results/attn_scores_f16.log: quality unchanged); False: f32 scores, ~14 B per score
     scores_f16: bool = True
+    # INT8 V cache stored N x K (npu-llm --v-layout nk): every V row a whole line on any tile
+    v_layout_nk: bool = False
     usd_per_gb: float = 15.0
     volume: float = 1e6
 
@@ -319,7 +321,17 @@ class HWConfig:
         else:
             restream = G * math.ceil(op.T / MR)
         scores = op.seqs * op.heads * op.T * op.N * per_score
-        return op.dram_bytes + op.w_bytes * (restream - 1), scores
+        kv = op.dram_bytes + op.w_bytes * (restream - 1)
+        # a K x N V row of one n-group (NG columns) narrower than a 64-byte line still costs the line. CAL (socperf_v12
+        # board, Qwen3.5-0.8B at 21k tokens, 32-column n-groups): INT8 V N x K 17.75 M cycles per token (model
+        # 17.22 M), INT4 V K x N 19.25 M (model with this term 18.38 M; it reads more than INT8 N x K). INT8 V may be
+        # stored N x K (npu-llm --v-layout nk, v_layout_nk); the INT4 V cache is K x N. 128-column n-groups make an
+        # INT4 V row a whole line.
+        if op.v_bpe and not (self.v_layout_nk and op.v_bpe == 1.0):
+            row = self.nt * self.fma_lat * op.v_bpe
+            if row < 64:
+                kv += op.w_bytes / 2 * (64 / row - 1) * restream  # V is half of the cache bytes
+        return kv, scores
 
     def attn_bytes(self, op: Op) -> float:
         kv, sc = self.attn_split(op)

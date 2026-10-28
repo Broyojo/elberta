@@ -173,6 +173,7 @@ class Op:
     heads: int = 0
     kv_heads: int = 0
     seqs: int = 1
+    v_bpe: float = 0.0     # attention: bytes per V-cache element (its K x N rows may be narrower than a line, hw.py)
 
 
 def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", kvfmt="q8",
@@ -225,6 +226,7 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
                     ops.append(Op("fgemm", f"L{li}.rot_{nm}", M=MT * rr, N=hd, K=hd, w_bytes=hd * hd * 4,
                                   fmacs=MT * rr * hd * hd, io_bytes=MT * rr * hd * 8))
             ops.append(Op("attn", f"L{li}.attn", M=rows, N=L, K=hd, T=T, grouped=m.attn_grouped, heads=nh, kv_heads=nkv, seqs=B,
+                          v_bpe=0.5 if kvfmt.startswith("q4") else (1.0 if kvfmt == "q8" else 2.0),
                           w_bytes=kv_read, macs=B * T * nh * L * hd * 2,
                           vec_elems=B * T * nh * L * 27.8 + B * T * nh * hd * 60,
                           dram_bytes=kv_read + (0 if shared else B * T * nkv * hd * kv_planes * kvb)))
