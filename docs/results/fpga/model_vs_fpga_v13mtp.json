@@ -1,0 +1,60 @@
+[
+ {
+  "model": "qwen3.5-0.8b",
+  "run": "qwen3.5-0.8b verify T=4",
+  "weight_stream_B_per_cycle": 53.69779852392281,
+  "measured_mcycles": 16.851190222222225,
+  "model_mcycles": 17.400776216339032,
+  "by_category": {
+   "LM head": {
+    "measured_mcycles": 5.138650111111112,
+    "model_mcycles": 5.031405184097931
+   },
+   "weight GEMMs": {
+    "measured_mcycles": 5.300761666666667,
+    "model_mcycles": 5.218779730832328
+   },
+   "DeltaNet": {
+    "measured_mcycles": 4.93201,
+    "model_mcycles": 5.771620799999999
+   },
+   "attention": {
+    "measured_mcycles": 0.36274433333333345,
+    "model_mcycles": 0.20297050140877726
+   },
+   "other VXU": {
+    "measured_mcycles": 1.117024111111111,
+    "model_mcycles": 1.176
+   }
+  }
+ },
+ {
+  "model": "qwen3.5-9b",
+  "run": "qwen3.5-9b verify T=4",
+  "weight_stream_B_per_cycle": 44.14977680493767,
+  "measured_mcycles": 134.16392116666668,
+  "model_mcycles": 134.27908701909703,
+  "by_category": {
+   "LM head": {
+    "measured_mcycles": 27.305707166666668,
+    "model_mcycles": 24.477842634659584
+   },
+   "weight GEMMs": {
+    "measured_mcycles": 88.31781399999998,
+    "model_mcycles": 88.15489671384812
+   },
+   "DeltaNet": {
+    "measured_mcycles": 12.359485,
+    "model_mcycles": 15.376108799999997
+   },
+   "attention": {
+    "measured_mcycles": 0.9526993333333333,
+    "model_mcycles": 0.5464372705893339
+   },
+   "other VXU": {
+    "measured_mcycles": 5.228215666666666,
+    "model_mcycles": 5.723801599999997
+   }
+  }
+ }
+]

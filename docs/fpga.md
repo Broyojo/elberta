@@ -353,9 +353,11 @@ Logs: `docs/results/fpga/v11/`. The same RTL goes through Fusion Compiler as `so
 | Qwen3.5-0.8B, `numerics.sh` (10 runs) | token ids, step and acceptance counts **identical to v12** in every run |
 | Decode / prefill NPU cycles | −1.0 % / −1.1 % against v12 in every run |
 | DeltaNet state update (per layer) | fp32 83.6 k → **75.3 k**, fp16 82.1 k → **74.1 k** cycles (v11: 110.7 k / 92.0 k) |
+| Qwen3.5-9B, `numerics9.sh` (5 runs) | tokens and steps **identical to v12**; DeltaNet layers 7.92 → **7.47 M** cycles per token (fp32; v10 9.46 M: −21 % over the three epilogue steps), decode −0.35 % (the 9B's step is weight-stream bound) |
+| MTP verify steps (`mtpprof.sh`) | 0.8B 16.9 M cycles (model 17.4 M, +3.3 %), 9B 134.2 M (model 134.3 M, **+0.1 %**) |
 
-Model (`model/fpga_calib.py v13`, all three prefetches): decode −1.3 % / −2.4 %, DeltaNet 2.58 M against 2.81 / 2.79 M
-per token. Logs: `docs/results/fpga/v13/`.
+Model (`model/fpga_calib.py v13`, all three prefetches): decode −1.3 % / −2.4 % (0.8B), −2.9 % (9B); DeltaNet
+2.58 M against 2.81 / 2.79 M per token (0.8B), 6.88 M against 7.47 / 7.37 M (9B). Logs: `docs/results/fpga/v13/`.
 
 ### GEMM epilogue at the step rate on the board (`socperf_v12`: v11 + step-rate write packer + next-block old-C prefetch, e41c414; 50 MHz, met, WNS +0.010 ns)
 
