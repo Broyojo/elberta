@@ -21,7 +21,10 @@ agentic ones, on consumer edge devices.
   system, PyTorch 2.12): 27/27 NPU kernel outputs are bit-identical to host emulation, and
   Qwen3.5-0.8B (W4A8) generates the same tokens as on the host.
 * **Native engine:** `npu-llm`, a C++ inference engine using command-buffer replay and MTP
-  speculative decoding, with an INT8 or INT4 (Hadamard-rotated) KV cache.
+  speculative decoding, with an INT8 or INT4 (Hadamard-rotated) KV cache. Batches of any size decode with MTP
+  in three NPU executions per round: one verify graph for every sequence's k + 1 rows (the DeltaNet layers in a
+  fixed number of descriptors for any batch, the state read once and updated once after acceptance), one fix-up
+  and one draft graph for all sequences.
 
 ## Repository map
 
