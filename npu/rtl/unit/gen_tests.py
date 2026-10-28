@@ -872,6 +872,38 @@ def chunk_cases():
     return cases
 
 
+def chunk8_cases():
+    """npu-llm's deferred DeltaNet verify at the headline shape (4 drafts: T = 5 rows padded to TD = 8), 64 pairs, in
+    the two-GEMM chunk form: [k beta ; q] k^T (M = TD + T, N = T, K = 128), [M^-1 ; N] t (M = TD + T, K = T, N = 128),
+    the state GEMM [k beta e ; q e] S (M = 2 TD, fp16 state) and the fix-up's update with A stored K x M (K = T)."""
+    cases = []
+    D, TD, T, NB, pk = 128, 8, 5, 64, 2 * 128 + 8
+    F32, F16 = P.NPU_DT_F32, P.NPU_DT_F16
+    f = lambda *sh: arr(rng.standard_normal(sh).astype(np.float32))
+    a, b, c = f(NB, 2 * TD, D), f(NB, TD, pk), arr(np.zeros((NB, 2 * TD, TD), np.float32))
+    cases.append(Case("c8_qk2").inp(a, b, c).run(P.gemm(TD + T, T, D, a, b, c, F32, F32, F32, D * 4, pk * 4, TD * 4,
+                                                        batch=NB, bsA=2 * TD * D * 4, bsB=TD * pk * 4,
+                                                        bsC=2 * TD * TD * 4)).out(c))
+    a, b, c = f(NB, 2 * TD, TD), f(NB, TD, D), arr(np.zeros((NB, 2 * TD, D), np.float32))
+    cases.append(Case("c8_f").inp(a, b, c).run(P.gemm(TD + T, D, T, a, b, c, F32, F32, F32, TD * 4, D * 4, D * 4,
+                                                      flags=P.NPU_GF_B_KN, batch=NB, bsA=2 * TD * TD * 4,
+                                                      bsB=TD * D * 4, bsC=2 * TD * D * 4)).out(c))
+    a = f(NB, 2 * TD, D)
+    s16 = arr(rng.standard_normal((NB, D, D)).astype(np.float16).view(np.uint16))
+    c = arr(np.zeros((NB, 2 * TD, D), np.float32))
+    cases.append(Case("c8_x").inp(a, s16, c).run(P.gemm(2 * TD, D, D, a, s16, c, F32, F16, F32, D * 4, D * 2, D * 4,
+                                                        flags=P.NPU_GF_B_KN, batch=NB, bsA=2 * TD * D * 4,
+                                                        bsB=D * D * 2, bsC=2 * TD * D * 4)).out(c))
+    kd, v = f(NB, TD, D), f(NB, TD, D)
+    S = arr(rng.standard_normal((NB, D, D)).astype(np.float16).view(np.uint16))
+    e = arr(np.zeros((NB,), np.float32)); e[:] = rng.random(NB).astype(np.float32) * 0.9 + 0.05
+    fl = P.NPU_GF_B_KN | P.NPU_GF_ACCUM | P.NPU_GF_BETA_VEC | P.NPU_GF_A_KM
+    cases.append(Case("c8_upd_akm").inp(kd, v, S, e).run(
+        P.gemm(D, D, T, kd, v, S, F32, F32, F16, D * 4, D * 4, D * 2, flags=fl, batch=NB, bsA=TD * D * 4,
+               bsB=TD * D * 4, bsC=D * D * 2, bias=e, sstride=4)).out(S))
+    return cases
+
+
 def copy_cases():
     src = arr(rng.integers(0, 256, 8192, dtype=np.uint8))
     dst = arr(np.zeros(8192, np.uint8))
@@ -896,8 +928,9 @@ def copy_cases():
 if __name__ == "__main__":
     which, outdir = sys.argv[1], sys.argv[2]
     os.makedirs(outdir, exist_ok=True)
-    gens = {"vxu": vxu_cases, "gemm": gemm_cases, "copy": copy_cases, "state": state_cases, "chunk": chunk_cases}
-    for k in ([g for g in gens if g not in ("state", "chunk")] if which == "all" else [which]):
+    gens = {"vxu": vxu_cases, "gemm": gemm_cases, "copy": copy_cases, "state": state_cases, "chunk": chunk_cases,
+            "chunk8": chunk8_cases}
+    for k in ([g for g in gens if g not in ("state", "chunk", "chunk8")] if which == "all" else [which]):
         cs = gens[k]()
         with open(os.path.join(outdir, f"{k}.tests"), "wb") as f:
             for c in cs:

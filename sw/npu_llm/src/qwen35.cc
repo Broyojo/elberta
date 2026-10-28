@@ -141,6 +141,7 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
       kbB_ = f(NBH * TD * Dk); vbB_ = f(NBH * TD * Dv); kbeB_ = f(NBH * TD * Dk); qkB_ = f(NBH * TD * TD);
       bigB_ = f(NBH * TD * (TD + 1)); xtB_ = f(NBH * TD * TD / 2); wqB_ = f(NBH * 2 * TD * Dk);
       xB_ = f(NBH * 2 * TD * Dv); ochB_ = f(NBH * TD * Dv); kdB_ = f(NBH * Dk * TD); fxe_ = f(NBH); fxd_ = f(NBH * TD);
+      aqB_ = f(NBH * 2 * TD * Dk); pqB_ = f(NBH * 2 * TD * TD); fB_ = f(NBH * 2 * TD * TD); yB_ = f(NBH * 2 * TD * Dv);
       fxidx_ = arena_.alloc_t<int32_t>((size_t)NBH);
     }
     for (int64_t i = 0; i < Dk; i++) ident_[i * Dk + i] = 1.f;
@@ -924,6 +925,13 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
   const int64_t B = (int64_t)ss.size(), Hv = c.Hv, Hk = c.Hk, Dk = c.Dk, Dv = c.Dv, C = c.C, TD = TD_;
   const int64_t pk = pack_stride(), rep = Hv / Hk, vd = Hv * Dv, Wdn = w.d.in.N, M = B * T, NBH = B * Hv;
   const int64_t s0 = ss[0]->idx, ns = o_.max_seqs;
+  // the chunk's Dk / Dv-wide products and the VXU chains run over the T real rows (and T chain steps): rows and chain
+  // steps past T only add fma(0, x) terms to real rows (M^-1 and the masks are lower triangular), so the T-row form is
+  // bit-identical; the TD x TD factors (mask, M, its inverse) keep the padded size (entries never written stay 0 /
+  // finite).  The chain traffic falls as (T / TD)^2: every chain step streams all (sequence, head) pairs
+  const int64_t TR = T;
+  // NL_DN_V1=1: the earlier form (U, W and the output product as VXU MUL + RANK1 chains, dot products as RDOT chains)
+  static const bool dn_v1 = getenv("NL_DN_V1") && atoi(getenv("NL_DN_V1")) != 0;
   for (int64_t b = 1; b < B; b++)
     if (ss[(size_t)b]->idx != s0 + b) throw std::runtime_error("deferred verify: consecutive sequences");
   const int layer = g.layer();
@@ -958,10 +966,10 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
   // (per-row scalar A[:, j] times row j of B), batched over all (sequence, head) pairs -- one FP32 MXU step per j
   // for a TD-row GEMM costs ~130 cycles per pair; this is the MXU's fma chain over j exactly (bit-identical)
   auto small_mm = [&](const float *A, int64_t rsA, int64_t bsA, const float *Bm, int64_t bsB, float *Cm, int64_t rsC,
-                      int64_t bsC, int64_t cols) {
-    for (int64_t j = 0; j < TD; j++) {
+                      int64_t bsC, int64_t cols, bool = false) {
+    for (int64_t j = 0; j < TR; j++) {
       VecOp v;
-      v.rows = TD; v.cols = cols; v.batch = NBH;
+      v.rows = TR; v.cols = cols; v.batch = NBH;
       if (j == 0) {
         v.fn = NPU_V_MUL;
         v.s0 = A; v.rs0 = rsA * 4; v.cs0 = 0; v.bs0 = bsA * 4;
@@ -980,9 +988,9 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
   g.label("dn.qk_l2norm", layer);
   for (int which = 0; which < 2; which++)
     for (int64_t r = 0; r < rep; r++)
-      for (int64_t x = 0; x < (per_b ? B : TD); x++) {
+      for (int64_t x = 0; x < (per_b ? B : TR); x++) {
         VecOp v;  // rows: the Hk k-heads (pack head hk rep + r)
-        v.fn = NPU_V_L2NORM; v.rows = Hk; v.cols = Dk; v.batch = per_b ? TD : B;
+        v.fn = NPU_V_L2NORM; v.rows = Hk; v.cols = Dk; v.batch = per_b ? TR : B;
         v.s0 = conv_ + (per_b ? x * T : x) * C + (which ? Hk * Dk : 0); v.rs0 = Dk * 4;
         v.bs0 = (per_b ? C : T * C) * 4;
         v.d = pB + ((per_b ? x * Hv : 0) + r) * TD * pk + (per_b ? 0 : x) * pk + (which ? 0 : Dk);
@@ -1015,12 +1023,12 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
     g.vec(m);
   }
   // k beta, v beta (v from the token-major conv rows), k beta exp(cum)
-  vec(NPU_V_MUL, TD, Dk, NBH, pB, pk * 4, TD * pk * 4, betB_, 4, 0, TD * 4, kbB_, Dk * 4, TD * Dk * 4);
-  for (int64_t x = 0; x < (per_b ? B : TD); x++) {
+  if (dn_v1) vec(NPU_V_MUL, TR, Dk, NBH, pB, pk * 4, TD * pk * 4, betB_, 4, 0, TD * 4, kbB_, Dk * 4, TD * Dk * 4);
+  for (int64_t x = 0; x < (per_b ? B : TR); x++) {
     VecOp v;
     v.fn = NPU_V_MUL; v.cols = Dv;
     if (per_b) {  // sequence x: rows = chunk rows, batch = heads
-      v.rows = TD; v.batch = Hv;
+      v.rows = TR; v.batch = Hv;
       v.s0 = conv_ + x * T * C + 2 * Hk * Dk; v.rs0 = C * 4; v.bs0 = Dv * 4;
       v.s1 = betB_ + x * Hv * TD; v.rs1 = 4; v.cs1 = 0; v.bs1 = TD * 4;
       v.d = vbB_ + x * Hv * TD * Dv; v.rsD = Dv * 4; v.bsD = TD * Dv * 4;
@@ -1032,13 +1040,73 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
     }
     g.vec(v);
   }
-  vec(NPU_V_MUL, TD, Dk, NBH, kbB_, Dk * 4, TD * Dk * 4, ecum, 4, 0, TD * 4, kbeB_, Dk * 4, TD * Dk * 4);
+  if (!dn_v1) {
+    // Two batched GEMMs per layer instead of VXU chains (every chain step streams all (sequence, head) pairs: at 32
+    // sequences x 32 heads and T = 5 about 13 GB per verify step, five times the state itself).  Re-associated:
+    //   V' = U - W S = M^-1 (v beta - (k beta e) S),   o = s (q e) S + N (v beta - (k beta e) S),
+    //   N = s ((q k^T) * D) M^-1  (T x T), so the state GEMM's rows are [k beta e ; q e] (W is never formed), the
+    //   chunk's dot products are one GEMM [k beta ; q] k^T and its outputs one GEMM [M^-1 ; N] (v beta - (k beta e) S).
+    // Equal to the chained form up to fp32 rounding (different association).
+    vec(NPU_V_MUL, TR, Dk, NBH, pB, pk * 4, TD * pk * 4, betB_, 4, 0, TD * 4, aqB_, Dk * 4, 2 * TD * Dk * 4);
+    vec(NPU_V_COPY, TR, Dk, NBH, pB + Dk, pk * 4, TD * pk * 4, nullptr, 0, 0, 0, aqB_ + TD * Dk, Dk * 4, 2 * TD * Dk * 4);
+    vec(NPU_V_MUL, TR, Dk, NBH, aqB_, Dk * 4, 2 * TD * Dk * 4, ecum, 4, 0, TD * 4, wqB_, Dk * 4, 2 * TD * Dk * 4);
+    vec(NPU_V_MUL, TR, Dk, NBH, pB + Dk, pk * 4, TD * pk * 4, ecum, 4, 0, TD * 4, wqB_ + TD * Dk, Dk * 4, 2 * TD * Dk * 4);
+    // [k beta ; q] k^T: rows [0, TD) k beta k^T, rows [TD, TD + T) q k^T
+    gemm(TD + TR, TR, Dk, aqB_, Dk * 4, 2 * TD * Dk * 4, pB, pk * 4, TD * pk * 4, false, pqB_, TD * 4, 2 * TD * TD * 4, 1.f,
+         false, NBH);
+    {
+      VecOp v;  // M = I + strictly_lower((k beta k^T) * D) in the diagonal-block layout
+      v.fn = NPU_V_TRI_UNIT; v.rows = TD; v.cols = TD; v.batch = NBH;
+      v.s0 = pqB_; v.rs0 = TD * 4; v.bs0 = 2 * TD * TD * 4;
+      v.s1 = dm; v.rs1 = TD * 4; v.bs1 = TD * TD * 4;
+      v.d = bigB_; v.rsD = TD * 4; v.bsD = TD * (TD + 1) * 4;
+      g.vec(v);
+    }
+    g.label("dn.chunk_inv", layer);
+    for (int64_t sb = 1; sb < TD; sb *= 2) {
+      const int64_t P = NBH * TD / (2 * sb), bs = 2 * sb * (TD + 1) * 4;
+      gemm(sb, sb, sb, bigB_ + sb * TD, TD * 4, bs, bigB_, TD * 4, bs, true, xtB_, sb * 4, sb * sb * 4, 1.f, false, P);
+      gemm(sb, sb, sb, bigB_ + sb * TD + sb, TD * 4, bs, xtB_, sb * 4, sb * sb * 4, true, bigB_ + sb * TD, TD * 4, bs,
+           -1.f, false, P);
+    }
+    g.label("dn.chunk", layer);
+    // Q = s (q k^T) * D into qkB_; F = [M^-1 ; N] with N = Q M^-1 (T x T: a short VXU chain on TD x TD data)
+    vec(NPU_V_MUL, TR, TR, NBH, pqB_ + TD * TD, TD * 4, 2 * TD * TD * 4, dm, TD * 4, 1, TD * TD * 4, qkB_, TD * 4,
+        TD * TD * 4);
+    {
+      VecOp o;
+      o.fn = NPU_V_AXPBY; o.rows = TR; o.cols = TR; o.batch = NBH;
+      o.s0 = qkB_; o.rs0 = TD * 4; o.bs0 = TD * TD * 4;
+      o.d = qkB_; o.rsD = TD * 4; o.bsD = TD * TD * 4;
+      o.imm0 = qscale; o.imm1 = 0.f;
+      g.vec(o);
+    }
+    vec(NPU_V_COPY, TR, TD, NBH, bigB_, TD * 4, TD * (TD + 1) * 4, nullptr, 0, 0, 0, fB_, TD * 4, 2 * TD * TD * 4);
+    small_mm(qkB_, TD, TD * TD, bigB_, TD * (TD + 1), fB_ + TD * TD, TD, 2 * TD * TD, TD, true);
+    // [k beta e ; q e] S (the state read once), t = v beta - (k beta e) S, [V' ; N t] = F t
+    gemm(2 * TD, Dv, Dk, wqB_, Dk * 4, 2 * TD * Dk * 4, S0, Dv * sb(), Dk * Dv * sb(), true, xB_, Dv * 4, 2 * TD * Dv * 4,
+         1.f, false, NBH, sdt());
+    vec(NPU_V_SUB, TR, Dv, NBH, vbB_, Dv * 4, TD * Dv * 4, xB_, Dv * 4, 1, 2 * TD * Dv * 4, vbB_, Dv * 4, TD * Dv * 4);
+    gemm(TD + TR, Dv, TR, fB_, TD * 4, 2 * TD * TD * 4, vbB_, Dv * 4, TD * Dv * 4, true, yB_, Dv * 4, 2 * TD * Dv * 4, 1.f,
+         false, NBH);
+    vec(NPU_V_COPY, TR, Dv, NBH, yB_, Dv * 4, 2 * TD * Dv * 4, nullptr, 0, 0, 0, uu, Dv * 4, TD * Dv * 4);
+    {
+      VecOp v;  // o = N t + s (q e) S  (NPU_V_ADD: d = s0 + imm0 s1, one rounding)
+      v.fn = NPU_V_ADD; v.rows = TR; v.cols = Dv; v.batch = NBH;
+      v.s0 = yB_ + TD * Dv; v.rs0 = Dv * 4; v.bs0 = 2 * TD * Dv * 4;
+      v.s1 = xB_ + TD * Dv; v.rs1 = Dv * 4; v.cs1 = 1; v.bs1 = 2 * TD * Dv * 4;
+      v.d = ochB_; v.rsD = Dv * 4; v.bsD = TD * Dv * 4;
+      v.imm0 = qscale;
+      g.vec(v);
+    }
+  } else {
+  vec(NPU_V_MUL, TR, Dk, NBH, kbB_, Dk * 4, TD * Dk * 4, ecum, 4, 0, TD * 4, kbeB_, Dk * 4, TD * Dk * 4);
   // the chunk's TD x TD dot products a_i . k_j (a = k beta or q) on the VXU: per row i one RDOT over the TD rows of k,
   // batched over all pairs (on the GEMM engine a 4 x 4 x 128 FP32 product costs ~600 cycles per pair)
   auto dots = [&](const float *a, int64_t rsa, int64_t bsa) {
-    for (int64_t i = 0; i < TD; i++) {
+    for (int64_t i = 0; i < TR; i++) {
       VecOp v;
-      v.fn = NPU_V_RDOT; v.rows = TD; v.cols = Dk; v.batch = NBH;
+      v.fn = NPU_V_RDOT; v.rows = TR; v.cols = Dk; v.batch = NBH;
       v.s0 = a + i * rsa; v.rs0 = 0; v.bs0 = bsa * 4;
       v.s1 = pB; v.rs1 = pk * 4; v.cs1 = 1; v.bs1 = TD * pk * 4;
       v.d = qkB_ + i * TD; v.rsD = 4; v.bsD = TD * TD * 4;
@@ -1067,13 +1135,13 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
   small_mm(bigB_, TD, TD * (TD + 1), vbB_, TD * Dv, uu, Dv, TD * Dv, Dv);
   small_mm(bigB_, TD, TD * (TD + 1), kbeB_, TD * Dk, wqB_, Dk, 2 * TD * Dk, Dk);
   // [W ; q exp(cum)] S (the state read once), V' = U - W S, o = s q exp(cum) S
-  vec(NPU_V_MUL, TD, Dk, NBH, pB + Dk, pk * 4, TD * pk * 4, ecum, 4, 0, TD * 4, wqB_ + TD * Dk, Dk * 4, 2 * TD * Dk * 4);
+  vec(NPU_V_MUL, TR, Dk, NBH, pB + Dk, pk * 4, TD * pk * 4, ecum, 4, 0, TD * 4, wqB_ + TD * Dk, Dk * 4, 2 * TD * Dk * 4);
   gemm(2 * TD, Dv, Dk, wqB_, Dk * 4, 2 * TD * Dk * 4, S0, Dv * sb(), Dk * Dv * sb(), true, xB_, Dv * 4, 2 * TD * Dv * 4, 1.f,
        false, NBH, sdt());
-  vec(NPU_V_SUB, TD, Dv, NBH, uu, Dv * 4, TD * Dv * 4, xB_, Dv * 4, 1, 2 * TD * Dv * 4, uu, Dv * 4, TD * Dv * 4);
+  vec(NPU_V_SUB, TR, Dv, NBH, uu, Dv * 4, TD * Dv * 4, xB_, Dv * 4, 1, 2 * TD * Dv * 4, uu, Dv * 4, TD * Dv * 4);
   {
     VecOp o;
-    o.fn = NPU_V_AXPBY; o.rows = TD; o.cols = Dv; o.batch = NBH;
+    o.fn = NPU_V_AXPBY; o.rows = TR; o.cols = Dv; o.batch = NBH;
     o.s0 = xB_ + TD * Dv; o.rs0 = Dv * 4; o.bs0 = 2 * TD * Dv * 4;
     o.d = ochB_; o.rsD = Dv * 4; o.bsD = TD * Dv * 4;
     o.imm0 = qscale; o.imm1 = 0.f;
@@ -1083,23 +1151,24 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
   dots(pB + Dk, pk, TD * pk);
   {
     VecOp o;
-    o.fn = NPU_V_AXPBY; o.rows = TD; o.cols = TD; o.batch = NBH;
+    o.fn = NPU_V_AXPBY; o.rows = TR; o.cols = TR; o.batch = NBH;
     o.s0 = qkB_; o.rs0 = TD * 4; o.bs0 = TD * TD * 4;
     o.d = qkB_; o.rsD = TD * 4; o.bsD = TD * TD * 4;
     o.imm0 = qscale; o.imm1 = 0.f;
     g.vec(o);
   }
-  vec(NPU_V_MUL, TD, TD, NBH, qkB_, TD * 4, TD * TD * 4, dm, TD * 4, 1, TD * TD * 4, qkB_, TD * 4, TD * TD * 4);
+  vec(NPU_V_MUL, TR, TR, NBH, qkB_, TD * 4, TD * TD * 4, dm, TD * 4, 1, TD * TD * 4, qkB_, TD * 4, TD * TD * 4);
   // o += ((q k^T) * D) V': the product into xB_'s free first TD rows, then added (as the GEMM epilogue: acc + C)
   small_mm(qkB_, TD, TD * TD, uu, TD * Dv, xB_, Dv, 2 * TD * Dv, Dv);
   {
     VecOp v;  // NPU_V_ADD: d = s0 + imm0 s1 (fma, one rounding)
-    v.fn = NPU_V_ADD; v.rows = TD; v.cols = Dv; v.batch = NBH;
+    v.fn = NPU_V_ADD; v.rows = TR; v.cols = Dv; v.batch = NBH;
     v.s0 = ochB_; v.rs0 = Dv * 4; v.bs0 = TD * Dv * 4;
     v.s1 = xB_; v.rs1 = Dv * 4; v.cs1 = 1; v.bs1 = 2 * TD * Dv * 4;
     v.d = ochB_; v.rsD = Dv * 4; v.bsD = TD * Dv * 4;
     v.imm0 = 1.f;
     g.vec(v);
+  }
   }
   // outputs of the T real rows back to och_ [Hv][rows][Dv] (rows b T + t) for the gated output norm
   g.label("dn.recur", layer);
@@ -1725,8 +1794,8 @@ std::vector<int32_t> Qwen35::verify_seqs(const std::vector<int> &sids, const std
 
 // Post-acceptance DeltaNet update of a deferred verify step of sequences s0..s0+B-1, sequence b with n accepted
 // tokens (+1): S <- exp(cum[n-1]) S + (k * D[n-1, :])^T V' in every layer, batched over the B x Hv (sequence, head)
-// pairs.  exp(cum[n-1]) and the mask row n-1 are gathered by fxidx_ (written per step); the update runs over all
-// TD rows: the mask row is 0 past n-1 (exactly the rank-n update).
+// pairs.  exp(cum[n-1]) and the mask row n-1 are gathered by fxidx_ (written per step); the update runs over the
+// T rows of the step: the mask row is 0 past n-1 (exactly the rank-n update).
 Graph &Qwen35::fixup_graph(int s0, int B, int T) {
   char name[64];
   snprintf(name, sizeof name, "gdn_fixup_s%d_B%d_T%d", s0, B, T);
@@ -1740,18 +1809,18 @@ Graph &Qwen35::fixup_graph(int s0, int B, int T) {
     g->gather(NBH, 4, ecL_ + (int64_t)di * ns * Hv * TD, fxidx_, fxe_, 4, 4);
     g->gather(NBH, TD * 4, dmL_ + (int64_t)di * ns * Hv * TD * TD, fxidx_, fxd_, TD * 4, TD * 4);
     VecOp k;  // k rows x mask row n-1
-    k.fn = NPU_V_MUL; k.rows = TD; k.cols = Dk; k.batch = NBH;
+    k.fn = NPU_V_MUL; k.rows = T; k.cols = Dk; k.batch = NBH;
     k.s0 = packL_ + blk * TD * pk; k.rs0 = pk * 4; k.bs0 = TD * pk * 4;
     k.s1 = fxd_; k.rs1 = 4; k.cs1 = 0; k.bs1 = TD * 4;
     k.d = kbB_; k.rsD = Dk * 4; k.bsD = TD * Dk * 4;
     g->vec(k);
     GemmOp up;  // S = e S + kd^T V' (the decay e = exp(cum[n-1]) per (sequence, head) as the epilogue's beta)
-    up.batch = NBH; up.M = Dk; up.N = Dv; up.K = TD;
+    up.batch = NBH; up.M = Dk; up.N = Dv; up.K = T;  // rows past T: mask 0
     if (use_akm()) {  // kd rows (tokens) as A stored K x M
       up.A = kbB_; up.lda = Dk * 4; up.bsA = TD * Dk * 4; up.flags = NPU_GF_A_KM;
     } else {
       GemmOp tr;
-      tr.batch = NBH; tr.M = Dk; tr.N = TD; tr.K = Dk;
+      tr.batch = NBH; tr.M = Dk; tr.N = T; tr.K = Dk;
       tr.A = ident_; tr.lda = Dk * 4; tr.bsA = 0;
       tr.B = kbB_; tr.ldb = Dk * 4; tr.bsB = TD * Dk * 4;
       tr.C = kdB_; tr.ldc = TD * 4; tr.bsC = Dk * TD * 4;

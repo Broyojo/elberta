@@ -272,7 +272,7 @@ class Qwen35 : public Engine {
   // batched deferred verify (emit_dn_defer): per (sequence, head) blocks of TD_ rows, every op batched over B x Hv
   float *gamB_ = nullptr, *betB_ = nullptr, *cumB_ = nullptr, *kbB_ = nullptr, *vbB_ = nullptr, *kbeB_ = nullptr,
         *qkB_ = nullptr, *bigB_ = nullptr, *xtB_ = nullptr, *wqB_ = nullptr, *xB_ = nullptr, *ochB_ = nullptr,
-        *kdB_ = nullptr, *fxe_ = nullptr, *fxd_ = nullptr;
+        *kdB_ = nullptr, *fxe_ = nullptr, *fxd_ = nullptr, *aqB_ = nullptr, *pqB_ = nullptr, *fB_ = nullptr, *yB_ = nullptr;
   int32_t *fxidx_ = nullptr;  // fix-up: per (sequence, head) the row (sequence, head, n - 1) of the layer's blocks
   void emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::vector<Seq *> &ss);
   Graph &fixup_graph(int s0, int B, int T);

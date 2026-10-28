@@ -1,0 +1,91 @@
+# npu-llm deferred DeltaNet verify: VXU chains -> two batched GEMMs (sw/npu_llm emit_dn_defer), 2026-10-28
+
+## 1. Real rows only (T instead of the padded TD): batched MTP outputs vs the TD-row build, Qwen3.5-0.8B, production numerics
+k=2 B=4 same accepted 48 48 descs 28000 26740
+k=2 B=9 same accepted 105 105 descs 42910 40894
+k=3 B=4 same accepted 51 51 descs 26923 26923
+k=3 B=9 same accepted 113 113 descs 41717 41717
+k=4 B=4 same accepted 51 51 descs 32994 29484
+k=4 B=9 same accepted 113 113 descs 51545 45929
+
+## 2. Two-GEMM chunk (default) vs the chained form (NL_DN_V1=1) vs per-token state slots (--gdn mxu-slots)
+k=2 B=4 v1=v2 texts 2 / 4  v2=slots 1  v1=slots 3  accepted 59 64 58  descs 34380 31788
+k=2 B=9 v1=v2 texts 5 / 9  v2=slots 2  v1=slots 6  accepted 131 141 129  descs 52578 49986
+k=3 B=4 v1=v2 texts 2 / 4  v2=slots 1  v1=slots 3  accepted 59 71 62  descs 37278 33390
+k=3 B=9 v1=v2 texts 4 / 9  v2=slots 2  v1=slots 7  accepted 131 155 137  descs 57762 53874
+k=4 B=4 v1=v2 texts 0 / 4  v2=slots 1  v1=slots 2  accepted 63 72 63  descs 36288 35640
+k=4 B=9 v1=v2 texts 0 / 9  v2=slots 2  v1=slots 4  accepted 141 157 140  descs 56528 58410
+
+Characters to the first difference, batch 9, k = 2, 64 tokens (dv: production numerics; dv32: fp32 state / scores / KV):
+dv accepted [210, 250, 201]
+  0 len 261  v1~slots  90  v2~slots  90  v1~v2 311
+  1 len 271  v1~slots 162  v2~slots 162  v1~v2 242
+  2 len  57  v1~slots  57  v2~slots  36  v1~v2  36
+  3 len 313  v1~slots 313  v2~slots  57  v1~v2  57
+  4 len 261  v1~slots  90  v2~slots  90  v1~v2 311
+  5 len 271  v1~slots 162  v2~slots 162  v1~v2 242
+  6 len  57  v1~slots  57  v2~slots  36  v1~v2  36
+  7 len 313  v1~slots 313  v2~slots  57  v1~v2  57
+  8 len 261  v1~slots  90  v2~slots  90  v1~v2 311
+dv32 accepted [200, 209, 198]
+  0 len 267  v1~slots  90  v2~slots 246  v1~v2  90
+  1 len 280  v1~slots 162  v2~slots 274  v1~v2 162
+  2 len  57  v1~slots  57  v2~slots  57  v1~v2  57
+  3 len 327  v1~slots 288  v2~slots 327  v1~v2 288
+  4 len 267  v1~slots  90  v2~slots 246  v1~v2  90
+  5 len 280  v1~slots 162  v2~slots 274  v1~v2 162
+  6 len  57  v1~slots  57  v2~slots  57  v1~v2  57
+  7 len 327  v1~slots 288  v2~slots 327  v1~v2 288
+  8 len 267  v1~slots  90  v2~slots 246  v1~v2  90
+
+## 3. Host-emulation traffic of a verify step (Qwen3.5-9B, 32 sequences, k = 4: T = 5, TD = 8), DeltaNet layers, per step
+(NL_HWPROF on graphs step_B32_T5_m*, gdn_fixup_*; request bytes as the functional model's DMA counts them)
+== dnp32
+  gemm  rd   2040.1 MB wr   1013.7 MB  descs 240
+  proj  rd   1005.8 MB wr    252.6 MB  descs 48
+  vec   rd  14028.3 MB wr   4075.0 MB  descs 4864
+== dnp32v2
+  gemm  rd   2260.4 MB wr   1183.7 MB  descs 288
+  proj  rd   1005.8 MB wr    252.6 MB  descs 48
+  vec   rd   3254.5 MB wr   1347.8 MB  descs 3712
+
+chained form, largest VXU entries (label, fn, rows x cols, batch):
+    6341.8 MB rd   2113.9 MB wr n=504 dn.chunk fn104 8x128 b1024
+    3221.2 MB rd     12.6 MB wr n=384 dn.chunk fn69 8x128 b1024
+    1208.0 MB rd    604.0 MB wr n=144 dn.chunk fn3 8x128 b1024
+     629.1 MB rd    125.8 MB wr n=768 dn.conv fn777 5x16384 b1
+     503.3 MB rd    125.8 MB wr n=768 dn.conv fn776 5x16384 b1
+     402.7 MB rd    201.3 MB wr n=768 dn.qk_l2norm fn102 16x128 b32
+two-GEMM form:
+     629.1 MB rd    125.8 MB wr n=768 dn.conv fn777 5x16384 b1
+     503.3 MB rd    125.8 MB wr n=768 dn.conv fn776 5x16384 b1
+     377.5 MB rd    188.7 MB wr n= 72 dn.chunk fn3 5x128 b1024
+     251.7 MB rd     62.9 MB wr n= 24 dn.out_norm fn775 32x128 b160
+     251.7 MB rd    125.8 MB wr n=480 dn.qk_l2norm fn102 16x128 b32
+     188.7 MB rd     16.2 MB wr n= 24 dn.norm fn768 160x4096 b1
+     125.8 MB rd     62.9 MB wr n= 24 dn.fixup fn3 5x128 b1024
+     125.8 MB rd     62.9 MB wr n= 24 dn.chunk fn2 5x128 b1024
+     125.8 MB rd     62.9 MB wr n= 24 dn.chunk fn1 5x128 b1024
+     125.8 MB rd     62.9 MB wr n=120 dn.chunk fn3 32x128 b32
+     125.8 MB rd    125.8 MB wr n= 48 dn.chunk fn0 5x128 b1024
+      62.9 MB rd     62.9 MB wr n=120 dn.recur fn0 32x128 b32
+
+## 4. RTL unit testbench (npu/rtl/unit gen_tests.py chunk8, 16x32 tile, 64 pairs): cycles
+== lat 1
+c8_qk2                               ok   cycles=42865     rdB=589824    wrB=16640     macs=16777216   vec=0  
+c8_f                                 ok   cycles=11476     rdB=180480    wrB=425984    macs=655360     vec=0  
+c8_x                                 ok   cycles=81576     rdB=2621440   wrB=524288    macs=16777216   vec=0  
+c8_upd_akm                           ok   cycles=87280     rdB=2916608   wrB=2097152   macs=5242880    vec=0  
+PASSED: 0/4 cases failed
+== lat 25
+c8_qk2                               ok   cycles=45721     rdB=589824    wrB=16640     macs=16777216   vec=0  
+c8_f                                 ok   cycles=14310     rdB=180480    wrB=425984    macs=655360     vec=0  
+c8_x                                 ok   cycles=84410     rdB=2621440   wrB=524288    macs=16777216   vec=0  
+c8_upd_akm                           ok   cycles=92347     rdB=2916608   wrB=2097152   macs=5242880    vec=0  
+PASSED: 0/4 cases failed
+== lat 150
+c8_qk2                               ok   cycles=51561     rdB=589824    wrB=16640     macs=16777216   vec=0  
+c8_f                                 ok   cycles=20186     rdB=180480    wrB=425984    macs=655360     vec=0  
+c8_x                                 ok   cycles=83042     rdB=2621440   wrB=524288    macs=16777216   vec=0  
+c8_upd_akm                           ok   cycles=105510    rdB=2916608   wrB=2097152   macs=5242880    vec=0  
+PASSED: 0/4 cases failed
