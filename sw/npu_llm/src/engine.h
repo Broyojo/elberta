@@ -268,7 +268,12 @@ class Qwen35 : public Engine {
   // rows: a padded row only feeds outputs that are discarded; rows of the M-row buffers have MP_ - Mmax_ rows of slack)
   float *packL_ = nullptr, *dmL_ = nullptr, *ecL_ = nullptr, *uL_ = nullptr;
   int64_t TD_ = 1, MP_ = 0;
-  uint64_t *fxtab_ = nullptr;  // per sequence of a batched fix-up: {n, &exp(cum)[n-1], &mask row n-1} of layer 0
+  // batched deferred verify (emit_dn_defer): per (sequence, head) blocks of TD_ rows, every op batched over B x Hv
+  float *gamB_ = nullptr, *betB_ = nullptr, *cumB_ = nullptr, *kbB_ = nullptr, *vbB_ = nullptr, *kbeB_ = nullptr,
+        *qkB_ = nullptr, *bigB_ = nullptr, *xtB_ = nullptr, *wqB_ = nullptr, *xB_ = nullptr, *ochB_ = nullptr,
+        *kdB_ = nullptr, *fxe_ = nullptr, *fxd_ = nullptr;
+  int32_t *fxidx_ = nullptr;  // fix-up: per (sequence, head) the row (sequence, head, n - 1) of the layer's blocks
+  void emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::vector<Seq *> &ss);
   Graph &fixup_graph(int s0, int B, int T);
   bool deferred(int T) const { return !o_.gdn_vxu && o_.gdn_deferred && T > 1 && T <= TD_ && TD_ <= 64; }
 

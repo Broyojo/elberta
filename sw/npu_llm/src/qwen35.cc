@@ -114,7 +114,7 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
     up_ = arena_.alloc_t<float>((size_t)(M * Hv * 2 * Dv));
     do_ = arena_.alloc_t<float>((size_t)(M * Hv * 2 * Dv));
     gam_ = arena_.alloc_t<float>((size_t)(2 * Hv * TM)); bet_ = gam_ + Hv * TM;  // contiguous (gate transpose)
-    gtmp_ = arena_.alloc_t<float>((size_t)(M * 2 * Hv));
+    gtmp_ = arena_.alloc_t<float>((size_t)(MP_ * 2 * Hv));
     if (2 * Hv > Dk) throw std::runtime_error("gate transpose needs 2*Hv <= Dk");
     cum_ = arena_.alloc_t<float>((size_t)(Hv * TM)); ecum_ = arena_.alloc_t<float>((size_t)(Hv * TM));
     dm_ = arena_.alloc_t<float>((size_t)(Hv * TM * TM)); qk_ = arena_.alloc_t<float>((size_t)(Hv * TM * TM));
@@ -128,12 +128,17 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
     ident_ = arena_.alloc_t<float>((size_t)(Dk * Dk));
     if (o_.gdn_deferred && o_.max_draft >= 1) {
       const int64_t nd = std::max(1, c.n_dn);
-      const int64_t ns = o_.max_seqs;
-      packL_ = arena_.alloc_t<float>((size_t)(nd * MP_ * Hv * pack_stride() + 64));
-      dmL_ = arena_.alloc_t<float>((size_t)(nd * ns * Hv * TD_ * TD_));
-      ecL_ = arena_.alloc_t<float>((size_t)(nd * ns * Hv * TD_));
-      uL_ = arena_.alloc_t<float>((size_t)(nd * ns * Hv * TD_ * Dv));
-      fxtab_ = static_cast<uint64_t *>(arena_.alloc((size_t)ns * 3 * 8));
+      const int64_t ns = o_.max_seqs, NBH = ns * Hv, TD = TD_;
+      packL_ = arena_.alloc_t<float>((size_t)(nd * NBH * TD * pack_stride() + 64));
+      dmL_ = arena_.alloc_t<float>((size_t)(nd * NBH * TD * TD));
+      ecL_ = arena_.alloc_t<float>((size_t)(nd * NBH * TD));
+      uL_ = arena_.alloc_t<float>((size_t)(nd * NBH * TD * Dv));
+      auto f = [&](int64_t n) { return arena_.alloc_t<float>((size_t)(n + 64)); };
+      gamB_ = f(NBH * TD); betB_ = f(NBH * TD); cumB_ = f(NBH * TD);
+      kbB_ = f(NBH * TD * Dk); vbB_ = f(NBH * TD * Dv); kbeB_ = f(NBH * TD * Dk); qkB_ = f(NBH * TD * TD);
+      bigB_ = f(NBH * TD * (TD + 1)); xtB_ = f(NBH * TD * TD / 2); wqB_ = f(NBH * 2 * TD * Dk);
+      xB_ = f(NBH * 2 * TD * Dv); ochB_ = f(NBH * TD * Dv); kdB_ = f(NBH * Dk * TD); fxe_ = f(NBH); fxd_ = f(NBH * TD);
+      fxidx_ = arena_.alloc_t<int32_t>((size_t)NBH);
     }
     for (int64_t i = 0; i < Dk; i++) ident_[i * Dk + i] = 1.f;
   }
@@ -671,176 +676,178 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
     g.vec(v);
   }
   const bool vx = o_.gdn_vxu;
-  // deferred chunked verify (T = power of two drafts+1, one sequence): no per-token state slots
   // deferred verify (T <= TD_, any number of sequences): chunked, no per-token state slots, fix-up after acceptance
   const bool defer = !vx && !inplace && deferred(T);
-  if (defer && (int64_t)ss.size() * T + TD_ > Tmax_) throw std::runtime_error("deferred verify: B x T exceeds Tmax");
-  float *pkb = defer ? packL_ + (int64_t)di * MP_ * Hv * pk : pack_;
-  // pack per (token, v-head).  MXU mapping: [k | q | pad] (+ per-head scalars sc_ = [g, beta, k.q, -]);
-  // fused-VXU mapping: [g | k | beta | q] (both l2-normalised)
-  g.label("dn.qk_l2norm", layer);
-  for (int which = 0; which < 2; which++)
-    for (int64_t r = 0; r < rep; r++) {
-      VecOp v;
-      v.fn = NPU_V_L2NORM; v.rows = Hk; v.cols = Dk; v.batch = M;
-      v.s0 = conv_ + (which ? Hk * Dk : 0); v.rs0 = Dk * 4; v.bs0 = C * 4;
-      int64_t off = vx ? (which ? 1 : Dk + 2) : (which ? 0 : Dk);
-      v.d = pkb + r * pk + off; v.rsD = rep * pk * 4; v.bsD = Hv * pk * 4;
-      v.imm0 = 1e-6f;
-      g.vec(v);
-    }
-  const bool chunked = !vx && T > 1 && ((inplace && ss.size() == 1) || defer);
-  g.label("dn.gates", layer);
-  {
-    VecOp v;
-    v.fn = NPU_V_GDN_GATE; v.rows = Hv; v.cols = 2 * Hv; v.batch = M;
-    v.s0 = proj_ + C + vd; v.rs0 = 4; v.bs0 = Wdn * 4;
-    v.s1 = w.d.gate; v.rs1 = 4; v.bs1 = 0;
-    if (vx) {
-      v.d = pack_; v.rsD = pk * 4; v.bsD = Hv * pk * 4;
-      v.s2 = pack_ + Dk + 1; v.rs2 = pk * 4; v.bs2 = Hv * pk * 4;
-    } else if (chunked) {
-      // log-decay and beta token-major [T][gamma | beta] (all heads in one row), then an
-      // identity GEMM transposes them to head-major gam_ / bet_ [Hv][Tmax] (bet_ follows gam_)
-      v.fn = NPU_V_GDN_GATE_ROWS_LOG; v.rows = M; v.cols = 2 * Hv; v.batch = 1;
-      v.s0 = proj_ + C + vd; v.rs0 = Wdn * 4; v.bs0 = 0;
-      v.s1 = w.d.gate; v.rs1 = 0; v.bs1 = 0;
-      v.d = gtmp_; v.rsD = 2 * Hv * 4; v.bsD = 0;
-      g.vec(v);
-      GemmOp tr;
-      tr.M = 2 * Hv; tr.N = M; tr.K = 2 * Hv;
-      tr.A = ident_; tr.lda = Dk * 4;
-      tr.B = gtmp_; tr.ldb = 2 * Hv * 4;
-      tr.C = gam_; tr.ldc = Tmax_ * 4;
-      g.gemm(tr);
-    } else {
-      // decay and beta of every head of a token in one lane-parallel row ([M][g | beta]), then an identity GEMM
-      // writes them into the per-(token, head) records sc_ = [g, beta, k.q, -] (C rows 16 B apart; exact).  The
-      // per-head GDN_GATE ran one single-lane row of ~60 dependent uops per head (board: ~490 cycles each).
-      v.fn = NPU_V_GDN_GATE_ROWS; v.rows = M; v.cols = 2 * Hv; v.batch = 1;
-      v.s0 = proj_ + C + vd; v.rs0 = Wdn * 4; v.bs0 = 0;
-      v.s1 = w.d.gate; v.rs1 = 0; v.bs1 = 0;
-      v.d = gtmp_; v.rsD = 2 * Hv * 4; v.bsD = 0;
-      g.vec(v);
-      GemmOp tr;  // per token: C[h][j] = sum_k I[h][k] G[j][k], B = G (N x K, K contiguous)
-      tr.batch = M; tr.M = Hv; tr.N = 2; tr.K = Hv;
-      tr.A = ident_; tr.lda = Dk * 4; tr.bsA = 0;
-      tr.B = gtmp_; tr.ldb = Hv * 4; tr.bsB = 2 * Hv * 4;
-      tr.C = sc_; tr.ldc = 16; tr.bsC = Hv * 16;
-      g.gemm(tr);
-    }
-    if (vx) g.vec(v);
-    if (!vx && !chunked) {  // k.q per (token, head)
-      VecOp u;
-      u.fn = NPU_V_RDOT; u.rows = M * Hv; u.cols = Dk;
-      u.s0 = pack_; u.rs0 = pk * 4; u.s1 = pack_ + Dk; u.rs1 = pk * 4;
-      u.d = sc_ + 2; u.rsD = 16;
-      g.vec(u);
-    }
-  }
-  const float qscale = 1.f / std::sqrt((float)Dk);
-  g.label("dn.recur", layer);
-  if (bat && !vx) {
-    // all sequences at slot 0, T = 1: batch = (sequence, head) everywhere
-    const int64_t B = (int64_t)ss.size();
-    float *S = dn_addr(ss[0]->idx, 0, di);
-    // the per-head decay g (gate records sc_[b][h][0], 16 B apart) is folded into the state GEMMs:
-    // [u;p] = g * ([k;q] S) (alpha per batch) and S = g * S + k delta^T (beta per batch); no separate S *= g pass
-    GemmOp up;
-    up.batch = B * Hv; up.M = 2; up.K = Dk; up.N = Dv;
-    up.A = pack_; up.lda = Dk * 4; up.bsA = pk * 4;
-    up.B = S; up.dtB = sdt(); up.ldb = Dv * sb(); up.bsB = Dk * Dv * sb(); up.flags = NPU_GF_B_KN | NPU_GF_ALPHA_VEC;
-    up.svec = sc_; up.sstride = 16;
-    up.C = up_; up.ldc = Dv * 4; up.bsC = 2 * Dv * 4;
-    g.gemm(up);
-    VecOp d;
-    d.fn = NPU_V_GDN_DELTA_OUT; d.rows = Hv; d.cols = 2 * Dv; d.batch = B;
-    d.s0 = up_; d.rs0 = 2 * Dv * 4; d.bs0 = Hv * 2 * Dv * 4;
-    d.s1 = conv_ + 2 * Hk * Dk; d.rs1 = Dv * 4; d.bs1 = C * 4;
-    d.s2 = sc_ + 1; d.rs2 = 16; d.cs2 = 1; d.bs2 = Hv * 16;
-    d.d = do_; d.rsD = 2 * Dv * 4; d.bsD = Hv * 2 * Dv * 4;
-    d.imm0 = qscale;
-    g.vec(d);
-    GemmOp r1;
-    r1.batch = B * Hv; r1.M = Dk; r1.K = 1; r1.N = Dv;
-    r1.A = pack_; r1.lda = 4; r1.bsA = pk * 4;
-    r1.B = do_; r1.ldb = Dv * 4; r1.bsB = 2 * Dv * 4; r1.flags = NPU_GF_B_KN | NPU_GF_ACCUM | NPU_GF_BETA_VEC;
-    r1.svec = sc_; r1.sstride = 16;
-    r1.C = S; r1.dtC = sdt(); r1.ldc = Dv * sb(); r1.bsC = Dk * Dv * sb();
-    g.gemm(r1);
-  }
-  for (size_t b = 0; b < (bat && !vx ? 0 : ss.size()); b++) {
-    Seq &s = *ss[b];
-    auto slot_addr = [&](int j) { return dn_addr(s.idx, j, di); };
-    if (rtab_emit_) {  // shared register bank: this sequence's state slot in this layer
-      g.label("dn.regs", layer);
-      g.loadr(st_regs[b], stab_ + (int64_t)b * std::max(1, c.n_dn) + di);
-      g.label("dn.recur", layer);
-    }
-    if (vx) {  // one fused VXU descriptor per (sequence, token); o overwrites v in conv_
-      for (int t = 0; t < T; t++) {
-        const int64_t m = (int64_t)b * T + t;
+  bool chunked = defer;
+  if (defer) emit_dn_defer(g, w, di, T, ss);
+  else {
+    float *pkb = pack_;
+    // pack per (token, v-head).  MXU mapping: [k | q | pad] (+ per-head scalars sc_ = [g, beta, k.q, -]);
+    // fused-VXU mapping: [g | k | beta | q] (both l2-normalised)
+    g.label("dn.qk_l2norm", layer);
+    for (int which = 0; which < 2; which++)
+      for (int64_t r = 0; r < rep; r++) {
         VecOp v;
-        v.fn = NPU_V_GDN_STEP; v.rows = Dv; v.cols = pk; v.batch = Hv;
-        v.s0 = t == 0 ? slot_addr(0) : slot_addr(inplace ? 0 : t - 1);
-        v.rs0 = (Dk + 1) * 4; v.bs0 = Dv * (Dk + 1) * 4;
-        v.d = slot_addr(inplace ? 0 : t); v.rsD = v.rs0; v.bsD = v.bs0;
-        v.s1 = pack_ + m * Hv * pk; v.rs1 = 0; v.bs1 = pk * 4;
-        v.s2 = conv_ + m * C + 2 * Hk * Dk; v.rs2 = 4; v.cs2 = 0; v.bs2 = Dv * 4;
-        v.imm0 = qscale;
-        if (t == 0) v.ind = {{6, st_regs[b]}};
+        v.fn = NPU_V_L2NORM; v.rows = Hk; v.cols = Dk; v.batch = M;
+        v.s0 = conv_ + (which ? Hk * Dk : 0); v.rs0 = Dk * 4; v.bs0 = C * 4;
+        int64_t off = vx ? (which ? 1 : Dk + 2) : (which ? 0 : Dk);
+        v.d = pkb + r * pk + off; v.rsD = rep * pk * 4; v.bsD = Hv * pk * 4;
+        v.imm0 = 1e-6f;
         g.vec(v);
       }
-    } else if (!chunked) {
-      // per token, all heads batched; state S [Hv][Dk][Dv]:
-      //   S = g*S (VXU) ; [u;p] = [k;q] S (FP32 GEMM) ; delta = beta(v-u), o = s(p + (k.q) delta) (VXU) ;
-      //   S += k delta^T (FP32 GEMM, K = 1, accumulate)
-      for (int t = 0; t < T; t++) {
-        const int64_t m = (int64_t)b * T + t;
-        float *src = t == 0 ? slot_addr(0) : slot_addr(inplace ? 0 : t - 1);
-        float *dst = slot_addr(inplace ? 0 : t);
-        // decode with the state already in slot 0 (src == dst): fold the decay into the GEMMs as in the batched
-        // path; otherwise S_dst = g * S_src also moves the state between slots (src may come from a P-register)
-        const bool fold = T == 1 && inplace && slot0;
-        if (!fold) {
-          VecOp v;  // one row of Dk*Dv elements per head (full 256-lane chunks)
-          v.fn = NPU_V_MUL; v.rows = 1; v.cols = Dk * Dv; v.batch = Hv;
-          v.s0 = src; v.dt0 = sdt(); v.rs0 = 0; v.bs0 = Dk * Dv * sb();
-          v.s1 = sc_ + m * Hv * 4; v.rs1 = 0; v.cs1 = 0; v.bs1 = 16;
-          v.d = dst; v.dtD = sdt(); v.rsD = 0; v.bsD = Dk * Dv * sb();
+    chunked = !vx && T > 1 && inplace && ss.size() == 1;
+    g.label("dn.gates", layer);
+    {
+      VecOp v;
+      v.fn = NPU_V_GDN_GATE; v.rows = Hv; v.cols = 2 * Hv; v.batch = M;
+      v.s0 = proj_ + C + vd; v.rs0 = 4; v.bs0 = Wdn * 4;
+      v.s1 = w.d.gate; v.rs1 = 4; v.bs1 = 0;
+      if (vx) {
+        v.d = pack_; v.rsD = pk * 4; v.bsD = Hv * pk * 4;
+        v.s2 = pack_ + Dk + 1; v.rs2 = pk * 4; v.bs2 = Hv * pk * 4;
+      } else if (chunked) {
+        // log-decay and beta token-major [T][gamma | beta] (all heads in one row), then an
+        // identity GEMM transposes them to head-major gam_ / bet_ [Hv][Tmax] (bet_ follows gam_)
+        v.fn = NPU_V_GDN_GATE_ROWS_LOG; v.rows = M; v.cols = 2 * Hv; v.batch = 1;
+        v.s0 = proj_ + C + vd; v.rs0 = Wdn * 4; v.bs0 = 0;
+        v.s1 = w.d.gate; v.rs1 = 0; v.bs1 = 0;
+        v.d = gtmp_; v.rsD = 2 * Hv * 4; v.bsD = 0;
+        g.vec(v);
+        GemmOp tr;
+        tr.M = 2 * Hv; tr.N = M; tr.K = 2 * Hv;
+        tr.A = ident_; tr.lda = Dk * 4;
+        tr.B = gtmp_; tr.ldb = 2 * Hv * 4;
+        tr.C = gam_; tr.ldc = Tmax_ * 4;
+        g.gemm(tr);
+      } else {
+        // decay and beta of every head of a token in one lane-parallel row ([M][g | beta]), then an identity GEMM
+        // writes them into the per-(token, head) records sc_ = [g, beta, k.q, -] (C rows 16 B apart; exact).  The
+        // per-head GDN_GATE ran one single-lane row of ~60 dependent uops per head (board: ~490 cycles each).
+        v.fn = NPU_V_GDN_GATE_ROWS; v.rows = M; v.cols = 2 * Hv; v.batch = 1;
+        v.s0 = proj_ + C + vd; v.rs0 = Wdn * 4; v.bs0 = 0;
+        v.s1 = w.d.gate; v.rs1 = 0; v.bs1 = 0;
+        v.d = gtmp_; v.rsD = 2 * Hv * 4; v.bsD = 0;
+        g.vec(v);
+        GemmOp tr;  // per token: C[h][j] = sum_k I[h][k] G[j][k], B = G (N x K, K contiguous)
+        tr.batch = M; tr.M = Hv; tr.N = 2; tr.K = Hv;
+        tr.A = ident_; tr.lda = Dk * 4; tr.bsA = 0;
+        tr.B = gtmp_; tr.ldb = Hv * 4; tr.bsB = 2 * Hv * 4;
+        tr.C = sc_; tr.ldc = 16; tr.bsC = Hv * 16;
+        g.gemm(tr);
+      }
+      if (vx) g.vec(v);
+      if (!vx && !chunked) {  // k.q per (token, head)
+        VecOp u;
+        u.fn = NPU_V_RDOT; u.rows = M * Hv; u.cols = Dk;
+        u.s0 = pack_; u.rs0 = pk * 4; u.s1 = pack_ + Dk; u.rs1 = pk * 4;
+        u.d = sc_ + 2; u.rsD = 16;
+        g.vec(u);
+      }
+    }
+    const float qscale = 1.f / std::sqrt((float)Dk);
+    g.label("dn.recur", layer);
+    if (bat && !vx) {
+      // all sequences at slot 0, T = 1: batch = (sequence, head) everywhere
+      const int64_t B = (int64_t)ss.size();
+      float *S = dn_addr(ss[0]->idx, 0, di);
+      // the per-head decay g (gate records sc_[b][h][0], 16 B apart) is folded into the state GEMMs:
+      // [u;p] = g * ([k;q] S) (alpha per batch) and S = g * S + k delta^T (beta per batch); no separate S *= g pass
+      GemmOp up;
+      up.batch = B * Hv; up.M = 2; up.K = Dk; up.N = Dv;
+      up.A = pack_; up.lda = Dk * 4; up.bsA = pk * 4;
+      up.B = S; up.dtB = sdt(); up.ldb = Dv * sb(); up.bsB = Dk * Dv * sb(); up.flags = NPU_GF_B_KN | NPU_GF_ALPHA_VEC;
+      up.svec = sc_; up.sstride = 16;
+      up.C = up_; up.ldc = Dv * 4; up.bsC = 2 * Dv * 4;
+      g.gemm(up);
+      VecOp d;
+      d.fn = NPU_V_GDN_DELTA_OUT; d.rows = Hv; d.cols = 2 * Dv; d.batch = B;
+      d.s0 = up_; d.rs0 = 2 * Dv * 4; d.bs0 = Hv * 2 * Dv * 4;
+      d.s1 = conv_ + 2 * Hk * Dk; d.rs1 = Dv * 4; d.bs1 = C * 4;
+      d.s2 = sc_ + 1; d.rs2 = 16; d.cs2 = 1; d.bs2 = Hv * 16;
+      d.d = do_; d.rsD = 2 * Dv * 4; d.bsD = Hv * 2 * Dv * 4;
+      d.imm0 = qscale;
+      g.vec(d);
+      GemmOp r1;
+      r1.batch = B * Hv; r1.M = Dk; r1.K = 1; r1.N = Dv;
+      r1.A = pack_; r1.lda = 4; r1.bsA = pk * 4;
+      r1.B = do_; r1.ldb = Dv * 4; r1.bsB = 2 * Dv * 4; r1.flags = NPU_GF_B_KN | NPU_GF_ACCUM | NPU_GF_BETA_VEC;
+      r1.svec = sc_; r1.sstride = 16;
+      r1.C = S; r1.dtC = sdt(); r1.ldc = Dv * sb(); r1.bsC = Dk * Dv * sb();
+      g.gemm(r1);
+    }
+    for (size_t b = 0; b < (bat && !vx ? 0 : ss.size()); b++) {
+      Seq &s = *ss[b];
+      auto slot_addr = [&](int j) { return dn_addr(s.idx, j, di); };
+      if (rtab_emit_) {  // shared register bank: this sequence's state slot in this layer
+        g.label("dn.regs", layer);
+        g.loadr(st_regs[b], stab_ + (int64_t)b * std::max(1, c.n_dn) + di);
+        g.label("dn.recur", layer);
+      }
+      if (vx) {  // one fused VXU descriptor per (sequence, token); o overwrites v in conv_
+        for (int t = 0; t < T; t++) {
+          const int64_t m = (int64_t)b * T + t;
+          VecOp v;
+          v.fn = NPU_V_GDN_STEP; v.rows = Dv; v.cols = pk; v.batch = Hv;
+          v.s0 = t == 0 ? slot_addr(0) : slot_addr(inplace ? 0 : t - 1);
+          v.rs0 = (Dk + 1) * 4; v.bs0 = Dv * (Dk + 1) * 4;
+          v.d = slot_addr(inplace ? 0 : t); v.rsD = v.rs0; v.bsD = v.bs0;
+          v.s1 = pack_ + m * Hv * pk; v.rs1 = 0; v.bs1 = pk * 4;
+          v.s2 = conv_ + m * C + 2 * Hk * Dk; v.rs2 = 4; v.cs2 = 0; v.bs2 = Dv * 4;
+          v.imm0 = qscale;
           if (t == 0) v.ind = {{6, st_regs[b]}};
           g.vec(v);
         }
-        GemmOp up;
-        up.batch = Hv; up.M = 2; up.K = Dk; up.N = Dv;
-        up.A = pack_ + m * Hv * pk; up.lda = Dk * 4; up.bsA = pk * 4;
-        up.B = dst; up.dtB = sdt(); up.ldb = Dv * sb(); up.bsB = Dk * Dv * sb(); up.flags = NPU_GF_B_KN;
-        up.C = up_; up.ldc = Dv * 4; up.bsC = 2 * Dv * 4;
-        if (fold) { up.flags |= NPU_GF_ALPHA_VEC; up.svec = sc_ + m * Hv * 4; up.sstride = 16; }
-        g.gemm(up);
-        VecOp d;
-        d.fn = NPU_V_GDN_DELTA_OUT; d.rows = Hv; d.cols = 2 * Dv;
-        d.s0 = up_; d.rs0 = 2 * Dv * 4;
-        d.s1 = conv_ + m * C + 2 * Hk * Dk; d.rs1 = Dv * 4;
-        d.s2 = sc_ + m * Hv * 4 + 1; d.rs2 = 16; d.cs2 = 1;
-        d.d = do_ + m * Hv * 2 * Dv; d.rsD = 2 * Dv * 4;
-        d.imm0 = qscale;
-        g.vec(d);
-        GemmOp r1;
-        r1.batch = Hv; r1.M = Dk; r1.K = 1; r1.N = Dv;
-        r1.A = pack_ + m * Hv * pk; r1.lda = 4; r1.bsA = pk * 4;
-        r1.B = do_ + m * Hv * 2 * Dv; r1.ldb = Dv * 4; r1.bsB = 2 * Dv * 4; r1.flags = NPU_GF_B_KN | NPU_GF_ACCUM;
-        r1.C = dst; r1.dtC = sdt(); r1.ldc = Dv * sb(); r1.bsC = Dk * Dv * sb(); r1.beta = 1.f;
-        if (fold) { r1.flags |= NPU_GF_BETA_VEC; r1.svec = sc_ + m * Hv * 4; r1.sstride = 16; }
-        g.gemm(r1);
+      } else if (!chunked) {
+        // per token, all heads batched; state S [Hv][Dk][Dv]:
+        //   S = g*S (VXU) ; [u;p] = [k;q] S (FP32 GEMM) ; delta = beta(v-u), o = s(p + (k.q) delta) (VXU) ;
+        //   S += k delta^T (FP32 GEMM, K = 1, accumulate)
+        for (int t = 0; t < T; t++) {
+          const int64_t m = (int64_t)b * T + t;
+          float *src = t == 0 ? slot_addr(0) : slot_addr(inplace ? 0 : t - 1);
+          float *dst = slot_addr(inplace ? 0 : t);
+          // decode with the state already in slot 0 (src == dst): fold the decay into the GEMMs as in the batched
+          // path; otherwise S_dst = g * S_src also moves the state between slots (src may come from a P-register)
+          const bool fold = T == 1 && inplace && slot0;
+          if (!fold) {
+            VecOp v;  // one row of Dk*Dv elements per head (full 256-lane chunks)
+            v.fn = NPU_V_MUL; v.rows = 1; v.cols = Dk * Dv; v.batch = Hv;
+            v.s0 = src; v.dt0 = sdt(); v.rs0 = 0; v.bs0 = Dk * Dv * sb();
+            v.s1 = sc_ + m * Hv * 4; v.rs1 = 0; v.cs1 = 0; v.bs1 = 16;
+            v.d = dst; v.dtD = sdt(); v.rsD = 0; v.bsD = Dk * Dv * sb();
+            if (t == 0) v.ind = {{6, st_regs[b]}};
+            g.vec(v);
+          }
+          GemmOp up;
+          up.batch = Hv; up.M = 2; up.K = Dk; up.N = Dv;
+          up.A = pack_ + m * Hv * pk; up.lda = Dk * 4; up.bsA = pk * 4;
+          up.B = dst; up.dtB = sdt(); up.ldb = Dv * sb(); up.bsB = Dk * Dv * sb(); up.flags = NPU_GF_B_KN;
+          up.C = up_; up.ldc = Dv * 4; up.bsC = 2 * Dv * 4;
+          if (fold) { up.flags |= NPU_GF_ALPHA_VEC; up.svec = sc_ + m * Hv * 4; up.sstride = 16; }
+          g.gemm(up);
+          VecOp d;
+          d.fn = NPU_V_GDN_DELTA_OUT; d.rows = Hv; d.cols = 2 * Dv;
+          d.s0 = up_; d.rs0 = 2 * Dv * 4;
+          d.s1 = conv_ + m * C + 2 * Hk * Dk; d.rs1 = Dv * 4;
+          d.s2 = sc_ + m * Hv * 4 + 1; d.rs2 = 16; d.cs2 = 1;
+          d.d = do_ + m * Hv * 2 * Dv; d.rsD = 2 * Dv * 4;
+          d.imm0 = qscale;
+          g.vec(d);
+          GemmOp r1;
+          r1.batch = Hv; r1.M = Dk; r1.K = 1; r1.N = Dv;
+          r1.A = pack_ + m * Hv * pk; r1.lda = 4; r1.bsA = pk * 4;
+          r1.B = do_ + m * Hv * 2 * Dv; r1.ldb = Dv * 4; r1.bsB = 2 * Dv * 4; r1.flags = NPU_GF_B_KN | NPU_GF_ACCUM;
+          r1.C = dst; r1.dtC = sdt(); r1.ldc = Dv * sb(); r1.bsC = Dk * Dv * sb(); r1.beta = 1.f;
+          if (fold) { r1.flags |= NPU_GF_BETA_VEC; r1.svec = sc_ + m * Hv * 4; r1.sstride = 16; }
+          g.gemm(r1);
+        }
+      } else {
+        emit_dn_chunked(g, di, T, s, st_regs[b], pkb, false, (int64_t)b * T);
       }
-    } else {
-      emit_dn_chunked(g, di, T, s, st_regs[b], pkb, defer, (int64_t)b * T);
-    }
-    if (!rtab_emit_) {
-      g.label("dn.regs", layer);
-      g.addr(st_regs[b], dn_layer_);  // next DeltaNet layer
-      g.label("dn.recur", layer);
+      if (!rtab_emit_) {
+        g.label("dn.regs", layer);
+        g.addr(st_regs[b], dn_layer_);  // next DeltaNet layer
+        g.label("dn.recur", layer);
+      }
     }
   }
   g.label("dn.out_norm", layer);
@@ -872,6 +879,162 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
   linear(g, w.d.out, M, oa, h_, H * 4, true);
 }
 
+
+// Deferred verify of B sequences x T tokens, every op batched over the B x Hv (sequence, head) pairs: the chunked WY
+// form of emit_dn_chunked (one chunk of TD_ rows, rows T..TD_-1 padding that only feeds discarded outputs) on
+// per-(sequence, head) blocks [B Hv][TD][.], so the descriptor count does not grow with B; the token-major inputs
+// (conv rows, gates) are moved into the blocks and the output back by min(B, TD) descriptors each.  Same arithmetic
+// as emit_dn_chunked op by op (the inverse's diagonal blocks are stored with row stride TD instead of Hv TD).
+// The state of sequence b is read in place (slot 0, consecutive sequences); the fix-up data stays in the layer's
+// packL_ / dmL_ / ecL_ / uL_ blocks for fixup_graph.
+void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::vector<Seq *> &ss) {
+  const int64_t B = (int64_t)ss.size(), Hv = c.Hv, Hk = c.Hk, Dk = c.Dk, Dv = c.Dv, C = c.C, TD = TD_, TM = Tmax_;
+  const int64_t pk = pack_stride(), rep = Hv / Hk, vd = Hv * Dv, Wdn = w.d.in.N, M = B * T, NBH = B * Hv;
+  const int64_t s0 = ss[0]->idx, ns = o_.max_seqs;
+  for (int64_t b = 1; b < B; b++)
+    if (ss[(size_t)b]->idx != s0 + b) throw std::runtime_error("deferred verify: consecutive sequences");
+  if (M > TM) throw std::runtime_error("deferred verify: B x T exceeds Tmax");
+  const int layer = g.layer();
+  const float qscale = 1.f / std::sqrt((float)Dk);
+  // this layer's fix-up blocks for sequences s0.. (layout [layer][sequence][head][...])
+  float *pB = packL_ + ((int64_t)di * ns + s0) * Hv * TD * pk;
+  float *dm = dmL_ + ((int64_t)di * ns + s0) * Hv * TD * TD;
+  float *ecum = ecL_ + ((int64_t)di * ns + s0) * Hv * TD;
+  float *uu = uL_ + ((int64_t)di * ns + s0) * Hv * TD * Dv;
+  float *S0 = dn_addr((int)s0, 0, di);
+  const bool per_b = B <= TD;  // token-major <-> block moves: one descriptor per sequence or per chunk row
+  auto vec = [&](uint32_t fn, int64_t rows, int64_t cols, int64_t batch, const void *a, int64_t rsa, int64_t bsa,
+                 const void *b2, int64_t rsb, int64_t csb, int64_t bsb, void *d, int64_t rsd, int64_t bsd) {
+    VecOp v;
+    v.fn = fn; v.rows = rows; v.cols = cols; v.batch = batch;
+    v.s0 = a; v.rs0 = rsa; v.bs0 = bsa;
+    if (b2) { v.s1 = b2; v.rs1 = rsb; v.cs1 = csb; v.bs1 = bsb; }
+    v.d = d; v.rsD = rsd; v.bsD = bsd;
+    g.vec(v);
+  };
+  auto gemm = [&](int64_t Mr, int64_t N, int64_t K, const void *A, int64_t lda, int64_t bsA, const void *Bp, int64_t ldb,
+                  int64_t bsB, bool kn, void *Cp, int64_t ldc, int64_t bsC, float alpha, bool acc, int64_t batch,
+                  int dtB = NPU_DT_F32) {
+    GemmOp o;
+    o.batch = batch; o.M = Mr; o.N = N; o.K = K;
+    o.A = A; o.lda = lda; o.bsA = bsA; o.B = Bp; o.ldb = ldb; o.bsB = bsB; o.flags = kn ? NPU_GF_B_KN : 0;
+    o.C = Cp; o.ldc = ldc; o.bsC = bsC; o.alpha = alpha; o.dtB = dtB;
+    if (acc) { o.flags |= NPU_GF_ACCUM; o.beta = 1.f; }
+    g.gemm(o);
+  };
+  // l2-normalised k / q of every (sequence, head, chunk row) into pB = [B Hv][TD][k | q | pad]
+  g.label("dn.qk_l2norm", layer);
+  for (int which = 0; which < 2; which++)
+    for (int64_t r = 0; r < rep; r++)
+      for (int64_t x = 0; x < (per_b ? B : TD); x++) {
+        VecOp v;  // rows: the Hk k-heads (pack head hk rep + r)
+        v.fn = NPU_V_L2NORM; v.rows = Hk; v.cols = Dk; v.batch = per_b ? TD : B;
+        v.s0 = conv_ + (per_b ? x * T : x) * C + (which ? Hk * Dk : 0); v.rs0 = Dk * 4;
+        v.bs0 = (per_b ? C : T * C) * 4;
+        v.d = pB + ((per_b ? x * Hv : 0) + r) * TD * pk + (per_b ? 0 : x) * pk + (which ? 0 : Dk);
+        v.rsD = rep * TD * pk * 4; v.bsD = (per_b ? pk : Hv * TD * pk) * 4;
+        v.imm0 = 1e-6f;
+        g.vec(v);
+      }
+  // gates: [log-decay | beta] per token, then per sequence an identity GEMM each into gamB_ / betB_ [B][Hv][TD]
+  g.label("dn.gates", layer);
+  {
+    VecOp v;
+    v.fn = NPU_V_GDN_GATE_ROWS_LOG; v.rows = M; v.cols = 2 * Hv; v.batch = 1;
+    v.s0 = proj_ + C + vd; v.rs0 = Wdn * 4; v.bs0 = 0;
+    v.s1 = w.d.gate; v.rs1 = 0; v.bs1 = 0;
+    v.d = gtmp_; v.rsD = 2 * Hv * 4; v.bsD = 0;
+    g.vec(v);
+    for (int part = 0; part < 2; part++)
+      gemm(Hv, TD, 2 * Hv, ident_ + part * Hv * Dk, Dk * 4, 0, gtmp_, 2 * Hv * 4, T * 2 * Hv * 4, false,
+           part ? betB_ : gamB_, TD * 4, Hv * TD * 4, 1.f, false, B);
+  }
+  g.label("dn.chunk", layer);
+  vec(NPU_V_CUMSUM, Hv, TD, B, gamB_, TD * 4, Hv * TD * 4, nullptr, 0, 0, 0, cumB_, TD * 4, Hv * TD * 4);
+  vec(NPU_V_EXP, Hv, TD, B, cumB_, TD * 4, Hv * TD * 4, nullptr, 0, 0, 0, ecum, TD * 4, Hv * TD * 4);
+  {
+    VecOp m;
+    m.fn = NPU_V_DECAY_MASK; m.rows = TD; m.cols = TD; m.batch = NBH;
+    m.s0 = cumB_; m.rs0 = 4; m.cs0 = 0; m.bs0 = TD * 4;
+    m.s1 = cumB_; m.rs1 = 0; m.cs1 = 1; m.bs1 = TD * 4;
+    m.d = dm; m.rsD = TD * 4; m.bsD = TD * TD * 4;
+    g.vec(m);
+  }
+  // k beta, v beta (v from the token-major conv rows), k beta exp(cum)
+  vec(NPU_V_MUL, TD, Dk, NBH, pB, pk * 4, TD * pk * 4, betB_, 4, 0, TD * 4, kbB_, Dk * 4, TD * Dk * 4);
+  for (int64_t x = 0; x < (per_b ? B : TD); x++) {
+    VecOp v;
+    v.fn = NPU_V_MUL; v.cols = Dv;
+    if (per_b) {  // sequence x: rows = chunk rows, batch = heads
+      v.rows = TD; v.batch = Hv;
+      v.s0 = conv_ + x * T * C + 2 * Hk * Dk; v.rs0 = C * 4; v.bs0 = Dv * 4;
+      v.s1 = betB_ + x * Hv * TD; v.rs1 = 4; v.cs1 = 0; v.bs1 = TD * 4;
+      v.d = vbB_ + x * Hv * TD * Dv; v.rsD = Dv * 4; v.bsD = TD * Dv * 4;
+    } else {  // chunk row x: rows = heads, batch = sequences
+      v.rows = Hv; v.batch = B;
+      v.s0 = conv_ + x * C + 2 * Hk * Dk; v.rs0 = Dv * 4; v.bs0 = T * C * 4;
+      v.s1 = betB_ + x; v.rs1 = TD * 4; v.cs1 = 0; v.bs1 = Hv * TD * 4;
+      v.d = vbB_ + x * Dv; v.rsD = TD * Dv * 4; v.bsD = Hv * TD * Dv * 4;
+    }
+    g.vec(v);
+  }
+  vec(NPU_V_MUL, TD, Dk, NBH, kbB_, Dk * 4, TD * Dk * 4, ecum, 4, 0, TD * 4, kbeB_, Dk * 4, TD * Dk * 4);
+  // M = I + strictly_lower((k beta) k^T * D) in the diagonal-block layout (row stride TD, block stride TD (TD + 1))
+  gemm(TD, TD, Dk, kbB_, Dk * 4, TD * Dk * 4, pB, pk * 4, TD * pk * 4, false, qkB_, TD * 4, TD * TD * 4, 1.f, false, NBH);
+  {
+    VecOp v;
+    v.fn = NPU_V_TRI_UNIT; v.rows = TD; v.cols = TD; v.batch = NBH;
+    v.s0 = qkB_; v.rs0 = TD * 4; v.bs0 = TD * TD * 4;
+    v.s1 = dm; v.rs1 = TD * 4; v.bs1 = TD * TD * 4;
+    v.d = bigB_; v.rsD = TD * 4; v.bsD = TD * (TD + 1) * 4;
+    g.vec(v);
+  }
+  g.label("dn.chunk_inv", layer);
+  for (int64_t sb = 1; sb < TD; sb *= 2) {
+    const int64_t P = NBH * TD / (2 * sb), bs = 2 * sb * (TD + 1) * 4;
+    gemm(sb, sb, sb, bigB_ + sb * TD, TD * 4, bs, bigB_, TD * 4, bs, true, xtB_, sb * 4, sb * sb * 4, 1.f, false, P);
+    gemm(sb, sb, sb, bigB_ + sb * TD + sb, TD * 4, bs, xtB_, sb * 4, sb * sb * 4, true, bigB_ + sb * TD, TD * 4, bs, -1.f,
+         false, P);
+  }
+  g.label("dn.chunk", layer);
+  const int64_t bsM = TD * (TD + 1) * 4;
+  gemm(TD, Dv, TD, bigB_, TD * 4, bsM, vbB_, Dv * 4, TD * Dv * 4, true, uu, Dv * 4, TD * Dv * 4, 1.f, false, NBH);
+  gemm(TD, Dk, TD, bigB_, TD * 4, bsM, kbeB_, Dk * 4, TD * Dk * 4, true, wqB_, Dk * 4, 2 * TD * Dk * 4, 1.f, false, NBH);
+  // [W ; q exp(cum)] S (the state read once), V' = U - W S, o = s q exp(cum) S
+  vec(NPU_V_MUL, TD, Dk, NBH, pB + Dk, pk * 4, TD * pk * 4, ecum, 4, 0, TD * 4, wqB_ + TD * Dk, Dk * 4, 2 * TD * Dk * 4);
+  gemm(2 * TD, Dv, Dk, wqB_, Dk * 4, 2 * TD * Dk * 4, S0, Dv * sb(), Dk * Dv * sb(), true, xB_, Dv * 4, 2 * TD * Dv * 4, 1.f,
+       false, NBH, sdt());
+  vec(NPU_V_SUB, TD, Dv, NBH, uu, Dv * 4, TD * Dv * 4, xB_, Dv * 4, 1, 2 * TD * Dv * 4, uu, Dv * 4, TD * Dv * 4);
+  {
+    VecOp o;
+    o.fn = NPU_V_AXPBY; o.rows = TD; o.cols = Dv; o.batch = NBH;
+    o.s0 = xB_ + TD * Dv; o.rs0 = Dv * 4; o.bs0 = 2 * TD * Dv * 4;
+    o.d = ochB_; o.rsD = Dv * 4; o.bsD = TD * Dv * 4;
+    o.imm0 = qscale; o.imm1 = 0.f;
+    g.vec(o);
+  }
+  // + ((q k^T) * D) V'
+  gemm(TD, TD, Dk, pB + Dk, pk * 4, TD * pk * 4, pB, pk * 4, TD * pk * 4, false, qkB_, TD * 4, TD * TD * 4, qscale, false,
+       NBH);
+  vec(NPU_V_MUL, TD, TD, NBH, qkB_, TD * 4, TD * TD * 4, dm, TD * 4, 1, TD * TD * 4, qkB_, TD * 4, TD * TD * 4);
+  gemm(TD, Dv, TD, qkB_, TD * 4, TD * TD * 4, uu, Dv * 4, TD * Dv * 4, true, ochB_, Dv * 4, TD * Dv * 4, 1.f, true, NBH);
+  // outputs of the T real rows back to och_ [Hv][rows][Dv] (rows b T + t) for the gated output norm
+  g.label("dn.recur", layer);
+  for (int64_t x = 0; x < (per_b ? B : T); x++) {
+    VecOp v;
+    v.fn = NPU_V_COPY; v.cols = Dv;
+    if (per_b) {
+      v.rows = T; v.batch = Hv;
+      v.s0 = ochB_ + x * Hv * TD * Dv; v.rs0 = Dv * 4; v.bs0 = TD * Dv * 4;
+      v.d = och_ + x * T * Dv; v.rsD = Dv * 4; v.bsD = TM * Dv * 4;
+    } else {
+      v.rows = Hv; v.batch = B;
+      v.s0 = ochB_ + x * Dv; v.rs0 = TD * Dv * 4; v.bs0 = Hv * TD * Dv * 4;
+      v.d = och_ + x * Dv; v.rsD = TM * Dv * 4; v.bsD = T * Dv * 4;
+    }
+    g.vec(v);
+  }
+}
 
 // Chunked (WY / UT-transform) gated delta rule for a prefill of T tokens of one
 // sequence, all heads batched in every descriptor.  T is processed as chunks
@@ -1453,52 +1616,41 @@ std::vector<int32_t> Qwen35::verify_seqs(const std::vector<int> &sids, const std
   return std::vector<int32_t>(amax_, amax_ + (int64_t)B * T);
 }
 
-// Post-acceptance DeltaNet update of a deferred verify step of sequences s0..s0+B-1 (row b T.. of the step), for
-// sequence b with n accepted tokens (+1): S <- exp(cum[n-1]) S + (k * D[n-1, :n])^T V'[:n] in every layer.  n and the
-// addresses of exp(cum)[n-1] / mask row n-1 come from fxtab_ (LOADR per sequence; ADDR per layer).
-constexpr int FX_N = 61, FX_E = 62, FX_D = 63;
+// Post-acceptance DeltaNet update of a deferred verify step of sequences s0..s0+B-1, sequence b with n accepted
+// tokens (+1): S <- exp(cum[n-1]) S + (k * D[n-1, :])^T V' in every layer, batched over the B x Hv (sequence, head)
+// pairs.  exp(cum[n-1]) and the mask row n-1 are gathered by fxidx_ (written per step); the update runs over all
+// TD rows: the mask row is 0 past n-1 (exactly the rank-n update).
 Graph &Qwen35::fixup_graph(int s0, int B, int T) {
   char name[64];
   snprintf(name, sizeof name, "gdn_fixup_s%d_B%d_T%d", s0, B, T);
   auto it = mgraphs_.find(name);
   if (it != mgraphs_.end()) return *it->second;
   auto g = std::make_unique<Graph>(name);
-  const int64_t Hv = c.Hv, Dk = c.Dk, Dv = c.Dv, pk = pack_stride(), TM = Tmax_, ns = o_.max_seqs;
-  for (int b = 0; b < B; b++) {
-    const Seq &s = seqs_[(size_t)(s0 + b)];
-    g->label("dn.fixup_regs", -3);
-    for (int k = 0; k < 3; k++) g->loadr(k == 0 ? FX_N : k == 1 ? FX_E : FX_D, fxtab_ + b * 3 + k);
-    for (int di = 0; di < c.n_dn; di++) {
-      const int64_t fb = ((int64_t)di * ns + s.idx) * Hv;
-      float *S = dn_addr(s.idx, 0, di);
-      g->label("dn.fixup", -3);
-      VecOp k;  // k rows of this sequence x mask row n-1
-      k.fn = NPU_V_MUL; k.rows = 1; k.cols = Dk; k.batch = Hv;
-      k.s0 = packL_ + (int64_t)di * MP_ * Hv * pk + (int64_t)b * T * Hv * pk; k.rs0 = Hv * pk * 4; k.bs0 = pk * 4;
-      k.s1 = nullptr; k.rs1 = 4; k.cs1 = 0; k.bs1 = TD_ * TD_ * 4;
-      k.d = kb_; k.rsD = Dk * 4; k.bsD = TM * Dk * 4;
-      k.ind = {{2, FX_N}, {8, FX_D}};
-      g->vec(k);
-      GemmOp tr;
-      tr.batch = Hv; tr.M = Dk; tr.N = 1; tr.K = Dk;
-      tr.A = ident_; tr.lda = Dk * 4; tr.bsA = 0;
-      tr.B = kb_; tr.ldb = Dk * 4; tr.bsB = TM * Dk * 4;
-      tr.C = kdT_; tr.ldc = TM * 4; tr.bsC = Dk * TM * 4;
-      tr.ind = {{3, FX_N}};
-      g->gemm(tr);
-      GemmOp up;  // S = e S + kd^T V' (the decay e = exp(cum[n-1]) per head as the epilogue's beta)
-      up.batch = Hv; up.M = Dk; up.N = Dv; up.K = 1;
-      up.A = kdT_; up.lda = TM * 4; up.bsA = Dk * TM * 4;
-      up.B = uL_ + fb * TD_ * Dv; up.ldb = Dv * 4; up.bsB = TD_ * Dv * 4; up.flags = NPU_GF_B_KN | NPU_GF_ACCUM;
-      up.C = S; up.dtC = sdt(); up.ldc = Dv * sb(); up.bsC = Dk * Dv * sb(); up.beta = 1.f;
-      up.flags |= NPU_GF_BETA_VEC; up.svec = ecL_; up.sstride = TD_ * 4;
-      up.ind = {{4, FX_N}, {26, FX_E}};
-      g->gemm(up);
-      if (di + 1 < c.n_dn) {
-        g->addr(FX_E, ns * Hv * TD_ * 4);
-        g->addr(FX_D, ns * Hv * TD_ * TD_ * 4);
-      }
-    }
+  const int64_t Hv = c.Hv, Dk = c.Dk, Dv = c.Dv, pk = pack_stride(), ns = o_.max_seqs, TD = TD_, NBH = (int64_t)B * Hv;
+  for (int di = 0; di < c.n_dn; di++) {
+    const int64_t blk = ((int64_t)di * ns + s0) * Hv;  // this layer's blocks of sequences s0..
+    g->label("dn.fixup", -3);
+    g->gather(NBH, 4, ecL_ + (int64_t)di * ns * Hv * TD, fxidx_, fxe_, 4, 4);
+    g->gather(NBH, TD * 4, dmL_ + (int64_t)di * ns * Hv * TD * TD, fxidx_, fxd_, TD * 4, TD * 4);
+    VecOp k;  // k rows x mask row n-1
+    k.fn = NPU_V_MUL; k.rows = TD; k.cols = Dk; k.batch = NBH;
+    k.s0 = packL_ + blk * TD * pk; k.rs0 = pk * 4; k.bs0 = TD * pk * 4;
+    k.s1 = fxd_; k.rs1 = 4; k.cs1 = 0; k.bs1 = TD * 4;
+    k.d = kbB_; k.rsD = Dk * 4; k.bsD = TD * Dk * 4;
+    g->vec(k);
+    GemmOp tr;
+    tr.batch = NBH; tr.M = Dk; tr.N = TD; tr.K = Dk;
+    tr.A = ident_; tr.lda = Dk * 4; tr.bsA = 0;
+    tr.B = kbB_; tr.ldb = Dk * 4; tr.bsB = TD * Dk * 4;
+    tr.C = kdB_; tr.ldc = TD * 4; tr.bsC = Dk * TD * 4;
+    g->gemm(tr);
+    GemmOp up;  // S = e S + kd^T V' (the decay e = exp(cum[n-1]) per (sequence, head) as the epilogue's beta)
+    up.batch = NBH; up.M = Dk; up.N = Dv; up.K = TD;
+    up.A = kdB_; up.lda = TD * 4; up.bsA = Dk * TD * 4;
+    up.B = uL_ + blk * TD * Dv; up.ldb = Dv * 4; up.bsB = TD * Dv * 4; up.flags = NPU_GF_B_KN | NPU_GF_ACCUM;
+    up.C = dn_addr(s0, 0, di); up.dtC = sdt(); up.ldc = Dv * sb(); up.bsC = Dk * Dv * sb(); up.beta = 1.f;
+    up.flags |= NPU_GF_BETA_VEC; up.svec = fxe_; up.sstride = 4;
+    g->gemm(up);
   }
   g->finalize();
   Graph &ref = *g;
@@ -1514,10 +1666,7 @@ void Qwen35::commit_seqs(const std::vector<int> &sids, const std::vector<int> &n
     const int n = ns[(size_t)b];
     if (s.slot != 0 || sids[(size_t)b] != sids[0] + b || n < 1 || n > T)
       throw std::runtime_error("deferred commit: consecutive sequences, state in slot 0, 1 <= n <= T");
-    const int64_t fb = (int64_t)s.idx * c.Hv;
-    fxtab_[b * 3 + 0] = (uint64_t)n;
-    fxtab_[b * 3 + 1] = (uint64_t)(uintptr_t)(ecL_ + fb * TD_ + (n - 1));
-    fxtab_[b * 3 + 2] = (uint64_t)(uintptr_t)(dmL_ + (fb * TD_ + (n - 1)) * TD_);
+    for (int64_t h = 0; h < c.Hv; h++) fxidx_[b * c.Hv + h] = (int32_t)(((int64_t)s.idx * c.Hv + h) * TD_ + n - 1);
   }
   if (d) run(fixup_graph(sids[0], B, T));
   for (int b = 0; b < B; b++) {
