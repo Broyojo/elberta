@@ -248,11 +248,12 @@ per verify row.
 ## 6. Where the headline step goes, and the next levers
 
 Qwen3.5-9B on the headline SoC (N4 at 1.7 GHz, three tiles of a 16×32×32 MXU with 4 MB scratchpad, 1024 VXU lanes,
-256-bit LPDDR5X-9600), 32 agents, INT4 KV, MTP with 4 drafts at 8k context: about 72 ms per step for 111 tokens.
+256-bit LPDDR5X-9600), 32 agents, INT4 KV, MTP with 4 drafts at 8k context: about 69 ms per step for 111 tokens.
 The DeltaNet state 26 % (per (sequence, head) pair and layer a state GEMM and the fix-up's update on a tile's GEMM
 engine, calibrated on the RTL unit testbench: about twice their FP32 arithmetic, the state stream and fill not
 overlapping one pair's compute), attention 26 % (per verify layer: INT4 K / V, scores, softmax and P' quantisation
-on the VXU, run in sequence, and about 10 descriptors per sequence), MLP weight GEMMs 17 % (one pass over the weights
+on the VXU, run in sequence, and about 10 descriptors per sequence, the tiles taking a share of the sequences
+each), MLP weight GEMMs 17 % (one pass over the weights
 for the 160 verify rows), the four draft passes 16 %, DeltaNet projections 4 %, other VXU 4 %, LM head 3.5 %,
 attention projections 3 %. Descriptor overhead (1.2 µs each, latency-bound) is about 8 % of the step.
 
