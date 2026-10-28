@@ -262,7 +262,8 @@ Kernel findings:
   under a clock gate, so the gate drives the 512-bit skid queue's flops through 0.5 ns of wire; FC sees the same
   −0.33 ns hold. A placement-aware ECO (PrimeTime reads FC's design library, buffers on free sites next to their pins,
   0.05 ns setup margin): setup −0.04 → −0.08 ns (115 endpoints), hold −0.31 → −0.15 ns (40), no DRCs, power
-  unchanged; a second pass is running.
+  unchanged; a second pass from that block closes hold (−0.01 ns, 3 endpoints) at the same setup and power (6 route
+  DRCs). Two placement-aware passes are the sign-off flow for v14.
   P&R v14 (running; it replaced a v13 run of the same RTL without the DMA change) = v12 + the GEMM epilogue changes
   + the replicated DMA flag.
 * **FPGA SoC with the VRF read gating (`socperf_v6`):** bare-metal regression PASS (tiny Qwen3.5 tokens identical),

@@ -95,6 +95,17 @@
    "hold_violators": 40,
    "npu_active_power_w": 0.2105
   },
-  "verdict": "a much better trade than the non-physical ECO (setup -0.04 -> -0.08 ns instead of -0.35; hold -0.31 -> -0.15 ns, 40 endpoints); a second pass from :eco2 is running"
+  "verdict": "two placement-aware passes close hold (-0.31 -> -0.01 ns, 3 endpoints) for 0.04 ns of setup (-0.04 -> -0.08 ns) at unchanged power, against -0.35 ns for the non-physical ECO: the sign-off flow for v14",
+  "second_pass": {
+   "flow": "the same, PrimeTime on the :eco2 netlist and parasitics, FC_ECO_FROM=eco2 -> :eco3 (154 lines of changes)",
+   "primetime_after": {
+    "reg2reg_wns_ns": -0.08,
+    "reg2reg_violators": 115,
+    "hold_wns_ns": -0.01,
+    "hold_violators": 3,
+    "npu_active_power_w": 0.2105
+   },
+   "route_drcs_after": 6
+  }
  }
 }
