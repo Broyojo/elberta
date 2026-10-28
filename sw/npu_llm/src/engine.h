@@ -289,7 +289,8 @@ class Qwen35 : public Engine {
   bool rtab_emit_ = false;
   int rtab_mtp_ = -1;  // >= 0 while an MTP pass is emitted: its table entry (n_attn + rtab_mtp_)
   uint64_t *rtab_at(int b, int64_t a) const { return rtab_ + ((int64_t)b * rtab_E_ + a) * 6; }
-  int64_t dn_layer_ = 0, dn_slot_ = 0, dn_state_ = 0, win_layer_ = 0;
+  int64_t dn_layer_ = 0, dn_slot_ = 0, dn_state_ = 0, win_layer_ = 0, pwin_layer_ = 0;
+  char *pwin_ = nullptr;  // shared conv window of prefill chunks longer than TD_ rows [layer][3 + Tmax][C]
   int n_slots_ = 1;
   char *dn_all_ = nullptr, *win_all_ = nullptr;
   float *dn_addr(int seq, int slot, int layer) const {

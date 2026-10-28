@@ -199,12 +199,16 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   v_layer_ = k_layer_;
   ks_layer_ = o_.kv8 ? c.Hkv * Lmax_ * D / 32 * 2 : 0;
   vs_layer_ = o_.kv8 ? c.Hkv * Lmax_ * 2 : 0;
-  // DeltaNet states [layer][slot][seq][head]... and conv windows [seq][layer][3+Tmax][C]
-  // (uniform strides so batched T=1 steps can address all sequences in one descriptor)
+  // DeltaNet states [layer][slot][seq][head]... and conv windows [seq][layer][3+TD][C] (uniform strides so batched
+  // T=1 steps can address all sequences in one descriptor): the 3 state rows and a decode / verify step's T <= TD rows;
+  // a prefill chunk of more rows runs its conv in one shared window [layer][3+Tmax][C], its state rows copied in at
+  // the start of the step and the last 3 rows back at the end
   dn_state_ = o_.gdn_vxu ? c.Hv * c.Dv * (c.Dk + 1) * 4 : c.Hv * c.Dk * c.Dv * sb();
   dn_slot_ = dn_state_ * o_.max_seqs;
   dn_layer_ = dn_slot_ * n_slots_;
-  win_layer_ = (3 + Tmax_) * c.C * 4;
+  win_layer_ = (3 + TD_) * c.C * 4;
+  pwin_layer_ = (3 + Tmax_) * c.C * 4;
+  pwin_ = static_cast<char *>(arena_.alloc((size_t)(pwin_layer_ * std::max(1, c.n_dn))));
   dn_all_ = static_cast<char *>(arena_.alloc((size_t)(dn_layer_ * std::max(1, c.n_dn))));
   win_all_ = static_cast<char *>(arena_.alloc((size_t)(win_layer_ * std::max(1, c.n_dn) * o_.max_seqs)));
   seqs_.resize((size_t)o_.max_seqs);
@@ -659,8 +663,10 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
   // batched T=1 step over consecutive sequences: one descriptor per op (window stride = per-sequence block)
   const size_t nconv = bat ? 1 : ss.size();
   const int64_t wseq = win_layer_ * c.n_dn;
+  const bool pw = T > TD_;  // prefill chunk: the shared window (one sequence)
+  if (pw && (bat || ss.size() != 1)) throw std::runtime_error("steps of more than TD rows: one sequence");
   for (size_t b = 0; b < nconv; b++) {
-    float *win = ss[b]->win + di * win_layer_ / 4;
+    float *win = pw ? reinterpret_cast<float *>(pwin_ + di * pwin_layer_) : ss[b]->win + di * win_layer_ / 4;
     float *out = conv_ + (int64_t)b * T * C;
     const int64_t R = bat ? (int64_t)ss.size() : T, rsw = bat ? wseq : C * 4;
     g.copy2d(R, C * 4, proj_ + (int64_t)b * T * Wdn, win + 3 * C, Wdn * 4, rsw);
@@ -1254,7 +1260,10 @@ Graph &Qwen35::step_graph(const std::vector<int> &seq_ids, int T, int mode) {
     for (int b = 0; b < B; b++) {  // conv state = last 3 rows of the previous window (src offset in a P-register)
       const int cv = preg::seq(banked ? 0 : b, preg::CV);
       if (banked) g->loadr(cv, ctab_ + b);
-      g->copy2d(c.n_dn, 3 * c.C * 4, nullptr, ss[(size_t)b]->win, win_layer_, win_layer_, {{6, cv}});
+      if (T > TD_)  // prefill chunk: into the shared window
+        g->copy2d(c.n_dn, 3 * c.C * 4, nullptr, pwin_, win_layer_, pwin_layer_, {{6, cv}});
+      else
+        g->copy2d(c.n_dn, 3 * c.C * 4, nullptr, ss[(size_t)b]->win, win_layer_, win_layer_, {{6, cv}});
     }
   for (int64_t l = 0; l < c.L; l++) {
     const LayerW &w = lw_[(size_t)l];
@@ -1262,6 +1271,10 @@ Graph &Qwen35::step_graph(const std::vector<int> &seq_ids, int T, int mode) {
     if (c.is_full[(size_t)l]) emit_attn(*g, w, c.sub[(size_t)l], h_, M, T, ss, regs, true, !inplace);
     else emit_dn(*g, w, c.sub[(size_t)l], M, T, ss, st, inplace, bat, (mode & 32) != 0);
     emit_mlp(*g, w, h_, M);
+  }
+  if (T > TD_) {  // the shared window's last 3 rows become the sequence's state rows (shift 0)
+    g->label("dn.conv_shift");
+    g->copy2d(c.n_dn, 3 * c.C * 4, pwin_ + (int64_t)T * c.C * 4, ss[0]->win, pwin_layer_, win_layer_);
   }
   const bool want_logits = mode & 6;
   if (want_logits || (mode & 8)) {
@@ -1518,7 +1531,7 @@ int Qwen35::prefill(int si, const std::vector<int32_t> &toks, std::vector<float>
     if (logits) memcpy(logits->data() + (size_t)off * c.V, logits_, (size_t)T * c.V * 4);
     next = logits ? amax_[T - 1] : amax_[0];
     s.pos += T;
-    s.shift = T;
+    s.shift = T > TD_ ? 0 : T;  // a chunk of more than TD rows left the state rows at 0 (shared prefill window)
     s.slot = 0;
     if (mtp) {
       // MTP KV entries for anchors off..off+T-1: tokens x_{t+1}
