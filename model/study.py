@@ -20,7 +20,7 @@ TDP_W = 25.0  # SoC+DRAM sustained power budget of a fanless/quiet desktop agent
 def hw_from_row(r):
     mt, nt, kt = (int(x) for x in r["mxu"].split("x"))
     return HWConfig(node=r["node"], f_ghz=r["f"], mt=mt, nt=nt, kt=kt, vxu_lanes=r["vxu"], spm_mb=r["spm"],
-                    bus_bits=r["bus"], dram_mtps=r["mtps"], dram_gb=r["gb"])
+                    bus_bits=r["bus"], dram_mtps=r["mtps"], dram_gb=r["gb"], mres=dse.mres_for(r["spm"], mt))
 
 
 def best_design(rows, min_tps, max_B=None):

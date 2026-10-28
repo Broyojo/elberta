@@ -369,6 +369,9 @@ class HWConfig:
         # DMA reorder buffering must cover bandwidth x latency for the weight stream (+50 % for other streams)
         dma_buf_mb = self.peak_bw / (self.f_ghz * 1e9) * self.dram_lat_cycles * 1.5 / 2**20
         ctrl += dma_buf_mb * sram_mm2_per_mb
+        # the GEMM epilogue's old-C ring: the resident block's MR x NG fp32 values (registers in the RTL; costed at
+        # twice SRAM density)
+        ctrl += self.mres * self.mt * self.nt * self.fma_lat * 4 / 2**20 * sram_mm2_per_mb * 2
         phy = n["phy"] * self.bus_bits / 64
         misc = u["misc_io_mm2"] * (0.5 + 0.5 * la)
         return dict(mxu=mxu, vxu=vxu, spm=spm, l2=l2, cpu=cpu, npu_ctrl=ctrl, dram_phy=phy, misc_io=misc)

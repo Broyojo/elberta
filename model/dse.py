@@ -168,6 +168,13 @@ def pareto(points, xkey, ykey, xmax=True, ymin=True):
     return out
 
 
+def mres_for(spm_mb, mt, abuf_bytes=16384):
+    """resident A-row blocks the scratchpad holds: the GEMM engine's A buffer is mres x mt rows of abuf_bytes
+    (npu/rtl Params abufBytes; the headline's 1 MB = 64 rows of 16 KB at mt 32, mres 2), at least 2"""
+    r = int(spm_mb * 2**20 / (mt * abuf_bytes))
+    return max(2, 1 << (r.bit_length() - 1)) if r > 0 else 2
+
+
 def sweep(model_key, quick=False, alpha=0.75):
     m = MODELS[model_key]
     designs = []
@@ -183,7 +190,7 @@ def sweep(model_key, quick=False, alpha=0.75):
         for per32 in (1.5, 2, 3, 4):
             gb = bus / 32 * per32
             hw = HWConfig(name="", node=node, f_ghz=f, mt=mt, nt=nt, kt=kt, vxu_lanes=vx, spm_mb=spm,
-                          bus_bits=bus, dram_mtps=mtps, dram_gb=gb)
+                          bus_bits=bus, dram_mtps=mtps, dram_gb=gb, mres=mres_for(spm, mt))
             if mem_needed_gb(m, 8192, 1) > gb:
                 continue
             designs.append(hw)

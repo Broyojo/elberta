@@ -142,9 +142,9 @@ cycle.
 | node | N28, N12, N6, N4 at 1.0, 1.4, 1.8, 2.0 GHz |
 | MXU (token rows × columns × K per cycle) | 8×16×32, 16×16×32, 16×32×32, 16×32×64, 32×32×64, 32×64×64, 64×64×64 |
 | VXU lanes | 64, 128, 256, 512, 1024 |
-| scratchpad | 1, 2, 4 MB |
+| scratchpad | 1, 2, 4 MB: the GEMM engine's A buffer, mres × mt rows of 16 KB, so it sets the resident token rows (mres = 1 MB-units × 64 / mt, at least 2; RTL unit tests bit-exact at mres 2, 4, 8) and the old-C ring (MR × NG fp32, costed at twice SRAM area) |
 | memory | 64-, 128-, 256-, 384-, 512-bit LPDDR5X-8533 or -9600; the smallest of 1.5/2/3/4 GB per 32 bits that holds weights, 8k-context KV per stream, recurrent state and 2.5 GB for the OS |
-| operating point | 1, 2, 4, 8, 16 concurrent streams; 0–7 draft tokens |
+| operating point | 1, 2, 4, 8, 16, 24, 32, 48 concurrent streams; 0–7 draft tokens |
 
 Designs whose sustained power (MXU at its INT8 rate, DRAM at full bandwidth, leakage, CPU)
 exceeds 25 W are excluded: a quiet, fanless desktop box. `study.py` then picks:
