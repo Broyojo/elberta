@@ -377,12 +377,17 @@ def render(r):
                  'every memory a TSMC 28HPC+ SRAM macro, and signed off in PrimeTime.</p>')
         rows = []
         for e in socs:
-            t = e["timing_1ghz_primetime"]
-            rows.append([esc(e["label"]), f'{e["core_area_um2"] / 1e6:.2f} mm²',
+            # two schemas: up to v9 timing_1ghz_primetime / power_mw_vectorless_primetime / core_area_um2; from v10
+            # timing_1ghz.primetime_reg2reg / power_w_primetime.vectorless (core area not recorded)
+            t = e.get("timing_1ghz_primetime")
+            wns = t["reg2reg_wns_ns"] if t else e["timing_1ghz"]["primetime_reg2reg"]["wns_ns"]
+            pw = (e["power_mw_vectorless_primetime"]["total"] if "power_mw_vectorless_primetime" in e
+                  else 1000 * e["power_w_primetime"]["vectorless"]["total"])
+            core = f'{e["core_area_um2"] / 1e6:.2f} mm²' if "core_area_um2" in e else "–"
+            rows.append([esc(e["label"]), core,
                          f'{e["memories"]["macros"]} / {e["memories"]["macro_area_um2"] / 1e6:.2f} mm²',
-                         f'{e["std_cell_area_um2"]["total"] / 1e6:.2f} mm²', f'{t["reg2reg_wns_ns"]:+.2f} ns',
-                         f'{e["route"]["drc_after_route_opt"]:,}', f'{e["power_mw_vectorless_primetime"]["total"]:.0f} mW',
-                         f'{e["runtime_h"]:.1f} h'])
+                         f'{e["std_cell_area_um2"]["total"] / 1e6:.2f} mm²', f'{wns:+.2f} ns',
+                         f'{e["route"]["drc_after_route_opt"]:,}', f'{pw:.0f} mW', f'{e["runtime_h"]:.1f} h'])
         p.append(table(rows, ["Run", "Core", "SRAM macros", "Std cells", "Reg→reg WNS at 1 GHz", "DRCs",
                               "Power (vectorless)", "FC runtime"], set()))
         p.append('<p class="note">' + " ".join(esc(e.get("finding", "")) for e in socs) + '</p>')
