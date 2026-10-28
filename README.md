@@ -100,8 +100,9 @@ These are updated as work completes; `docs/` has the details.
   fp32 state; 0.8B with both: unchanged against the HF reference; fp32 state would cost $0.0080 per million tokens).
   The GEMM epilogue streams the DeltaNet state update at its step rate with the next block's old state and A rows
   read during the current block (RTL unit tests: the 8-head rank-4 update 2.3× faster at a 150-cycle memory latency);
-  an INT4 KV cache (`npu-llm --kv int4`, Hadamard-rotated) would bring it to $0.0065 per million tokens (9B
-  wikitext perplexity +0.25–0.5 % at 2k tokens with float weights, evaluation at 8k context running).
+  An INT4 KV cache (`npu-llm --kv int4`, Hadamard-rotated) lets 32 agents share the same 12 GB at 38 tok/s each:
+  1214 tok/s, $0.0063 per million tokens, 0.0093 J/token (9B wikitext perplexity on the production weights 8.190 vs
+  8.198 with INT8 KV at 2k tokens; 8k-context, GSM8K and FPGA-board runs in progress).
   The DeltaNet gates run as one lane-parallel VXU row per token (they were one latency-bound row per head).
   The engine deploys the evaluation's GPTQ Q4 weights and, for the 9B, a GPTQ Q4 LM head. Over 2.2k
   long-context decode positions that gives 87.6 % top-1 against fp32 and perplexity +6.0 %. The earlier

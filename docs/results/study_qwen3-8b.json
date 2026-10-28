@@ -1,7 +1,7 @@
 {
  "model": "Qwen3-8B",
  "alpha": 0.75,
- "points": 12600,
+ "points": 13440,
  "picks": {
   "single_stream_fast": {
    "design": {
@@ -333,8 +333,8 @@
   {
    "case": "KV INT4 + LM head Q4",
    "capex": 359.26679049285343,
-   "usd_mtok": 0.015798492003233966,
-   "tps": 34.01824399626863,
+   "usd_mtok": 0.016137424916585052,
+   "tps": 33.242485906392034,
    "B": 16,
    "k": 0
   },

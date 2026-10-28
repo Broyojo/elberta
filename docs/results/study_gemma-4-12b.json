@@ -1,7 +1,7 @@
 {
  "model": "Gemma-4-12B",
  "alpha": 0.8169,
- "points": 105840,
+ "points": 135240,
  "picks": {
   "single_stream_fast": {
    "design": {
@@ -333,8 +333,8 @@
   {
    "case": "KV INT4 + LM head Q4",
    "capex": 261.0257070590894,
-   "usd_mtok": 0.007975376340720888,
-   "tps": 49.62459537465723,
+   "usd_mtok": 0.008665789467071229,
+   "tps": 45.44111348755316,
    "B": 16,
    "k": 1
   },

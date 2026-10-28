@@ -1,7 +1,7 @@
 {
  "model": "Qwen3.5-9B",
  "alpha": 0.875,
- "points": 111720,
+ "points": 152880,
  "picks": {
   "single_stream_fast": {
    "design": {
@@ -317,9 +317,9 @@
   {
    "case": "KV cache INT4 (rotated, npu-llm --kv int4)",
    "capex": 332.2180973512431,
-   "usd_mtok": 0.006536181569983878,
-   "tps": 73.62743692446999,
-   "B": 16,
+   "usd_mtok": 0.00625548437623236,
+   "tps": 37.93940905829449,
+   "B": 32,
    "k": 3
   },
   {
@@ -333,9 +333,9 @@
   {
    "case": "KV INT4 + LM head Q8",
    "capex": 332.2180973512431,
-   "usd_mtok": 0.006833155405333329,
-   "tps": 70.43545466306915,
-   "B": 16,
+   "usd_mtok": 0.006541728632174868,
+   "tps": 36.2465652809898,
+   "B": 32,
    "k": 3
   },
   {
@@ -349,10 +349,10 @@
   {
    "case": "draft acceptance 0.6 at every position",
    "capex": 332.2180973512431,
-   "usd_mtok": 0.010951129007567898,
-   "tps": 43.96667280219639,
-   "B": 16,
-   "k": 3
+   "usd_mtok": 0.010005635384625402,
+   "tps": 32.03114403532002,
+   "B": 24,
+   "k": 1
   },
   {
    "case": "draft acceptance 0.85 at every position",

@@ -126,7 +126,7 @@ def usd_per_s(hw, util):
     return hw.capex / (LIFETIME_S * util)
 
 
-def evaluate(hw, m, alpha=0.75, util=0.5, ctx=8192, ks=(0, 1, 2, 3, 4, 5, 7), Bs=(1, 2, 4, 8, 16)):
+def evaluate(hw, m, alpha=0.75, util=0.5, ctx=8192, ks=(0, 1, 2, 3, 4, 5, 7), Bs=(1, 2, 4, 8, 16, 24, 32, 48)):
     pts = []
     for B in Bs:
         if mem_needed_gb(m, ctx, B) > hw.dram_gb:
