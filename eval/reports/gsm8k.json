@@ -434,5 +434,12 @@
    true,
    true
   ]
+ },
+ "qwen3.5-9b_w4-gptq_a8_kv4r": {
+  "model": "qwen3.5-9b",
+  "config": "w4-gptq_a8_kv4r",
+  "n": 100,
+  "accuracy": 0.94,
+  "time_s": 8327.449826478958
  }
 }

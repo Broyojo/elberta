@@ -159,10 +159,10 @@ On this data W4 is clearly the dominant error source (A8+KV8 and W8 stay ~0.05 K
 **GSM8K** (first 100 test problems, chat template, thinking off, short CoT, greedy, `#### <n>` extraction; binomial
 SE ~±2.7 points, so this rules out large regressions only):
 
-| model | fp32 | W4 GPTQ A8 KV8 |
-|---|---:|---:|
-| Qwen3.5-4B | 93 % | 93 % |
-| Qwen3.5-9B | 91 % | 94 % |
+| model | fp32 | W4 GPTQ A8 KV8 | W4 GPTQ A8 KV4 rotated |
+|---|---:|---:|---:|
+| Qwen3.5-4B | 93 % | 93 % | – |
+| Qwen3.5-9B | 91 % | 94 % | 94 % |
 
 ### KV cache INT4 (Qwen3.5-9B, wikitext-2, 40 x 2048 tokens; KLD against fp32)
 
@@ -197,7 +197,7 @@ At the headline context (8 windows of 8,192 tokens, `run_ppl.py --seqlen 8192`, 
 | **KV4 rotated (`kv4r`, npu-llm `--kv int4`)** | 7.9920 | −0.14 % | 0.0222 | 96.2 % |
 
 The KV error grows with length (KV8: KLD 0.006 at 2k, 0.009 at 8k; KV4 0.017 → 0.022) but perplexity does not move
-at 8k. GSM8K with the production weights and `kv4r` is in progress.
+at 8k. GSM8K with the production weights and `kv4r`: 94 / 100, as with KV8 (section 4).
 
 ## 5. Results: Gemma-4-12B-it
 
