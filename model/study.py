@@ -92,8 +92,8 @@ def sensitivity(model_key, base_rows, alpha):
     # state kept in fp32 instead of the base fp16
     other = "q8" if dse.headfmt(m) == "q4" else "q4"
     hname = "LM head Q8" if other == "q8" else "LM head Q4 (GPTQ)"
-    for name, kv, sb, head in (("KV cache INT4", "q4", None, None), (hname, None, None, other),
-                               ("KV INT4 + " + hname[:10], "q4", None, other), ("DeltaNet state fp32", None, 4, None)):
+    for name, kv, sb, head in (("KV cache INT4 (rotated, npu-llm --kv int4)", "q4r", None, None), (hname, None, None, other),
+                               ("KV INT4 + " + hname[:10], "q4r", None, other), ("DeltaNet state fp32", None, 4, None)):
         if sb and not m.la_v_heads:
             continue
         dse.NUMERICS["kvfmt"] = kv or "q8"

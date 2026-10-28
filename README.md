@@ -86,18 +86,22 @@ These are updated as work completes; `docs/` has the details.
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
   | one agent (MTP, 5 drafts) | 149 tok/s | $0.052 per million tokens | 0.087 J/token |
-  | 16 concurrent agents (MTP, 3 drafts) | 16 × 64 = 1016 tok/s | $0.0076 per million tokens | 0.0129 J/token |
-  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 34 s | $0.00026 | 437 J |
+  | 16 concurrent agents (MTP, 3 drafts) | 16 × 66 = 1051 tok/s | $0.0073 per million tokens | 0.0128 J/token |
+  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 34 s | $0.00026 | 436 J |
   | cheapest commercial devices, same model and method | 7–40 tok/s | $0.48–0.95 per million tokens | – |
 
   Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 2× less per token
   than the cheapest commercial device (Jetson Orin Nano Super); with multi-token prediction about 6× less, and
-  16 agents sharing the chip about 40× less. A single-agent design with a 384-bit bus reaches 211 tok/s at
+  16 agents sharing the chip about 40× less. A single-agent design with a 384-bit bus reaches 212 tok/s at
   $0.040 per million tokens.
   The model costs attention as `npu-llm` issues it (K and V re-streamed per block of resident GEMM rows, the
   scores through memory; found by profiling prefill on the FPGA board), with speculative-verify attention
   grouped per KV head, the Gated-DeltaNet state and the attention scores stored in fp16 (9B: KL 0.0005 against
-  fp32 state; 0.8B with both: unchanged against the HF reference; fp32 state would cost $0.0083 per million tokens).
+  fp32 state; 0.8B with both: unchanged against the HF reference; fp32 state would cost $0.0080 per million tokens).
+  The GEMM epilogue streams the DeltaNet state update at its step rate with the next block's old state and A rows
+  read during the current block (RTL unit tests: the 8-head rank-4 update 2.3× faster at a 150-cycle memory latency);
+  an INT4 KV cache (`npu-llm --kv int4`, Hadamard-rotated) would bring it to $0.0065 per million tokens (9B
+  wikitext perplexity +0.25–0.5 % at 2k tokens with float weights, evaluation at 8k context running).
   The DeltaNet gates run as one lane-parallel VXU row per token (they were one latency-bound row per head).
   The engine deploys the evaluation's GPTQ Q4 weights and, for the 9B, a GPTQ Q4 LM head. Over 2.2k
   long-context decode positions that gives 87.6 % top-1 against fp32 and perplexity +6.0 %. The earlier
