@@ -44,9 +44,10 @@ class Sim {
   uint32_t abuf_bytes = 16384;
   uint32_t mt = 4, nt = 8, lanes = 16;  // reported in NPU_PERF_CAPS only (the model is not cycle-level)
   int akm = 1;  // NPU_CAPS_AKM (0 models an NPU without NPU_GF_A_KM)
+  int ldoff = 1;  // NPU_CAPS_LDOFF (VXU LD / ST row offsets)
   // npu.perf: a counter, or the capability word (NPU_PERF_CAPS)
   uint64_t perf_read(uint64_t idx) const {
-    if (idx == NPU_PERF_CAPS) return npu_caps_make((unsigned)__builtin_ctz(abuf_bytes), mt, nt, lanes, 1, akm);
+    if (idx == NPU_PERF_CAPS) return npu_caps_make((unsigned)__builtin_ctz(abuf_bytes), mt, nt, lanes, 1, akm, ldoff);
     return idx < NPU_PERF_NUM ? perf[idx] : 0;
   }
   std::function<void(const npu_desc_t &, const DescStats &)> trace;

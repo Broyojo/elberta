@@ -1,0 +1,16 @@
+# VXU LD / ST row offsets (NPU_CAPS_LDOFF) and the one-pass DeltaNet conv (CONVT_T), 2026-10-28
+
+## npu-llm (Qwen3.5-0.8B, production numerics): CONVT_T + SILU vs CONV2 + CONV2_SILU (NL_NO_LDOFF=1)
+mtp k=2 B=1 same descs 15244 15244
+mtp k=4 B=4 same descs 21816 21816
+mtp k=2 B=9 same descs 32830 32830
+greedy B=4 (batched decode) same descs 15778 15778
+greedy B=1 same descs 12466 12466
+
+## VXU unit testbench (npu/rtl/unit, gen_tests.py vxu incl. vxu_llm_convt_3 / _5: 3 sequences, C = 600)
+soc exit 0
+PASSED: 0/219 cases failed
+l16 exit 0
+PASSED: 0/219 cases failed
+l64 exit 0
+PASSED: 0/219 cases failed

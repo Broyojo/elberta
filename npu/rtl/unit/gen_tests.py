@@ -208,6 +208,17 @@ def vxu_cases():
     cases.append(Case("vxu_llm_sigmul_q8").inp(x, g, qd, sc).run(
         P.vec(0x303, 3, 256, x, qd, 0, P.NPU_DT_I8, rs0=1024, rsD=256, src1=g, rs1=1024, src2=sc, dt2=P.NPU_DT_F16,
               rs2=16, prog=P.desc.uprog(0x303))).out(qd, sc))
+    # NPU_CAPS_LDOFF: the DeltaNet conv of T rows per sequence (CONVT_T: LD / ST at row offsets j x cols), 3
+    # sequences with a gap between their windows, C = 600 (row offsets of 2400 bytes start mid-beat)
+    C, Bq = 600, 3
+    for T in (3, 5):
+        fid = 0x31c + T
+        wseq = (3 + 8) * C
+        win = arr(rng.standard_normal((Bq, 3 + 8, C)).astype(np.float32))
+        wt = arr(rng.standard_normal((4, C)).astype(np.float32))
+        y = arr(np.zeros((Bq, T, C), np.float32))
+        cases.append(Case(f"vxu_llm_convt_{T}").inp(win, wt, y).run(
+            P.vec(fid, Bq, C, win, y, 0, 0, rs0=wseq * 4, rsD=T * C * 4, src1=wt, rs1=0, prog=P.desc.uprog(fid))).out(y))
     x = arr(rng.standard_normal((3, 600)).astype(np.float32))
     y = arr(np.zeros((3, 600), np.float32))
     cases.append(Case("vxu_cumsum").inp(x, y).run(P.vec(P.NPU_V_CUMSUM, 3, 600, x, y, 0, 0, rs0=2400, rsD=2400)).out(y))

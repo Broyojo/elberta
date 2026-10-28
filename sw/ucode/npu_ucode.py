@@ -79,8 +79,11 @@ class Prog:
     def end(self): self.emit(I.NPU_U_END)
     def pass_(self, mode=0): self.emit(I.NPU_U_PASS, k=mode)
     def endpass(self): self.emit(I.NPU_U_ENDPASS)
-    def ld(self, d, stream, hi=False): self.emit(I.NPU_U_LD, d, stream, fl=int(hi))
-    def st(self, stream, a, hi=False, seg32=False): self.emit(I.NPU_U_ST, stream, a, fl=int(hi) | (2 if seg32 else 0))
+    # row=j (NPU_CAPS_LDOFF): + j x cols elements, the j-th [cols] row after the stream's row
+    def ld(self, d, stream, hi=False, row=0):
+        self.emit(I.NPU_U_LD, d, stream, fl=int(hi) | (4 if row else 0), k=row or None)
+    def st(self, stream, a, hi=False, seg32=False, row=0):
+        self.emit(I.NPU_U_ST, stream, a, fl=int(hi) | (2 if seg32 else 0) | (4 if row else 0), k=row or None)
 
     def op(self, name, d, a=0, b=0, c=0):
         self.emit(getattr(I, "NPU_U_" + name), d, a, b, c)
@@ -652,6 +655,9 @@ LLM_IDS = {
     "NPU_V_SOFTMAX_PQ2_CAUSAL": 0x31a,  # SOFTMAX_PQ2_DEC with columns c > r + imm2 masked (P' = 0): speculative verify
     "NPU_V_SOFTMAX_PQ2_WIN": 0x31b,     # the same with c < r + imm1 masked too (sliding-window layers)
     "NPU_V_GDN_GATE_ROWS": 0x31c,  # one row per token, cols = 2H: d = [decay (H) | beta (H)] (GDN_GATE's arithmetic)
+    # NPU_CAPS_LDOFF: a depthwise causal conv (kernel 4) over the T new rows of a [3 + T][C] window, one row per
+    # sequence: d row t = sum_j s0 row (t + j) * s1 row j (cols = C; CONV2 + CONV2_SILU's arithmetic before the SiLU)
+    **{f"NPU_V_CONVT_{t}": 0x31c + t for t in range(1, 9)},
 }
 
 
@@ -896,6 +902,28 @@ def _llm_programs(L):
     P.st(0, y)
     P.endpass(); P.end()
     L[ID["NPU_V_CONV2_SILU"]] = P
+
+    # the conv of T rows in one pass (NPU_CAPS_LDOFF): the 3 + T window rows and 4 weight rows read once per sequence
+    # (CONV2 + CONV2_SILU read 4 window rows and the 4 weight rows per output row); the same fma order, then the
+    # library SILU (x * sigmoid(x), as CONV2_SILU) in place
+    for T in range(1, 9):
+        P = Prog(f"convt_{T}")
+        P.pass_(0)
+        w = [P.tmp() for _ in range(4)]
+        for j in range(4):
+            P.ld(w[j], 1, row=j)
+        x = [P.tmp() for _ in range(3)]
+        for j in range(3):
+            P.ld(x[j], 0, row=j)
+        for t in range(T):
+            x.append(P.tmp()); P.ld(x[-1], 0, row=t + 3)
+            y = P.new("MUL", x[0], w[0])
+            for j in range(1, 4):
+                P.op("FMA", y, x[j], w[j], y)
+            P.st(0, y, row=t)
+            P.rel(y, x.pop(0))
+        P.endpass(); P.end()
+        L[ID[f"NPU_V_CONVT_{T}"]] = P
 
     # d = (s0 + s2) * imm0 + imm1 * s1   (Gemma: scaled residual / embedding scale helpers)
     P = Prog("scale_add")

@@ -122,7 +122,7 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
     engines.map(_.macs).reduce(_ + _), 0.U(64.W),
     engines.map(_.vecElems).reduce(_ + _), perfDescs, dma.io.tlbMisses))
   // NPU_PERF_CAPS: what software needs to size its work (npu_caps_make in npu_isa.h)
-  val caps = (BigInt(Isa.NPU_CAPS_MAGIC) << 48) | (BigInt(3) << 32) | (BigInt(np.vlanes) << 24) | (BigInt(np.nt) << 16) |
+  val caps = (BigInt(Isa.NPU_CAPS_MAGIC) << 48) | (BigInt(7) << 32) | (BigInt(np.vlanes) << 24) | (BigInt(np.nt) << 16) |
     (BigInt(np.mt) << 8) | BigInt(log2Ceil(np.abufBytes))
   immResp.valid := io.cmd.valid && isImm && immNeedsResp
   immResp.bits.rd := io.cmd.bits.inst.rd

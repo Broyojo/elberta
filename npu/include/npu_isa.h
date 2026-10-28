@@ -49,7 +49,7 @@ enum npu_perf_ctr {
   NPU_PERF_CAPS        = 15, /* read-only capability word (not a counter), see npu_caps_* below */
 };
 
-/* npu.perf NPU_PERF_CAPS: {magic 0x4E50 [63:48], GEMM A stored K x M [33], GEMM K split in hardware [32], vector lanes [31:24],
+/* npu.perf NPU_PERF_CAPS: {magic 0x4E50 [63:48], VXU LD / ST row offsets [34], GEMM A stored K x M [33], GEMM K split in hardware [32], vector lanes [31:24],
  * MXU nt [23:16], MXU mt [15:8], log2(A-buffer bytes per row) [7:0]}.  Hardware without it returns a counter
  * or 0 (no magic).  With the K-split bit a GEMM whose A row exceeds the A buffer runs as K chunks of whole
  * A buffers (each drained before the next; later chunks accumulate onto C with beta 1, without the bias or
@@ -57,9 +57,10 @@ enum npu_perf_ctr {
 #define NPU_CAPS_MAGIC 0x4E50ull
 #define NPU_CAPS_KSPLIT (1ull << 32)
 #define NPU_CAPS_AKM (1ull << 33) /* GEMM A operand stored K x M (NPU_GF_A_KM) */
+#define NPU_CAPS_LDOFF (1ull << 34) /* VXU LD / ST flag bit2: element offset + (const & 15) x cols */
 static inline unsigned long long npu_caps_make(unsigned abuf_log2, unsigned mt, unsigned nt, unsigned lanes,
-                                               int ksplit, int akm) {
-  return (NPU_CAPS_MAGIC << 48) | (ksplit ? NPU_CAPS_KSPLIT : 0) | (akm ? NPU_CAPS_AKM : 0) |
+                                               int ksplit, int akm, int ldoff) {
+  return (NPU_CAPS_MAGIC << 48) | (ksplit ? NPU_CAPS_KSPLIT : 0) | (akm ? NPU_CAPS_AKM : 0) | (ldoff ? NPU_CAPS_LDOFF : 0) |
          ((unsigned long long)(lanes & 0xff) << 24) |
          ((nt & 0xff) << 16) | ((mt & 0xff) << 8) | (abuf_log2 & 0xff);
 }
@@ -199,7 +200,8 @@ enum npu_gemm_flags {
  * it are UNDEFINED when read in a later chunk (implementations may trap).  A
  * descriptor must not read memory it writes itself (in2/out1 alias; prefetching
  * implementations read ahead).  LD from an absent stream (address 0) yields 0; ST to an absent
- * stream is dropped.  ST flag bit0 adds cols/2 to the element offset (also LD);
+ * stream is dropped.  ST flag bit0 adds cols/2 to the element offset (also LD); LD / ST flag bit2 adds
+ * (uop const & 15) x cols (NPU_CAPS_LDOFF: row t + j of a [rows][cols] block read or written as part of one row);
  * ST flag bit1 (seg32) stores lanes [0, ceil(valid/32)) at element offset
  * chunk_base/32 (block-scale output).  Scalar registers persist for the row
  * and are reset to 0 at row start.  All arithmetic is IEEE-754 binary32, RNE, subnormal outputs

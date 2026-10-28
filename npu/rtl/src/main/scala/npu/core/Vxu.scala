@@ -298,7 +298,8 @@ class VxuEngine(np: NpuParams) extends Module {
   val wfl = wu(31, 28)
   val wk = mod3(wu(17, 13))
   val wDo = inPresent(wk) && wkF.valid =/= 0.U
-  val wOff = wkF.base +& Mux(wfl(0), cols >> 1, 0.U)
+  // flags bit2 (NPU_CAPS_LDOFF): + (const & 15) x cols elements, e.g. row t + j of a [rows][cols] window read as one row
+  val wOff = wkF.base +& Mux(wfl(0), cols >> 1, 0.U) +& Mux(wfl(2), cols * wu(35, 32), 0.U)
   val wAddr = inRow(wk) + Mux(inCs(wk) === 1.U, wOff << inEszL(wk), 0.U)
   val wBytes = Mux(inCs(wk) === 1.U, wkF.valid << inEszL(wk), 1.U << inEszL(wk))
   val wIsLd = wkActive && wuV && !wkF.pc(7) && !wkF.skip && wopc === U8(Isa.NPU_U_LD)
@@ -483,7 +484,7 @@ class VxuEngine(np: NpuParams) extends Module {
   val stSingle = outCs(stO) === 0.U
   val stJ = Mux(stSingle, (stCnt - 1.U) >> L1, 0.U)
   val stBeats = Mux(stSingle || seg32, 1.U, nb)
-  val stOff = Mux(seg32, exF.base >> 5, exF.base +& Mux(fl(0), cols >> 1, 0.U))
+  val stOff = Mux(seg32, exF.base >> 5, exF.base +& Mux(fl(0), cols >> 1, 0.U) +& Mux(fl(2), cols * kk(3, 0), 0.U))
   val stAddr = outRow(stO) + Mux(outCs(stO) === 1.U, Mux(outI4(stO), stOff >> 1, stOff << outEszL(stO)), 0.U)
   val stBytes = Mux(stSingle, 1.U << outEszL(stO), Mux(outI4(stO), (stCnt +& 1.U) >> 1, stCnt << outEszL(stO)))
 

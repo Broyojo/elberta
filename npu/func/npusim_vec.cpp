@@ -128,7 +128,7 @@ void Sim::vec(const npu_desc_t &d, DescStats &st) {
       switch (opc) {
       case NPU_U_LD: {
         const Stream &S = in[aa % 3];
-        const int64_t off = base + ((fl & 1) ? Cols / 2 : 0);
+        const int64_t off = base + ((fl & 1) ? Cols / 2 : 0) + ((fl & 4) ? (int64_t)(k & 15) * Cols : 0);
         if (!S.base) { for (int i = 0; i < C; i++) D[i] = 0.f; break; }
         for (int i = 0; i < C; i++) {
           if (i >= valid) { D[i] = 0.f; continue; }
@@ -153,7 +153,7 @@ void Sim::vec(const npu_desc_t &d, DescStats &st) {
         const Stream &S = out[dd % 2];
         if (!S.base) break;
         const float *A = opnd(aa);
-        int64_t cnt = valid, off = base + ((fl & 1) ? Cols / 2 : 0);
+        int64_t cnt = valid, off = base + ((fl & 1) ? Cols / 2 : 0) + ((fl & 4) ? (int64_t)(k & 15) * Cols : 0);
         if (fl & 2) { cnt = (valid + 31) / 32; off = base / 32; }
         for (int64_t i = 0; i < cnt; i++) {
           if (S.dt == NPU_DT_I4) {  // packed, two per byte (low nibble first)

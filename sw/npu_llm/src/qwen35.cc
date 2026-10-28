@@ -692,6 +692,23 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
   // stride = per-sequence block); before: three per sequence (96 of a 32-sequence step's ~170 per DeltaNet layer)
   bool seqb = !bat && !pw && ss.size() > 1;
   for (size_t b = 1; seqb && b < ss.size(); b++) seqb = ss[b]->idx == ss[0]->idx + (int)b;
+  // NPU_CAPS_LDOFF: the T rows of a window in one pass, one row per sequence (CONVT_T: the 3 + T window rows and the 4
+  // weight rows read once; CONV2 + CONV2_SILU read 4 window rows and 4 weight rows per output row), then SILU in place
+  static const bool ldoff = (npurt::caps() & NPU_CAPS_LDOFF) && !(getenv("NL_NO_LDOFF") && atoi(getenv("NL_NO_LDOFF")));
+  const bool convt = ldoff && !pw && T <= 8;
+  auto conv_rows = [&](float *win, int64_t rsw, int64_t rows, float *out, int64_t rso) {
+    VecOp v;
+    v.fn = NPU_V_CONVT_1 + (uint32_t)(T - 1); v.rows = rows; v.cols = C;
+    v.s0 = win; v.rs0 = rsw;
+    v.s1 = w.d.convw; v.rs1 = 0;
+    v.d = out; v.rsD = rso;
+    g.vec(v);
+    VecOp sl;
+    sl.fn = NPU_V_SILU; sl.rows = rows * T; sl.cols = C;
+    sl.s0 = out; sl.rs0 = C * 4;
+    sl.d = out; sl.rsD = C * 4;
+    g.vec(sl);
+  };
   if (seqb) {
     float *win = ss[0]->win + di * win_layer_ / 4;
     const int64_t B = (int64_t)ss.size();
@@ -700,6 +717,11 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
     cp.s0 = proj_; cp.rs0 = Wdn * 4; cp.bs0 = T * Wdn * 4;
     cp.d = win + 3 * C; cp.rsD = C * 4; cp.bsD = wseq;
     g.vec(cp);
+    if (convt) conv_rows(win, wseq, B, conv_, T * C * 4);
+  }
+  if (seqb && !convt) {
+    float *win = ss[0]->win + di * win_layer_ / 4;
+    const int64_t B = (int64_t)ss.size();
     VecOp v;
     v.fn = NPU_V_CONV2; v.rows = T; v.cols = 2 * C; v.batch = B;
     v.s0 = win; v.rs0 = C * 4; v.bs0 = wseq;
@@ -717,6 +739,10 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
     float *out = conv_ + (int64_t)b * T * C;
     const int64_t R = bat ? (int64_t)ss.size() : T, rsw = bat ? wseq : C * 4;
     g.copy2d(R, C * 4, proj_ + (int64_t)b * T * Wdn, win + 3 * C, Wdn * 4, rsw);
+    if (convt) {  // batched decode (T = 1): one row per sequence too
+      conv_rows(win, bat ? wseq : C * 4, bat ? R : 1, out, bat ? C * 4 : T * C * 4);
+      continue;
+    }
     VecOp v;
     v.fn = NPU_V_CONV2; v.rows = R; v.cols = 2 * C;
     v.s0 = win; v.rs0 = rsw;
