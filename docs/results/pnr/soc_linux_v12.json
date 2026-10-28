@@ -48,7 +48,7 @@
    "leakage": 0.0143
   }
  },
- "gate_level_simulation": "v12 compiled netlist (VCS, SDF-free, TSMC SRAM models with hold copies): test_vec, test_copy, test_gemm, test_stream PASS, test_mlp SAIF window PASS; tiny2 LLM running",
+ "gate_level_simulation": "v12 compiled netlist (VCS, SDF-free, TSMC SRAM models with hold copies): test_vec, test_copy, test_gemm, test_stream PASS, test_mlp SAIF window PASS; bare-metal npu-llm tiny2 tokens 73 489 503 405 782 509 490 889 (identical to RTL)",
  "runtime_h": 16.8,
  "finding": "The SR stage closes the VXU: PrimeTime reg->reg WNS -0.26 (v10) / -0.15 (v11) -> -0.04 ns, 612 / 827 -> 95 endpoints, TNS -55.9 / -42.9 -> -0.67 ns; standard-cell area -1.1 % against v11."
 }
