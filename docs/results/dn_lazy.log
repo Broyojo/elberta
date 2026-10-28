@@ -1,0 +1,59 @@
+# npu-llm --dn-lazy: every other verify step's DeltaNet state update kept pending and folded into the next (K = 2T), 2026-10-28
+Qwen3.5-0.8B batched MTP, 64 tokens: default vs --dn-lazy vs per-token state slots (--gdn mxu-slots); characters to the first
+difference (prod: fp16 state / scores, INT4 KV; fp32: fp32 state / scores / KV)
+prod k=2 B=1: accepted [20, 19, 17] descs [31654, 34368, 18840]
+   first diff vs slots  base [90]  lazy [90]  base~lazy [90]  lens [261]
+prod k=2 B=4: accepted [115, 121, 92] descs [52932, 49740, 58872]
+   first diff vs slots  base [90, 162, 36, 57]  lazy [90, 162, 36, 313]  base~lazy [90, 183, 62, 57]  lens [261, 271, 57, 313]
+prod k=2 B=9: accepted [250, 261, 201] descs [77385, 71970, 124311]
+   first diff vs slots  base [90, 162, 36, 57, 90, 162, 36, 57, 90]  lazy [90, 162, 36, 313, 90, 162, 36, 313, 90]  base~lazy [90, 183, 62, 57, 90, 183, 62, 57, 90]  lens [261, 271, 57, 313, 261, 271, 57, 313, 261]
+prod k=4 B=1: accepted [17, 20, 18] descs [23450, 26996, 23036]
+   first diff vs slots  base [149]  lazy [90]  base~lazy [90]  lens [261]
+prod k=4 B=4: accepted [124, 134, 99] descs [52722, 52416, 75060]
+   first diff vs slots  base [149, 83, 36, 185]  lazy [90, 271, 36, 313]  base~lazy [90, 83, 56, 185]  lens [261, 271, 57, 313]
+prod k=4 B=9: accepted [265, 288, 216] descs [81577, 80276, 159450]
+   first diff vs slots  base [149, 83, 36, 185, 149, 83, 36, 185, 149]  lazy [90, 271, 36, 313, 90, 271, 36, 313, 90]  base~lazy [90, 83, 56, 185, 90, 83, 56, 185, 90]  lens [261, 271, 57, 313, 261, 271, 57, 313, 261]
+fp32 k=2 B=1: accepted [19, 19, 16] descs [28610, 29996, 18836]
+   first diff vs slots  base [246]  lazy [90]  base~lazy [90]  lens [267]
+fp32 k=2 B=4: accepted [95, 96, 91] descs [50304, 52032, 56064]
+   first diff vs slots  base [246, 274, 57, 327]  lazy [90, 162, 57, 327]  base~lazy [90, 162, 57, 327]  lens [267, 280, 57, 327]
+fp32 k=2 B=9: accepted [209, 211, 198] descs [74016, 75744, 119520]
+   first diff vs slots  base [246, 274, 57, 327, 246, 274, 57, 327, 246]  lazy [90, 162, 57, 327, 90, 162, 57, 327, 90]  base~lazy [90, 162, 57, 327, 90, 162, 57, 327, 90]  lens [267, 280, 57, 327, 267, 280, 57, 327, 267]
+fp32 k=4 B=1: accepted [19, 19, 18] descs [26312, 27500, 22132]
+   first diff vs slots  base [99]  lazy [99]  base~lazy [273]  lens [267]
+fp32 k=4 B=4: accepted [98, 95, 98] descs [55118, 60384, 76322]
+   first diff vs slots  base [99, 178, 57, 327]  lazy [99, 179, 57, 279]  base~lazy [273, 178, 57, 279]  lens [267, 280, 57, 327]
+fp32 k=4 B=9: accepted [215, 209, 214] descs [85963, 93219, 163525]
+   first diff vs slots  base [99, 178, 57, 327, 99, 178, 57, 327, 99]  lazy [99, 179, 57, 279, 99, 179, 57, 279, 99]  base~lazy [273, 178, 57, 279, 273, 178, 57, 279, 273]  lens [267, 280, 57, 327, 267, 280, 57, 327, 267]
+
+# GEMM unit testbench, 16x32 tile, headline chunk shapes (gen_tests.py chunk8), 64 pairs: 16 vs 128 DMA read slots (cycles)
+== slots 16 depth 128 lat 150
+c8_qk2 cycles=51561
+c8_f cycles=20186
+c8_x cycles=83042
+c8_upd_akm cycles=105561
+== slots 128 lat 1 bw 1
+c8_qk2 ok cycles=42865
+c8_f ok cycles=11476
+c8_x ok cycles=81576
+c8_upd_akm ok cycles=87280
+PASSED: 0/4 cases
+== slots 128 lat 1 bw 2
+c8_qk2 ok cycles=41986
+c8_f ok cycles=10525
+c8_x ok cycles=51266
+c8_upd_akm ok cycles=81494
+PASSED: 0/4 cases
+== slots 128 lat 150 bw 1
+c8_qk2 ok cycles=51561
+c8_f ok cycles=20186
+c8_x ok cycles=62438
+c8_upd_akm ok cycles=105593
+PASSED: 0/4 cases
+== slots 128 lat 150 bw 2
+c8_qk2 ok cycles=51522
+c8_f ok cycles=20061
+c8_x ok cycles=60802
+c8_upd_akm ok cycles=89352
+PASSED: 0/4 cases
+SLOTS128_DONE

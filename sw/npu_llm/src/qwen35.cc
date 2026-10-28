@@ -135,13 +135,19 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
       packL_ = arena_.alloc_t<float>((size_t)(nd * NBH * TD * pack_stride() + 64));
       dmL_ = arena_.alloc_t<float>((size_t)(nd * NBH * TD * TD));
       ecL_ = arena_.alloc_t<float>((size_t)(nd * NBH * TD));
-      uL_ = arena_.alloc_t<float>((size_t)(nd * NBH * TD * Dv));
+      uPS_ = (o_.dn_lazy ? 2 : 1) * TD * Dv;
+      uL_ = arena_.alloc_t<float>((size_t)(nd * NBH * uPS_));
       auto f = [&](int64_t n) { return arena_.alloc_t<float>((size_t)(n + 64)); };
       gamB_ = f(NBH * TD); betB_ = f(NBH * TD); cumB_ = f(NBH * TD);
       kbB_ = f(NBH * TD * Dk); vbB_ = f(NBH * TD * Dv); kbeB_ = f(NBH * TD * Dk); qkB_ = f(NBH * TD * TD);
       bigB_ = f(NBH * TD * (TD + 1)); xtB_ = f(NBH * TD * TD / 2); wqB_ = f(NBH * 2 * TD * Dk);
-      xB_ = f(NBH * 2 * TD * Dv); ochB_ = f(NBH * TD * Dv); kdB_ = f(NBH * Dk * TD); fxe_ = f(NBH); fxd_ = f(NBH * TD);
-      aqB_ = f(NBH * 2 * TD * Dk); pqB_ = f(NBH * 2 * TD * TD); fB_ = f(NBH * 2 * TD * TD); yB_ = f(NBH * 2 * TD * Dv);
+      xB_ = f(NBH * 2 * TD * Dv); ochB_ = f(NBH * TD * Dv); kdB_ = f(NBH * Dk * 2 * TD); fxe_ = f(NBH); fxd_ = f(NBH * TD);
+      aqB_ = f(NBH * 2 * TD * Dk); pqB_ = f(NBH * 4 * TD * TD); fB_ = f(NBH * 2 * TD * TD); yB_ = f(NBH * 2 * TD * Dv);
+      if (o_.dn_lazy) {
+        pkdL_ = arena_.alloc_t<float>((size_t)(nd * NBH * TD * Dk + 64));
+        peL_ = arena_.alloc_t<float>((size_t)(nd * NBH + 64));
+        kB2_ = f(NBH * 2 * TD * Dk); ccB_ = f(NBH * 2 * TD * TD); foldA_ = f(NBH * 2 * TD * Dk); fxe2_ = f(NBH);
+      }
       fxidx_ = arena_.alloc_t<int32_t>((size_t)NBH);
     }
     for (int64_t i = 0; i < Dk; i++) ident_[i * Dk + i] = 1.f;
@@ -250,7 +256,7 @@ void Qwen35::alloc_seq(Seq &s) {
 
 void Qwen35::reset(int si) {
   Seq &s = seqs_[(size_t)si];
-  s.pos = s.shift = s.slot = s.mtp_pos = 0;
+  s.pos = s.shift = s.slot = s.mtp_pos = s.pend = 0;
   s.hist.clear();
   for (int l = 0; l < c.n_dn; l++)
     for (int j = 0; j < n_slots_; j++) memset(dn_addr(si, j, l), 0, (size_t)dn_state_);
@@ -955,6 +961,7 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
   const int64_t TR = T;
   // NL_DN_V1=1: the earlier form (U, W and the output product as VXU MUL + RANK1 chains, dot products as RDOT chains)
   static const bool dn_v1 = getenv("NL_DN_V1") && atoi(getenv("NL_DN_V1")) != 0;
+  if (dn_v1 && o_.dn_lazy) throw std::runtime_error("NL_DN_V1 and --dn-lazy");
   for (int64_t b = 1; b < B; b++)
     if (ss[(size_t)b]->idx != s0 + b) throw std::runtime_error("deferred verify: consecutive sequences");
   const int layer = g.layer();
@@ -963,7 +970,10 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
   float *pB = packL_ + ((int64_t)di * ns + s0) * Hv * TD * pk;
   float *dm = dmL_ + ((int64_t)di * ns + s0) * Hv * TD * TD;
   float *ecum = ecL_ + ((int64_t)di * ns + s0) * Hv * TD;
-  float *uu = uL_ + ((int64_t)di * ns + s0) * Hv * TD * Dv;
+  const bool corr = lazy_emit_;  // --dn-lazy: the pending update's correction; this step's V' in the second half
+  float *uL0 = uL_ + ((int64_t)di * ns + s0) * Hv * uPS_;  // the pending step's V' (half 0)
+  float *uu = uL0 + (corr ? T * Dv : 0);
+  const int64_t ups = uPS_, PQ = 2 * TD;  // pqB_: [pair][2 TD][2 TD]
   float *S0 = dn_addr((int)s0, 0, di);
   const bool per_b = B <= TD;  // token-major <-> block moves: one descriptor per sequence or per chunk row
   auto vec = [&](uint32_t fn, int64_t rows, int64_t cols, int64_t batch, const void *a, int64_t rsa, int64_t bsa,
@@ -1074,13 +1084,26 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
     vec(NPU_V_COPY, TR, Dk, NBH, pB + Dk, pk * 4, TD * pk * 4, nullptr, 0, 0, 0, aqB_ + TD * Dk, Dk * 4, 2 * TD * Dk * 4);
     vec(NPU_V_MUL, TR, Dk, NBH, aqB_, Dk * 4, 2 * TD * Dk * 4, ecum, 4, 0, TD * 4, wqB_, Dk * 4, 2 * TD * Dk * 4);
     vec(NPU_V_MUL, TR, Dk, NBH, pB + Dk, pk * 4, TD * pk * 4, ecum, 4, 0, TD * 4, wqB_ + TD * Dk, Dk * 4, 2 * TD * Dk * 4);
-    // [k beta ; q] k^T: rows [0, TD) k beta k^T, rows [TD, TD + T) q k^T
-    gemm(TD + TR, TR, Dk, aqB_, Dk * 4, 2 * TD * Dk * 4, pB, pk * 4, TD * pk * 4, false, pqB_, TD * 4, 2 * TD * TD * 4, 1.f,
-         false, NBH);
+    // [k beta ; q] k^T: rows [0, TD) k beta k^T, rows [TD, TD + T) q k^T; with a pending update also [k beta ; q] (k d)^T
+    // in columns [TD, TD + T) (the GEMM's cost is its K, not its N)
+    if (corr) {
+      const float *pkd = pkdL_ + ((int64_t)di * ns + s0) * Hv * TD * Dk;
+      vec(NPU_V_COPY, TR, Dk, NBH, pB, pk * 4, TD * pk * 4, nullptr, 0, 0, 0, kB2_, Dk * 4, 2 * TD * Dk * 4);
+      vec(NPU_V_COPY, TR, Dk, NBH, pkd, Dk * 4, TD * Dk * 4, nullptr, 0, 0, 0, kB2_ + TD * Dk, Dk * 4, 2 * TD * Dk * 4);
+      gemm(TD + TR, TD + TR, Dk, aqB_, Dk * 4, 2 * TD * Dk * 4, kB2_, Dk * 4, 2 * TD * Dk * 4, false, pqB_, PQ * 4,
+           2 * TD * PQ * 4, 1.f, false, NBH);
+      // correction coefficients e_i (a_i . (k d)_j) of the state product's rows [k beta e ; q e]
+      for (int part = 0; part < 2; part++)
+        vec(NPU_V_MUL, TR, TR, NBH, pqB_ + part * TD * PQ + TD, PQ * 4, 2 * TD * PQ * 4, ecum, 4, 0, TD * 4,
+            ccB_ + part * TD * TD, TD * 4, 2 * TD * TD * 4);
+    } else {
+      gemm(TD + TR, TR, Dk, aqB_, Dk * 4, 2 * TD * Dk * 4, pB, pk * 4, TD * pk * 4, false, pqB_, PQ * 4, 2 * TD * PQ * 4,
+           1.f, false, NBH);
+    }
     {
       VecOp v;  // M = I + strictly_lower((k beta k^T) * D) in the diagonal-block layout
       v.fn = NPU_V_TRI_UNIT; v.rows = TD; v.cols = TD; v.batch = NBH;
-      v.s0 = pqB_; v.rs0 = TD * 4; v.bs0 = 2 * TD * TD * 4;
+      v.s0 = pqB_; v.rs0 = PQ * 4; v.bs0 = 2 * TD * PQ * 4;
       v.s1 = dm; v.rs1 = TD * 4; v.bs1 = TD * TD * 4;
       v.d = bigB_; v.rsD = TD * 4; v.bsD = TD * (TD + 1) * 4;
       g.vec(v);
@@ -1094,7 +1117,7 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
     }
     g.label("dn.chunk", layer);
     // Q = s (q k^T) * D into qkB_; F = [M^-1 ; N] with N = Q M^-1 (T x T: a short VXU chain on TD x TD data)
-    vec(NPU_V_MUL, TR, TR, NBH, pqB_ + TD * TD, TD * 4, 2 * TD * TD * 4, dm, TD * 4, 1, TD * TD * 4, qkB_, TD * 4,
+    vec(NPU_V_MUL, TR, TR, NBH, pqB_ + TD * PQ, PQ * 4, 2 * TD * PQ * 4, dm, TD * 4, 1, TD * TD * 4, qkB_, TD * 4,
         TD * TD * 4);
     {
       VecOp o;
@@ -1107,12 +1130,25 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
     vec(NPU_V_COPY, TR, TD, NBH, bigB_, TD * 4, TD * (TD + 1) * 4, nullptr, 0, 0, 0, fB_, TD * 4, 2 * TD * TD * 4);
     small_mm(qkB_, TD, TD * TD, bigB_, TD * (TD + 1), fB_ + TD * TD, TD, 2 * TD * TD, TD, true);
     // [k beta e ; q e] S (the state read once), t = v beta - (k beta e) S, [V' ; N t] = F t
-    gemm(2 * TD, Dv, Dk, wqB_, Dk * 4, 2 * TD * Dk * 4, S0, Dv * sb(), Dk * Dv * sb(), true, xB_, Dv * 4, 2 * TD * Dv * 4,
-         1.f, false, NBH, sdt());
+    if (corr) {
+      // S_eff = E S + (k d)^T V'_pending: [k beta e ; q e] S_eff = E ([k beta e ; q e] S) + C V'_pending
+      GemmOp x;
+      x.batch = NBH; x.M = 2 * TD; x.N = Dv; x.K = Dk;
+      x.A = wqB_; x.lda = Dk * 4; x.bsA = 2 * TD * Dk * 4;
+      x.B = S0; x.dtB = sdt(); x.ldb = Dv * sb(); x.bsB = Dk * Dv * sb(); x.flags = NPU_GF_B_KN | NPU_GF_ALPHA_VEC;
+      x.C = xB_; x.ldc = Dv * 4; x.bsC = 2 * TD * Dv * 4;
+      x.svec = peL_ + ((int64_t)di * ns + s0) * Hv; x.sstride = 4;
+      g.gemm(x);
+      gemm(TD + TR, Dv, TR, ccB_, TD * 4, 2 * TD * TD * 4, uL0, Dv * 4, ups * 4, true, xB_, Dv * 4, 2 * TD * Dv * 4, 1.f,
+           true, NBH);
+    } else {
+      gemm(2 * TD, Dv, Dk, wqB_, Dk * 4, 2 * TD * Dk * 4, S0, Dv * sb(), Dk * Dv * sb(), true, xB_, Dv * 4,
+           2 * TD * Dv * 4, 1.f, false, NBH, sdt());
+    }
     vec(NPU_V_SUB, TR, Dv, NBH, vbB_, Dv * 4, TD * Dv * 4, xB_, Dv * 4, 1, 2 * TD * Dv * 4, vbB_, Dv * 4, TD * Dv * 4);
     gemm(TD + TR, Dv, TR, fB_, TD * 4, 2 * TD * TD * 4, vbB_, Dv * 4, TD * Dv * 4, true, yB_, Dv * 4, 2 * TD * Dv * 4, 1.f,
          false, NBH);
-    vec(NPU_V_COPY, TR, Dv, NBH, yB_, Dv * 4, 2 * TD * Dv * 4, nullptr, 0, 0, 0, uu, Dv * 4, TD * Dv * 4);
+    vec(NPU_V_COPY, TR, Dv, NBH, yB_, Dv * 4, 2 * TD * Dv * 4, nullptr, 0, 0, 0, uu, Dv * 4, ups * 4);
     {
       VecOp v;  // o = N t + s (q e) S  (NPU_V_ADD: d = s0 + imm0 s1, one rounding)
       v.fn = NPU_V_ADD; v.rows = TR; v.cols = Dv; v.batch = NBH;
@@ -1429,6 +1465,8 @@ Graph &Qwen35::step_graph(const std::vector<int> &seq_ids, int T, int mode) {
   if (bat && (T != 1 || !inplace || o_.gdn_vxu)) throw std::runtime_error("batched-static graphs need T=1 decode");
   if (banked && (!rtab_ || (!bat && !stab_))) throw std::runtime_error("more than 7 sequences: no register table");
   rtab_emit_ = banked;
+  lazy_emit_ = (mode & 64) != 0;
+  if (lazy_emit_ && (inplace || !deferred(T))) throw std::runtime_error("--dn-lazy correction outside a deferred verify");
   for (int b = 1; bat && b < B; b++)
     if (seq_ids[(size_t)b] != seq_ids[0] + b) throw std::runtime_error("batched-static graphs need consecutive sequences");
   g->label("dn.conv_shift");
@@ -1474,6 +1512,7 @@ Graph &Qwen35::step_graph(const std::vector<int> &seq_ids, int T, int mode) {
     else emit_head(*g, lm_head_, hf_, B, H * 4, amax_, logits_);
   }
   rtab_emit_ = false;
+  lazy_emit_ = false;
   g->finalize();
   Graph &ref = *g;
   graphs_[key] = std::move(g);
@@ -1701,6 +1740,7 @@ int Qwen35::prefill(int si, const std::vector<int32_t> &toks, std::vector<float>
   Seq &s = seqs_[(size_t)si];
   const int n = (int)toks.size();
   if (s.pos + n > Lmax_) throw std::runtime_error("context overflow");
+  lazy_prep({si}, 0, false);
   if (logits) logits->assign((size_t)n * c.V, 0.f);
   int next = -1;
   for (int off = 0; off < n;) {
@@ -1740,6 +1780,7 @@ int Qwen35::prefill(int si, const std::vector<int32_t> &toks, std::vector<float>
 std::vector<int32_t> Qwen35::decode(const std::vector<int> &sids, const std::vector<int32_t> &toks,
                                     std::vector<float> *logits) {
   const int B = (int)sids.size();
+  lazy_prep(sids, 1, false);
   bool bat = B > 1 && !o_.gdn_vxu;
   // a window last shifted by a multi-token step (prefill) is moved to where a one-token step leaves it (rows
   // shift..shift+2 -> 1..3; the NPU is idle, memory is shared), so the batched-static graph serves every step
@@ -1786,7 +1827,8 @@ std::vector<int32_t> Qwen35::verify(int si, const std::vector<int32_t> &toks, st
   Seq &s = seqs_[(size_t)si];
   const int T = (int)toks.size();
   if (s.pos + T > Lmax_) throw std::runtime_error("context overflow");
-  Graph &g = step_graph({si}, T, 4 | (o_.mtp ? 8 : 0));
+  const bool pend = lazy_prep({si}, T, deferred(T) && c.n_dn > 0);
+  Graph &g = step_graph({si}, T, 4 | (o_.mtp ? 8 : 0) | (pend ? 64 : 0));
   for (int t = 0; t < T; t++) {
     tok_[t] = toks[(size_t)t];
     posb_[t] = s.pos + t;
@@ -1800,7 +1842,8 @@ std::vector<int32_t> Qwen35::verify(int si, const std::vector<int32_t> &toks, st
 
 std::vector<int32_t> Qwen35::verify_seqs(const std::vector<int> &sids, const std::vector<int32_t> &toks, int T) {
   const int B = (int)sids.size();
-  Graph &g = step_graph(sids, T, 4 | (o_.mtp ? 8 : 0));
+  const bool pend = lazy_prep(sids, T, deferred(T) && c.n_dn > 0);
+  Graph &g = step_graph(sids, T, 4 | (o_.mtp ? 8 : 0) | (pend ? 64 : 0));
   for (int b = 0; b < B; b++) {
     Seq &s = seqs_[(size_t)sids[(size_t)b]];
     if (s.pos + T > Lmax_) throw std::runtime_error("context overflow");
@@ -1820,8 +1863,11 @@ std::vector<int32_t> Qwen35::verify_seqs(const std::vector<int> &sids, const std
 // pairs.  exp(cum[n-1]) and the mask row n-1 are gathered by fxidx_ (written per step); the update runs over the
 // T rows of the step: the mask row is 0 past n-1 (exactly the rank-n update).
 Graph &Qwen35::fixup_graph(int s0, int B, int T) {
+  // --dn-lazy: phase "store" (no update pending: keep this step's as the pending one, no state pass) or "fold" (fold
+  // the pending update and this step's into the state at once, K = 2T)
+  const int phase = o_.dn_lazy ? (seqs_[(size_t)s0].pend ? 2 : 1) : 0;
   char name[64];
-  snprintf(name, sizeof name, "gdn_fixup_s%d_B%d_T%d", s0, B, T);
+  snprintf(name, sizeof name, "gdn_fixup_s%d_B%d_T%d_p%d", s0, B, T, phase);
   auto it = mgraphs_.find(name);
   if (it != mgraphs_.end()) return *it->second;
   auto g = std::make_unique<Graph>(name);
@@ -1829,36 +1875,111 @@ Graph &Qwen35::fixup_graph(int s0, int B, int T) {
   for (int di = 0; di < c.n_dn; di++) {
     const int64_t blk = ((int64_t)di * ns + s0) * Hv;  // this layer's blocks of sequences s0..
     g->label("dn.fixup", -3);
-    g->gather(NBH, 4, ecL_ + (int64_t)di * ns * Hv * TD, fxidx_, fxe_, 4, 4);
+    float *ecum_dst = phase == 1 ? peL_ + blk : fxe_;  // store: this step's decay becomes the pending one
+    g->gather(NBH, 4, ecL_ + (int64_t)di * ns * Hv * TD, fxidx_, ecum_dst, 4, 4);
     g->gather(NBH, TD * 4, dmL_ + (int64_t)di * ns * Hv * TD * TD, fxidx_, fxd_, TD * 4, TD * 4);
+    // k rows x mask row n-1: kbB_ (plain), the pending rows (store) or the fold's rows [T, 2T) (fold)
+    float *kd = phase == 1 ? pkdL_ + blk * TD * Dk : phase == 2 ? foldA_ + T * Dk : kbB_;
+    const int64_t kdbs = phase == 2 ? 2 * TD * Dk : TD * Dk;
     VecOp k;  // k rows x mask row n-1
     k.fn = NPU_V_MUL; k.rows = T; k.cols = Dk; k.batch = NBH;
     k.s0 = packL_ + blk * TD * pk; k.rs0 = pk * 4; k.bs0 = TD * pk * 4;
     k.s1 = fxd_; k.rs1 = 4; k.cs1 = 0; k.bs1 = TD * 4;
-    k.d = kbB_; k.rsD = Dk * 4; k.bsD = TD * Dk * 4;
+    k.d = kd; k.rsD = Dk * 4; k.bsD = kdbs * 4;
     g->vec(k);
-    GemmOp up;  // S = e S + kd^T V' (the decay e = exp(cum[n-1]) per (sequence, head) as the epilogue's beta)
-    up.batch = NBH; up.M = Dk; up.N = Dv; up.K = T;  // rows past T: mask 0
+    if (phase == 1) continue;
+    const float *beta = fxe_;
+    int64_t K = T;
+    const float *A = kbB_;
+    int64_t bsA = TD * Dk;
+    if (phase == 2) {
+      VecOp v;  // the pending rows decay with this step: rows [0, T) = e (k d)_pending
+      v.fn = NPU_V_MUL; v.rows = T; v.cols = Dk; v.batch = NBH;
+      v.s0 = pkdL_ + blk * TD * Dk; v.rs0 = Dk * 4; v.bs0 = TD * Dk * 4;
+      v.s1 = fxe_; v.rs1 = 0; v.cs1 = 0; v.bs1 = 4;
+      v.d = foldA_; v.rsD = Dk * 4; v.bsD = 2 * TD * Dk * 4;
+      g->vec(v);
+      VecOp e;  // beta = E_pending e
+      e.fn = NPU_V_MUL; e.rows = NBH; e.cols = 1; e.batch = 1;
+      e.s0 = peL_ + blk; e.rs0 = 4; e.s1 = fxe_; e.rs1 = 4; e.cs1 = 0;
+      e.d = fxe2_; e.rsD = 4;
+      g->vec(e);
+      beta = fxe2_; K = 2 * T; A = foldA_; bsA = 2 * TD * Dk;
+    }
+    GemmOp up;  // S = beta S + kd^T V' (beta per (sequence, head) as the epilogue's beta; fold: K = 2T rows)
+    up.batch = NBH; up.M = Dk; up.N = Dv; up.K = K;  // rows past T: mask 0
     if (use_akm()) {  // kd rows (tokens) as A stored K x M
-      up.A = kbB_; up.lda = Dk * 4; up.bsA = TD * Dk * 4; up.flags = NPU_GF_A_KM;
+      up.A = A; up.lda = Dk * 4; up.bsA = bsA * 4; up.flags = NPU_GF_A_KM;
     } else {
       GemmOp tr;
-      tr.batch = NBH; tr.M = Dk; tr.N = T; tr.K = Dk;
+      tr.batch = NBH; tr.M = Dk; tr.N = K; tr.K = Dk;
       tr.A = ident_; tr.lda = Dk * 4; tr.bsA = 0;
-      tr.B = kbB_; tr.ldb = Dk * 4; tr.bsB = TD * Dk * 4;
-      tr.C = kdB_; tr.ldc = TD * 4; tr.bsC = Dk * TD * 4;
+      tr.B = A; tr.ldb = Dk * 4; tr.bsB = bsA * 4;
+      tr.C = kdB_; tr.ldc = 2 * TD * 4; tr.bsC = Dk * 2 * TD * 4;
       g->gemm(tr);
-      up.A = kdB_; up.lda = TD * 4; up.bsA = Dk * TD * 4;
+      up.A = kdB_; up.lda = 2 * TD * 4; up.bsA = Dk * 2 * TD * 4;
     }
-    up.B = uL_ + blk * TD * Dv; up.ldb = Dv * 4; up.bsB = TD * Dv * 4; up.flags |= NPU_GF_B_KN | NPU_GF_ACCUM;
+    up.B = uL_ + blk * uPS_; up.ldb = Dv * 4; up.bsB = uPS_ * 4; up.flags |= NPU_GF_B_KN | NPU_GF_ACCUM;
     up.C = dn_addr(s0, 0, di); up.dtC = sdt(); up.ldc = Dv * sb(); up.bsC = Dk * Dv * sb(); up.beta = 1.f;
-    up.flags |= NPU_GF_BETA_VEC; up.svec = fxe_; up.sstride = 4;
+    up.flags |= NPU_GF_BETA_VEC; up.svec = beta; up.sstride = 4;
     g->gemm(up);
   }
   g->finalize();
   Graph &ref = *g;
   mgraphs_[name] = std::move(g);
   return ref;
+}
+
+// --dn-lazy: S = E S + (k d)^T V' with sequence si's pending update (before any step that reads the state directly)
+Graph &Qwen35::lazy_flush_graph(int si, int T) {
+  char name[64];
+  snprintf(name, sizeof name, "gdn_flush_s%d_T%d", si, T);
+  auto it = mgraphs_.find(name);
+  if (it != mgraphs_.end()) return *it->second;
+  auto g = std::make_unique<Graph>(name);
+  const int64_t Hv = c.Hv, Dk = c.Dk, Dv = c.Dv, ns = o_.max_seqs, TD = TD_;
+  for (int di = 0; di < c.n_dn; di++) {
+    const int64_t blk = ((int64_t)di * ns + si) * Hv;
+    g->label("dn.flush", -3);
+    GemmOp up;
+    up.batch = Hv; up.M = Dk; up.N = Dv; up.K = T;
+    if (use_akm()) {
+      up.A = pkdL_ + blk * TD * Dk; up.lda = Dk * 4; up.bsA = TD * Dk * 4; up.flags = NPU_GF_A_KM;
+    } else {
+      GemmOp tr;
+      tr.batch = Hv; tr.M = Dk; tr.N = T; tr.K = Dk;
+      tr.A = ident_; tr.lda = Dk * 4; tr.bsA = 0;
+      tr.B = pkdL_ + blk * TD * Dk; tr.ldb = Dk * 4; tr.bsB = TD * Dk * 4;
+      tr.C = kdB_; tr.ldc = 2 * TD * 4; tr.bsC = Dk * 2 * TD * 4;
+      g->gemm(tr);
+      up.A = kdB_; up.lda = 2 * TD * 4; up.bsA = Dk * 2 * TD * 4;
+    }
+    up.B = uL_ + blk * uPS_; up.ldb = Dv * 4; up.bsB = uPS_ * 4; up.flags |= NPU_GF_B_KN | NPU_GF_ACCUM;
+    up.C = dn_addr(si, 0, di); up.dtC = sdt(); up.ldc = Dv * sb(); up.bsC = Dk * Dv * sb(); up.beta = 1.f;
+    up.flags |= NPU_GF_BETA_VEC; up.svec = peL_ + blk; up.sstride = 4;
+    g->gemm(up);
+  }
+  g->finalize();
+  Graph &ref = *g;
+  mgraphs_[name] = std::move(g);
+  return ref;
+}
+
+// --dn-lazy: before a step of sequences sids with T rows: flush the pending updates it cannot carry (a step that
+// reads the state directly, a pending update of another T, a batch with and without pending ones); returns whether
+// every sequence has one (the verify then corrects with it)
+bool Qwen35::lazy_prep(const std::vector<int> &sids, int T, bool deferred_step) {
+  if (!o_.dn_lazy) return false;
+  bool all = deferred_step;
+  for (int si : sids) all = all && seqs_[(size_t)si].pend == T;
+  for (int si : sids) {
+    Seq &s = seqs_[(size_t)si];
+    if (s.pend && !all) {
+      run(lazy_flush_graph(si, s.pend));
+      s.pend = 0;
+    }
+  }
+  return all;
 }
 
 void Qwen35::commit_seqs(const std::vector<int> &sids, const std::vector<int> &ns, int T) {
@@ -1871,10 +1992,16 @@ void Qwen35::commit_seqs(const std::vector<int> &sids, const std::vector<int> &n
       throw std::runtime_error("deferred commit: consecutive sequences, state in slot 0, 1 <= n <= T");
     for (int64_t h = 0; h < c.Hv; h++) fxidx_[b * c.Hv + h] = (int32_t)(((int64_t)s.idx * c.Hv + h) * TD_ + n - 1);
   }
-  if (d) run(fixup_graph(sids[0], B, T));
+  if (d) {
+    for (int b = 1; o_.dn_lazy && b < B; b++)
+      if (seqs_[(size_t)sids[(size_t)b]].pend != seqs_[(size_t)sids[0]].pend)
+        throw std::runtime_error("--dn-lazy commit: mixed pending updates");
+    run(fixup_graph(sids[0], B, T));
+  }
   for (int b = 0; b < B; b++) {
     Seq &s = seqs_[(size_t)sids[(size_t)b]];
     const int n = ns[(size_t)b];
+    if (d && o_.dn_lazy) s.pend = s.pend ? 0 : T;  // store -> pending; fold -> none
     s.slot = d ? 0 : n - 1;
     s.pos += n;
     s.shift = n;
