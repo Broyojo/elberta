@@ -164,6 +164,29 @@ SE ~±2.7 points, so this rules out large regressions only):
 | Qwen3.5-4B | 93 % | 93 % |
 | Qwen3.5-9B | 91 % | 94 % |
 
+### KV cache INT4 (Qwen3.5-9B, wikitext-2, 40 x 2048 tokens; KLD against fp32)
+
+Three INT4 layouts (`eval/npu_numerics.py`, `NPU_KV_BITS=4`), each with A8 and the KV8 path's Q / P' numerics:
+`kv4r` is what `npu-llm --kv int4` runs (q, k, v Hadamard-rotated per head, then K int4 with a scale per 32 of
+head_dim per token and V int4 with one scale per token, symmetric, qmax 7; the output rotated back); `kv4` keeps the
+basis and quantises V per channel over 32-token blocks (the P·V GEMM's int4 B scales; the open block int8); `kv4t` is
+`kv4r` without the rotation.
+
+| config | ppl | Δppl vs fp32 | KLD | top-1 |
+|---|---:|---:|---:|---:|
+| fp32 | 8.0005 | – | – | – |
+| bf16 weights, A8 KV8 | 8.0264 | +0.32 % | 0.0059 | 98.5 % |
+| bf16 weights, A8 **KV4 rotated** (`kv4r`) | 8.0186 | +0.23 % | 0.0173 | 96.1 % |
+| bf16 weights, A8 KV4 per-channel V (`kv4`) | 8.0205 | +0.25 % | 0.0173 | 96.6 % |
+| bf16 weights, A8 KV4 per-token V, no rotation (`kv4t`) | 8.0392 | +0.48 % | 0.0267 | 94.9 % |
+| W4 GPTQ A8 KV8 (production) | 8.1975 | +2.46 % | 0.0419 | 93.0 % |
+| W4 GPTQ A8 **KV4 rotated** | 8.1895 | +2.36 % | 0.0483 | 92.2 % |
+| W4 GPTQ A8 KV4 per-channel V | 8.1801 | +2.25 % | 0.0476 | 92.4 % |
+
+At 2k tokens the INT4 cache adds ~0.006 KLD to the production numerics and no measurable perplexity; the rotation
+does what the per-channel V scales do (and keeps every token's quantisation independent, so speculative verify still
+reproduces greedy decoding exactly). Long context (8 x 8192 tokens) and GSM8K with `kv4r` are in progress.
+
 ## 5. Results: Gemma-4-12B-it
 
 **QAT checkpoint.** All 329 text linears and the tied embedding are on the Q4_0 grid up to bf16 rounding (max 0.58 %
