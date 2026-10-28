@@ -1,0 +1,147 @@
+# NPU_GF_A_KM (GEMM A stored K x M), 941c552: GEMM-engine unit regression (npu/rtl/unit, vectors from the functional
+# model) on five tiles (mt nt fmaLat vlanes mres), memory latency 1 / 25 / 150 and random stalls
+== out/km_16_32_4_16_2 lat 1
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/km_16_32_4_16_2 lat 25
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/km_16_32_4_16_2 lat 150
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/km_16_32_4_16_2 chunk lat 25
+ch_upd                               ok   cycles=93921     rdB=2752768   wrB=2097152   macs=4194304    vec=0  
+ch_upd_akm                           ok   cycles=95171     rdB=2752768   wrB=2097152   macs=4194304    vec=0  
+PASSED: 0/8 cases failed
+== out/km_16_32_4_16_2 stall
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+PASSED: 0/8 cases failed
+== out/km_4_8_4_16_2 lat 1
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/km_4_8_4_16_2 lat 25
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/km_4_8_4_16_2 lat 150
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/km_4_8_4_16_2 chunk lat 25
+ch_upd                               ok   cycles=352308    rdB=4325632   wrB=2097152   macs=4194304    vec=0  
+ch_upd_akm                           ok   cycles=386063    rdB=4325632   wrB=2097152   macs=4194304    vec=0  
+PASSED: 0/8 cases failed
+== out/km_4_8_4_16_2 stall
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+PASSED: 0/8 cases failed
+== out/km_2_4_4_8_2 lat 1
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/km_2_4_4_8_2 lat 25
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/km_2_4_4_8_2 lat 150
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/km_2_4_4_8_2 chunk lat 25
+ch_upd                               ok   cycles=1157216   rdB=6422784   wrB=2097152   macs=4194304    vec=0  
+ch_upd_akm                           ok   cycles=1214469   rdB=6422784   wrB=2097152   macs=4194304    vec=0  
+PASSED: 0/8 cases failed
+== out/km_2_4_4_8_2 stall
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+PASSED: 0/8 cases failed
+== out/km_4_32_4_16_2 lat 1
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/km_4_32_4_16_2 lat 25
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/km_4_32_4_16_2 lat 150
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/km_4_32_4_16_2 chunk lat 25
+ch_upd                               ok   cycles=154469    rdB=4325632   wrB=2097152   macs=4194304    vec=0  
+ch_upd_akm                           ok   cycles=180063    rdB=4325632   wrB=2097152   macs=4194304    vec=0  
+PASSED: 0/8 cases failed
+== out/km_4_32_4_16_2 stall
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+PASSED: 0/8 cases failed
+== out/km_8_16_4_16_8 lat 1
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/km_8_16_4_16_8 lat 25
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/km_8_16_4_16_8 lat 150
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+== out/km_8_16_4_16_8 chunk lat 25
+ch_upd                               ok   cycles=114178    rdB=2490624   wrB=2097152   macs=4194304    vec=0  
+ch_upd_akm                           ok   cycles=111154    rdB=2490624   wrB=2097152   macs=4194304    vec=0  
+PASSED: 0/8 cases failed
+== out/km_8_16_4_16_8 stall
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+PASSED: 0/8 cases failed
+AKMUT3_DONE
+
+# SoC regression (VCS, NpuPerf1PortLat80, ~112-cycle latency), bare-metal tests incl. test_akm and the tiny npu-llm
+npu-llm-tiny2.log: 
+test_akm.log: TEST PASSED
+test_copy.log: TEST PASSED
+test_gemm.log: TEST PASSED
+test_ksplit.log: TEST PASSED
+test_mlp.log: TEST PASSED
+test_pv.log: TEST PASSED
+test_stream.log: TEST PASSED
+test_vec.log: TEST PASSED
+test_waitr.log: TEST PASSED
+caps=4e5000031008040e: A stored K x M 1
+update A M x K pairs=4 M=96 N=64 K=4: ok status=0 cycles=10105
+update A K x M pairs=4 M=96 N=64 K=4: ok status=0 cycles=10927
+73 489 503 405 782 509 490 889 
+
+# per-pair cycles of the verify chunk GEMMs, 16 x 32 tile, latency 150; B prefetch depth (bSlots 4 / 8 / 16) and DMA read slots (16 / 32) make no difference
+== out/km_16_32_4_16_2 lat 150
+   ch_qk             725 cycles per pair
+   ch_qk2            761 cycles per pair
+   ch_u              229 cycles per pair
+   ch_x             1258 cycles per pair
+   ch_tr            5936 cycles per pair
+   ch_upd           1649 cycles per pair
+   ch_upd_akm       2016 cycles per pair
+   ch_tiny           182 cycles per pair
+PASSED: 0/8 cases failed
+== out/bs8_16_32 lat 150
+   ch_qk             725 cycles per pair
+   ch_qk2            761 cycles per pair
+   ch_u              229 cycles per pair
+   ch_x             1258 cycles per pair
+   ch_tr            5936 cycles per pair
+   ch_upd           1648 cycles per pair
+   ch_upd_akm       2015 cycles per pair
+   ch_tiny           182 cycles per pair
+PASSED: 0/8 cases failed
+== out/bs16_16_32 lat 150
+   ch_qk             725 cycles per pair
+   ch_qk2            761 cycles per pair
+   ch_u              231 cycles per pair
+   ch_x             1258 cycles per pair
+   ch_tr            5936 cycles per pair
+   ch_upd           1649 cycles per pair
+   ch_upd_akm       2016 cycles per pair
+   ch_tiny           182 cycles per pair
+PASSED: 0/8 cases failed
+== out/rs32_16_32 lat 150
+   ch_qk             725 cycles per pair
+   ch_qk2            761 cycles per pair
+   ch_u              229 cycles per pair
+   ch_x             1256 cycles per pair
+   ch_tr            5936 cycles per pair
+   ch_upd           1649 cycles per pair
+   ch_upd_akm       2016 cycles per pair
+   ch_tiny           182 cycles per pair
+PASSED: 0/8 cases failed
+BSLOTS_DONE
