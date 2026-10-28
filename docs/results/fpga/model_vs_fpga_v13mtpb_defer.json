@@ -1,0 +1,20 @@
+[
+ {
+  "run": "batch 4 mtp k=2 ",
+  "B": 4,
+  "measured_mcycles_per_step": 446.872795,
+  "model_mcycles_per_step": 365.909443905618
+ },
+ {
+  "run": "batch 16 mtp k=2 ",
+  "B": 16,
+  "measured_mcycles_per_step": 1444.3451962000001,
+  "model_mcycles_per_step": 1130.4441264988766
+ },
+ {
+  "run": "batch 16 mtp k=2 --draft-vocab 32768",
+  "B": 16,
+  "measured_mcycles_per_step": 1347.7948482000002,
+  "model_mcycles_per_step": 1046.122121644944
+ }
+]

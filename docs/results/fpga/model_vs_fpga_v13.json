@@ -4,7 +4,7 @@
   "run": "qwen3.5-0.8b state fp32",
   "weight_stream_B_per_cycle": 53.342109826746594,
   "measured_mcycles": 13.433930133333332,
-  "model_mcycles": 13.257790586340699,
+  "model_mcycles": 13.2581505863407,
   "by_category": {
    "LM head": {
     "measured_mcycles": 4.917179333333333,
@@ -20,7 +20,7 @@
    },
    "attention": {
     "measured_mcycles": 0.10157033333333335,
-    "model_mcycles": 0.05499357278560488
+    "model_mcycles": 0.055353572785604876
    },
    "other VXU": {
     "measured_mcycles": 0.2874754,
@@ -33,7 +33,7 @@
   "run": "qwen3.5-0.8b state fp16",
   "weight_stream_B_per_cycle": 55.20570129702622,
   "measured_mcycles": 13.227070533333332,
-  "model_mcycles": 12.909460670967912,
+  "model_mcycles": 12.909820670967912,
   "by_category": {
    "LM head": {
     "measured_mcycles": 4.917008266666667,
@@ -49,7 +49,7 @@
    },
    "attention": {
     "measured_mcycles": 0.10092866666666667,
-    "model_mcycles": 0.05477875012903878
+    "model_mcycles": 0.05513875012903878
    },
    "other VXU": {
     "measured_mcycles": 0.28709919999999994,
@@ -62,7 +62,7 @@
   "run": "qwen3.5-0.8b state fp16 + fp16 scores",
   "weight_stream_B_per_cycle": 55.21199246906227,
   "measured_mcycles": 13.227981266666667,
-  "model_mcycles": 12.908324592337578,
+  "model_mcycles": 12.908684592337579,
   "by_category": {
    "LM head": {
     "measured_mcycles": 4.917851933333334,
@@ -78,7 +78,7 @@
    },
    "attention": {
     "measured_mcycles": 0.10117706666666665,
-    "model_mcycles": 0.054778049484567375
+    "model_mcycles": 0.055138049484567374
    },
    "other VXU": {
     "measured_mcycles": 0.28734173333333335,
@@ -91,7 +91,7 @@
   "run": "qwen3.5-9b state fp32",
   "weight_stream_B_per_cycle": 44.70912123425919,
   "measured_mcycles": 123.25829042857143,
-  "model_mcycles": 119.68485845383451,
+  "model_mcycles": 119.6853384538345,
   "by_category": {
    "LM head": {
     "measured_mcycles": 27.139806142857147,
@@ -107,7 +107,7 @@
    },
    "attention": {
     "measured_mcycles": 0.2507311428571429,
-    "model_mcycles": 0.14625098388158564
+    "model_mcycles": 0.14673098388158562
    },
    "other VXU": {
     "measured_mcycles": 1.3154054285714285,
@@ -120,7 +120,7 @@
   "run": "qwen3.5-9b state fp16 + fp16 scores",
   "weight_stream_B_per_cycle": 44.8910537704774,
   "measured_mcycles": 122.81869514285715,
-  "model_mcycles": 119.23404934911042,
+  "model_mcycles": 119.23452934911043,
   "by_category": {
    "LM head": {
     "measured_mcycles": 27.145806714285712,
@@ -136,7 +136,7 @@
    },
    "attention": {
     "measured_mcycles": 0.25030728571428573,
-    "model_mcycles": 0.14617129555701042
+    "model_mcycles": 0.14665129555701042
    },
    "other VXU": {
     "measured_mcycles": 1.3154331428571433,

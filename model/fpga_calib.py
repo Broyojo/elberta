@@ -156,7 +156,7 @@ def batchprof_check(build="v13", log="batchprof9"):
             for name, v in a["by_label"].items():
                 n2 = name[4:] if name.startswith("mtp.") else name  # the draft graph's labels: mtp.attn.qk, mtp.fc, ...
                 c = "weight GEMMs" if n2 in ("fc", "layer") else next((k for k, ls in CATS.items() if n2 in ls), "other VXU")
-                if g == "verify" and name.startswith("dn."):
+                if g == "verify" and name.startswith("dn.") and c != "weight GEMMs":
                     c = "DeltaNet"
                 key = f"{g}: {c}" if g != "fix-up" else "verify: DeltaNet"
                 meas[key] = meas.get(key, 0.0) + v["busy"]

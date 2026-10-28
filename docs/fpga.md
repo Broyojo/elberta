@@ -365,6 +365,37 @@ Batched decode of Qwen3.5-9B with the headline's numerics (fp16 state and scores
 cost 3.15× one sequence per step (5.1× the throughput). The MTP runs of that script used a binary
 without batched MTP and fell back to greedy; they are excluded (`v13_batch9.log`).
 
+### Batched MTP of Qwen3.5-9B on the board (`socperf_v13`, `fpga/host/runs/batch_mtp.sh`, `batchprof.sh`)
+
+npu-llm's batched speculative decoding (2 MTP drafts) with the production numerics (fp16 state and scores, INT4 KV),
+four chat prompts cycled, 12 tokens per sequence. Four Linux images, each with a newer npu-llm:
+
+| npu-llm (image) | B = 4 | B = 16 | B = 32 | descriptors per step (B = 16) | B = 16 arena |
+|---|---|---|---|---|---|
+| per-token DeltaNet state slots (`linux-v13`) | 450.3 M cycles/step | 1,456.7 M | out of memory (3.8 GB) | 9,710 | 2.60 GB |
+| deferred verify per sequence (`linux-v14`) | 446.9 | 1,444.3 | stopped (B × T > Tmax) | 15,078 | 1.79 GB |
+| deferred verify batched over (sequence, head) (`linux-v15`) | 451.0 | 1,463.5 | stopped (B × T > Tmax) | 5,774 | 1.79 GB |
+| + 3 + TD-row conv windows, B × T verify rows (`linux-v17`) | 451.0 | 1,463.6 | **2,927.8** | 5,774 | **1.09 GB** |
+
+Every run: 5 verify rounds for 12 tokens, 88 % of drafts accepted (85 % with the per-token states, 74 % with the
+32k-row draft head); at B = 16 and 32 every sequence generates exactly the tokens of its prompt at B = 4, and B = 4
+MTP the tokens of B = 4 greedy decoding (`v13_batch9.log`). B = 32 decodes 70.4 tokens per step.
+
+The model (`model/fpga_calib.py v13mtpb`) is 19–23 % below every one of them. The per-descriptor profile
+(`batchprof.sh`, `fpga_calib.py v13batchprof`) puts all of the difference in the DeltaNet layers (B = 16: 499 M cycles
+measured against 215 M modelled; LM head, weight GEMMs, attention and the other VXU work within 15 %):
+
+* the fix-up transposed k · d through an identity GEMM for every (sequence, head): 57 M of its 77 M cycles at B = 4,
+  229 M at B = 16 (one FP32 MXU step per head_dim element). NPU_GF_A_KM (the GEMM's A operand stored K × M) removes
+  it: functional model and npu-llm done, RTL in its unit regression;
+* the verify chunk's small FP32 GEMMs cost far more per pair than their arithmetic (RTL unit testbench, 16 × 32 tile:
+  ~600 cycles for a 4 × 4 × 128 product, ~130 for 4 × 128 × 4): the K = 4 products now run as MUL + RANK1 chains on the
+  VXU over all pairs at once (bit-identical, after `linux-v17`).
+
+On this board's 4 × 8 MXU and 16 VXU lanes the batched verify is not faster than per sequence (its benefit, the
+descriptor count, matters at the product's latency); what the board shows is that the step's DeltaNet cost is
+per-pair GEMM overhead the model did not have. Logs: `docs/results/fpga/v13/v13_mtp9*.log`, `v13_batchprof9.log`.
+
 ### GEMM epilogue at the step rate on the board (`socperf_v12`: v11 + step-rate write packer + next-block old-C prefetch, e41c414; 50 MHz, met, WNS +0.010 ns)
 
 | Item | Result |
