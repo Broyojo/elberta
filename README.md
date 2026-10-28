@@ -51,7 +51,8 @@ agentic ones, on consumer edge devices.
 These are updated as work completes; `docs/` has the details.
 
 * **Bit-exact RTL:**
-  * GEMM / MXU engine: 18 cases in each of 4 MXU configurations (INT4 B in both layouts, per-batch α/β),
+  * GEMM / MXU engine: 22 cases plus 6 DeltaNet-state-update / accumulate cases on up to 5 MXU configurations
+    (INT4 B in both layouts, per-batch α/β, resident rows mres 2–8), under DMA latency, bandwidth and stall stress,
     plus directed and performance cases.
   * VXU: 219 cases at 8, 16 and 64 lanes (the EXP2 uop, packed INT4 stores, the npu-llm programs), under
     DMA latency, bandwidth and stall stress.
@@ -67,6 +68,15 @@ These are updated as work completes; `docs/` has the details.
   and passes the same tests (`docs/results/linux_rtl_smp_boot.log`). The native LLM engine runs a tiny
   Qwen3.5-architecture model on the RTL SoC with the same tokens as host emulation
   (`docs/results/rtl_npu_llm_tiny.log`).
+* **FPGA prototype (VCU128, the product NPU tile at 50 MHz, 8 GB HBM + 4 GB DDR4):** Linux 6.12 with `npu-llm`
+  running Qwen3.5-0.8B and -9B: every run (greedy, MTP and n-gram speculation, fp32 / fp16 state, INT8 / INT4 KV,
+  21k-token context) token-identical to host emulation, on every bitstream (`socperf_v3` … `socperf_v12`); per-op NPU
+  profiles calibrate the performance model (9B speculative-verify step: 134.3 M cycles measured, 134.6 M modelled)
+  (`docs/fpga.md`).
+* **Whole-SoC place and route (Fusion Compiler + PrimeTime, 28 nm, 1 GHz target):** 4.47 mm² of cells incl. 268 SRAM
+  macros, NPU-active power 0.21 W from gate-level SAIF, gate-level simulation of the netlist passing the regression
+  and the tiny LLM; timing within 0.15 ns at reg→reg (v11; every remaining path in the VXU, which the v12 run
+  registers) (`docs/results/pnr/`, `docs/verification.md`).
 * **Silicon (TSMC 28HPC+ and N7):**
   * GEMM engine with explicitly pipelined FMAs meets 1 GHz in a single-pass, clock-gated compile
     (265k µm² at 8 lanes, 0.27 pJ marginal per MAC).
@@ -113,8 +123,7 @@ These are updated as work completes; `docs/` has the details.
   The DeltaNet gates run as one lane-parallel VXU row per token (they were one latency-bound row per head).
   The engine deploys the evaluation's GPTQ Q4 weights and, for the 9B, a GPTQ Q4 LM head. Over 2.2k
   long-context decode positions that gives 87.6 % top-1 against fp32 and perplexity +6.0 %. The earlier
-  round-to-nearest weights with a Q8 head gave 84.9 % and +10.2 %. The INT4 KV cache, measured but not in the
-  headline, would cut the multi-agent cost by a further 9 % ($0.0067 per million tokens).
+  round-to-nearest weights with a Q8 head gave 84.9 % and +10.2 %.
   Full tables and every model are in `docs/report/index.html` (published privately at
   https://claude.ai/artifact/MYWDJeu6ztLqmgiD6Cv8PY).
 
