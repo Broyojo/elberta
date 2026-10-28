@@ -131,9 +131,62 @@ def batch_check(build="v13", log="batch9", tag="batch"):
     json.dump(out, open(os.path.join(ROOT, f"docs/results/fpga/model_vs_fpga_{build}{tag}.json"), "w"), indent=1)
 
 
+def batchprof_check(build="v13", log="batchprof9"):
+    """fpga/host/runs/batchprof.sh: per-descriptor profile of batched MTP (k = 2) on the board, per graph (verify step,
+    DeltaNet fix-up, batched draft) and category, against the model's ops for the same step"""
+    import re
+    from prof_analyze import analyze, load_rows
+    from workloads import mtp_draft_ops
+    path = os.path.join(ROOT, f"docs/results/fpga/{build}/{build}_{log}.log")
+    text = open(path, errors="replace").read()
+    Bs = [int(b) for b in re.findall(r"=== prof\.csv begin batch (\d+)", text)]
+    m = replace(MODELS["qwen3.5-9b"], la_state_bytes=2)
+    hw = replace(BOARD, dram_eff=44.5 / 64, epi_row_serial=False, scores_f16=True, epi_overlap=True, epi_xbatch=True,
+                 epi_apf=True)
+    out = []
+    for blk, B in enumerate(Bs):
+        rows = load_rows(path, blk)
+        T, ctx = 3, 25 + 4
+        meas = {}
+        for g, sub in (("verify", f"step_B{B}_T{T}_"), ("fix-up", "gdn_fixup"), ("draft", "mtpb_")):
+            try:
+                a = analyze(rows, sub)
+            except SystemExit:
+                continue
+            for name, v in a["by_label"].items():
+                n2 = name[4:] if name.startswith("mtp.") else name  # the draft graph's labels: mtp.attn.qk, mtp.fc, ...
+                c = "weight GEMMs" if n2 in ("fc", "layer") else next((k for k, ls in CATS.items() if n2 in ls), "other VXU")
+                if g == "verify" and name.startswith("dn."):
+                    c = "DeltaNet"
+                key = f"{g}: {c}" if g != "fix-up" else "verify: DeltaNet"
+                meas[key] = meas.get(key, 0.0) + v["busy"]
+            meas[f"{g} descriptors"] = a["per_token"]["descs"]
+        mod = {}
+        for o in decode_step_ops(m, ctx, T=T, B=B, kvfmt="q4r"):
+            k = f"verify: {model_cat(o)}"
+            mod[k] = mod.get(k, 0.0) + hw.op_time(o) * F * 1e9
+        for j in range(2):
+            for o in mtp_draft_ops(m, ctx, B=B, draft_vocab=None, kvfmt="q4r", T=3 if j == 0 else 1):
+                k = "draft: LM head" if o.name == "lm_head" else f"draft: {model_cat(o)}"
+                mod[k] = mod.get(k, 0.0) + hw.op_time(o) * F * 1e9
+        keys = sorted({k for k in list(meas) + list(mod) if "descriptors" not in k})
+        tm, tmod = sum(meas.get(k, 0) for k in keys), sum(mod.get(k, 0) for k in keys)
+        print(f"batch {B}: measured {tm / 1e6:.1f} M cycles/step, model {tmod / 1e6:.1f} ({tmod / tm - 1:+.1%}); "
+              f"descriptors/step verify {meas.get('verify descriptors', 0):.0f}, fix-up {meas.get('fix-up descriptors', 0):.0f}, "
+              f"draft {meas.get('draft descriptors', 0):.0f}")
+        for k in keys:
+            print(f"   {k:<26} measured {meas.get(k, 0) / 1e6:8.2f}  model {mod.get(k, 0) / 1e6:8.2f}")
+        out.append({"B": B, "measured_mcycles": tm / 1e6, "model_mcycles": tmod / 1e6,
+                    "by_category": {k: {"measured_mcycles": meas.get(k, 0) / 1e6, "model_mcycles": mod.get(k, 0) / 1e6}
+                                    for k in keys}})
+    json.dump(out, open(os.path.join(ROOT, f"docs/results/fpga/model_vs_fpga_{build}batchprof.json"), "w"), indent=1)
+
+
 if __name__ == "__main__":
     if BUILD.endswith("batch"):
         batch_check(BUILD[:-5])
+    elif BUILD.endswith("batchprof"):  # fpga/host/runs/batchprof.sh
+        batchprof_check(BUILD[:-9])
     elif BUILD.endswith("mtpb"):  # fpga/host/runs/batch_mtp.sh
         batch_check(BUILD[:-4], "mtp9", "mtpb")
     else:

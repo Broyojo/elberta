@@ -83,5 +83,18 @@
    "npu_active_power_w": 0.2105
   },
   "verdict": "hold closed (-0.31 -> -0.01 ns) but setup worse (reg->reg -0.04 -> -0.35 ns): every new violator is the DMA reorder-buffer read (robData ra_reg) into the 512-bit skid queue, where the hold buffers PrimeTime placed without placement data landed on the setup-critical path after route_eco's detours. Without the ECO v12 is the better netlist; a physically aware ECO (or hold fixing in FC's route_opt) is the next step"
+ },
+ "hold_eco_physical": {
+  "flow": "pt_eco.tcl with PT_ECO_PHYS (PrimeTime reads the FC design library: occupied-site placement of 556 hold buffers and 172 sizings, 0.05 ns setup margin) -> fc_eco.tcl :eco2 (place_eco_cells, route_eco)",
+  "route_drcs_after": 0,
+  "primetime_after": {
+   "reg2reg_wns_ns": -0.08,
+   "reg2reg_tns_ns": -0.92,
+   "reg2reg_violators": 115,
+   "hold_wns_ns": -0.15,
+   "hold_violators": 40,
+   "npu_active_power_w": 0.2105
+  },
+  "verdict": "a much better trade than the non-physical ECO (setup -0.04 -> -0.08 ns instead of -0.35; hold -0.31 -> -0.15 ns, 40 endpoints); a second pass from :eco2 is running"
  }
 }

@@ -1,13 +1,14 @@
 # Fusion Compiler: apply a PrimeTime ECO change list (pt_eco.tcl) to a routed block, place and route the changes,
 # then write reports, netlist and parasitics like fc_finish.tcl.
 #   env: FC_TOP, FC_OUT (dlib dir, block :done), FC_ECO (change list), [FC_ECO_LABEL (block label and file tag,
-#   default eco)]; saves :<label>
+#   default eco), FC_ECO_FROM (source block, default done)]; saves :<label>
 set top $env(FC_TOP); set out $env(FC_OUT)
 set lab [expr {[info exists env(FC_ECO_LABEL)] ? $env(FC_ECO_LABEL) : "eco"}]
+set src [expr {[info exists env(FC_ECO_FROM)] ? $env(FC_ECO_FROM) : "done"}]  ;# block the changes apply to (iterate: eco2)
 set_host_options -max_cores 16
 open_lib $out/$top.dlib
 catch {remove_blocks -force $out/$top.dlib:$lab}
-copy_block -from $out/$top.dlib:done -to $out/$top.dlib:$lab
+copy_block -from $out/$top.dlib:$src -to $out/$top.dlib:$lab
 open_block $out/$top.dlib:$lab
 if {![sizeof_collection [get_power_domains -quiet pd_top]]} {
   foreach c {{create_power_domain pd_top -scope {/}} {create_supply_port VDDIn -domain pd_top} {create_supply_port VSSIn -domain pd_top}

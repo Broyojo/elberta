@@ -258,7 +258,11 @@ Kernel findings:
   0.2105 W at 1 GHz (memories 30 mW, clock 73 mW). The hold-only ECO (847 changes, route_eco, no DRCs) closes hold
   (−0.31 → −0.01 ns) but takes reg→reg from −0.04 to −0.35 ns: PrimeTime, placing without physical data, put hold
   buffers on the DMA reorder-buffer read into the skid queue, which route_eco's detours made setup-critical. v12
-  without the ECO is the better netlist; hold for v14 goes to FC (route_opt) or a physically aware ECO.
+  without the ECO is the better netlist. The cause: FC's concurrent clock/data optimisation removed the CTS repeaters
+  under a clock gate, so the gate drives the 512-bit skid queue's flops through 0.5 ns of wire; FC sees the same
+  −0.33 ns hold. A placement-aware ECO (PrimeTime reads FC's design library, buffers on free sites next to their pins,
+  0.05 ns setup margin): setup −0.04 → −0.08 ns (115 endpoints), hold −0.31 → −0.15 ns (40), no DRCs, power
+  unchanged; a second pass is running.
   P&R v14 (running; it replaced a v13 run of the same RTL without the DMA change) = v12 + the GEMM epilogue changes
   + the replicated DMA flag.
 * **FPGA SoC with the VRF read gating (`socperf_v6`):** bare-metal regression PASS (tiny Qwen3.5 tokens identical),
