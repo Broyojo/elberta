@@ -248,7 +248,7 @@ class HWConfig:
             # softmax 1.53 M + P.V ~1.1 M cycles per token, where one max() over the op gave 3.0 M)
             kv, sc = self.attn_split(op)
             half = max(cyc_mxu / 2 / f / self.mxu_eff, kv / 2 / self.bw)
-            return half + max(vx, sc / self.bw) + half + 6 * ov
+            return half + max(vx, sc / self.bw) + half + self.attn_descs(op) * ov
         if op.kind == "state":
             # descriptors run one after another: the state GEMM [u;p] = g [k;q] S, the VXU ops, then the rank-1 update
             # S = g S + k d^T through the GEMM epilogue (old C read + write); tiles split the heads
@@ -271,10 +271,21 @@ class HWConfig:
             else:
                 epi = blocks * blk / P / f + 2 * st / self.bw
             vx *= self.vxu_overhead_dn / self.vxu_overhead
-            return max(up, st / self.bw) + vx + epi + 10 * ov
+            # descriptors: decode 10; a verify step's deferred chunk (sw/npu_llm emit_dn_defer: batched over (sequence,
+            # head), ~30 incl. the min(B, TD) block moves) and its fix-up (5)
+            return max(up, st / self.bw) + vx + epi + (10 if T <= 1 else 35 + min(seqs, 4) * 3) * ov
         if op.kind == "vec":
             return vx + 6 * ov
         raise ValueError(op.kind)
+
+    @staticmethod
+    def attn_descs(op) -> int:
+        """engine descriptors of an attention layer as sw/npu_llm issues them: per sequence the K / V cache writes, QK,
+        softmax (+ P' quantiser) and P.V; decode one softmax and P.V, a grouped verify one fused softmax per KV head
+        plus the query quantiser and the output copy, a prefill chunk one causal softmax per KV head"""
+        kvh = max(1, op.kv_heads)
+        per = 5 if op.T <= 1 else (6 + kvh if (op.grouped and op.T <= 8) else 4 + kvh)
+        return 2 + max(1, op.seqs) * per
 
     def epi_overlap_cycles(self, batches, T, dk, dv, sb, lat, port_bpc, depth=32):
         """cycles of a rank-T accumulate S (dk x dv, sb bytes per element) += k d^T over `batches` heads x sequences,

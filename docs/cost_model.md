@@ -243,13 +243,25 @@ per verify row.
 ## 6. Where the headline step goes, and the next levers
 
 Qwen3.5-9B on the headline SoC (N12, 16×32×64 MXU with 128 resident rows, 1024 VXU lanes, 256-bit LPDDR5X-9600),
-32 agents, INT4 KV, MTP with 2 drafts at 8k context: about 69 ms per step. MLP weight GEMMs 28 % (one pass over the
-weights for the 96 verify rows), attention 24 % (per verify layer: INT4 K / V 1.12 ms, scores 0.50 ms, softmax and P'
-quantisation 0.44 ms on the VXU, run in sequence), the DeltaNet state update 20 % (per (sequence, head) block 1,464
-cycles of epilogue compute against 1,458 of state traffic: balanced), LM head 8 %, DeltaNet projections 7 %, other
-VXU 4 %.
+32 agents, INT4 KV, MTP with 3 drafts at 8k context: about 75 ms per step for 98 tokens. MLP weight GEMMs 25 % (one
+pass over the weights for the 128 verify rows), attention 23 % (per verify layer: INT4 K / V, scores, softmax and P'
+quantisation on the VXU, run in sequence, and about 10 descriptors per sequence), the DeltaNet state 20 % (three
+passes per step: the chunked verify reads it once, the fix-up after acceptance reads and writes it), the three
+draft passes 12 %, DeltaNet projections 6 %, LM head 5 %, other VXU 4 %. Descriptor overhead (1.2 µs each,
+latency-bound: the unit testbench's small GEMMs take 3.4× as long at a 150-cycle memory latency as at 1 cycle) is
+about 9 % of the step; npu-llm issues the verify's DeltaNet layers in a fixed ~35 descriptors per layer for any
+number of sequences (`emit_dn_defer`), its attention per sequence.
+
+The model charged the state three passes before npu-llm achieved it: until the batched deferred verify (October 28)
+a multi-sequence verify kept a state per token (five passes per token: 15 per step at k = 2).
 
 Changes that would still move it, none implemented:
+
+* **Attention descriptors for all sequences at once.** The QK, softmax and P·V of every sequence are separate
+  descriptors because each has its own KV length (a P-register). A per-batch-entry length (and cache write
+  position) read from a table by the GEMM and VXU address generators would issue them once per layer: about −5 % on
+  the 9B step, and more for Gemma-4-12B (48 attention layers: its multi-agent cost rose 32 % when the model started
+  counting these descriptors).
 
 * **Concurrent engines.** The sequencer runs one descriptor at a time (`NpuRoCC.scala`: launch, wait for done,
   drain), and the engines share the DMA's client ports, switched by the active engine. Overlapping the VXU's softmax

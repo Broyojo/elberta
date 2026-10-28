@@ -96,20 +96,20 @@ These are updated as work completes; `docs/` has the details.
 
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
-  | one agent (MTP, 5 drafts) | 151 tok/s | $0.041 per million tokens | 0.093 J/token |
-  | 32 concurrent agents (MTP, 2 drafts) | 32 × 44 = 1411 tok/s | $0.0045 per million tokens | 0.0114 J/token |
-  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 32 s | $0.00020 | 453 J |
+  | one agent (MTP, 5 drafts) | 146 tok/s | $0.043 per million tokens | 0.094 J/token |
+  | 32 concurrent agents (MTP, 3 drafts) | 32 × 41 = 1299 tok/s | $0.0048 per million tokens | 0.0112 J/token |
+  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 33 s | $0.00021 | 457 J |
   | cheapest commercial devices, same model and method | 7–43 tok/s | $0.48–0.95 per million tokens | – |
 
   Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 3× less per token
-  than the cheapest commercial device (Jetson Orin Nano Super); with multi-token prediction about 8× less, and
-  32 agents sharing the chip about 70× less. A single-agent design with a 384-bit bus reaches 211 tok/s at
-  $0.040 per million tokens.
+  than the cheapest commercial device (Jetson Orin Nano Super); with multi-token prediction about 7.5× less, and
+  32 agents sharing the chip about 65× less. A single-agent design with a 384-bit bus reaches 200 tok/s at
+  $0.042 per million tokens.
   The 9B's KV cache is INT4 (`npu-llm --kv int4`: q, k, v Hadamard-rotated per head, K with a scale per 32 of
   head_dim, V one scale per token), which lets 32 agents share the 12 GB: wikitext perplexity on the production
   weights 8.190 against 8.198 with INT8 KV at 2k tokens and 7.992 against 8.003 (fp32) at 8k, GSM8K 94/100 as with
   INT8, and on the FPGA board tokens identical to host emulation and to the INT8-KV run; with INT8 KV the pick is
-  24 agents at $0.0052 per million tokens.
+  24 agents at $0.0056 per million tokens.
   The design space ties the GEMM engine's resident rows to the scratchpad (its A buffer is mres × mt rows of
   16 KB; RTL unit tests bit-exact at mres 2, 4 and 8): before, a larger scratchpad cost area without buying rows,
   and the pick was an N4 32×32×64 / 1 MB design at 16 × 66 tok/s and $0.0073 per million tokens.
