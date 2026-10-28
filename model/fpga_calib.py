@@ -45,14 +45,15 @@ def model_cat(op):
 
 def runs():
     """(model, label, profile, state bytes, fp16 scores, context, rows per sequence T)"""
-    if BUILD not in ("v10", "v12", "v12mtp"):
+    if BUILD not in ("v10", "v12", "v12mtp", "v13", "v13mtp"):
         for key, tag in (("qwen3.5-2b", "2b"), ("qwen3.5-4b", "4b"), ("qwen3.5-9b", "9b")):
             yield key, key, json.load(open(PROF.format(tag))), 4, False, 25 + 16 // 2, 1  # the board runs kept fp32 state
         return
     from prof_analyze import analyze, load_rows
-    if BUILD == "v12mtp":  # fpga/host/runs/mtpprof.sh: the MTP k = 3 verify step (T = 4), fp16 state + scores
-        d = os.path.join(ROOT, "docs/results/fpga/v12")
-        for key, log in (("qwen3.5-0.8b", "v12_mtpprof.log"), ("qwen3.5-9b", "v12_mtpprof9.log")):
+    if BUILD.endswith("mtp"):  # fpga/host/runs/mtpprof.sh: the MTP k = 3 verify step (T = 4), fp16 state + scores
+        v = BUILD[:-3]
+        d = os.path.join(ROOT, f"docs/results/fpga/{v}")
+        for key, log in (("qwen3.5-0.8b", f"{v}_mtpprof.log"), ("qwen3.5-9b", f"{v}_mtpprof9.log")):
             if os.path.exists(os.path.join(d, log)):
                 yield key, f"{key} verify T=4", analyze(load_rows(os.path.join(d, log), 0), "_T4_"), 2, True, 25 + 8, 4
         return
@@ -77,7 +78,8 @@ def main():
         wl = [l for l in CATS["weight GEMMs"] if l in lab]
         stream = sum(lab[l]["bytes_rd"] for l in wl) / sum(lab[l]["busy"] for l in wl)
         hw = replace(BOARD, dram_eff=stream / 64, epi_row_serial=BUILD in ("v3", "v4"),  # v5: old-C ring epilogue
-                     scores_f16=s16, epi_overlap=BUILD.startswith("v12"), epi_xbatch=False, epi_apf=False)
+                     scores_f16=s16, epi_overlap=BUILD.startswith(("v12", "v13")),
+                     epi_xbatch=BUILD.startswith("v13"), epi_apf=BUILD.startswith("v13"))
         # (boards up to socperf_v11: the serial-C epilogue; socperf_v12: the step-rate packer + next-block old C)
         ops = decode_step_ops(replace(MODELS[key], la_state_bytes=sb), ctx, T=T)
         mod = {c: 0.0 for c in meas}

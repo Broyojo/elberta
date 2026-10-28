@@ -1,0 +1,2278 @@
+[host] files/linux-v12.elf: 12.5 MB at 0x80000000 (0.01 s)
+[host] files/models12-0.8b-num.img: 1260.4 MB at 0x180000000 (1.15 s)
+
+OpenSBI v1.6
+   ____                    _____ ____ _____
+  / __ \                  / ____|  _ \_   _|
+ | |  | |_ __   ___ _ __ | (___ | |_) || |
+ | |  | | '_ \ / _ \ '_ \ \___ \|  _ < | |
+ | |__| | |_) |  __/ | | |____) | |_) || |_
+  \____/| .__/ \___|_| |_|_____/|____/_____|
+        | |
+        |_|
+
+Platform Name               : ucb-bar,chipyard
+Platform Features           : medeleg
+Platform HART Count         : 1
+Platform IPI Device         : aclint-mswi
+Platform Timer Device       : aclint-mtimer @ 50000Hz
+Platform Console Device     : sifive_uart
+Platform HSM Device         : ---
+Platform PMU Device         : ---
+Platform Reboot Device      : ---
+Platform Shutdown Device    : ---
+Platform Suspend Device     : ---
+Platform CPPC Device        : ---
+Firmware Base               : 0x80000000
+Firmware Size               : 325 KB
+Firmware RW Offset          : 0x40000
+Firmware RW Size            : 69 KB
+Firmware Heap Offset        : 0x48000
+Firmware Heap Size          : 37 KB (total), 2 KB (reserved), 13 KB (used), 21 KB (free)
+Firmware Scratch Size       : 4096 B (total), 440 B (used), 3656 B (free)
+Runtime SBI Version         : 2.0
+Standard SBI Extensions     : time,rfnc,ipi,base,hsm,pmu,dbcn,legacy
+Experimental SBI Extensions : fwft,dbtr,sse
+
+Domain0 Name                : root
+Domain0 Boot HART           : 0
+Domain0 HARTs               : 0*
+Domain0 Region00            : 0x0000000002000000-0x000000000200ffff M: (I,R,W) S/U: ()
+Domain0 Region01            : 0x0000000080040000-0x000000008005ffff M: (R,W) S/U: ()
+Domain0 Region02            : 0x0000000080000000-0x000000008003ffff M: (R,X) S/U: ()
+Domain0 Region03            : 0x000000000c000000-0x000000000fffffff M: (I,R,W) S/U: (R,W)
+Domain0 Region04            : 0x0000000000000000-0xffffffffffffffff M: () S/U: (R,W,X)
+Domain0 Next Address        : 0x0000000080200000
+Domain0 Next Arg1           : 0x0000000082200000
+Domain0 Next Mode           : S-mode
+Domain0 SysReset            : yes
+Domain0 SysSuspend          : yes
+
+Boot HART ID                : 0
+Boot HART Domain            : root
+Boot HART Priv Version      : v1.12
+Boot HART Base ISA          : rv64imafdcx
+Boot HART ISA Extensions    : zihpm,sdtrig
+Boot HART PMP Count         : 8
+Boot HART PMP Granularity   : 2 bits
+Boot HART PMP Address Bits  : 32
+Boot HART MHPM Info         : 0 (0x00000000)
+Boot HART Debug Triggers    : 1 triggers
+Boot HART MIDELEG           : 0x0000000000000222
+Boot HART MEDELEG           : 0x000000000000b109
+Linux version 6.12.48 (<user>@<host>) (riscv64-buildroot-linux-gnu-gcc.br_real (Buildroot 2021.11-12449-g1bef613319) 13.3.0, GNU ld (GNU Binutils) 2.41) #16 SMP Tue Oct 27 11:44:02 EDT 2026
+Machine model: ucb-bar,chipyard
+Forcing kernel command line to: earlycon=sbi console=hvc0 loglevel=5
+SBI specification v2.0 detected
+SBI implementation ID=0x1 Version=0x10006
+SBI TIME extension detected
+SBI IPI extension detected
+SBI RFENCE extension detected
+SBI DBCN extension detected
+earlycon: sbi0 at I/O port 0x0 (options '')
+printk: legacy bootconsole [sbi0] enabled
+Vendor extensions are ignored in riscv,isa. Use riscv,isa-extensions instead.
+nd_pmem namespace0.0: unable to guarantee persistence of writes
+Kernel memory protection not selected by kernel config.
+=== edge-llm-soc Linux up: Linux (none) 6.12.48 #16 SMP Tue Oct 27 11:44:02 EDT 2026 riscv64 GNU/Linux
+processor	: 0
+hart		: 0
+isa		: rv64imafdc_zicntr_zicsr_zifencei_zihpm_zfh_zca_zcd_zba_zbb_zbs
+mmu		: sv39
+uarch		: sifive,rocket0
+mvendorid	: 0x0
+marchid		: 0x1
+mimpid		: 0x20181004
+hart isa	: rv64imafdc_zicntr_zicsr_zifencei_zihpm_zfh_zca_zcd_zba_zbb_zbs
+
+              total        used        free      shared  buff/cache   available
+Mem:        4044372      129476     3905960        8936        8936     3830512
+Swap:             0           0           0
+=== running /bin/npu_gemm
+gemv M=1 N=256 K=1024: ok status=0 cycles=3164  weight-bytes/cycle=46.60  MACs/cycle=82
+gemv_warm M=1 N=256 K=1024: ok status=0 cycles=2991  weight-bytes/cycle=49.29  MACs/cycle=87
+gemm M=8 N=64 K=512: ok status=0 cycles=1143  weight-bytes/cycle=16.12  MACs/cycle=229
+TEST PASSED
+=== /bin/npu_gemm exit 0
+=== running /bin/npu_mlp
+mlp block T=4 H=256 I=512: ok status=0 cycles=15692 descs=9 macs=3932160 vec_lane_ops=165888
+TEST PASSED
+=== /bin/npu_mlp exit 0
+=== running /bin/npu_vec
+issuing VEC ADD
+vec add: ok status=0 cycles=477
+TEST PASSED
+=== /bin/npu_vec exit 0
+pmem0 after 5 s (uptime 9.02 s)
+/dev/pmem0 /models ext4 ro,relatime,dax=always 0 0
+=== running /models/run.sh
+=== qwen3.5-0.8b-q4.npullm greedy state f32
+npu-llm: qwen3.5-0.8b-q4.npullm
+  Qwen3.5 H=1024 L=24 (attn 6, deltanet 18) V=248320 heads 8/2 x 256, lin 16/16 x 128, MTP
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=550.1 MB  arena=169.9 MB  load 58.42s  (NPU)
+prompt (25 tokens): <|im_start|>user
+Explain in two sentences why on-device language models are useful.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+---
+On-device language models are useful because they allow models to learn language patterns directly from the user's own data without relying on expensive cloud infrastructure, which can be slow
+---
+prompt 25 tok, generated 32 tok; prefill 1.93s; decode 8.51s (3.64 tok/s wall clock); steps 31, tokens/step 1.000, descriptors/step 518, npu.exec/step 1.00
+npu (decode): busy 415361942 cycles, read 19333888064 B, written 791208948 B, 16058 descriptors, 901966 TLB misses
+npu (prefill): busy 92819345 cycles, read 2153914560 B, written 251565132 B, 1784 descriptors, 52558 TLB misses
+{
+ "model": "qwen3.5-0.8b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 25,
+ "gen_tokens": 32,
+ "steps": 31,
+ "descs": 16058,
+ "execs": 31,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 1.93016,
+ "decode_s": 8.50934,
+ "npu_decode": {
+  "busy_cycles": 415361942,
+  "bytes_rd": 19333888064,
+  "bytes_wr": 791208948,
+  "macs": 94014128128,
+  "fmacs": 0,
+  "vec_elems": 740865280,
+  "descs": 16058,
+  "tlb_misses": 901966
+ },
+ "npu_prefill": {
+  "busy_cycles": 92819345,
+  "bytes_rd": 2153914560,
+  "bytes_wr": 251565132,
+  "macs": 15913861120,
+  "fmacs": 0,
+  "vec_elems": 745086208,
+  "descs": 1784,
+  "tlb_misses": 52558
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 2070, 3983, 310, 3827, 3992, 12261, 5774, 494, 279, 1156, 579, 1765, 795, 1973, 37281, 383, 11064, 9158, 13343, 11, 864, 628, 381, 6103]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models are useful because they allow models to learn language patterns directly from the user's own data without relying on expensive cloud infrastructure, which can be slow"]
+}
+=== qwen3.5-0.8b-q4.npullm mtp k=3 state f32
+npu-llm: qwen3.5-0.8b-q4.npullm
+  Qwen3.5 H=1024 L=24 (attn 6, deltanet 18) V=248320 heads 8/2 x 256, lin 16/16 x 128, MTP
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=550.1 MB  arena=265.6 MB  load 62.05s  (NPU)
+prompt (25 tokens): <|im_start|>user
+Explain in two sentences why on-device language models are useful.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+---
+On-device language models are useful because they allow models to learn language patterns directly from the user's own data without relying on expensive cloud infrastructure, which can be slow
+---
+prompt 25 tok, generated 32 tok; prefill 2.39s; decode 12.50s (2.48 tok/s wall clock); steps 16, tokens/step 1.938, descriptors/step 1018, npu.exec/step 2.94
+npu (decode): busy 613714184 cycles, read 24749585856 B, written 779753876 B, 16286 descriptors, 1207584 TLB misses
+npu (prefill): busy 109790399 cycles, read 3091042112 B, written 257563188 B, 1882 descriptors, 91060 TLB misses
+speculation (mtp, k=3): drafted 48 accepted 15 (31.2%), accept histogram: 7 6 0 3
+{
+ "model": "qwen3.5-0.8b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 25,
+ "gen_tokens": 32,
+ "steps": 16,
+ "descs": 16286,
+ "execs": 47,
+ "draft_tokens": 48,
+ "accepted": 15,
+ "accept_hist": [7, 6, 0, 3],
+ "prefill_s": 2.39254,
+ "decode_s": 12.50404,
+ "npu_decode": {
+  "busy_cycles": 613714184,
+  "bytes_rd": 24749585856,
+  "bytes_wr": 779753876,
+  "macs": 101051924480,
+  "fmacs": 0,
+  "vec_elems": 1869397504,
+  "descs": 16286,
+  "tlb_misses": 1207584
+ },
+ "npu_prefill": {
+  "busy_cycles": 109790399,
+  "bytes_rd": 3091042112,
+  "bytes_wr": 257563188,
+  "macs": 19705249792,
+  "fmacs": 0,
+  "vec_elems": 765462016,
+  "descs": 1882,
+  "tlb_misses": 91060
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 2070, 3983, 310, 3827, 3992, 12261, 5774, 494, 279, 1156, 579, 1765, 795, 1973, 37281, 383, 11064, 9158, 13343, 11, 864, 628, 381, 6103]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models are useful because they allow models to learn language patterns directly from the user's own data without relying on expensive cloud infrastructure, which can be slow"]
+}
+=== qwen3.5-0.8b-q4.npullm greedy state f16
+npu-llm: qwen3.5-0.8b-q4.npullm
+  Qwen3.5 H=1024 L=24 (attn 6, deltanet 18) V=248320 heads 8/2 x 256, lin 16/16 x 128, MTP
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=550.1 MB  arena=160.4 MB  load 57.30s  (NPU)
+prompt (25 tokens): <|im_start|>user
+Explain in two sentences why on-device language models are useful.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+---
+On-device language models are useful because they allow models to learn language patterns directly from the user's own data without relying on expensive cloud infrastructure, which significantly reduces latency
+---
+prompt 25 tok, generated 32 tok; prefill 1.93s; decode 8.38s (3.70 tok/s wall clock); steps 31, tokens/step 1.000, descriptors/step 518, npu.exec/step 1.00
+npu (decode): busy 409010427 cycles, read 18748782656 B, written 498656244 B, 16058 descriptors, 872700 TLB misses
+npu (prefill): busy 92728996 cycles, read 2021794560 B, written 194942028 B, 1784 descriptors, 60008 TLB misses
+{
+ "model": "qwen3.5-0.8b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 25,
+ "gen_tokens": 32,
+ "steps": 31,
+ "descs": 16058,
+ "execs": 31,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 1.92666,
+ "decode_s": 8.38236,
+ "npu_decode": {
+  "busy_cycles": 409010427,
+  "bytes_rd": 18748782656,
+  "bytes_wr": 498656244,
+  "macs": 94014128128,
+  "fmacs": 0,
+  "vec_elems": 740865280,
+  "descs": 16058,
+  "tlb_misses": 872700
+ },
+ "npu_prefill": {
+  "busy_cycles": 92728996,
+  "bytes_rd": 2021794560,
+  "bytes_wr": 194942028,
+  "macs": 15913861120,
+  "fmacs": 0,
+  "vec_elems": 745086208,
+  "descs": 1784,
+  "tlb_misses": 60008
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 2070, 3983, 310, 3827, 3992, 12261, 5774, 494, 279, 1156, 579, 1765, 795, 1973, 37281, 383, 11064, 9158, 13343, 11, 864, 11602, 24469, 37972]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models are useful because they allow models to learn language patterns directly from the user's own data without relying on expensive cloud infrastructure, which significantly reduces latency"]
+}
+=== qwen3.5-0.8b-q4.npullm mtp k=3 state f16
+npu-llm: qwen3.5-0.8b-q4.npullm
+  Qwen3.5 H=1024 L=24 (attn 6, deltanet 18) V=248320 heads 8/2 x 256, lin 16/16 x 128, MTP
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=550.1 MB  arena=227.8 MB  load 60.55s  (NPU)
+prompt (25 tokens): <|im_start|>user
+Explain in two sentences why on-device language models are useful.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+---
+On-device language models are useful because they allow models to learn language patterns directly from the user's own data, which significantly improves accuracy and reduces the need for expensive
+---
+prompt 25 tok, generated 32 tok; prefill 2.39s; decode 13.29s (2.33 tok/s wall clock); steps 17, tokens/step 1.824, descriptors/step 1018, npu.exec/step 2.94
+npu (decode): busy 651419632 cycles, read 25862023872 B, written 667722128 B, 17310 descriptors, 1153183 TLB misses
+npu (prefill): busy 109657062 cycles, read 2958923136 B, written 200940084 B, 1882 descriptors, 91237 TLB misses
+speculation (mtp, k=3): drafted 51 accepted 14 (27.5%), accept histogram: 7 7 2 1
+{
+ "model": "qwen3.5-0.8b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 25,
+ "gen_tokens": 32,
+ "steps": 17,
+ "descs": 17310,
+ "execs": 50,
+ "draft_tokens": 51,
+ "accepted": 14,
+ "accept_hist": [7, 7, 2, 1],
+ "prefill_s": 2.38964,
+ "decode_s": 13.28702,
+ "npu_decode": {
+  "busy_cycles": 651419632,
+  "bytes_rd": 25862023872,
+  "bytes_wr": 667722128,
+  "macs": 107564924928,
+  "fmacs": 0,
+  "vec_elems": 1985623040,
+  "descs": 17310,
+  "tlb_misses": 1153183
+ },
+ "npu_prefill": {
+  "busy_cycles": 109657062,
+  "bytes_rd": 2958923136,
+  "bytes_wr": 200940084,
+  "macs": 19705249792,
+  "fmacs": 0,
+  "vec_elems": 765462016,
+  "descs": 1882,
+  "tlb_misses": 91237
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 2070, 3983, 310, 3827, 3992, 12261, 5774, 494, 279, 1156, 579, 1765, 795, 11, 864, 11602, 33793, 13016, 321, 24469, 279, 1144, 364, 11064]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models are useful because they allow models to learn language patterns directly from the user's own data, which significantly improves accuracy and reduces the need for expensive"]
+}
+=== qwen3.5-0.8b-q4.npullm ngram k=3 state f16
+npu-llm: qwen3.5-0.8b-q4.npullm
+  Qwen3.5 H=1024 L=24 (attn 6, deltanet 18) V=248320 heads 8/2 x 256, lin 16/16 x 128, MTP
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=550.1 MB  arena=223.0 MB  load 59.99s  (NPU)
+prompt (25 tokens): <|im_start|>user
+Explain in two sentences why on-device language models are useful.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+---
+On-device language models are useful because they allow models to learn language patterns directly from the user's own data without relying on expensive cloud infrastructure, which significantly reduces latency
+---
+prompt 25 tok, generated 32 tok; prefill 1.93s; decode 9.33s (3.32 tok/s wall clock); steps 28, tokens/step 1.107, descriptors/step 606, npu.exec/step 1.18
+npu (decode): busy 448542526 cycles, read 17530852928 B, written 765922740 B, 16958 descriptors, 950853 TLB misses
+npu (prefill): busy 92728112 cycles, read 2021794624 B, written 194942028 B, 1784 descriptors, 65062 TLB misses
+speculation (ngram, k=3): drafted 15 accepted 3 (20.0%), accept histogram: 27 0 0 1
+{
+ "model": "qwen3.5-0.8b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 25,
+ "gen_tokens": 32,
+ "steps": 28,
+ "descs": 16958,
+ "execs": 33,
+ "draft_tokens": 15,
+ "accepted": 3,
+ "accept_hist": [27, 0, 0, 1],
+ "prefill_s": 1.92824,
+ "decode_s": 9.3304,
+ "npu_decode": {
+  "busy_cycles": 448542526,
+  "bytes_rd": 17530852928,
+  "bytes_wr": 765922740,
+  "macs": 85863055360,
+  "fmacs": 0,
+  "vec_elems": 1649910016,
+  "descs": 16958,
+  "tlb_misses": 950853
+ },
+ "npu_prefill": {
+  "busy_cycles": 92728112,
+  "bytes_rd": 2021794624,
+  "bytes_wr": 194942028,
+  "macs": 15913861120,
+  "fmacs": 0,
+  "vec_elems": 745086208,
+  "descs": 1784,
+  "tlb_misses": 65062
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 2070, 3983, 310, 3827, 3992, 12261, 5774, 494, 279, 1156, 579, 1765, 795, 1973, 37281, 383, 11064, 9158, 13343, 11, 864, 11602, 24469, 37972]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models are useful because they allow models to learn language patterns directly from the user's own data without relying on expensive cloud infrastructure, which significantly reduces latency"]
+}
+=== qwen3.5-0.8b-q4.npullm greedy state f16 scores f16
+npu-llm: qwen3.5-0.8b-q4.npullm
+  Qwen3.5 H=1024 L=24 (attn 6, deltanet 18) V=248320 heads 8/2 x 256, lin 16/16 x 128, MTP
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=550.1 MB  arena=160.4 MB  load 57.20s  (NPU)
+prompt (25 tokens): <|im_start|>user
+Explain in two sentences why on-device language models are useful.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+---
+On-device language models are useful because they allow models to learn language patterns directly from the user's own data, which significantly improves accuracy and reduces the need for expensive
+---
+prompt 25 tok, generated 32 tok; prefill 2.04s; decode 8.38s (3.70 tok/s wall clock); steps 31, tokens/step 1.000, descriptors/step 518, npu.exec/step 1.00
+npu (decode): busy 409119625 cycles, read 18748543040 B, written 498534228 B, 16058 descriptors, 908116 TLB misses
+npu (prefill): busy 92708259 cycles, read 2021641088 B, written 194882028 B, 1784 descriptors, 52658 TLB misses
+{
+ "model": "qwen3.5-0.8b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 25,
+ "gen_tokens": 32,
+ "steps": 31,
+ "descs": 16058,
+ "execs": 31,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 2.0411,
+ "decode_s": 8.3821,
+ "npu_decode": {
+  "busy_cycles": 409119625,
+  "bytes_rd": 18748543040,
+  "bytes_wr": 498534228,
+  "macs": 94014128128,
+  "fmacs": 0,
+  "vec_elems": 740865280,
+  "descs": 16058,
+  "tlb_misses": 908116
+ },
+ "npu_prefill": {
+  "busy_cycles": 92708259,
+  "bytes_rd": 2021641088,
+  "bytes_wr": 194882028,
+  "macs": 15913861120,
+  "fmacs": 0,
+  "vec_elems": 745086208,
+  "descs": 1784,
+  "tlb_misses": 52658
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 2070, 3983, 310, 3827, 3992, 12261, 5774, 494, 279, 1156, 579, 1765, 795, 11, 864, 11602, 33793, 13016, 321, 24469, 279, 1144, 364, 11064]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models are useful because they allow models to learn language patterns directly from the user's own data, which significantly improves accuracy and reduces the need for expensive"]
+}
+=== qwen3.5-0.8b-q4.npullm mtp k=3 state f16 scores f16
+npu-llm: qwen3.5-0.8b-q4.npullm
+  Qwen3.5 H=1024 L=24 (attn 6, deltanet 18) V=248320 heads 8/2 x 256, lin 16/16 x 128, MTP
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=550.1 MB  arena=227.8 MB  load 61.25s  (NPU)
+prompt (25 tokens): <|im_start|>user
+Explain in two sentences why on-device language models are useful.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+---
+On-device language models are useful because they allow models to learn language patterns directly from the user's own data without relying on expensive cloud infrastructure, which significantly reduces latency
+---
+prompt 25 tok, generated 32 tok; prefill 2.27s; decode 13.27s (2.34 tok/s wall clock); steps 17, tokens/step 1.824, descriptors/step 1018, npu.exec/step 2.94
+npu (decode): busy 651909960 cycles, read 25871349952 B, written 667966112 B, 17310 descriptors, 1262036 TLB misses
+npu (prefill): busy 109618048 cycles, read 2958742016 B, written 200869236 B, 1882 descriptors, 85012 TLB misses
+speculation (mtp, k=3): drafted 51 accepted 16 (31.4%), accept histogram: 7 7 0 3
+{
+ "model": "qwen3.5-0.8b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 25,
+ "gen_tokens": 32,
+ "steps": 17,
+ "descs": 17310,
+ "execs": 50,
+ "draft_tokens": 51,
+ "accepted": 16,
+ "accept_hist": [7, 7, 0, 3],
+ "prefill_s": 2.2726,
+ "decode_s": 13.2746,
+ "npu_decode": {
+  "busy_cycles": 651909960,
+  "bytes_rd": 25871349952,
+  "bytes_wr": 667966112,
+  "macs": 107574362112,
+  "fmacs": 0,
+  "vec_elems": 1986655232,
+  "descs": 17310,
+  "tlb_misses": 1262036
+ },
+ "npu_prefill": {
+  "busy_cycles": 109618048,
+  "bytes_rd": 2958742016,
+  "bytes_wr": 200869236,
+  "macs": 19705249792,
+  "fmacs": 0,
+  "vec_elems": 765462016,
+  "descs": 1882,
+  "tlb_misses": 85012
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 2070, 3983, 310, 3827, 3992, 12261, 5774, 494, 279, 1156, 579, 1765, 795, 1973, 37281, 383, 11064, 9158, 13343, 11, 864, 11602, 24469, 37972]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models are useful because they allow models to learn language patterns directly from the user's own data without relying on expensive cloud infrastructure, which significantly reduces latency"]
+}
+=== qwen3.5-0.8b-q4.npullm greedy profiled f32
+npu-llm: qwen3.5-0.8b-q4.npullm
+  Qwen3.5 H=1024 L=24 (attn 6, deltanet 18) V=248320 heads 8/2 x 256, lin 16/16 x 128, MTP
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=550.1 MB  arena=169.9 MB  load 57.10s  (NPU)
+prompt (25 tokens): <|im_start|>user
+Explain in two sentences why on-device language models are useful.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+---
+On-device language models are useful because they allow models to learn language patterns directly from
+---
+prompt 25 tok, generated 16 tok; prefill 1.93s; decode 5.13s (2.92 tok/s wall clock); steps 15, tokens/step 1.000, descriptors/step 518, npu.exec/step 1.00
+npu (decode): busy 201508952 cycles, read 9353851968 B, written 382812852 B, 7770 descriptors, 469753 TLB misses
+npu (prefill): busy 92850997 cycles, read 2153913600 B, written 251565132 B, 1784 descriptors, 70678 TLB misses
+{
+ "model": "qwen3.5-0.8b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 25,
+ "gen_tokens": 16,
+ "steps": 15,
+ "descs": 7770,
+ "execs": 15,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 1.9302,
+ "decode_s": 5.12824,
+ "npu_decode": {
+  "busy_cycles": 201508952,
+  "bytes_rd": 9353851968,
+  "bytes_wr": 382812852,
+  "macs": 45487865856,
+  "fmacs": 0,
+  "vec_elems": 358483200,
+  "descs": 7770,
+  "tlb_misses": 469753
+ },
+ "npu_prefill": {
+  "busy_cycles": 92850997,
+  "bytes_rd": 2153913600,
+  "bytes_wr": 251565132,
+  "macs": 15913861120,
+  "fmacs": 0,
+  "vec_elems": 745086208,
+  "descs": 1784,
+  "tlb_misses": 70678
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 2070, 3983, 310, 3827, 3992, 12261, 5774, 494]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models are useful because they allow models to learn language patterns directly from"]
+}
+=== prof.csv begin f32
+graph,idx,layer,label,opcode,flags,x,s2,s3,s4,s5,calls,busy,bytes_rd,bytes_wr,macs,fmacs,vec_elems,descs,tlb
+step_B1_T1_m35,0,-1,embed,48,0,0,1,2048,5,0,15,3861,33600,30720,0,0,0,15,913
+step_B1_T1_m35,1,-1,embed,32,0,1,1,1024,0,1,15,5395,48000,61440,0,0,53760,15,637
+step_B1_T1_m35,2,-1,rope,48,0,0,1,256,5,0,15,3093,6720,3840,0,0,0,15,901
+step_B1_T1_m35,3,-1,dn.conv_shift,49,0,0,18,73728,0,0,15,676569,19908480,19906560,0,0,0,15,3277
+step_B1_T1_m35,4,0,dn.norm,32,0,8960,1,1024,768,1,15,34913,201600,16320,0,0,533760,15,1825
+step_B1_T1_m35,5,0,dn.in_proj,16,0,8259,1,8224,1024,1,15,1448863,71073600,493440,505282560,0,0,15,2620
+step_B1_T1_m35,6,0,dn.conv,49,0,0,1,24576,0,0,15,14080,370560,368640,0,0,0,15,402
+step_B1_T1_m35,7,0,dn.conv,32,0,0,1,12288,776,1,15,91703,1491840,368640,0,0,744960,15,4279
+step_B1_T1_m35,8,0,dn.conv,32,0,0,1,12288,777,1,15,191930,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,9,0,dn.qk_l2norm,32,0,0,16,128,102,1,15,45550,263040,122880,0,0,1658880,15,635
+step_B1_T1_m35,10,0,dn.qk_l2norm,32,0,0,16,128,102,1,15,44223,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,11,0,dn.gates,32,0,0,1,32,796,1,15,10035,21120,1920,0,0,380160,15,1040
+step_B1_T1_m35,12,0,dn.gates,16,0,8192,16,2,16,1,15,8341,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,13,0,dn.gates,32,0,0,16,128,69,1,15,16182,278400,960,0,0,737280,15,99
+step_B1_T1_m35,14,0,dn.recur,16,17,8192,2,128,128,16,15,581715,16007040,245760,15728640,0,0,15,508
+step_B1_T1_m35,15,0,dn.recur,32,0,0,16,256,784,1,15,28025,408960,245760,0,0,1228800,15,1061
+step_B1_T1_m35,16,0,dn.recur,16,35,8192,128,128,1,16,15,1129298,19678080,15728640,3932160,0,0,15,594
+step_B1_T1_m35,17,0,dn.regs,3,0,0,14,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,18,0,dn.out_norm,32,0,0,16,128,775,1,15,100573,508800,122880,0,0,3440640,15,1627
+step_B1_T1_m35,19,0,dn.out_norm,32,0,8960,1,2048,100,1,15,45281,140160,32640,0,0,683520,15,275
+step_B1_T1_m35,20,0,dn.out_proj,16,2,8259,1,1024,2048,1,15,492928,17790720,61440,125829120,0,0,15,40
+step_B1_T1_m35,21,0,mlp.norm,32,0,8960,1,1024,768,1,15,32793,201600,16320,0,0,533760,15,617
+step_B1_T1_m35,22,0,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1180114,61949760,430080,440401920,0,0,15,1438
+step_B1_T1_m35,23,0,mlp.act,32,0,8960,1,7168,769,1,15,114225,447360,57120,0,0,1781760,15,497
+step_B1_T1_m35,24,0,mlp.down,16,2,8259,1,1024,3584,1,15,560660,33052800,61440,220200960,0,0,15,219
+step_B1_T1_m35,25,1,dn.norm,32,0,8960,1,1024,768,1,15,31386,186240,16320,0,0,533760,15,285
+step_B1_T1_m35,26,1,dn.in_proj,16,0,8259,1,8224,1024,1,15,1253601,71073600,493440,505282560,0,0,15,2140
+step_B1_T1_m35,27,1,dn.conv,49,0,0,1,24576,0,0,15,14160,370560,368640,0,0,0,15,420
+step_B1_T1_m35,28,1,dn.conv,32,0,0,1,12288,776,1,15,91016,1491840,368640,0,0,744960,15,4836
+step_B1_T1_m35,29,1,dn.conv,32,0,0,1,12288,777,1,15,191895,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,30,1,dn.qk_l2norm,32,0,0,16,128,102,1,15,45314,263040,122880,0,0,1658880,15,468
+step_B1_T1_m35,31,1,dn.qk_l2norm,32,0,0,16,128,102,1,15,44224,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,32,1,dn.gates,32,0,0,1,32,796,1,15,9183,21120,1920,0,0,380160,15,178
+step_B1_T1_m35,33,1,dn.gates,16,0,8192,16,2,16,1,15,8370,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,34,1,dn.gates,32,0,0,16,128,69,1,15,16041,278400,960,0,0,737280,15,0
+step_B1_T1_m35,35,1,dn.recur,16,17,8192,2,128,128,16,15,582114,16007040,245760,15728640,0,0,15,1137
+step_B1_T1_m35,36,1,dn.recur,32,0,0,16,256,784,1,15,28057,408960,245760,0,0,1228800,15,1142
+step_B1_T1_m35,37,1,dn.recur,16,35,8192,128,128,1,16,15,1128995,19678080,15728640,3932160,0,0,15,716
+step_B1_T1_m35,38,1,dn.regs,3,0,0,14,0,0,0,15,806,1920,0,0,0,0,15,0
+step_B1_T1_m35,39,1,dn.out_norm,32,0,0,16,128,775,1,15,100072,508800,122880,0,0,3440640,15,1695
+step_B1_T1_m35,40,1,dn.out_norm,32,0,8960,1,2048,100,1,15,45273,140160,32640,0,0,683520,15,232
+step_B1_T1_m35,41,1,dn.out_proj,16,2,8259,1,1024,2048,1,15,482821,17790720,61440,125829120,0,0,15,456
+step_B1_T1_m35,42,1,mlp.norm,32,0,8960,1,1024,768,1,15,32843,201600,16320,0,0,533760,15,702
+step_B1_T1_m35,43,1,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1532469,61949760,430080,440401920,0,0,15,2211
+step_B1_T1_m35,44,1,mlp.act,32,0,8960,1,7168,769,1,15,114216,447360,57120,0,0,1781760,15,523
+step_B1_T1_m35,45,1,mlp.down,16,2,8259,1,1024,3584,1,15,560743,33052800,61440,220200960,0,0,15,395
+step_B1_T1_m35,46,2,dn.norm,32,0,8960,1,1024,768,1,15,31398,186240,16320,0,0,533760,15,349
+step_B1_T1_m35,47,2,dn.in_proj,16,0,8259,1,8224,1024,1,15,1253420,71073600,493440,505282560,0,0,15,1765
+step_B1_T1_m35,48,2,dn.conv,49,0,0,1,24576,0,0,15,14049,370560,368640,0,0,0,15,416
+step_B1_T1_m35,49,2,dn.conv,32,0,0,1,12288,776,1,15,90756,1491840,368640,0,0,744960,15,4023
+step_B1_T1_m35,50,2,dn.conv,32,0,0,1,12288,777,1,15,192961,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,51,2,dn.qk_l2norm,32,0,0,16,128,102,1,15,45502,263040,122880,0,0,1658880,15,586
+step_B1_T1_m35,52,2,dn.qk_l2norm,32,0,0,16,128,102,1,15,44219,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,53,2,dn.gates,32,0,0,1,32,796,1,15,9958,21120,1920,0,0,380160,15,809
+step_B1_T1_m35,54,2,dn.gates,16,0,8192,16,2,16,1,15,8329,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,55,2,dn.gates,32,0,0,16,128,69,1,15,16118,278400,960,0,0,737280,15,64
+step_B1_T1_m35,56,2,dn.recur,16,17,8192,2,128,128,16,15,581837,16007040,245760,15728640,0,0,15,495
+step_B1_T1_m35,57,2,dn.recur,32,0,0,16,256,784,1,15,27652,408960,245760,0,0,1228800,15,439
+step_B1_T1_m35,58,2,dn.recur,16,35,8192,128,128,1,16,15,1128860,19678080,15728640,3932160,0,0,15,708
+step_B1_T1_m35,59,2,dn.regs,3,0,0,14,0,0,0,15,807,1920,0,0,0,0,15,0
+step_B1_T1_m35,60,2,dn.out_norm,32,0,0,16,128,775,1,15,99793,508800,122880,0,0,3440640,15,983
+step_B1_T1_m35,61,2,dn.out_norm,32,0,8960,1,2048,100,1,15,45250,140160,32640,0,0,683520,15,226
+step_B1_T1_m35,62,2,dn.out_proj,16,2,8259,1,1024,2048,1,15,482780,17790720,61440,125829120,0,0,15,54
+step_B1_T1_m35,63,2,mlp.norm,32,0,8960,1,1024,768,1,15,32544,201600,16320,0,0,533760,15,260
+step_B1_T1_m35,64,2,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1175820,61949760,430080,440401920,0,0,15,287
+step_B1_T1_m35,65,2,mlp.act,32,0,8960,1,7168,769,1,15,114202,447360,57120,0,0,1781760,15,286
+step_B1_T1_m35,66,2,mlp.down,16,2,8259,1,1024,3584,1,15,561531,33052800,61440,220200960,0,0,15,281
+step_B1_T1_m35,67,3,attn.norm,32,0,8960,1,1024,768,1,15,32155,186240,16320,0,0,533760,15,1100
+step_B1_T1_m35,68,3,attn.qkv,16,0,8259,1,5120,1024,1,15,783685,44255040,307200,314572800,0,0,15,1623
+step_B1_T1_m35,69,3,attn.qk_norm,32,0,0,8,256,97,1,15,36350,385920,122880,0,0,921600,15,946
+step_B1_T1_m35,70,3,attn.qk_norm,32,0,0,2,256,97,1,15,9912,94080,30720,0,0,230400,15,120
+step_B1_T1_m35,71,3,attn.rope,32,0,0,8,64,99,1,15,7500,78720,30720,0,0,399360,15,562
+step_B1_T1_m35,72,3,attn.rope,32,0,0,2,64,99,1,15,2488,17280,7680,0,0,99840,15,0
+step_B1_T1_m35,73,3,attn.q_quant,32,0,8960,8,256,100,1,15,45095,140160,32640,0,0,737280,15,0
+step_B1_T1_m35,74,3,attn.kv_write,32,0,8960,1,256,100,2,15,12430,32640,8160,0,0,184320,15,1545
+step_B1_T1_m35,75,3,attn.kv_write,32,0,8960,1,256,772,2,15,10570,78720,7740,0,0,230400,15,1081
+step_B1_T1_m35,76,3,attn.qk,16,0,8243,4,8,256,2,15,11633,357120,15840,1507328,0,0,15,1166
+step_B1_T1_m35,77,3,attn.softmax,32,0,800,4,8,791,2,15,32092,75648,5432,0,0,1505280,15,1109
+step_B1_T1_m35,78,3,attn.pv,16,1,51,4,256,8,2,15,18193,524160,122880,1507328,0,0,15,60
+step_B1_T1_m35,79,3,attn.regs,3,0,0,10,0,0,0,15,803,1920,0,0,0,0,15,0
+step_B1_T1_m35,80,3,attn.regs,3,0,0,12,0,0,0,15,803,1920,0,0,0,0,15,0
+step_B1_T1_m35,81,3,attn.regs,3,0,0,11,0,0,0,15,800,1920,0,0,0,0,15,0
+step_B1_T1_m35,82,3,attn.regs,3,0,0,13,0,0,0,15,801,1920,0,0,0,0,15,0
+step_B1_T1_m35,83,3,attn.gate,32,0,8960,8,256,771,1,15,64969,263040,32640,0,0,1044480,15,180
+step_B1_T1_m35,84,3,attn.o_proj,16,2,8259,1,1024,2048,1,15,336558,17790720,61440,125829120,0,0,15,334
+step_B1_T1_m35,85,3,mlp.norm,32,0,8960,1,1024,768,1,15,32366,201600,16320,0,0,533760,15,389
+step_B1_T1_m35,86,3,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1093148,61949760,430080,440401920,0,0,15,957
+step_B1_T1_m35,87,3,mlp.act,32,0,8960,1,7168,769,1,15,114127,447360,57120,0,0,1781760,15,502
+step_B1_T1_m35,88,3,mlp.down,16,2,8259,1,1024,3584,1,15,556297,33052800,61440,220200960,0,0,15,284
+step_B1_T1_m35,89,4,dn.norm,32,0,8960,1,1024,768,1,15,31398,186240,16320,0,0,533760,15,258
+step_B1_T1_m35,90,4,dn.in_proj,16,0,8259,1,8224,1024,1,15,1251381,71073600,493440,505282560,0,0,15,1535
+step_B1_T1_m35,91,4,dn.conv,49,0,0,1,24576,0,0,15,13964,370560,368640,0,0,0,15,430
+step_B1_T1_m35,92,4,dn.conv,32,0,0,1,12288,776,1,15,91912,1491840,368640,0,0,744960,15,7031
+step_B1_T1_m35,93,4,dn.conv,32,0,0,1,12288,777,1,15,192299,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,94,4,dn.qk_l2norm,32,0,0,16,128,102,1,15,45302,263040,122880,0,0,1658880,15,624
+step_B1_T1_m35,95,4,dn.qk_l2norm,32,0,0,16,128,102,1,15,44289,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,96,4,dn.gates,32,0,0,1,32,796,1,15,9189,21120,1920,0,0,380160,15,210
+step_B1_T1_m35,97,4,dn.gates,16,0,8192,16,2,16,1,15,8349,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,98,4,dn.gates,32,0,0,16,128,69,1,15,16157,278400,960,0,0,737280,15,88
+step_B1_T1_m35,99,4,dn.recur,16,17,8192,2,128,128,16,15,582586,16007040,245760,15728640,0,0,15,1309
+step_B1_T1_m35,100,4,dn.recur,32,0,0,16,256,784,1,15,28181,408960,245760,0,0,1228800,15,1290
+step_B1_T1_m35,101,4,dn.recur,16,35,8192,128,128,1,16,15,1128181,19678080,15728640,3932160,0,0,15,692
+step_B1_T1_m35,102,4,dn.regs,3,0,0,14,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,103,4,dn.out_norm,32,0,0,16,128,775,1,15,100217,508800,122880,0,0,3440640,15,1673
+step_B1_T1_m35,104,4,dn.out_norm,32,0,8960,1,2048,100,1,15,45211,140160,32640,0,0,683520,15,224
+step_B1_T1_m35,105,4,dn.out_proj,16,2,8259,1,1024,2048,1,15,479549,17790720,61440,125829120,0,0,15,51
+step_B1_T1_m35,106,4,mlp.norm,32,0,8960,1,1024,768,1,15,32999,201600,16320,0,0,533760,15,778
+step_B1_T1_m35,107,4,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1177792,61949760,430080,440401920,0,0,15,1231
+step_B1_T1_m35,108,4,mlp.act,32,0,8960,1,7168,769,1,15,114218,447360,57120,0,0,1781760,15,356
+step_B1_T1_m35,109,4,mlp.down,16,2,8259,1,1024,3584,1,15,561041,33052800,61440,220200960,0,0,15,233
+step_B1_T1_m35,110,5,dn.norm,32,0,8960,1,1024,768,1,15,31395,186240,16320,0,0,533760,15,405
+step_B1_T1_m35,111,5,dn.in_proj,16,0,8259,1,8224,1024,1,15,1253300,71073600,493440,505282560,0,0,15,1218
+step_B1_T1_m35,112,5,dn.conv,49,0,0,1,24576,0,0,15,14154,370560,368640,0,0,0,15,407
+step_B1_T1_m35,113,5,dn.conv,32,0,0,1,12288,776,1,15,90695,1491840,368640,0,0,744960,15,3396
+step_B1_T1_m35,114,5,dn.conv,32,0,0,1,12288,777,1,15,192152,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,115,5,dn.qk_l2norm,32,0,0,16,128,102,1,15,45327,263040,122880,0,0,1658880,15,557
+step_B1_T1_m35,116,5,dn.qk_l2norm,32,0,0,16,128,102,1,15,44251,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,117,5,dn.gates,32,0,0,1,32,796,1,15,9852,21120,1920,0,0,380160,15,737
+step_B1_T1_m35,118,5,dn.gates,16,0,8192,16,2,16,1,15,8346,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,119,5,dn.gates,32,0,0,16,128,69,1,15,16065,278400,960,0,0,737280,15,0
+step_B1_T1_m35,120,5,dn.recur,16,17,8192,2,128,128,16,15,580011,16007040,245760,15728640,0,0,15,492
+step_B1_T1_m35,121,5,dn.recur,32,0,0,16,256,784,1,15,27471,408960,245760,0,0,1228800,15,518
+step_B1_T1_m35,122,5,dn.recur,16,35,8192,128,128,1,16,15,1128789,19678080,15728640,3932160,0,0,15,678
+step_B1_T1_m35,123,5,dn.regs,3,0,0,14,0,0,0,15,812,1920,0,0,0,0,15,0
+step_B1_T1_m35,124,5,dn.out_norm,32,0,0,16,128,775,1,15,99978,508800,122880,0,0,3440640,15,1195
+step_B1_T1_m35,125,5,dn.out_norm,32,0,8960,1,2048,100,1,15,45290,140160,32640,0,0,683520,15,315
+step_B1_T1_m35,126,5,dn.out_proj,16,2,8259,1,1024,2048,1,15,483734,17790720,61440,125829120,0,0,15,316
+step_B1_T1_m35,127,5,mlp.norm,32,0,8960,1,1024,768,1,15,32607,201600,16320,0,0,533760,15,226
+step_B1_T1_m35,128,5,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1175593,61949760,430080,440401920,0,0,15,1231
+step_B1_T1_m35,129,5,mlp.act,32,0,8960,1,7168,769,1,15,114170,447360,57120,0,0,1781760,15,495
+step_B1_T1_m35,130,5,mlp.down,16,2,8259,1,1024,3584,1,15,561145,33052800,61440,220200960,0,0,15,230
+step_B1_T1_m35,131,6,dn.norm,32,0,8960,1,1024,768,1,15,32312,186240,16320,0,0,533760,15,1215
+step_B1_T1_m35,132,6,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252868,71073600,493440,505282560,0,0,15,1518
+step_B1_T1_m35,133,6,dn.conv,49,0,0,1,24576,0,0,15,14227,370560,368640,0,0,0,15,416
+step_B1_T1_m35,134,6,dn.conv,32,0,0,1,12288,776,1,15,91753,1491840,368640,0,0,744960,15,4676
+step_B1_T1_m35,135,6,dn.conv,32,0,0,1,12288,777,1,15,191860,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,136,6,dn.qk_l2norm,32,0,0,16,128,102,1,15,45585,263040,122880,0,0,1658880,15,479
+step_B1_T1_m35,137,6,dn.qk_l2norm,32,0,0,16,128,102,1,15,44243,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,138,6,dn.gates,32,0,0,1,32,796,1,15,9178,21120,1920,0,0,380160,15,248
+step_B1_T1_m35,139,6,dn.gates,16,0,8192,16,2,16,1,15,8354,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,140,6,dn.gates,32,0,0,16,128,69,1,15,16173,278400,960,0,0,737280,15,0
+step_B1_T1_m35,141,6,dn.recur,16,17,8192,2,128,128,16,15,582692,16007040,245760,15728640,0,0,15,487
+step_B1_T1_m35,142,6,dn.recur,32,0,0,16,256,784,1,15,28108,408960,245760,0,0,1228800,15,1309
+step_B1_T1_m35,143,6,dn.recur,16,35,8192,128,128,1,16,15,1128666,19678080,15728640,3932160,0,0,15,505
+step_B1_T1_m35,144,6,dn.regs,3,0,0,14,0,0,0,15,799,1920,0,0,0,0,15,0
+step_B1_T1_m35,145,6,dn.out_norm,32,0,0,16,128,775,1,15,100429,508800,122880,0,0,3440640,15,1737
+step_B1_T1_m35,146,6,dn.out_norm,32,0,8960,1,2048,100,1,15,45265,140160,32640,0,0,683520,15,226
+step_B1_T1_m35,147,6,dn.out_proj,16,2,8259,1,1024,2048,1,15,483773,17790720,61440,125829120,0,0,15,77
+step_B1_T1_m35,148,6,mlp.norm,32,0,8960,1,1024,768,1,15,32945,201600,16320,0,0,533760,15,584
+step_B1_T1_m35,149,6,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1176672,61949760,430080,440401920,0,0,15,1708
+step_B1_T1_m35,150,6,mlp.act,32,0,8960,1,7168,769,1,15,114195,447360,57120,0,0,1781760,15,496
+step_B1_T1_m35,151,6,mlp.down,16,2,8259,1,1024,3584,1,15,560767,33052800,61440,220200960,0,0,15,300
+step_B1_T1_m35,152,7,attn.norm,32,0,8960,1,1024,768,1,15,31406,186240,16320,0,0,533760,15,292
+step_B1_T1_m35,153,7,attn.qkv,16,0,8259,1,5120,1024,1,15,783122,44255040,307200,314572800,0,0,15,1171
+step_B1_T1_m35,154,7,attn.qk_norm,32,0,0,8,256,97,1,15,35747,385920,122880,0,0,921600,15,415
+step_B1_T1_m35,155,7,attn.qk_norm,32,0,0,2,256,97,1,15,9848,94080,30720,0,0,230400,15,120
+step_B1_T1_m35,156,7,attn.rope,32,0,0,8,64,99,1,15,7506,78720,30720,0,0,399360,15,573
+step_B1_T1_m35,157,7,attn.rope,32,0,0,2,64,99,1,15,2476,17280,7680,0,0,99840,15,0
+step_B1_T1_m35,158,7,attn.q_quant,32,0,8960,8,256,100,1,15,45033,140160,32640,0,0,737280,15,0
+step_B1_T1_m35,159,7,attn.kv_write,32,0,8960,1,256,100,2,15,12355,32640,8160,0,0,184320,15,1471
+step_B1_T1_m35,160,7,attn.kv_write,32,0,8960,1,256,772,2,15,10844,78720,7740,0,0,230400,15,1479
+step_B1_T1_m35,161,7,attn.qk,16,0,8243,4,8,256,2,15,11570,357120,15840,1507328,0,0,15,1113
+step_B1_T1_m35,162,7,attn.softmax,32,0,800,4,8,791,2,15,31867,75648,5432,0,0,1505280,15,929
+step_B1_T1_m35,163,7,attn.pv,16,1,51,4,256,8,2,15,18825,524160,122880,1507328,0,0,15,735
+step_B1_T1_m35,164,7,attn.regs,3,0,0,10,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,165,7,attn.regs,3,0,0,12,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,166,7,attn.regs,3,0,0,11,0,0,0,15,803,1920,0,0,0,0,15,0
+step_B1_T1_m35,167,7,attn.regs,3,0,0,13,0,0,0,15,843,1920,0,0,0,0,15,0
+step_B1_T1_m35,168,7,attn.gate,32,0,8960,8,256,771,1,15,65010,263040,32640,0,0,1044480,15,185
+step_B1_T1_m35,169,7,attn.o_proj,16,2,8259,1,1024,2048,1,15,337109,17790720,61440,125829120,0,0,15,460
+step_B1_T1_m35,170,7,mlp.norm,32,0,8960,1,1024,768,1,15,32366,201600,16320,0,0,533760,15,358
+step_B1_T1_m35,171,7,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1093247,61949760,430080,440401920,0,0,15,1484
+step_B1_T1_m35,172,7,mlp.act,32,0,8960,1,7168,769,1,15,114178,447360,57120,0,0,1781760,15,527
+step_B1_T1_m35,173,7,mlp.down,16,2,8259,1,1024,3584,1,15,556874,33052800,61440,220200960,0,0,15,264
+step_B1_T1_m35,174,8,dn.norm,32,0,8960,1,1024,768,1,15,31379,186240,16320,0,0,533760,15,281
+step_B1_T1_m35,175,8,dn.in_proj,16,0,8259,1,8224,1024,1,15,1253141,71073600,493440,505282560,0,0,15,1849
+step_B1_T1_m35,176,8,dn.conv,49,0,0,1,24576,0,0,15,14215,370560,368640,0,0,0,15,437
+step_B1_T1_m35,177,8,dn.conv,32,0,0,1,12288,776,1,15,92943,1491840,368640,0,0,744960,15,3438
+step_B1_T1_m35,178,8,dn.conv,32,0,0,1,12288,777,1,15,192226,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,179,8,dn.qk_l2norm,32,0,0,16,128,102,1,15,46293,263040,122880,0,0,1658880,15,1149
+step_B1_T1_m35,180,8,dn.qk_l2norm,32,0,0,16,128,102,1,15,44562,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,181,8,dn.gates,32,0,0,1,32,796,1,15,9770,21120,1920,0,0,380160,15,745
+step_B1_T1_m35,182,8,dn.gates,16,0,8192,16,2,16,1,15,8366,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,183,8,dn.gates,32,0,0,16,128,69,1,15,16209,278400,960,0,0,737280,15,125
+step_B1_T1_m35,184,8,dn.recur,16,17,8192,2,128,128,16,15,580831,16007040,245760,15728640,0,0,15,491
+step_B1_T1_m35,185,8,dn.recur,32,0,0,16,256,784,1,15,27634,408960,245760,0,0,1228800,15,535
+step_B1_T1_m35,186,8,dn.recur,16,35,8192,128,128,1,16,15,1129719,19678080,15728640,3932160,0,0,15,640
+step_B1_T1_m35,187,8,dn.regs,3,0,0,14,0,0,0,15,803,1920,0,0,0,0,15,0
+step_B1_T1_m35,188,8,dn.out_norm,32,0,0,16,128,775,1,15,99937,508800,122880,0,0,3440640,15,1096
+step_B1_T1_m35,189,8,dn.out_norm,32,0,8960,1,2048,100,1,15,45255,140160,32640,0,0,683520,15,259
+step_B1_T1_m35,190,8,dn.out_proj,16,2,8259,1,1024,2048,1,15,482667,17790720,61440,125829120,0,0,15,378
+step_B1_T1_m35,191,8,mlp.norm,32,0,8960,1,1024,768,1,15,32548,201600,16320,0,0,533760,15,369
+step_B1_T1_m35,192,8,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1175182,61949760,430080,440401920,0,0,15,884
+step_B1_T1_m35,193,8,mlp.act,32,0,8960,1,7168,769,1,15,114203,447360,57120,0,0,1781760,15,507
+step_B1_T1_m35,194,8,mlp.down,16,2,8259,1,1024,3584,1,15,561541,33052800,61440,220200960,0,0,15,410
+step_B1_T1_m35,195,9,dn.norm,32,0,8960,1,1024,768,1,15,32325,186240,16320,0,0,533760,15,1285
+step_B1_T1_m35,196,9,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252686,71073600,493440,505282560,0,0,15,1348
+step_B1_T1_m35,197,9,dn.conv,49,0,0,1,24576,0,0,15,14026,370560,368640,0,0,0,15,402
+step_B1_T1_m35,198,9,dn.conv,32,0,0,1,12288,776,1,15,90619,1491840,368640,0,0,744960,15,4600
+step_B1_T1_m35,199,9,dn.conv,32,0,0,1,12288,777,1,15,192046,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,200,9,dn.qk_l2norm,32,0,0,16,128,102,1,15,45332,263040,122880,0,0,1658880,15,602
+step_B1_T1_m35,201,9,dn.qk_l2norm,32,0,0,16,128,102,1,15,44243,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,202,9,dn.gates,32,0,0,1,32,796,1,15,9224,21120,1920,0,0,380160,15,330
+step_B1_T1_m35,203,9,dn.gates,16,0,8192,16,2,16,1,15,8348,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,204,9,dn.gates,32,0,0,16,128,69,1,15,16154,278400,960,0,0,737280,15,72
+step_B1_T1_m35,205,9,dn.recur,16,17,8192,2,128,128,16,15,582149,16007040,245760,15728640,0,0,15,494
+step_B1_T1_m35,206,9,dn.recur,32,0,0,16,256,784,1,15,28025,408960,245760,0,0,1228800,15,1173
+step_B1_T1_m35,207,9,dn.recur,16,35,8192,128,128,1,16,15,1129445,19678080,15728640,3932160,0,0,15,690
+step_B1_T1_m35,208,9,dn.regs,3,0,0,14,0,0,0,15,816,1920,0,0,0,0,15,0
+step_B1_T1_m35,209,9,dn.out_norm,32,0,0,16,128,775,1,15,100484,508800,122880,0,0,3440640,15,1641
+step_B1_T1_m35,210,9,dn.out_norm,32,0,8960,1,2048,100,1,15,45245,140160,32640,0,0,683520,15,250
+step_B1_T1_m35,211,9,dn.out_proj,16,2,8259,1,1024,2048,1,15,484359,17790720,61440,125829120,0,0,15,47
+step_B1_T1_m35,212,9,mlp.norm,32,0,8960,1,1024,768,1,15,32829,201600,16320,0,0,533760,15,546
+step_B1_T1_m35,213,9,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1176448,61949760,430080,440401920,0,0,15,691
+step_B1_T1_m35,214,9,mlp.act,32,0,8960,1,7168,769,1,15,114181,447360,57120,0,0,1781760,15,245
+step_B1_T1_m35,215,9,mlp.down,16,2,8259,1,1024,3584,1,15,561453,33052800,61440,220200960,0,0,15,265
+step_B1_T1_m35,216,10,dn.norm,32,0,8960,1,1024,768,1,15,31395,186240,16320,0,0,533760,15,299
+step_B1_T1_m35,217,10,dn.in_proj,16,0,8259,1,8224,1024,1,15,1253653,71073600,493440,505282560,0,0,15,2206
+step_B1_T1_m35,218,10,dn.conv,49,0,0,1,24576,0,0,15,14126,370560,368640,0,0,0,15,443
+step_B1_T1_m35,219,10,dn.conv,32,0,0,1,12288,776,1,15,91469,1491840,368640,0,0,744960,15,3811
+step_B1_T1_m35,220,10,dn.conv,32,0,0,1,12288,777,1,15,192484,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,221,10,dn.qk_l2norm,32,0,0,16,128,102,1,15,45264,263040,122880,0,0,1658880,15,590
+step_B1_T1_m35,222,10,dn.qk_l2norm,32,0,0,16,128,102,1,15,44223,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,223,10,dn.gates,32,0,0,1,32,796,1,15,9128,21120,1920,0,0,380160,15,210
+step_B1_T1_m35,224,10,dn.gates,16,0,8192,16,2,16,1,15,8403,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,225,10,dn.gates,32,0,0,16,128,69,1,15,16153,278400,960,0,0,737280,15,88
+step_B1_T1_m35,226,10,dn.recur,16,17,8192,2,128,128,16,15,581856,16007040,245760,15728640,0,0,15,492
+step_B1_T1_m35,227,10,dn.recur,32,0,0,16,256,784,1,15,28945,408960,245760,0,0,1228800,15,2018
+step_B1_T1_m35,228,10,dn.recur,16,35,8192,128,128,1,16,15,1129090,19678080,15728640,3932160,0,0,15,734
+step_B1_T1_m35,229,10,dn.regs,3,0,0,14,0,0,0,15,816,1920,0,0,0,0,15,0
+step_B1_T1_m35,230,10,dn.out_norm,32,0,0,16,128,775,1,15,100349,508800,122880,0,0,3440640,15,1665
+step_B1_T1_m35,231,10,dn.out_norm,32,0,8960,1,2048,100,1,15,45149,140160,32640,0,0,683520,15,172
+step_B1_T1_m35,232,10,dn.out_proj,16,2,8259,1,1024,2048,1,15,481813,17790720,61440,125829120,0,0,15,42
+step_B1_T1_m35,233,10,mlp.norm,32,0,8960,1,1024,768,1,15,32831,201600,16320,0,0,533760,15,773
+step_B1_T1_m35,234,10,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1175797,61949760,430080,440401920,0,0,15,1411
+step_B1_T1_m35,235,10,mlp.act,32,0,8960,1,7168,769,1,15,114259,447360,57120,0,0,1781760,15,497
+step_B1_T1_m35,236,10,mlp.down,16,2,8259,1,1024,3584,1,15,561185,33052800,61440,220200960,0,0,15,232
+step_B1_T1_m35,237,11,attn.norm,32,0,8960,1,1024,768,1,15,31366,186240,16320,0,0,533760,15,272
+step_B1_T1_m35,238,11,attn.qkv,16,0,8259,1,5120,1024,1,15,782754,44255040,307200,314572800,0,0,15,1152
+step_B1_T1_m35,239,11,attn.qk_norm,32,0,0,8,256,97,1,15,36335,385920,122880,0,0,921600,15,977
+step_B1_T1_m35,240,11,attn.qk_norm,32,0,0,2,256,97,1,15,9825,94080,30720,0,0,230400,15,120
+step_B1_T1_m35,241,11,attn.rope,32,0,0,8,64,99,1,15,7537,78720,30720,0,0,399360,15,565
+step_B1_T1_m35,242,11,attn.rope,32,0,0,2,64,99,1,15,2460,17280,7680,0,0,99840,15,0
+step_B1_T1_m35,243,11,attn.q_quant,32,0,8960,8,256,100,1,15,45056,140160,32640,0,0,737280,15,0
+step_B1_T1_m35,244,11,attn.kv_write,32,0,8960,1,256,100,2,15,12369,32640,8160,0,0,184320,15,1478
+step_B1_T1_m35,245,11,attn.kv_write,32,0,8960,1,256,772,2,15,10156,78720,7740,0,0,230400,15,1004
+step_B1_T1_m35,246,11,attn.qk,16,0,8243,4,8,256,2,15,10657,357120,15840,1507328,0,0,15,773
+step_B1_T1_m35,247,11,attn.softmax,32,0,800,4,8,791,2,15,31884,75648,5432,0,0,1505280,15,994
+step_B1_T1_m35,248,11,attn.pv,16,1,51,4,256,8,2,15,18324,524160,122880,1507328,0,0,15,67
+step_B1_T1_m35,249,11,attn.regs,3,0,0,10,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,250,11,attn.regs,3,0,0,12,0,0,0,15,804,1920,0,0,0,0,15,0
+step_B1_T1_m35,251,11,attn.regs,3,0,0,11,0,0,0,15,808,1920,0,0,0,0,15,0
+step_B1_T1_m35,252,11,attn.regs,3,0,0,13,0,0,0,15,829,1920,0,0,0,0,15,0
+step_B1_T1_m35,253,11,attn.gate,32,0,8960,8,256,771,1,15,64988,263040,32640,0,0,1044480,15,203
+step_B1_T1_m35,254,11,attn.o_proj,16,2,8259,1,1024,2048,1,15,337389,17790720,61440,125829120,0,0,15,228
+step_B1_T1_m35,255,11,mlp.norm,32,0,8960,1,1024,768,1,15,32650,201600,16320,0,0,533760,15,556
+step_B1_T1_m35,256,11,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1105355,61949760,430080,440401920,0,0,15,1201
+step_B1_T1_m35,257,11,mlp.act,32,0,8960,1,7168,769,1,15,114202,447360,57120,0,0,1781760,15,473
+step_B1_T1_m35,258,11,mlp.down,16,2,8259,1,1024,3584,1,15,557442,33052800,61440,220200960,0,0,15,203
+step_B1_T1_m35,259,12,dn.norm,32,0,8960,1,1024,768,1,15,32556,186240,16320,0,0,533760,15,1316
+step_B1_T1_m35,260,12,dn.in_proj,16,0,8259,1,8224,1024,1,15,1251609,71073600,493440,505282560,0,0,15,1086
+step_B1_T1_m35,261,12,dn.conv,49,0,0,1,24576,0,0,15,14069,370560,368640,0,0,0,15,414
+step_B1_T1_m35,262,12,dn.conv,32,0,0,1,12288,776,1,15,91392,1491840,368640,0,0,744960,15,3744
+step_B1_T1_m35,263,12,dn.conv,32,0,0,1,12288,777,1,15,192004,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,264,12,dn.qk_l2norm,32,0,0,16,128,102,1,15,45893,263040,122880,0,0,1658880,15,1148
+step_B1_T1_m35,265,12,dn.qk_l2norm,32,0,0,16,128,102,1,15,44268,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,266,12,dn.gates,32,0,0,1,32,796,1,15,9744,21120,1920,0,0,380160,15,733
+step_B1_T1_m35,267,12,dn.gates,16,0,8192,16,2,16,1,15,8344,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,268,12,dn.gates,32,0,0,16,128,69,1,15,16157,278400,960,0,0,737280,15,108
+step_B1_T1_m35,269,12,dn.recur,16,17,8192,2,128,128,16,15,581804,16007040,245760,15728640,0,0,15,495
+step_B1_T1_m35,270,12,dn.recur,32,0,0,16,256,784,1,15,27938,408960,245760,0,0,1228800,15,908
+step_B1_T1_m35,271,12,dn.recur,16,35,8192,128,128,1,16,15,1129257,19678080,15728640,3932160,0,0,15,603
+step_B1_T1_m35,272,12,dn.regs,3,0,0,14,0,0,0,15,822,1920,0,0,0,0,15,0
+step_B1_T1_m35,273,12,dn.out_norm,32,0,0,16,128,775,1,15,100095,508800,122880,0,0,3440640,15,1380
+step_B1_T1_m35,274,12,dn.out_norm,32,0,8960,1,2048,100,1,15,45076,140160,32640,0,0,683520,15,135
+step_B1_T1_m35,275,12,dn.out_proj,16,2,8259,1,1024,2048,1,15,483736,17790720,61440,125829120,0,0,15,65
+step_B1_T1_m35,276,12,mlp.norm,32,0,8960,1,1024,768,1,15,32987,201600,16320,0,0,533760,15,653
+step_B1_T1_m35,277,12,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1174547,61949760,430080,440401920,0,0,15,1119
+step_B1_T1_m35,278,12,mlp.act,32,0,8960,1,7168,769,1,15,114208,447360,57120,0,0,1781760,15,477
+step_B1_T1_m35,279,12,mlp.down,16,2,8259,1,1024,3584,1,15,560642,33052800,61440,220200960,0,0,15,192
+step_B1_T1_m35,280,13,dn.norm,32,0,8960,1,1024,768,1,15,31397,186240,16320,0,0,533760,15,278
+step_B1_T1_m35,281,13,dn.in_proj,16,0,8259,1,8224,1024,1,15,1254092,71073600,493440,505282560,0,0,15,2129
+step_B1_T1_m35,282,13,dn.conv,49,0,0,1,24576,0,0,15,14129,370560,368640,0,0,0,15,405
+step_B1_T1_m35,283,13,dn.conv,32,0,0,1,12288,776,1,15,92565,1491840,368640,0,0,744960,15,4029
+step_B1_T1_m35,284,13,dn.conv,32,0,0,1,12288,777,1,15,192522,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,285,13,dn.qk_l2norm,32,0,0,16,128,102,1,15,45309,263040,122880,0,0,1658880,15,562
+step_B1_T1_m35,286,13,dn.qk_l2norm,32,0,0,16,128,102,1,15,44256,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,287,13,dn.gates,32,0,0,1,32,796,1,15,9167,21120,1920,0,0,380160,15,129
+step_B1_T1_m35,288,13,dn.gates,16,0,8192,16,2,16,1,15,8398,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,289,13,dn.gates,32,0,0,16,128,69,1,15,16078,278400,960,0,0,737280,15,0
+step_B1_T1_m35,290,13,dn.recur,16,17,8192,2,128,128,16,15,581071,16007040,245760,15728640,0,0,15,505
+step_B1_T1_m35,291,13,dn.recur,32,0,0,16,256,784,1,15,28836,408960,245760,0,0,1228800,15,2123
+step_B1_T1_m35,292,13,dn.recur,16,35,8192,128,128,1,16,15,1129553,19678080,15728640,3932160,0,0,15,779
+step_B1_T1_m35,293,13,dn.regs,3,0,0,14,0,0,0,15,823,1920,0,0,0,0,15,0
+step_B1_T1_m35,294,13,dn.out_norm,32,0,0,16,128,775,1,15,100309,508800,122880,0,0,3440640,15,1733
+step_B1_T1_m35,295,13,dn.out_norm,32,0,8960,1,2048,100,1,15,45045,140160,32640,0,0,683520,15,181
+step_B1_T1_m35,296,13,dn.out_proj,16,2,8259,1,1024,2048,1,15,482212,17790720,61440,125829120,0,0,15,70
+step_B1_T1_m35,297,13,mlp.norm,32,0,8960,1,1024,768,1,15,32864,201600,16320,0,0,533760,15,738
+step_B1_T1_m35,298,13,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1175176,61949760,430080,440401920,0,0,15,1450
+step_B1_T1_m35,299,13,mlp.act,32,0,8960,1,7168,769,1,15,114226,447360,57120,0,0,1781760,15,446
+step_B1_T1_m35,300,13,mlp.down,16,2,8259,1,1024,3584,1,15,560599,33052800,61440,220200960,0,0,15,203
+step_B1_T1_m35,301,14,dn.norm,32,0,8960,1,1024,768,1,15,31397,186240,16320,0,0,533760,15,171
+step_B1_T1_m35,302,14,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252823,71073600,493440,505282560,0,0,15,2098
+step_B1_T1_m35,303,14,dn.conv,49,0,0,1,24576,0,0,15,13983,370560,368640,0,0,0,15,438
+step_B1_T1_m35,304,14,dn.conv,32,0,0,1,12288,776,1,15,90949,1491840,368640,0,0,744960,15,4561
+step_B1_T1_m35,305,14,dn.conv,32,0,0,1,12288,777,1,15,192038,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,306,14,dn.qk_l2norm,32,0,0,16,128,102,1,15,45328,263040,122880,0,0,1658880,15,441
+step_B1_T1_m35,307,14,dn.qk_l2norm,32,0,0,16,128,102,1,15,44268,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,308,14,dn.gates,32,0,0,1,32,796,1,15,9735,21120,1920,0,0,380160,15,845
+step_B1_T1_m35,309,14,dn.gates,16,0,8192,16,2,16,1,15,8341,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,310,14,dn.gates,32,0,0,16,128,69,1,15,16118,278400,960,0,0,737280,15,40
+step_B1_T1_m35,311,14,dn.recur,16,17,8192,2,128,128,16,15,581129,16007040,245760,15728640,0,0,15,499
+step_B1_T1_m35,312,14,dn.recur,32,0,0,16,256,784,1,15,27414,408960,245760,0,0,1228800,15,494
+step_B1_T1_m35,313,14,dn.recur,16,35,8192,128,128,1,16,15,1130860,19678080,15728640,3932160,0,0,15,497
+step_B1_T1_m35,314,14,dn.regs,3,0,0,14,0,0,0,15,799,1920,0,0,0,0,15,0
+step_B1_T1_m35,315,14,dn.out_norm,32,0,0,16,128,775,1,15,99788,508800,122880,0,0,3440640,15,1139
+step_B1_T1_m35,316,14,dn.out_norm,32,0,8960,1,2048,100,1,15,45047,140160,32640,0,0,683520,15,146
+step_B1_T1_m35,317,14,dn.out_proj,16,2,8259,1,1024,2048,1,15,481515,17790720,61440,125829120,0,0,15,100
+step_B1_T1_m35,318,14,mlp.norm,32,0,8960,1,1024,768,1,15,32531,201600,16320,0,0,533760,15,415
+step_B1_T1_m35,319,14,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1176997,61949760,430080,440401920,0,0,15,1480
+step_B1_T1_m35,320,14,mlp.act,32,0,8960,1,7168,769,1,15,114174,447360,57120,0,0,1781760,15,323
+step_B1_T1_m35,321,14,mlp.down,16,2,8259,1,1024,3584,1,15,561904,33052800,61440,220200960,0,0,15,220
+step_B1_T1_m35,322,15,attn.norm,32,0,8960,1,1024,768,1,15,31415,186240,16320,0,0,533760,15,294
+step_B1_T1_m35,323,15,attn.qkv,16,0,8259,1,5120,1024,1,15,783452,44255040,307200,314572800,0,0,15,1522
+step_B1_T1_m35,324,15,attn.qk_norm,32,0,0,8,256,97,1,15,36416,385920,122880,0,0,921600,15,1119
+step_B1_T1_m35,325,15,attn.qk_norm,32,0,0,2,256,97,1,15,9937,94080,30720,0,0,230400,15,146
+step_B1_T1_m35,326,15,attn.rope,32,0,0,8,64,99,1,15,7504,78720,30720,0,0,399360,15,573
+step_B1_T1_m35,327,15,attn.rope,32,0,0,2,64,99,1,15,2461,17280,7680,0,0,99840,15,0
+step_B1_T1_m35,328,15,attn.q_quant,32,0,8960,8,256,100,1,15,45092,140160,32640,0,0,737280,15,0
+step_B1_T1_m35,329,15,attn.kv_write,32,0,8960,1,256,100,2,15,12405,32640,8160,0,0,184320,15,1478
+step_B1_T1_m35,330,15,attn.kv_write,32,0,8960,1,256,772,2,15,10547,78720,7740,0,0,230400,15,1008
+step_B1_T1_m35,331,15,attn.qk,16,0,8243,4,8,256,2,15,10746,357120,15840,1507328,0,0,15,847
+step_B1_T1_m35,332,15,attn.softmax,32,0,800,4,8,791,2,15,31947,75648,5432,0,0,1505280,15,962
+step_B1_T1_m35,333,15,attn.pv,16,1,51,4,256,8,2,15,18217,524160,122880,1507328,0,0,15,60
+step_B1_T1_m35,334,15,attn.regs,3,0,0,10,0,0,0,15,824,1920,0,0,0,0,15,0
+step_B1_T1_m35,335,15,attn.regs,3,0,0,12,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,336,15,attn.regs,3,0,0,11,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,337,15,attn.regs,3,0,0,13,0,0,0,15,804,1920,0,0,0,0,15,0
+step_B1_T1_m35,338,15,attn.gate,32,0,8960,8,256,771,1,15,64961,263040,32640,0,0,1044480,15,180
+step_B1_T1_m35,339,15,attn.o_proj,16,2,8259,1,1024,2048,1,15,336889,17790720,61440,125829120,0,0,15,1066
+step_B1_T1_m35,340,15,mlp.norm,32,0,8960,1,1024,768,1,15,32393,201600,16320,0,0,533760,15,177
+step_B1_T1_m35,341,15,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1091850,61949760,430080,440401920,0,0,15,998
+step_B1_T1_m35,342,15,mlp.act,32,0,8960,1,7168,769,1,15,114221,447360,57120,0,0,1781760,15,108
+step_B1_T1_m35,343,15,mlp.down,16,2,8259,1,1024,3584,1,15,557119,33052800,61440,220200960,0,0,15,539
+step_B1_T1_m35,344,16,dn.norm,32,0,8960,1,1024,768,1,15,31390,186240,16320,0,0,533760,15,391
+step_B1_T1_m35,345,16,dn.in_proj,16,0,8259,1,8224,1024,1,15,1251807,71073600,493440,505282560,0,0,15,1695
+step_B1_T1_m35,346,16,dn.conv,49,0,0,1,24576,0,0,15,13987,370560,368640,0,0,0,15,432
+step_B1_T1_m35,347,16,dn.conv,32,0,0,1,12288,776,1,15,86976,1491840,368640,0,0,744960,15,4750
+step_B1_T1_m35,348,16,dn.conv,32,0,0,1,12288,777,1,15,192466,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,349,16,dn.qk_l2norm,32,0,0,16,128,102,1,15,45317,263040,122880,0,0,1658880,15,545
+step_B1_T1_m35,350,16,dn.qk_l2norm,32,0,0,16,128,102,1,15,44244,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,351,16,dn.gates,32,0,0,1,32,796,1,15,9191,21120,1920,0,0,380160,15,347
+step_B1_T1_m35,352,16,dn.gates,16,0,8192,16,2,16,1,15,8346,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,353,16,dn.gates,32,0,0,16,128,69,1,15,16230,278400,960,0,0,737280,15,49
+step_B1_T1_m35,354,16,dn.recur,16,17,8192,2,128,128,16,15,581590,16007040,245760,15728640,0,0,15,498
+step_B1_T1_m35,355,16,dn.recur,32,0,0,16,256,784,1,15,28793,408960,245760,0,0,1228800,15,1789
+step_B1_T1_m35,356,16,dn.recur,16,35,8192,128,128,1,16,15,1128233,19678080,15728640,3932160,0,0,15,852
+step_B1_T1_m35,357,16,dn.regs,3,0,0,14,0,0,0,15,802,1920,0,0,0,0,15,0
+step_B1_T1_m35,358,16,dn.out_norm,32,0,0,16,128,775,1,15,100372,508800,122880,0,0,3440640,15,1526
+step_B1_T1_m35,359,16,dn.out_norm,32,0,8960,1,2048,100,1,15,45238,140160,32640,0,0,683520,15,172
+step_B1_T1_m35,360,16,dn.out_proj,16,2,8259,1,1024,2048,1,15,481457,17790720,61440,125829120,0,0,15,55
+step_B1_T1_m35,361,16,mlp.norm,32,0,8960,1,1024,768,1,15,32950,201600,16320,0,0,533760,15,598
+step_B1_T1_m35,362,16,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1177184,61949760,430080,440401920,0,0,15,445
+step_B1_T1_m35,363,16,mlp.act,32,0,8960,1,7168,769,1,15,114242,447360,57120,0,0,1781760,15,417
+step_B1_T1_m35,364,16,mlp.down,16,2,8259,1,1024,3584,1,15,561625,33052800,61440,220200960,0,0,15,239
+step_B1_T1_m35,365,17,dn.norm,32,0,8960,1,1024,768,1,15,31406,186240,16320,0,0,533760,15,207
+step_B1_T1_m35,366,17,dn.in_proj,16,0,8259,1,8224,1024,1,15,1254661,71073600,493440,505282560,0,0,15,2183
+step_B1_T1_m35,367,17,dn.conv,49,0,0,1,24576,0,0,15,14073,370560,368640,0,0,0,15,405
+step_B1_T1_m35,368,17,dn.conv,32,0,0,1,12288,776,1,15,91392,1491840,368640,0,0,744960,15,4274
+step_B1_T1_m35,369,17,dn.conv,32,0,0,1,12288,777,1,15,192300,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,370,17,dn.qk_l2norm,32,0,0,16,128,102,1,15,45681,263040,122880,0,0,1658880,15,545
+step_B1_T1_m35,371,17,dn.qk_l2norm,32,0,0,16,128,102,1,15,44245,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,372,17,dn.gates,32,0,0,1,32,796,1,15,9757,21120,1920,0,0,380160,15,763
+step_B1_T1_m35,373,17,dn.gates,16,0,8192,16,2,16,1,15,8318,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,374,17,dn.gates,32,0,0,16,128,69,1,15,16152,278400,960,0,0,737280,15,80
+step_B1_T1_m35,375,17,dn.recur,16,17,8192,2,128,128,16,15,581009,16007040,245760,15728640,0,0,15,511
+step_B1_T1_m35,376,17,dn.recur,32,0,0,16,256,784,1,15,27553,408960,245760,0,0,1228800,15,568
+step_B1_T1_m35,377,17,dn.recur,16,35,8192,128,128,1,16,15,1128855,19678080,15728640,3932160,0,0,15,813
+step_B1_T1_m35,378,17,dn.regs,3,0,0,14,0,0,0,15,800,1920,0,0,0,0,15,0
+step_B1_T1_m35,379,17,dn.out_norm,32,0,0,16,128,775,1,15,99985,508800,122880,0,0,3440640,15,1089
+step_B1_T1_m35,380,17,dn.out_norm,32,0,8960,1,2048,100,1,15,45287,140160,32640,0,0,683520,15,236
+step_B1_T1_m35,381,17,dn.out_proj,16,2,8259,1,1024,2048,1,15,484441,17790720,61440,125829120,0,0,15,34
+step_B1_T1_m35,382,17,mlp.norm,32,0,8960,1,1024,768,1,15,32617,201600,16320,0,0,533760,15,391
+step_B1_T1_m35,383,17,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1174424,61949760,430080,440401920,0,0,15,925
+step_B1_T1_m35,384,17,mlp.act,32,0,8960,1,7168,769,1,15,114218,447360,57120,0,0,1781760,15,551
+step_B1_T1_m35,385,17,mlp.down,16,2,8259,1,1024,3584,1,15,560980,33052800,61440,220200960,0,0,15,336
+step_B1_T1_m35,386,18,dn.norm,32,0,8960,1,1024,768,1,15,31396,186240,16320,0,0,533760,15,315
+step_B1_T1_m35,387,18,dn.in_proj,16,0,8259,1,8224,1024,1,15,1255156,71073600,493440,505282560,0,0,15,2213
+step_B1_T1_m35,388,18,dn.conv,49,0,0,1,24576,0,0,15,14167,370560,368640,0,0,0,15,401
+step_B1_T1_m35,389,18,dn.conv,32,0,0,1,12288,776,1,15,103934,1491840,368640,0,0,744960,15,4615
+step_B1_T1_m35,390,18,dn.conv,32,0,0,1,12288,777,1,15,192226,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,391,18,dn.qk_l2norm,32,0,0,16,128,102,1,15,45349,263040,122880,0,0,1658880,15,566
+step_B1_T1_m35,392,18,dn.qk_l2norm,32,0,0,16,128,102,1,15,44254,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,393,18,dn.gates,32,0,0,1,32,796,1,15,9192,21120,1920,0,0,380160,15,299
+step_B1_T1_m35,394,18,dn.gates,16,0,8192,16,2,16,1,15,8375,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,395,18,dn.gates,32,0,0,16,128,69,1,15,16174,278400,960,0,0,737280,15,120
+step_B1_T1_m35,396,18,dn.recur,16,17,8192,2,128,128,16,15,581990,16007040,245760,15728640,0,0,15,494
+step_B1_T1_m35,397,18,dn.recur,32,0,0,16,256,784,1,15,27983,408960,245760,0,0,1228800,15,1117
+step_B1_T1_m35,398,18,dn.recur,16,35,8192,128,128,1,16,15,1128920,19678080,15728640,3932160,0,0,15,671
+step_B1_T1_m35,399,18,dn.regs,3,0,0,14,0,0,0,15,809,1920,0,0,0,0,15,0
+step_B1_T1_m35,400,18,dn.out_norm,32,0,0,16,128,775,1,15,100697,508800,122880,0,0,3440640,15,1684
+step_B1_T1_m35,401,18,dn.out_norm,32,0,8960,1,2048,100,1,15,45221,140160,32640,0,0,683520,15,209
+step_B1_T1_m35,402,18,dn.out_proj,16,2,8259,1,1024,2048,1,15,483445,17790720,61440,125829120,0,0,15,100
+step_B1_T1_m35,403,18,mlp.norm,32,0,8960,1,1024,768,1,15,32940,201600,16320,0,0,533760,15,772
+step_B1_T1_m35,404,18,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1175383,61949760,430080,440401920,0,0,15,1082
+step_B1_T1_m35,405,18,mlp.act,32,0,8960,1,7168,769,1,15,114235,447360,57120,0,0,1781760,15,497
+step_B1_T1_m35,406,18,mlp.down,16,2,8259,1,1024,3584,1,15,561644,33052800,61440,220200960,0,0,15,276
+step_B1_T1_m35,407,19,attn.norm,32,0,8960,1,1024,768,1,15,31401,186240,16320,0,0,533760,15,400
+step_B1_T1_m35,408,19,attn.qkv,16,0,8259,1,5120,1024,1,15,781782,44255040,307200,314572800,0,0,15,710
+step_B1_T1_m35,409,19,attn.qk_norm,32,0,0,8,256,97,1,15,35719,385920,122880,0,0,921600,15,405
+step_B1_T1_m35,410,19,attn.qk_norm,32,0,0,2,256,97,1,15,9882,94080,30720,0,0,230400,15,120
+step_B1_T1_m35,411,19,attn.rope,32,0,0,8,64,99,1,15,7463,78720,30720,0,0,399360,15,527
+step_B1_T1_m35,412,19,attn.rope,32,0,0,2,64,99,1,15,2485,17280,7680,0,0,99840,15,0
+step_B1_T1_m35,413,19,attn.q_quant,32,0,8960,8,256,100,1,15,45103,140160,32640,0,0,737280,15,0
+step_B1_T1_m35,414,19,attn.kv_write,32,0,8960,1,256,100,2,15,12394,32640,8160,0,0,184320,15,1379
+step_B1_T1_m35,415,19,attn.kv_write,32,0,8960,1,256,772,2,15,10819,78720,7740,0,0,230400,15,1488
+step_B1_T1_m35,416,19,attn.qk,16,0,8243,4,8,256,2,15,11677,357120,15840,1507328,0,0,15,1087
+step_B1_T1_m35,417,19,attn.softmax,32,0,800,4,8,791,2,15,31896,75648,5432,0,0,1505280,15,891
+step_B1_T1_m35,418,19,attn.pv,16,1,51,4,256,8,2,15,18347,524160,122880,1507328,0,0,15,60
+step_B1_T1_m35,419,19,attn.regs,3,0,0,10,0,0,0,15,1568,1920,0,0,0,0,15,764
+step_B1_T1_m35,420,19,attn.regs,3,0,0,12,0,0,0,15,812,1920,0,0,0,0,15,0
+step_B1_T1_m35,421,19,attn.regs,3,0,0,11,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,422,19,attn.regs,3,0,0,13,0,0,0,15,825,1920,0,0,0,0,15,0
+step_B1_T1_m35,423,19,attn.gate,32,0,8960,8,256,771,1,15,64935,263040,32640,0,0,1044480,15,206
+step_B1_T1_m35,424,19,attn.o_proj,16,2,8259,1,1024,2048,1,15,336546,17790720,61440,125829120,0,0,15,461
+step_B1_T1_m35,425,19,mlp.norm,32,0,8960,1,1024,768,1,15,32455,201600,16320,0,0,533760,15,245
+step_B1_T1_m35,426,19,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1093410,61949760,430080,440401920,0,0,15,1205
+step_B1_T1_m35,427,19,mlp.act,32,0,8960,1,7168,769,1,15,114309,447360,57120,0,0,1781760,15,279
+step_B1_T1_m35,428,19,mlp.down,16,2,8259,1,1024,3584,1,15,556447,33052800,61440,220200960,0,0,15,204
+step_B1_T1_m35,429,20,dn.norm,32,0,8960,1,1024,768,1,15,31404,186240,16320,0,0,533760,15,326
+step_B1_T1_m35,430,20,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252166,71073600,493440,505282560,0,0,15,2038
+step_B1_T1_m35,431,20,dn.conv,49,0,0,1,24576,0,0,15,14151,370560,368640,0,0,0,15,413
+step_B1_T1_m35,432,20,dn.conv,32,0,0,1,12288,776,1,15,92219,1491840,368640,0,0,744960,15,3525
+step_B1_T1_m35,433,20,dn.conv,32,0,0,1,12288,777,1,15,191907,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,434,20,dn.qk_l2norm,32,0,0,16,128,102,1,15,45934,263040,122880,0,0,1658880,15,1099
+step_B1_T1_m35,435,20,dn.qk_l2norm,32,0,0,16,128,102,1,15,44301,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,436,20,dn.gates,32,0,0,1,32,796,1,15,9739,21120,1920,0,0,380160,15,679
+step_B1_T1_m35,437,20,dn.gates,16,0,8192,16,2,16,1,15,8324,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,438,20,dn.gates,32,0,0,16,128,69,1,15,16185,278400,960,0,0,737280,15,117
+step_B1_T1_m35,439,20,dn.recur,16,17,8192,2,128,128,16,15,582470,16007040,245760,15728640,0,0,15,494
+step_B1_T1_m35,440,20,dn.recur,32,0,0,16,256,784,1,15,27471,408960,245760,0,0,1228800,15,454
+step_B1_T1_m35,441,20,dn.recur,16,35,8192,128,128,1,16,15,1128833,19678080,15728640,3932160,0,0,15,704
+step_B1_T1_m35,442,20,dn.regs,3,0,0,14,0,0,0,15,802,1920,0,0,0,0,15,0
+step_B1_T1_m35,443,20,dn.out_norm,32,0,0,16,128,775,1,15,100221,508800,122880,0,0,3440640,15,1158
+step_B1_T1_m35,444,20,dn.out_norm,32,0,8960,1,2048,100,1,15,45292,140160,32640,0,0,683520,15,224
+step_B1_T1_m35,445,20,dn.out_proj,16,2,8259,1,1024,2048,1,15,482449,17790720,61440,125829120,0,0,15,75
+step_B1_T1_m35,446,20,mlp.norm,32,0,8960,1,1024,768,1,15,32583,201600,16320,0,0,533760,15,415
+step_B1_T1_m35,447,20,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1174816,61949760,430080,440401920,0,0,15,1490
+step_B1_T1_m35,448,20,mlp.act,32,0,8960,1,7168,769,1,15,114205,447360,57120,0,0,1781760,15,498
+step_B1_T1_m35,449,20,mlp.down,16,2,8259,1,1024,3584,1,15,561398,33052800,61440,220200960,0,0,15,300
+step_B1_T1_m35,450,21,dn.norm,32,0,8960,1,1024,768,1,15,31412,186240,16320,0,0,533760,15,300
+step_B1_T1_m35,451,21,dn.in_proj,16,0,8259,1,8224,1024,1,15,1254316,71073600,493440,505282560,0,0,15,2473
+step_B1_T1_m35,452,21,dn.conv,49,0,0,1,24576,0,0,15,13987,370560,368640,0,0,0,15,404
+step_B1_T1_m35,453,21,dn.conv,32,0,0,1,12288,776,1,15,93345,1491840,368640,0,0,744960,15,4300
+step_B1_T1_m35,454,21,dn.conv,32,0,0,1,12288,777,1,15,192425,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,455,21,dn.qk_l2norm,32,0,0,16,128,102,1,15,45342,263040,122880,0,0,1658880,15,641
+step_B1_T1_m35,456,21,dn.qk_l2norm,32,0,0,16,128,102,1,15,44226,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,457,21,dn.gates,32,0,0,1,32,796,1,15,9185,21120,1920,0,0,380160,15,169
+step_B1_T1_m35,458,21,dn.gates,16,0,8192,16,2,16,1,15,8345,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,459,21,dn.gates,32,0,0,16,128,69,1,15,16151,278400,960,0,0,737280,15,0
+step_B1_T1_m35,460,21,dn.recur,16,17,8192,2,128,128,16,15,581604,16007040,245760,15728640,0,0,15,543
+step_B1_T1_m35,461,21,dn.recur,32,0,0,16,256,784,1,15,28045,408960,245760,0,0,1228800,15,1201
+step_B1_T1_m35,462,21,dn.recur,16,35,8192,128,128,1,16,15,1129177,19678080,15728640,3932160,0,0,15,787
+step_B1_T1_m35,463,21,dn.regs,3,0,0,14,0,0,0,15,796,1920,0,0,0,0,15,0
+step_B1_T1_m35,464,21,dn.out_norm,32,0,0,16,128,775,1,15,100443,508800,122880,0,0,3440640,15,1727
+step_B1_T1_m35,465,21,dn.out_norm,32,0,8960,1,2048,100,1,15,45140,140160,32640,0,0,683520,15,198
+step_B1_T1_m35,466,21,dn.out_proj,16,2,8259,1,1024,2048,1,15,481188,17790720,61440,125829120,0,0,15,45
+step_B1_T1_m35,467,21,mlp.norm,32,0,8960,1,1024,768,1,15,32762,201600,16320,0,0,533760,15,626
+step_B1_T1_m35,468,21,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1177603,61949760,430080,440401920,0,0,15,1778
+step_B1_T1_m35,469,21,mlp.act,32,0,8960,1,7168,769,1,15,114283,447360,57120,0,0,1781760,15,468
+step_B1_T1_m35,470,21,mlp.down,16,2,8259,1,1024,3584,1,15,561827,33052800,61440,220200960,0,0,15,269
+step_B1_T1_m35,471,22,dn.norm,32,0,8960,1,1024,768,1,15,31390,186240,16320,0,0,533760,15,371
+step_B1_T1_m35,472,22,dn.in_proj,16,0,8259,1,8224,1024,1,15,1253433,71073600,493440,505282560,0,0,15,1768
+step_B1_T1_m35,473,22,dn.conv,49,0,0,1,24576,0,0,15,14181,370560,368640,0,0,0,15,416
+step_B1_T1_m35,474,22,dn.conv,32,0,0,1,12288,776,1,15,90989,1491840,368640,0,0,744960,15,4454
+step_B1_T1_m35,475,22,dn.conv,32,0,0,1,12288,777,1,15,193794,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,476,22,dn.qk_l2norm,32,0,0,16,128,102,1,15,45365,263040,122880,0,0,1658880,15,589
+step_B1_T1_m35,477,22,dn.qk_l2norm,32,0,0,16,128,102,1,15,44225,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,478,22,dn.gates,32,0,0,1,32,796,1,15,9182,21120,1920,0,0,380160,15,120
+step_B1_T1_m35,479,22,dn.gates,16,0,8192,16,2,16,1,15,8376,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,480,22,dn.gates,32,0,0,16,128,69,1,15,16086,278400,960,0,0,737280,15,0
+step_B1_T1_m35,481,22,dn.recur,16,17,8192,2,128,128,16,15,580769,16007040,245760,15728640,0,0,15,494
+step_B1_T1_m35,482,22,dn.recur,32,0,0,16,256,784,1,15,27440,408960,245760,0,0,1228800,15,597
+step_B1_T1_m35,483,22,dn.recur,16,35,8192,128,128,1,16,15,1130266,19678080,15728640,3932160,0,0,15,1222
+step_B1_T1_m35,484,22,dn.regs,3,0,0,14,0,0,0,15,822,1920,0,0,0,0,15,0
+step_B1_T1_m35,485,22,dn.out_norm,32,0,0,16,128,775,1,15,100367,508800,122880,0,0,3440640,15,1695
+step_B1_T1_m35,486,22,dn.out_norm,32,0,8960,1,2048,100,1,15,45117,140160,32640,0,0,683520,15,259
+step_B1_T1_m35,487,22,dn.out_proj,16,2,8259,1,1024,2048,1,15,484092,17790720,61440,125829120,0,0,15,12
+step_B1_T1_m35,488,22,mlp.norm,32,0,8960,1,1024,768,1,15,32810,201600,16320,0,0,533760,15,556
+step_B1_T1_m35,489,22,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1174777,61949760,430080,440401920,0,0,15,1067
+step_B1_T1_m35,490,22,mlp.act,32,0,8960,1,7168,769,1,15,114236,447360,57120,0,0,1781760,15,365
+step_B1_T1_m35,491,22,mlp.down,16,2,8259,1,1024,3584,1,15,560509,33052800,61440,220200960,0,0,15,501
+step_B1_T1_m35,492,23,attn.norm,32,0,8960,1,1024,768,1,15,31396,186240,16320,0,0,533760,15,178
+step_B1_T1_m35,493,23,attn.qkv,16,0,8259,1,5120,1024,1,15,784034,44255040,307200,314572800,0,0,15,1554
+step_B1_T1_m35,494,23,attn.qk_norm,32,0,0,8,256,97,1,15,36335,385920,122880,0,0,921600,15,952
+step_B1_T1_m35,495,23,attn.qk_norm,32,0,0,2,256,97,1,15,9950,94080,30720,0,0,230400,15,120
+step_B1_T1_m35,496,23,attn.rope,32,0,0,8,64,99,1,15,7466,78720,30720,0,0,399360,15,530
+step_B1_T1_m35,497,23,attn.rope,32,0,0,2,64,99,1,15,2469,17280,7680,0,0,99840,15,0
+step_B1_T1_m35,498,23,attn.q_quant,32,0,8960,8,256,100,1,15,45100,140160,32640,0,0,737280,15,0
+step_B1_T1_m35,499,23,attn.kv_write,32,0,8960,1,256,100,2,15,12331,32640,8160,0,0,184320,15,1468
+step_B1_T1_m35,500,23,attn.kv_write,32,0,8960,1,256,772,2,15,10629,78720,7740,0,0,230400,15,1120
+step_B1_T1_m35,501,23,attn.qk,16,0,8243,4,8,256,2,15,11348,357120,15840,1507328,0,0,15,1132
+step_B1_T1_m35,502,23,attn.softmax,32,0,800,4,8,791,2,15,31820,75648,5432,0,0,1505280,15,899
+step_B1_T1_m35,503,23,attn.pv,16,1,51,4,256,8,2,15,18186,524160,122880,1507328,0,0,15,88
+step_B1_T1_m35,504,23,attn.regs,3,0,0,10,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,505,23,attn.regs,3,0,0,12,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,506,23,attn.regs,3,0,0,11,0,0,0,15,800,1920,0,0,0,0,15,0
+step_B1_T1_m35,507,23,attn.regs,3,0,0,13,0,0,0,15,798,1920,0,0,0,0,15,0
+step_B1_T1_m35,508,23,attn.gate,32,0,8960,8,256,771,1,15,64979,263040,32640,0,0,1044480,15,226
+step_B1_T1_m35,509,23,attn.o_proj,16,2,8259,1,1024,2048,1,15,336542,17790720,61440,125829120,0,0,15,431
+step_B1_T1_m35,510,23,mlp.norm,32,0,8960,1,1024,768,1,15,32325,201600,16320,0,0,533760,15,352
+step_B1_T1_m35,511,23,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1092074,61949760,430080,440401920,0,0,15,519
+step_B1_T1_m35,512,23,mlp.act,32,0,8960,1,7168,769,1,15,114154,447360,57120,0,0,1781760,15,494
+step_B1_T1_m35,513,23,mlp.down,16,2,8259,1,1024,3584,1,15,556843,33052800,61440,220200960,0,0,15,231
+step_B1_T1_m35,514,-1,final_norm,32,0,0,1,1024,97,1,15,13369,201600,61440,0,0,241920,15,1076
+step_B1_T1_m35,515,-1,lm_head,32,0,8960,1,1024,100,1,15,24522,78720,16320,0,0,345600,15,712
+step_B1_T1_m35,516,-1,lm_head,16,0,8243,1,248320,1024,1,15,73247622,4290987840,14899200,15256780800,0,0,15,124778
+step_B1_T1_m35,517,-1,argmax,32,0,1280,1,248320,67,1,15,485546,14916480,60,0,0,11205120,15,1338
+=== prof.csv end
+=== qwen3.5-0.8b-q4.npullm greedy profiled f16
+npu-llm: qwen3.5-0.8b-q4.npullm
+  Qwen3.5 H=1024 L=24 (attn 6, deltanet 18) V=248320 heads 8/2 x 256, lin 16/16 x 128, MTP
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=550.1 MB  arena=160.4 MB  load 56.87s  (NPU)
+prompt (25 tokens): <|im_start|>user
+Explain in two sentences why on-device language models are useful.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+---
+On-device language models are useful because they allow models to learn language patterns directly from
+---
+prompt 25 tok, generated 16 tok; prefill 1.93s; decode 5.07s (2.96 tok/s wall clock); steps 15, tokens/step 1.000, descriptors/step 518, npu.exec/step 1.00
+npu (decode): busy 198406058 cycles, read 9070736448 B, written 241255092 B, 7770 descriptors, 425091 TLB misses
+npu (prefill): busy 92729517 cycles, read 2021794304 B, written 194942028 B, 1784 descriptors, 53780 TLB misses
+{
+ "model": "qwen3.5-0.8b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 25,
+ "gen_tokens": 16,
+ "steps": 15,
+ "descs": 7770,
+ "execs": 15,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 1.92834,
+ "decode_s": 5.06506,
+ "npu_decode": {
+  "busy_cycles": 198406058,
+  "bytes_rd": 9070736448,
+  "bytes_wr": 241255092,
+  "macs": 45487865856,
+  "fmacs": 0,
+  "vec_elems": 358483200,
+  "descs": 7770,
+  "tlb_misses": 425091
+ },
+ "npu_prefill": {
+  "busy_cycles": 92729517,
+  "bytes_rd": 2021794304,
+  "bytes_wr": 194942028,
+  "macs": 15913861120,
+  "fmacs": 0,
+  "vec_elems": 745086208,
+  "descs": 1784,
+  "tlb_misses": 53780
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 2070, 3983, 310, 3827, 3992, 12261, 5774, 494]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models are useful because they allow models to learn language patterns directly from"]
+}
+=== prof.csv begin f16
+graph,idx,layer,label,opcode,flags,x,s2,s3,s4,s5,calls,busy,bytes_rd,bytes_wr,macs,fmacs,vec_elems,descs,tlb
+step_B1_T1_m35,0,-1,embed,48,0,0,1,2048,5,0,15,3630,33600,30720,0,0,0,15,684
+step_B1_T1_m35,1,-1,embed,32,0,1,1,1024,0,1,15,6066,48000,61440,0,0,53760,15,1265
+step_B1_T1_m35,2,-1,rope,48,0,0,1,256,5,0,15,3127,6720,3840,0,0,0,15,897
+step_B1_T1_m35,3,-1,dn.conv_shift,49,0,0,18,73728,0,0,15,680777,19908480,19906560,0,0,0,15,3127
+step_B1_T1_m35,4,0,dn.norm,32,0,8960,1,1024,768,1,15,34533,201600,16320,0,0,533760,15,1910
+step_B1_T1_m35,5,0,dn.in_proj,16,0,8259,1,8224,1024,1,15,1458885,71073600,493440,505282560,0,0,15,2019
+step_B1_T1_m35,6,0,dn.conv,49,0,0,1,24576,0,0,15,14083,370560,368640,0,0,0,15,431
+step_B1_T1_m35,7,0,dn.conv,32,0,0,1,12288,776,1,15,93583,1491840,368640,0,0,744960,15,5098
+step_B1_T1_m35,8,0,dn.conv,32,0,0,1,12288,777,1,15,191843,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,9,0,dn.qk_l2norm,32,0,0,16,128,102,1,15,46015,263040,122880,0,0,1658880,15,1194
+step_B1_T1_m35,10,0,dn.qk_l2norm,32,0,0,16,128,102,1,15,44213,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,11,0,dn.gates,32,0,0,1,32,796,1,15,9371,21120,1920,0,0,380160,15,494
+step_B1_T1_m35,12,0,dn.gates,16,0,8192,16,2,16,1,15,8357,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,13,0,dn.gates,32,0,0,16,128,69,1,15,16324,278400,960,0,0,737280,15,223
+step_B1_T1_m35,14,0,dn.recur,16,17,8224,2,128,128,16,15,579315,8142720,245760,15728640,0,0,15,488
+step_B1_T1_m35,15,0,dn.recur,32,0,0,16,256,784,1,15,27569,408960,245760,0,0,1228800,15,589
+step_B1_T1_m35,16,0,dn.recur,16,35,8704,128,128,1,16,15,1111100,11813760,7864320,3932160,0,0,15,353
+step_B1_T1_m35,17,0,dn.regs,3,0,0,14,0,0,0,15,837,1920,0,0,0,0,15,0
+step_B1_T1_m35,18,0,dn.out_norm,32,0,0,16,128,775,1,15,99955,508800,122880,0,0,3440640,15,1138
+step_B1_T1_m35,19,0,dn.out_norm,32,0,8960,1,2048,100,1,15,45047,140160,32640,0,0,683520,15,146
+step_B1_T1_m35,20,0,dn.out_proj,16,2,8259,1,1024,2048,1,15,392903,17790720,61440,125829120,0,0,15,90
+step_B1_T1_m35,21,0,mlp.norm,32,0,8960,1,1024,768,1,15,32390,201600,16320,0,0,533760,15,277
+step_B1_T1_m35,22,0,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1132562,61949760,430080,440401920,0,0,15,1352
+step_B1_T1_m35,23,0,mlp.act,32,0,8960,1,7168,769,1,15,114225,447360,57120,0,0,1781760,15,518
+step_B1_T1_m35,24,0,mlp.down,16,2,8259,1,1024,3584,1,15,559115,33052800,61440,220200960,0,0,15,276
+step_B1_T1_m35,25,1,dn.norm,32,0,8960,1,1024,768,1,15,31392,186240,16320,0,0,533760,15,331
+step_B1_T1_m35,26,1,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252997,71073600,493440,505282560,0,0,15,2128
+step_B1_T1_m35,27,1,dn.conv,49,0,0,1,24576,0,0,15,14170,370560,368640,0,0,0,15,452
+step_B1_T1_m35,28,1,dn.conv,32,0,0,1,12288,776,1,15,92800,1491840,368640,0,0,744960,15,4528
+step_B1_T1_m35,29,1,dn.conv,32,0,0,1,12288,777,1,15,191966,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,30,1,dn.qk_l2norm,32,0,0,16,128,102,1,15,45376,263040,122880,0,0,1658880,15,589
+step_B1_T1_m35,31,1,dn.qk_l2norm,32,0,0,16,128,102,1,15,44231,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,32,1,dn.gates,32,0,0,1,32,796,1,15,9173,21120,1920,0,0,380160,15,120
+step_B1_T1_m35,33,1,dn.gates,16,0,8192,16,2,16,1,15,8337,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,34,1,dn.gates,32,0,0,16,128,69,1,15,16084,278400,960,0,0,737280,15,0
+step_B1_T1_m35,35,1,dn.recur,16,17,8224,2,128,128,16,15,580202,8142720,245760,15728640,0,0,15,778
+step_B1_T1_m35,36,1,dn.recur,32,0,0,16,256,784,1,15,27284,408960,245760,0,0,1228800,15,422
+step_B1_T1_m35,37,1,dn.recur,16,35,8704,128,128,1,16,15,1111296,11813760,7864320,3932160,0,0,15,396
+step_B1_T1_m35,38,1,dn.regs,3,0,0,14,0,0,0,15,811,1920,0,0,0,0,15,0
+step_B1_T1_m35,39,1,dn.out_norm,32,0,0,16,128,775,1,15,98981,508800,122880,0,0,3440640,15,935
+step_B1_T1_m35,40,1,dn.out_norm,32,0,8960,1,2048,100,1,15,45019,140160,32640,0,0,683520,15,162
+step_B1_T1_m35,41,1,dn.out_proj,16,2,8259,1,1024,2048,1,15,383526,17790720,61440,125829120,0,0,15,382
+step_B1_T1_m35,42,1,mlp.norm,32,0,8960,1,1024,768,1,15,32429,201600,16320,0,0,533760,15,358
+step_B1_T1_m35,43,1,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1494137,61949760,430080,440401920,0,0,15,2152
+step_B1_T1_m35,44,1,mlp.act,32,0,8960,1,7168,769,1,15,114175,447360,57120,0,0,1781760,15,514
+step_B1_T1_m35,45,1,mlp.down,16,2,8259,1,1024,3584,1,15,559419,33052800,61440,220200960,0,0,15,471
+step_B1_T1_m35,46,2,dn.norm,32,0,8960,1,1024,768,1,15,31377,186240,16320,0,0,533760,15,282
+step_B1_T1_m35,47,2,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252551,71073600,493440,505282560,0,0,15,2332
+step_B1_T1_m35,48,2,dn.conv,49,0,0,1,24576,0,0,15,14061,370560,368640,0,0,0,15,450
+step_B1_T1_m35,49,2,dn.conv,32,0,0,1,12288,776,1,15,90851,1491840,368640,0,0,744960,15,4783
+step_B1_T1_m35,50,2,dn.conv,32,0,0,1,12288,777,1,15,192653,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,51,2,dn.qk_l2norm,32,0,0,16,128,102,1,15,45431,263040,122880,0,0,1658880,15,541
+step_B1_T1_m35,52,2,dn.qk_l2norm,32,0,0,16,128,102,1,15,44245,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,53,2,dn.gates,32,0,0,1,32,796,1,15,9346,21120,1920,0,0,380160,15,398
+step_B1_T1_m35,54,2,dn.gates,16,0,8192,16,2,16,1,15,8313,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,55,2,dn.gates,32,0,0,16,128,69,1,15,16095,278400,960,0,0,737280,15,56
+step_B1_T1_m35,56,2,dn.recur,16,17,8224,2,128,128,16,15,579878,8142720,245760,15728640,0,0,15,498
+step_B1_T1_m35,57,2,dn.recur,32,0,0,16,256,784,1,15,27241,408960,245760,0,0,1228800,15,238
+step_B1_T1_m35,58,2,dn.recur,16,35,8704,128,128,1,16,15,1111498,11813760,7864320,3932160,0,0,15,343
+step_B1_T1_m35,59,2,dn.regs,3,0,0,14,0,0,0,15,806,1920,0,0,0,0,15,0
+step_B1_T1_m35,60,2,dn.out_norm,32,0,0,16,128,775,1,15,99369,508800,122880,0,0,3440640,15,871
+step_B1_T1_m35,61,2,dn.out_norm,32,0,8960,1,2048,100,1,15,44982,140160,32640,0,0,683520,15,155
+step_B1_T1_m35,62,2,dn.out_proj,16,2,8259,1,1024,2048,1,15,381666,17790720,61440,125829120,0,0,15,60
+step_B1_T1_m35,63,2,mlp.norm,32,0,8960,1,1024,768,1,15,32343,201600,16320,0,0,533760,15,396
+step_B1_T1_m35,64,2,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1129752,61949760,430080,440401920,0,0,15,358
+step_B1_T1_m35,65,2,mlp.act,32,0,8960,1,7168,769,1,15,114133,447360,57120,0,0,1781760,15,378
+step_B1_T1_m35,66,2,mlp.down,16,2,8259,1,1024,3584,1,15,559501,33052800,61440,220200960,0,0,15,222
+step_B1_T1_m35,67,3,attn.norm,32,0,8960,1,1024,768,1,15,32101,186240,16320,0,0,533760,15,1104
+step_B1_T1_m35,68,3,attn.qkv,16,0,8259,1,5120,1024,1,15,781537,44255040,307200,314572800,0,0,15,1261
+step_B1_T1_m35,69,3,attn.qk_norm,32,0,0,8,256,97,1,15,36550,385920,122880,0,0,921600,15,1175
+step_B1_T1_m35,70,3,attn.qk_norm,32,0,0,2,256,97,1,15,9887,94080,30720,0,0,230400,15,120
+step_B1_T1_m35,71,3,attn.rope,32,0,0,8,64,99,1,15,7457,78720,30720,0,0,399360,15,543
+step_B1_T1_m35,72,3,attn.rope,32,0,0,2,64,99,1,15,2504,17280,7680,0,0,99840,15,0
+step_B1_T1_m35,73,3,attn.q_quant,32,0,8960,8,256,100,1,15,45047,140160,32640,0,0,737280,15,0
+step_B1_T1_m35,74,3,attn.kv_write,32,0,8960,1,256,100,2,15,12301,32640,8160,0,0,184320,15,1470
+step_B1_T1_m35,75,3,attn.kv_write,32,0,8960,1,256,772,2,15,10434,78720,7740,0,0,230400,15,402
+step_B1_T1_m35,76,3,attn.qk,16,0,8243,4,8,256,2,15,11672,357120,15840,1507328,0,0,15,1018
+step_B1_T1_m35,77,3,attn.softmax,32,0,800,4,8,791,2,15,32139,75648,5432,0,0,1505280,15,1158
+step_B1_T1_m35,78,3,attn.pv,16,1,51,4,256,8,2,15,18096,524160,122880,1507328,0,0,15,67
+step_B1_T1_m35,79,3,attn.regs,3,0,0,10,0,0,0,15,796,1920,0,0,0,0,15,0
+step_B1_T1_m35,80,3,attn.regs,3,0,0,12,0,0,0,15,810,1920,0,0,0,0,15,0
+step_B1_T1_m35,81,3,attn.regs,3,0,0,11,0,0,0,15,807,1920,0,0,0,0,15,0
+step_B1_T1_m35,82,3,attn.regs,3,0,0,13,0,0,0,15,813,1920,0,0,0,0,15,0
+step_B1_T1_m35,83,3,attn.gate,32,0,8960,8,256,771,1,15,64922,263040,32640,0,0,1044480,15,228
+step_B1_T1_m35,84,3,attn.o_proj,16,2,8259,1,1024,2048,1,15,337222,17790720,61440,125829120,0,0,15,501
+step_B1_T1_m35,85,3,mlp.norm,32,0,8960,1,1024,768,1,15,32337,201600,16320,0,0,533760,15,221
+step_B1_T1_m35,86,3,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1091981,61949760,430080,440401920,0,0,15,934
+step_B1_T1_m35,87,3,mlp.act,32,0,8960,1,7168,769,1,15,114200,447360,57120,0,0,1781760,15,530
+step_B1_T1_m35,88,3,mlp.down,16,2,8259,1,1024,3584,1,15,556390,33052800,61440,220200960,0,0,15,290
+step_B1_T1_m35,89,4,dn.norm,32,0,8960,1,1024,768,1,15,31363,186240,16320,0,0,533760,15,296
+step_B1_T1_m35,90,4,dn.in_proj,16,0,8259,1,8224,1024,1,15,1251287,71073600,493440,505282560,0,0,15,1701
+step_B1_T1_m35,91,4,dn.conv,49,0,0,1,24576,0,0,15,14015,370560,368640,0,0,0,15,422
+step_B1_T1_m35,92,4,dn.conv,32,0,0,1,12288,776,1,15,91121,1491840,368640,0,0,744960,15,7888
+step_B1_T1_m35,93,4,dn.conv,32,0,0,1,12288,777,1,15,192098,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,94,4,dn.qk_l2norm,32,0,0,16,128,102,1,15,45324,263040,122880,0,0,1658880,15,610
+step_B1_T1_m35,95,4,dn.qk_l2norm,32,0,0,16,128,102,1,15,44224,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,96,4,dn.gates,32,0,0,1,32,796,1,15,9198,21120,1920,0,0,380160,15,271
+step_B1_T1_m35,97,4,dn.gates,16,0,8192,16,2,16,1,15,8369,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,98,4,dn.gates,32,0,0,16,128,69,1,15,16322,278400,960,0,0,737280,15,105
+step_B1_T1_m35,99,4,dn.recur,16,17,8224,2,128,128,16,15,580406,8142720,245760,15728640,0,0,15,1098
+step_B1_T1_m35,100,4,dn.recur,32,0,0,16,256,784,1,15,27214,408960,245760,0,0,1228800,15,416
+step_B1_T1_m35,101,4,dn.recur,16,35,8704,128,128,1,16,15,1111037,11813760,7864320,3932160,0,0,15,274
+step_B1_T1_m35,102,4,dn.regs,3,0,0,14,0,0,0,15,826,1920,0,0,0,0,15,0
+step_B1_T1_m35,103,4,dn.out_norm,32,0,0,16,128,775,1,15,99159,508800,122880,0,0,3440640,15,718
+step_B1_T1_m35,104,4,dn.out_norm,32,0,8960,1,2048,100,1,15,44948,140160,32640,0,0,683520,15,162
+step_B1_T1_m35,105,4,dn.out_proj,16,2,8259,1,1024,2048,1,15,382044,17790720,61440,125829120,0,0,15,44
+step_B1_T1_m35,106,4,mlp.norm,32,0,8960,1,1024,768,1,15,32449,201600,16320,0,0,533760,15,385
+step_B1_T1_m35,107,4,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1130277,61949760,430080,440401920,0,0,15,1288
+step_B1_T1_m35,108,4,mlp.act,32,0,8960,1,7168,769,1,15,114215,447360,57120,0,0,1781760,15,318
+step_B1_T1_m35,109,4,mlp.down,16,2,8259,1,1024,3584,1,15,559362,33052800,61440,220200960,0,0,15,253
+step_B1_T1_m35,110,5,dn.norm,32,0,8960,1,1024,768,1,15,31372,186240,16320,0,0,533760,15,309
+step_B1_T1_m35,111,5,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252447,71073600,493440,505282560,0,0,15,1925
+step_B1_T1_m35,112,5,dn.conv,49,0,0,1,24576,0,0,15,14130,370560,368640,0,0,0,15,454
+step_B1_T1_m35,113,5,dn.conv,32,0,0,1,12288,776,1,15,92307,1491840,368640,0,0,744960,15,4169
+step_B1_T1_m35,114,5,dn.conv,32,0,0,1,12288,777,1,15,192018,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,115,5,dn.qk_l2norm,32,0,0,16,128,102,1,15,45371,263040,122880,0,0,1658880,15,531
+step_B1_T1_m35,116,5,dn.qk_l2norm,32,0,0,16,128,102,1,15,44276,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,117,5,dn.gates,32,0,0,1,32,796,1,15,9179,21120,1920,0,0,380160,15,257
+step_B1_T1_m35,118,5,dn.gates,16,0,8192,16,2,16,1,15,8390,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,119,5,dn.gates,32,0,0,16,128,69,1,15,16089,278400,960,0,0,737280,15,0
+step_B1_T1_m35,120,5,dn.recur,16,17,8224,2,128,128,16,15,581166,8142720,245760,15728640,0,0,15,551
+step_B1_T1_m35,121,5,dn.recur,32,0,0,16,256,784,1,15,27273,408960,245760,0,0,1228800,15,279
+step_B1_T1_m35,122,5,dn.recur,16,35,8704,128,128,1,16,15,1111381,11813760,7864320,3932160,0,0,15,370
+step_B1_T1_m35,123,5,dn.regs,3,0,0,14,0,0,0,15,815,1920,0,0,0,0,15,0
+step_B1_T1_m35,124,5,dn.out_norm,32,0,0,16,128,775,1,15,99522,508800,122880,0,0,3440640,15,1011
+step_B1_T1_m35,125,5,dn.out_norm,32,0,8960,1,2048,100,1,15,45001,140160,32640,0,0,683520,15,120
+step_B1_T1_m35,126,5,dn.out_proj,16,2,8259,1,1024,2048,1,15,382912,17790720,61440,125829120,0,0,15,100
+step_B1_T1_m35,127,5,mlp.norm,32,0,8960,1,1024,768,1,15,32381,201600,16320,0,0,533760,15,382
+step_B1_T1_m35,128,5,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1128702,61949760,430080,440401920,0,0,15,1453
+step_B1_T1_m35,129,5,mlp.act,32,0,8960,1,7168,769,1,15,114253,447360,57120,0,0,1781760,15,522
+step_B1_T1_m35,130,5,mlp.down,16,2,8259,1,1024,3584,1,15,559619,33052800,61440,220200960,0,0,15,271
+step_B1_T1_m35,131,6,dn.norm,32,0,8960,1,1024,768,1,15,32923,186240,16320,0,0,533760,15,1528
+step_B1_T1_m35,132,6,dn.in_proj,16,0,8259,1,8224,1024,1,15,1253369,71073600,493440,505282560,0,0,15,1437
+step_B1_T1_m35,133,6,dn.conv,49,0,0,1,24576,0,0,15,14224,370560,368640,0,0,0,15,433
+step_B1_T1_m35,134,6,dn.conv,32,0,0,1,12288,776,1,15,89844,1491840,368640,0,0,744960,15,3306
+step_B1_T1_m35,135,6,dn.conv,32,0,0,1,12288,777,1,15,191867,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,136,6,dn.qk_l2norm,32,0,0,16,128,102,1,15,45328,263040,122880,0,0,1658880,15,628
+step_B1_T1_m35,137,6,dn.qk_l2norm,32,0,0,16,128,102,1,15,44222,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,138,6,dn.gates,32,0,0,1,32,796,1,15,9132,21120,1920,0,0,380160,15,156
+step_B1_T1_m35,139,6,dn.gates,16,0,8192,16,2,16,1,15,8391,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,140,6,dn.gates,32,0,0,16,128,69,1,15,16135,278400,960,0,0,737280,15,0
+step_B1_T1_m35,141,6,dn.recur,16,17,8224,2,128,128,16,15,579233,8142720,245760,15728640,0,0,15,513
+step_B1_T1_m35,142,6,dn.recur,32,0,0,16,256,784,1,15,27247,408960,245760,0,0,1228800,15,275
+step_B1_T1_m35,143,6,dn.recur,16,35,8704,128,128,1,16,15,1111502,11813760,7864320,3932160,0,0,15,425
+step_B1_T1_m35,144,6,dn.regs,3,0,0,14,0,0,0,15,800,1920,0,0,0,0,15,0
+step_B1_T1_m35,145,6,dn.out_norm,32,0,0,16,128,775,1,15,99466,508800,122880,0,0,3440640,15,988
+step_B1_T1_m35,146,6,dn.out_norm,32,0,8960,1,2048,100,1,15,44951,140160,32640,0,0,683520,15,135
+step_B1_T1_m35,147,6,dn.out_proj,16,2,8259,1,1024,2048,1,15,383459,17790720,61440,125829120,0,0,15,373
+step_B1_T1_m35,148,6,mlp.norm,32,0,8960,1,1024,768,1,15,32392,201600,16320,0,0,533760,15,207
+step_B1_T1_m35,149,6,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1128185,61949760,430080,440401920,0,0,15,1444
+step_B1_T1_m35,150,6,mlp.act,32,0,8960,1,7168,769,1,15,114222,447360,57120,0,0,1781760,15,489
+step_B1_T1_m35,151,6,mlp.down,16,2,8259,1,1024,3584,1,15,559437,33052800,61440,220200960,0,0,15,288
+step_B1_T1_m35,152,7,attn.norm,32,0,8960,1,1024,768,1,15,31408,186240,16320,0,0,533760,15,372
+step_B1_T1_m35,153,7,attn.qkv,16,0,8259,1,5120,1024,1,15,782042,44255040,307200,314572800,0,0,15,760
+step_B1_T1_m35,154,7,attn.qk_norm,32,0,0,8,256,97,1,15,35788,385920,122880,0,0,921600,15,438
+step_B1_T1_m35,155,7,attn.qk_norm,32,0,0,2,256,97,1,15,9917,94080,30720,0,0,230400,15,120
+step_B1_T1_m35,156,7,attn.rope,32,0,0,8,64,99,1,15,7437,78720,30720,0,0,399360,15,532
+step_B1_T1_m35,157,7,attn.rope,32,0,0,2,64,99,1,15,2499,17280,7680,0,0,99840,15,0
+step_B1_T1_m35,158,7,attn.q_quant,32,0,8960,8,256,100,1,15,45079,140160,32640,0,0,737280,15,0
+step_B1_T1_m35,159,7,attn.kv_write,32,0,8960,1,256,100,2,15,12341,32640,8160,0,0,184320,15,1468
+step_B1_T1_m35,160,7,attn.kv_write,32,0,8960,1,256,772,2,15,10237,78720,7740,0,0,230400,15,856
+step_B1_T1_m35,161,7,attn.qk,16,0,8243,4,8,256,2,15,10733,357120,15840,1507328,0,0,15,836
+step_B1_T1_m35,162,7,attn.softmax,32,0,800,4,8,791,2,15,31309,75648,5432,0,0,1505280,15,352
+step_B1_T1_m35,163,7,attn.pv,16,1,51,4,256,8,2,15,18715,524160,122880,1507328,0,0,15,590
+step_B1_T1_m35,164,7,attn.regs,3,0,0,10,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,165,7,attn.regs,3,0,0,12,0,0,0,15,806,1920,0,0,0,0,15,0
+step_B1_T1_m35,166,7,attn.regs,3,0,0,11,0,0,0,15,797,1920,0,0,0,0,15,0
+step_B1_T1_m35,167,7,attn.regs,3,0,0,13,0,0,0,15,810,1920,0,0,0,0,15,0
+step_B1_T1_m35,168,7,attn.gate,32,0,8960,8,256,771,1,15,64984,263040,32640,0,0,1044480,15,223
+step_B1_T1_m35,169,7,attn.o_proj,16,2,8259,1,1024,2048,1,15,337071,17790720,61440,125829120,0,0,15,541
+step_B1_T1_m35,170,7,mlp.norm,32,0,8960,1,1024,768,1,15,32341,201600,16320,0,0,533760,15,224
+step_B1_T1_m35,171,7,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1093162,61949760,430080,440401920,0,0,15,1595
+step_B1_T1_m35,172,7,mlp.act,32,0,8960,1,7168,769,1,15,114215,447360,57120,0,0,1781760,15,492
+step_B1_T1_m35,173,7,mlp.down,16,2,8259,1,1024,3584,1,15,557143,33052800,61440,220200960,0,0,15,217
+step_B1_T1_m35,174,8,dn.norm,32,0,8960,1,1024,768,1,15,31383,186240,16320,0,0,533760,15,265
+step_B1_T1_m35,175,8,dn.in_proj,16,0,8259,1,8224,1024,1,15,1251800,71073600,493440,505282560,0,0,15,2460
+step_B1_T1_m35,176,8,dn.conv,49,0,0,1,24576,0,0,15,14185,370560,368640,0,0,0,15,457
+step_B1_T1_m35,177,8,dn.conv,32,0,0,1,12288,776,1,15,92111,1491840,368640,0,0,744960,15,3999
+step_B1_T1_m35,178,8,dn.conv,32,0,0,1,12288,777,1,15,192457,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,179,8,dn.qk_l2norm,32,0,0,16,128,102,1,15,45748,263040,122880,0,0,1658880,15,532
+step_B1_T1_m35,180,8,dn.qk_l2norm,32,0,0,16,128,102,1,15,44582,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,181,8,dn.gates,32,0,0,1,32,796,1,15,9187,21120,1920,0,0,380160,15,243
+step_B1_T1_m35,182,8,dn.gates,16,0,8192,16,2,16,1,15,8343,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,183,8,dn.gates,32,0,0,16,128,69,1,15,16037,278400,960,0,0,737280,15,0
+step_B1_T1_m35,184,8,dn.recur,16,17,8224,2,128,128,16,15,579059,8142720,245760,15728640,0,0,15,528
+step_B1_T1_m35,185,8,dn.recur,32,0,0,16,256,784,1,15,27178,408960,245760,0,0,1228800,15,321
+step_B1_T1_m35,186,8,dn.recur,16,35,8704,128,128,1,16,15,1111692,11813760,7864320,3932160,0,0,15,391
+step_B1_T1_m35,187,8,dn.regs,3,0,0,14,0,0,0,15,812,1920,0,0,0,0,15,0
+step_B1_T1_m35,188,8,dn.out_norm,32,0,0,16,128,775,1,15,99379,508800,122880,0,0,3440640,15,1032
+step_B1_T1_m35,189,8,dn.out_norm,32,0,8960,1,2048,100,1,15,44934,140160,32640,0,0,683520,15,120
+step_B1_T1_m35,190,8,dn.out_proj,16,2,8259,1,1024,2048,1,15,383470,17790720,61440,125829120,0,0,15,460
+step_B1_T1_m35,191,8,mlp.norm,32,0,8960,1,1024,768,1,15,32422,201600,16320,0,0,533760,15,397
+step_B1_T1_m35,192,8,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1127709,61949760,430080,440401920,0,0,15,935
+step_B1_T1_m35,193,8,mlp.act,32,0,8960,1,7168,769,1,15,114202,447360,57120,0,0,1781760,15,522
+step_B1_T1_m35,194,8,mlp.down,16,2,8259,1,1024,3584,1,15,559580,33052800,61440,220200960,0,0,15,624
+step_B1_T1_m35,195,9,dn.norm,32,0,8960,1,1024,768,1,15,32109,186240,16320,0,0,533760,15,1063
+step_B1_T1_m35,196,9,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252638,71073600,493440,505282560,0,0,15,2237
+step_B1_T1_m35,197,9,dn.conv,49,0,0,1,24576,0,0,15,14053,370560,368640,0,0,0,15,444
+step_B1_T1_m35,198,9,dn.conv,32,0,0,1,12288,776,1,15,90285,1491840,368640,0,0,744960,15,4047
+step_B1_T1_m35,199,9,dn.conv,32,0,0,1,12288,777,1,15,192059,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,200,9,dn.qk_l2norm,32,0,0,16,128,102,1,15,45353,263040,122880,0,0,1658880,15,466
+step_B1_T1_m35,201,9,dn.qk_l2norm,32,0,0,16,128,102,1,15,44212,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,202,9,dn.gates,32,0,0,1,32,796,1,15,9236,21120,1920,0,0,380160,15,218
+step_B1_T1_m35,203,9,dn.gates,16,0,8192,16,2,16,1,15,8361,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,204,9,dn.gates,32,0,0,16,128,69,1,15,16125,278400,960,0,0,737280,15,81
+step_B1_T1_m35,205,9,dn.recur,16,17,8224,2,128,128,16,15,579902,8142720,245760,15728640,0,0,15,524
+step_B1_T1_m35,206,9,dn.recur,32,0,0,16,256,784,1,15,27311,408960,245760,0,0,1228800,15,197
+step_B1_T1_m35,207,9,dn.recur,16,35,8704,128,128,1,16,15,1111459,11813760,7864320,3932160,0,0,15,289
+step_B1_T1_m35,208,9,dn.regs,3,0,0,14,0,0,0,15,796,1920,0,0,0,0,15,0
+step_B1_T1_m35,209,9,dn.out_norm,32,0,0,16,128,775,1,15,99513,508800,122880,0,0,3440640,15,791
+step_B1_T1_m35,210,9,dn.out_norm,32,0,8960,1,2048,100,1,15,44916,140160,32640,0,0,683520,15,192
+step_B1_T1_m35,211,9,dn.out_proj,16,2,8259,1,1024,2048,1,15,384022,17790720,61440,125829120,0,0,15,36
+step_B1_T1_m35,212,9,mlp.norm,32,0,8960,1,1024,768,1,15,32422,201600,16320,0,0,533760,15,384
+step_B1_T1_m35,213,9,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1128844,61949760,430080,440401920,0,0,15,488
+step_B1_T1_m35,214,9,mlp.act,32,0,8960,1,7168,769,1,15,114217,447360,57120,0,0,1781760,15,216
+step_B1_T1_m35,215,9,mlp.down,16,2,8259,1,1024,3584,1,15,559283,33052800,61440,220200960,0,0,15,253
+step_B1_T1_m35,216,10,dn.norm,32,0,8960,1,1024,768,1,15,31367,186240,16320,0,0,533760,15,401
+step_B1_T1_m35,217,10,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252417,71073600,493440,505282560,0,0,15,1615
+step_B1_T1_m35,218,10,dn.conv,49,0,0,1,24576,0,0,15,14185,370560,368640,0,0,0,15,447
+step_B1_T1_m35,219,10,dn.conv,32,0,0,1,12288,776,1,15,94042,1491840,368640,0,0,744960,15,4418
+step_B1_T1_m35,220,10,dn.conv,32,0,0,1,12288,777,1,15,192709,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,221,10,dn.qk_l2norm,32,0,0,16,128,102,1,15,45276,263040,122880,0,0,1658880,15,587
+step_B1_T1_m35,222,10,dn.qk_l2norm,32,0,0,16,128,102,1,15,44216,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,223,10,dn.gates,32,0,0,1,32,796,1,15,9175,21120,1920,0,0,380160,15,267
+step_B1_T1_m35,224,10,dn.gates,16,0,8192,16,2,16,1,15,8371,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,225,10,dn.gates,32,0,0,16,128,69,1,15,16182,278400,960,0,0,737280,15,104
+step_B1_T1_m35,226,10,dn.recur,16,17,8224,2,128,128,16,15,580364,8142720,245760,15728640,0,0,15,503
+step_B1_T1_m35,227,10,dn.recur,32,0,0,16,256,784,1,15,27796,408960,245760,0,0,1228800,15,903
+step_B1_T1_m35,228,10,dn.recur,16,35,8704,128,128,1,16,15,1111533,11813760,7864320,3932160,0,0,15,433
+step_B1_T1_m35,229,10,dn.regs,3,0,0,14,0,0,0,15,804,1920,0,0,0,0,15,0
+step_B1_T1_m35,230,10,dn.out_norm,32,0,0,16,128,775,1,15,99476,508800,122880,0,0,3440640,15,860
+step_B1_T1_m35,231,10,dn.out_norm,32,0,8960,1,2048,100,1,15,44975,140160,32640,0,0,683520,15,129
+step_B1_T1_m35,232,10,dn.out_proj,16,2,8259,1,1024,2048,1,15,383594,17790720,61440,125829120,0,0,15,44
+step_B1_T1_m35,233,10,mlp.norm,32,0,8960,1,1024,768,1,15,32409,201600,16320,0,0,533760,15,236
+step_B1_T1_m35,234,10,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1128167,61949760,430080,440401920,0,0,15,1010
+step_B1_T1_m35,235,10,mlp.act,32,0,8960,1,7168,769,1,15,114223,447360,57120,0,0,1781760,15,466
+step_B1_T1_m35,236,10,mlp.down,16,2,8259,1,1024,3584,1,15,559111,33052800,61440,220200960,0,0,15,242
+step_B1_T1_m35,237,11,attn.norm,32,0,8960,1,1024,768,1,15,31360,186240,16320,0,0,533760,15,311
+step_B1_T1_m35,238,11,attn.qkv,16,0,8259,1,5120,1024,1,15,782393,44255040,307200,314572800,0,0,15,1795
+step_B1_T1_m35,239,11,attn.qk_norm,32,0,0,8,256,97,1,15,35821,385920,122880,0,0,921600,15,434
+step_B1_T1_m35,240,11,attn.qk_norm,32,0,0,2,256,97,1,15,9882,94080,30720,0,0,230400,15,120
+step_B1_T1_m35,241,11,attn.rope,32,0,0,8,64,99,1,15,7499,78720,30720,0,0,399360,15,529
+step_B1_T1_m35,242,11,attn.rope,32,0,0,2,64,99,1,15,2469,17280,7680,0,0,99840,15,0
+step_B1_T1_m35,243,11,attn.q_quant,32,0,8960,8,256,100,1,15,45076,140160,32640,0,0,737280,15,0
+step_B1_T1_m35,244,11,attn.kv_write,32,0,8960,1,256,100,2,15,12317,32640,8160,0,0,184320,15,1463
+step_B1_T1_m35,245,11,attn.kv_write,32,0,8960,1,256,772,2,15,9877,78720,7740,0,0,230400,15,909
+step_B1_T1_m35,246,11,attn.qk,16,0,8243,4,8,256,2,15,11013,357120,15840,1507328,0,0,15,879
+step_B1_T1_m35,247,11,attn.softmax,32,0,800,4,8,791,2,15,31234,75648,5432,0,0,1505280,15,352
+step_B1_T1_m35,248,11,attn.pv,16,1,51,4,256,8,2,15,18225,524160,122880,1507328,0,0,15,60
+step_B1_T1_m35,249,11,attn.regs,3,0,0,10,0,0,0,15,834,1920,0,0,0,0,15,0
+step_B1_T1_m35,250,11,attn.regs,3,0,0,12,0,0,0,15,797,1920,0,0,0,0,15,0
+step_B1_T1_m35,251,11,attn.regs,3,0,0,11,0,0,0,15,827,1920,0,0,0,0,15,0
+step_B1_T1_m35,252,11,attn.regs,3,0,0,13,0,0,0,15,833,1920,0,0,0,0,15,0
+step_B1_T1_m35,253,11,attn.gate,32,0,8960,8,256,771,1,15,64966,263040,32640,0,0,1044480,15,190
+step_B1_T1_m35,254,11,attn.o_proj,16,2,8259,1,1024,2048,1,15,336259,17790720,61440,125829120,0,0,15,295
+step_B1_T1_m35,255,11,mlp.norm,32,0,8960,1,1024,768,1,15,32345,201600,16320,0,0,533760,15,321
+step_B1_T1_m35,256,11,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1092645,61949760,430080,440401920,0,0,15,1463
+step_B1_T1_m35,257,11,mlp.act,32,0,8960,1,7168,769,1,15,114227,447360,57120,0,0,1781760,15,484
+step_B1_T1_m35,258,11,mlp.down,16,2,8259,1,1024,3584,1,15,556740,33052800,61440,220200960,0,0,15,284
+step_B1_T1_m35,259,12,dn.norm,32,0,8960,1,1024,768,1,15,33139,186240,16320,0,0,533760,15,1557
+step_B1_T1_m35,260,12,dn.in_proj,16,0,8259,1,8224,1024,1,15,1251167,71073600,493440,505282560,0,0,15,1893
+step_B1_T1_m35,261,12,dn.conv,49,0,0,1,24576,0,0,15,14160,370560,368640,0,0,0,15,436
+step_B1_T1_m35,262,12,dn.conv,32,0,0,1,12288,776,1,15,91474,1491840,368640,0,0,744960,15,3513
+step_B1_T1_m35,263,12,dn.conv,32,0,0,1,12288,777,1,15,191932,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,264,12,dn.qk_l2norm,32,0,0,16,128,102,1,15,45331,263040,122880,0,0,1658880,15,626
+step_B1_T1_m35,265,12,dn.qk_l2norm,32,0,0,16,128,102,1,15,44237,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,266,12,dn.gates,32,0,0,1,32,796,1,15,9208,21120,1920,0,0,380160,15,288
+step_B1_T1_m35,267,12,dn.gates,16,0,8192,16,2,16,1,15,8363,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,268,12,dn.gates,32,0,0,16,128,69,1,15,16028,278400,960,0,0,737280,15,0
+step_B1_T1_m35,269,12,dn.recur,16,17,8224,2,128,128,16,15,579979,8142720,245760,15728640,0,0,15,520
+step_B1_T1_m35,270,12,dn.recur,32,0,0,16,256,784,1,15,27323,408960,245760,0,0,1228800,15,356
+step_B1_T1_m35,271,12,dn.recur,16,35,8704,128,128,1,16,15,1111542,11813760,7864320,3932160,0,0,15,304
+step_B1_T1_m35,272,12,dn.regs,3,0,0,14,0,0,0,15,799,1920,0,0,0,0,15,0
+step_B1_T1_m35,273,12,dn.out_norm,32,0,0,16,128,775,1,15,99715,508800,122880,0,0,3440640,15,1124
+step_B1_T1_m35,274,12,dn.out_norm,32,0,8960,1,2048,100,1,15,44963,140160,32640,0,0,683520,15,129
+step_B1_T1_m35,275,12,dn.out_proj,16,2,8259,1,1024,2048,1,15,383765,17790720,61440,125829120,0,0,15,85
+step_B1_T1_m35,276,12,mlp.norm,32,0,8960,1,1024,768,1,15,32376,201600,16320,0,0,533760,15,404
+step_B1_T1_m35,277,12,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1127433,61949760,430080,440401920,0,0,15,734
+step_B1_T1_m35,278,12,mlp.act,32,0,8960,1,7168,769,1,15,114240,447360,57120,0,0,1781760,15,474
+step_B1_T1_m35,279,12,mlp.down,16,2,8259,1,1024,3584,1,15,560338,33052800,61440,220200960,0,0,15,259
+step_B1_T1_m35,280,13,dn.norm,32,0,8960,1,1024,768,1,15,31360,186240,16320,0,0,533760,15,415
+step_B1_T1_m35,281,13,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252619,71073600,493440,505282560,0,0,15,1457
+step_B1_T1_m35,282,13,dn.conv,49,0,0,1,24576,0,0,15,14230,370560,368640,0,0,0,15,427
+step_B1_T1_m35,283,13,dn.conv,32,0,0,1,12288,776,1,15,91348,1491840,368640,0,0,744960,15,4018
+step_B1_T1_m35,284,13,dn.conv,32,0,0,1,12288,777,1,15,192433,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,285,13,dn.qk_l2norm,32,0,0,16,128,102,1,15,45352,263040,122880,0,0,1658880,15,573
+step_B1_T1_m35,286,13,dn.qk_l2norm,32,0,0,16,128,102,1,15,44225,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,287,13,dn.gates,32,0,0,1,32,796,1,15,9178,21120,1920,0,0,380160,15,163
+step_B1_T1_m35,288,13,dn.gates,16,0,8192,16,2,16,1,15,8322,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,289,13,dn.gates,32,0,0,16,128,69,1,15,16067,278400,960,0,0,737280,15,0
+step_B1_T1_m35,290,13,dn.recur,16,17,8224,2,128,128,16,15,579609,8142720,245760,15728640,0,0,15,515
+step_B1_T1_m35,291,13,dn.recur,32,0,0,16,256,784,1,15,27862,408960,245760,0,0,1228800,15,1025
+step_B1_T1_m35,292,13,dn.recur,16,35,8704,128,128,1,16,15,1111069,11813760,7864320,3932160,0,0,15,279
+step_B1_T1_m35,293,13,dn.regs,3,0,0,14,0,0,0,15,802,1920,0,0,0,0,15,0
+step_B1_T1_m35,294,13,dn.out_norm,32,0,0,16,128,775,1,15,99418,508800,122880,0,0,3440640,15,892
+step_B1_T1_m35,295,13,dn.out_norm,32,0,8960,1,2048,100,1,15,44960,140160,32640,0,0,683520,15,120
+step_B1_T1_m35,296,13,dn.out_proj,16,2,8259,1,1024,2048,1,15,382632,17790720,61440,125829120,0,0,15,95
+step_B1_T1_m35,297,13,mlp.norm,32,0,8960,1,1024,768,1,15,32410,201600,16320,0,0,533760,15,182
+step_B1_T1_m35,298,13,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1128753,61949760,430080,440401920,0,0,15,1074
+step_B1_T1_m35,299,13,mlp.act,32,0,8960,1,7168,769,1,15,114255,447360,57120,0,0,1781760,15,520
+step_B1_T1_m35,300,13,mlp.down,16,2,8259,1,1024,3584,1,15,559810,33052800,61440,220200960,0,0,15,225
+step_B1_T1_m35,301,14,dn.norm,32,0,8960,1,1024,768,1,15,31373,186240,16320,0,0,533760,15,245
+step_B1_T1_m35,302,14,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252674,71073600,493440,505282560,0,0,15,2130
+step_B1_T1_m35,303,14,dn.conv,49,0,0,1,24576,0,0,15,14041,370560,368640,0,0,0,15,419
+step_B1_T1_m35,304,14,dn.conv,32,0,0,1,12288,776,1,15,93255,1491840,368640,0,0,744960,15,4205
+step_B1_T1_m35,305,14,dn.conv,32,0,0,1,12288,777,1,15,192026,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,306,14,dn.qk_l2norm,32,0,0,16,128,102,1,15,45380,263040,122880,0,0,1658880,15,425
+step_B1_T1_m35,307,14,dn.qk_l2norm,32,0,0,16,128,102,1,15,44264,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,308,14,dn.gates,32,0,0,1,32,796,1,15,9328,21120,1920,0,0,380160,15,210
+step_B1_T1_m35,309,14,dn.gates,16,0,8192,16,2,16,1,15,8338,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,310,14,dn.gates,32,0,0,16,128,69,1,15,16130,278400,960,0,0,737280,15,80
+step_B1_T1_m35,311,14,dn.recur,16,17,8224,2,128,128,16,15,577677,8142720,245760,15728640,0,0,15,518
+step_B1_T1_m35,312,14,dn.recur,32,0,0,16,256,784,1,15,27272,408960,245760,0,0,1228800,15,383
+step_B1_T1_m35,313,14,dn.recur,16,35,8704,128,128,1,16,15,1111838,11813760,7864320,3932160,0,0,15,323
+step_B1_T1_m35,314,14,dn.regs,3,0,0,14,0,0,0,15,798,1920,0,0,0,0,15,0
+step_B1_T1_m35,315,14,dn.out_norm,32,0,0,16,128,775,1,15,99502,508800,122880,0,0,3440640,15,1029
+step_B1_T1_m35,316,14,dn.out_norm,32,0,8960,1,2048,100,1,15,45011,140160,32640,0,0,683520,15,120
+step_B1_T1_m35,317,14,dn.out_proj,16,2,8259,1,1024,2048,1,15,383852,17790720,61440,125829120,0,0,15,97
+step_B1_T1_m35,318,14,mlp.norm,32,0,8960,1,1024,768,1,15,32423,201600,16320,0,0,533760,15,365
+step_B1_T1_m35,319,14,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1128958,61949760,430080,440401920,0,0,15,1233
+step_B1_T1_m35,320,14,mlp.act,32,0,8960,1,7168,769,1,15,114260,447360,57120,0,0,1781760,15,310
+step_B1_T1_m35,321,14,mlp.down,16,2,8259,1,1024,3584,1,15,559352,33052800,61440,220200960,0,0,15,233
+step_B1_T1_m35,322,15,attn.norm,32,0,8960,1,1024,768,1,15,31392,186240,16320,0,0,533760,15,287
+step_B1_T1_m35,323,15,attn.qkv,16,0,8259,1,5120,1024,1,15,782640,44255040,307200,314572800,0,0,15,1850
+step_B1_T1_m35,324,15,attn.qk_norm,32,0,0,8,256,97,1,15,35800,385920,122880,0,0,921600,15,395
+step_B1_T1_m35,325,15,attn.qk_norm,32,0,0,2,256,97,1,15,9896,94080,30720,0,0,230400,15,120
+step_B1_T1_m35,326,15,attn.rope,32,0,0,8,64,99,1,15,7419,78720,30720,0,0,399360,15,518
+step_B1_T1_m35,327,15,attn.rope,32,0,0,2,64,99,1,15,2460,17280,7680,0,0,99840,15,0
+step_B1_T1_m35,328,15,attn.q_quant,32,0,8960,8,256,100,1,15,45081,140160,32640,0,0,737280,15,0
+step_B1_T1_m35,329,15,attn.kv_write,32,0,8960,1,256,100,2,15,12300,32640,8160,0,0,184320,15,1497
+step_B1_T1_m35,330,15,attn.kv_write,32,0,8960,1,256,772,2,15,10316,78720,7740,0,0,230400,15,903
+step_B1_T1_m35,331,15,attn.qk,16,0,8243,4,8,256,2,15,10650,357120,15840,1507328,0,0,15,803
+step_B1_T1_m35,332,15,attn.softmax,32,0,800,4,8,791,2,15,31296,75648,5432,0,0,1505280,15,360
+step_B1_T1_m35,333,15,attn.pv,16,1,51,4,256,8,2,15,18007,524160,122880,1507328,0,0,15,60
+step_B1_T1_m35,334,15,attn.regs,3,0,0,10,0,0,0,15,802,1920,0,0,0,0,15,0
+step_B1_T1_m35,335,15,attn.regs,3,0,0,12,0,0,0,15,818,1920,0,0,0,0,15,0
+step_B1_T1_m35,336,15,attn.regs,3,0,0,11,0,0,0,15,805,1920,0,0,0,0,15,0
+step_B1_T1_m35,337,15,attn.regs,3,0,0,13,0,0,0,15,803,1920,0,0,0,0,15,0
+step_B1_T1_m35,338,15,attn.gate,32,0,8960,8,256,771,1,15,65046,263040,32640,0,0,1044480,15,249
+step_B1_T1_m35,339,15,attn.o_proj,16,2,8259,1,1024,2048,1,15,337698,17790720,61440,125829120,0,0,15,847
+step_B1_T1_m35,340,15,mlp.norm,32,0,8960,1,1024,768,1,15,32340,201600,16320,0,0,533760,15,348
+step_B1_T1_m35,341,15,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1092107,61949760,430080,440401920,0,0,15,1079
+step_B1_T1_m35,342,15,mlp.act,32,0,8960,1,7168,769,1,15,114227,447360,57120,0,0,1781760,15,178
+step_B1_T1_m35,343,15,mlp.down,16,2,8259,1,1024,3584,1,15,557255,33052800,61440,220200960,0,0,15,681
+step_B1_T1_m35,344,16,dn.norm,32,0,8960,1,1024,768,1,15,31399,186240,16320,0,0,533760,15,242
+step_B1_T1_m35,345,16,dn.in_proj,16,0,8259,1,8224,1024,1,15,1250540,71073600,493440,505282560,0,0,15,1412
+step_B1_T1_m35,346,16,dn.conv,49,0,0,1,24576,0,0,15,13973,370560,368640,0,0,0,15,430
+step_B1_T1_m35,347,16,dn.conv,32,0,0,1,12288,776,1,15,90452,1491840,368640,0,0,744960,15,4828
+step_B1_T1_m35,348,16,dn.conv,32,0,0,1,12288,777,1,15,192346,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,349,16,dn.qk_l2norm,32,0,0,16,128,102,1,15,45361,263040,122880,0,0,1658880,15,518
+step_B1_T1_m35,350,16,dn.qk_l2norm,32,0,0,16,128,102,1,15,44230,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,351,16,dn.gates,32,0,0,1,32,796,1,15,9246,21120,1920,0,0,380160,15,236
+step_B1_T1_m35,352,16,dn.gates,16,0,8192,16,2,16,1,15,8345,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,353,16,dn.gates,32,0,0,16,128,69,1,15,16117,278400,960,0,0,737280,15,72
+step_B1_T1_m35,354,16,dn.recur,16,17,8224,2,128,128,16,15,577240,8142720,245760,15728640,0,0,15,519
+step_B1_T1_m35,355,16,dn.recur,32,0,0,16,256,784,1,15,27579,408960,245760,0,0,1228800,15,733
+step_B1_T1_m35,356,16,dn.recur,16,35,8704,128,128,1,16,15,1111144,11813760,7864320,3932160,0,0,15,371
+step_B1_T1_m35,357,16,dn.regs,3,0,0,14,0,0,0,15,818,1920,0,0,0,0,15,0
+step_B1_T1_m35,358,16,dn.out_norm,32,0,0,16,128,775,1,15,99438,508800,122880,0,0,3440640,15,755
+step_B1_T1_m35,359,16,dn.out_norm,32,0,8960,1,2048,100,1,15,45064,140160,32640,0,0,683520,15,135
+step_B1_T1_m35,360,16,dn.out_proj,16,2,8259,1,1024,2048,1,15,382708,17790720,61440,125829120,0,0,15,64
+step_B1_T1_m35,361,16,mlp.norm,32,0,8960,1,1024,768,1,15,32441,201600,16320,0,0,533760,15,258
+step_B1_T1_m35,362,16,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1128310,61949760,430080,440401920,0,0,15,382
+step_B1_T1_m35,363,16,mlp.act,32,0,8960,1,7168,769,1,15,114275,447360,57120,0,0,1781760,15,110
+step_B1_T1_m35,364,16,mlp.down,16,2,8259,1,1024,3584,1,15,559538,33052800,61440,220200960,0,0,15,297
+step_B1_T1_m35,365,17,dn.norm,32,0,8960,1,1024,768,1,15,31386,186240,16320,0,0,533760,15,321
+step_B1_T1_m35,366,17,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252819,71073600,493440,505282560,0,0,15,2246
+step_B1_T1_m35,367,17,dn.conv,49,0,0,1,24576,0,0,15,14115,370560,368640,0,0,0,15,434
+step_B1_T1_m35,368,17,dn.conv,32,0,0,1,12288,776,1,15,93287,1491840,368640,0,0,744960,15,3538
+step_B1_T1_m35,369,17,dn.conv,32,0,0,1,12288,777,1,15,192450,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,370,17,dn.qk_l2norm,32,0,0,16,128,102,1,15,45768,263040,122880,0,0,1658880,15,446
+step_B1_T1_m35,371,17,dn.qk_l2norm,32,0,0,16,128,102,1,15,44211,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,372,17,dn.gates,32,0,0,1,32,796,1,15,9135,21120,1920,0,0,380160,15,310
+step_B1_T1_m35,373,17,dn.gates,16,0,8192,16,2,16,1,15,8310,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,374,17,dn.gates,32,0,0,16,128,69,1,15,16137,278400,960,0,0,737280,15,56
+step_B1_T1_m35,375,17,dn.recur,16,17,8224,2,128,128,16,15,579699,8142720,245760,15728640,0,0,15,503
+step_B1_T1_m35,376,17,dn.recur,32,0,0,16,256,784,1,15,27194,408960,245760,0,0,1228800,15,287
+step_B1_T1_m35,377,17,dn.recur,16,35,8704,128,128,1,16,15,1111451,11813760,7864320,3932160,0,0,15,270
+step_B1_T1_m35,378,17,dn.regs,3,0,0,14,0,0,0,15,803,1920,0,0,0,0,15,0
+step_B1_T1_m35,379,17,dn.out_norm,32,0,0,16,128,775,1,15,99506,508800,122880,0,0,3440640,15,772
+step_B1_T1_m35,380,17,dn.out_norm,32,0,8960,1,2048,100,1,15,45044,140160,32640,0,0,683520,15,153
+step_B1_T1_m35,381,17,dn.out_proj,16,2,8259,1,1024,2048,1,15,384082,17790720,61440,125829120,0,0,15,48
+step_B1_T1_m35,382,17,mlp.norm,32,0,8960,1,1024,768,1,15,32447,201600,16320,0,0,533760,15,402
+step_B1_T1_m35,383,17,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1127937,61949760,430080,440401920,0,0,15,1026
+step_B1_T1_m35,384,17,mlp.act,32,0,8960,1,7168,769,1,15,114219,447360,57120,0,0,1781760,15,496
+step_B1_T1_m35,385,17,mlp.down,16,2,8259,1,1024,3584,1,15,559415,33052800,61440,220200960,0,0,15,313
+step_B1_T1_m35,386,18,dn.norm,32,0,8960,1,1024,768,1,15,31375,186240,16320,0,0,533760,15,301
+step_B1_T1_m35,387,18,dn.in_proj,16,0,8259,1,8224,1024,1,15,1253796,71073600,493440,505282560,0,0,15,2516
+step_B1_T1_m35,388,18,dn.conv,49,0,0,1,24576,0,0,15,14206,370560,368640,0,0,0,15,444
+step_B1_T1_m35,389,18,dn.conv,32,0,0,1,12288,776,1,15,93729,1491840,368640,0,0,744960,15,4119
+step_B1_T1_m35,390,18,dn.conv,32,0,0,1,12288,777,1,15,192336,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,391,18,dn.qk_l2norm,32,0,0,16,128,102,1,15,45367,263040,122880,0,0,1658880,15,550
+step_B1_T1_m35,392,18,dn.qk_l2norm,32,0,0,16,128,102,1,15,44202,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,393,18,dn.gates,32,0,0,1,32,796,1,15,9215,21120,1920,0,0,380160,15,210
+step_B1_T1_m35,394,18,dn.gates,16,0,8192,16,2,16,1,15,8308,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,395,18,dn.gates,32,0,0,16,128,69,1,15,16182,278400,960,0,0,737280,15,112
+step_B1_T1_m35,396,18,dn.recur,16,17,8224,2,128,128,16,15,578771,8142720,245760,15728640,0,0,15,519
+step_B1_T1_m35,397,18,dn.recur,32,0,0,16,256,784,1,15,27306,408960,245760,0,0,1228800,15,284
+step_B1_T1_m35,398,18,dn.recur,16,35,8704,128,128,1,16,15,1110790,11813760,7864320,3932160,0,0,15,292
+step_B1_T1_m35,399,18,dn.regs,3,0,0,14,0,0,0,15,808,1920,0,0,0,0,15,0
+step_B1_T1_m35,400,18,dn.out_norm,32,0,0,16,128,775,1,15,99726,508800,122880,0,0,3440640,15,937
+step_B1_T1_m35,401,18,dn.out_norm,32,0,8960,1,2048,100,1,15,45086,140160,32640,0,0,683520,15,129
+step_B1_T1_m35,402,18,dn.out_proj,16,2,8259,1,1024,2048,1,15,381888,17790720,61440,125829120,0,0,15,95
+step_B1_T1_m35,403,18,mlp.norm,32,0,8960,1,1024,768,1,15,32488,201600,16320,0,0,533760,15,396
+step_B1_T1_m35,404,18,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1128452,61949760,430080,440401920,0,0,15,1294
+step_B1_T1_m35,405,18,mlp.act,32,0,8960,1,7168,769,1,15,114258,447360,57120,0,0,1781760,15,462
+step_B1_T1_m35,406,18,mlp.down,16,2,8259,1,1024,3584,1,15,558855,33052800,61440,220200960,0,0,15,304
+step_B1_T1_m35,407,19,attn.norm,32,0,8960,1,1024,768,1,15,31363,186240,16320,0,0,533760,15,248
+step_B1_T1_m35,408,19,attn.qkv,16,0,8259,1,5120,1024,1,15,781318,44255040,307200,314572800,0,0,15,773
+step_B1_T1_m35,409,19,attn.qk_norm,32,0,0,8,256,97,1,15,35727,385920,122880,0,0,921600,15,376
+step_B1_T1_m35,410,19,attn.qk_norm,32,0,0,2,256,97,1,15,9865,94080,30720,0,0,230400,15,120
+step_B1_T1_m35,411,19,attn.rope,32,0,0,8,64,99,1,15,7460,78720,30720,0,0,399360,15,537
+step_B1_T1_m35,412,19,attn.rope,32,0,0,2,64,99,1,15,2476,17280,7680,0,0,99840,15,0
+step_B1_T1_m35,413,19,attn.q_quant,32,0,8960,8,256,100,1,15,45173,140160,32640,0,0,737280,15,0
+step_B1_T1_m35,414,19,attn.kv_write,32,0,8960,1,256,100,2,15,12308,32640,8160,0,0,184320,15,1489
+step_B1_T1_m35,415,19,attn.kv_write,32,0,8960,1,256,772,2,15,10195,78720,7740,0,0,230400,15,849
+step_B1_T1_m35,416,19,attn.qk,16,0,8243,4,8,256,2,15,10671,357120,15840,1507328,0,0,15,816
+step_B1_T1_m35,417,19,attn.softmax,32,0,800,4,8,791,2,15,31267,75648,5432,0,0,1505280,15,371
+step_B1_T1_m35,418,19,attn.pv,16,1,51,4,256,8,2,15,17984,524160,122880,1507328,0,0,15,60
+step_B1_T1_m35,419,19,attn.regs,3,0,0,10,0,0,0,15,1516,1920,0,0,0,0,15,721
+step_B1_T1_m35,420,19,attn.regs,3,0,0,12,0,0,0,15,808,1920,0,0,0,0,15,0
+step_B1_T1_m35,421,19,attn.regs,3,0,0,11,0,0,0,15,821,1920,0,0,0,0,15,0
+step_B1_T1_m35,422,19,attn.regs,3,0,0,13,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,423,19,attn.gate,32,0,8960,8,256,771,1,15,64994,263040,32640,0,0,1044480,15,208
+step_B1_T1_m35,424,19,attn.o_proj,16,2,8259,1,1024,2048,1,15,336700,17790720,61440,125829120,0,0,15,793
+step_B1_T1_m35,425,19,mlp.norm,32,0,8960,1,1024,768,1,15,32451,201600,16320,0,0,533760,15,209
+step_B1_T1_m35,426,19,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1091988,61949760,430080,440401920,0,0,15,1106
+step_B1_T1_m35,427,19,mlp.act,32,0,8960,1,7168,769,1,15,114264,447360,57120,0,0,1781760,15,340
+step_B1_T1_m35,428,19,mlp.down,16,2,8259,1,1024,3584,1,15,555927,33052800,61440,220200960,0,0,15,272
+step_B1_T1_m35,429,20,dn.norm,32,0,8960,1,1024,768,1,15,31350,186240,16320,0,0,533760,15,412
+step_B1_T1_m35,430,20,dn.in_proj,16,0,8259,1,8224,1024,1,15,1250258,71073600,493440,505282560,0,0,15,1425
+step_B1_T1_m35,431,20,dn.conv,49,0,0,1,24576,0,0,15,14149,370560,368640,0,0,0,15,441
+step_B1_T1_m35,432,20,dn.conv,32,0,0,1,12288,776,1,15,91132,1491840,368640,0,0,744960,15,4556
+step_B1_T1_m35,433,20,dn.conv,32,0,0,1,12288,777,1,15,191904,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,434,20,dn.qk_l2norm,32,0,0,16,128,102,1,15,45346,263040,122880,0,0,1658880,15,457
+step_B1_T1_m35,435,20,dn.qk_l2norm,32,0,0,16,128,102,1,15,44210,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,436,20,dn.gates,32,0,0,1,32,796,1,15,9152,21120,1920,0,0,380160,15,129
+step_B1_T1_m35,437,20,dn.gates,16,0,8192,16,2,16,1,15,8354,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,438,20,dn.gates,32,0,0,16,128,69,1,15,16085,278400,960,0,0,737280,15,0
+step_B1_T1_m35,439,20,dn.recur,16,17,8224,2,128,128,16,15,578654,8142720,245760,15728640,0,0,15,511
+step_B1_T1_m35,440,20,dn.recur,32,0,0,16,256,784,1,15,27227,408960,245760,0,0,1228800,15,234
+step_B1_T1_m35,441,20,dn.recur,16,35,8704,128,128,1,16,15,1111055,11813760,7864320,3932160,0,0,15,420
+step_B1_T1_m35,442,20,dn.regs,3,0,0,14,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,443,20,dn.out_norm,32,0,0,16,128,775,1,15,99732,508800,122880,0,0,3440640,15,1015
+step_B1_T1_m35,444,20,dn.out_norm,32,0,8960,1,2048,100,1,15,45089,140160,32640,0,0,683520,15,129
+step_B1_T1_m35,445,20,dn.out_proj,16,2,8259,1,1024,2048,1,15,383131,17790720,61440,125829120,0,0,15,81
+step_B1_T1_m35,446,20,mlp.norm,32,0,8960,1,1024,768,1,15,32463,201600,16320,0,0,533760,15,231
+step_B1_T1_m35,447,20,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1128839,61949760,430080,440401920,0,0,15,1445
+step_B1_T1_m35,448,20,mlp.act,32,0,8960,1,7168,769,1,15,114255,447360,57120,0,0,1781760,15,462
+step_B1_T1_m35,449,20,mlp.down,16,2,8259,1,1024,3584,1,15,558707,33052800,61440,220200960,0,0,15,255
+step_B1_T1_m35,450,21,dn.norm,32,0,8960,1,1024,768,1,15,31392,186240,16320,0,0,533760,15,264
+step_B1_T1_m35,451,21,dn.in_proj,16,0,8259,1,8224,1024,1,15,1253767,71073600,493440,505282560,0,0,15,2448
+step_B1_T1_m35,452,21,dn.conv,49,0,0,1,24576,0,0,15,14009,370560,368640,0,0,0,15,426
+step_B1_T1_m35,453,21,dn.conv,32,0,0,1,12288,776,1,15,90965,1491840,368640,0,0,744960,15,4055
+step_B1_T1_m35,454,21,dn.conv,32,0,0,1,12288,777,1,15,192106,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,455,21,dn.qk_l2norm,32,0,0,16,128,102,1,15,45337,263040,122880,0,0,1658880,15,591
+step_B1_T1_m35,456,21,dn.qk_l2norm,32,0,0,16,128,102,1,15,44278,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,457,21,dn.gates,32,0,0,1,32,796,1,15,9158,21120,1920,0,0,380160,15,129
+step_B1_T1_m35,458,21,dn.gates,16,0,8192,16,2,16,1,15,8351,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,459,21,dn.gates,32,0,0,16,128,69,1,15,16021,278400,960,0,0,737280,15,0
+step_B1_T1_m35,460,21,dn.recur,16,17,8224,2,128,128,16,15,577838,8142720,245760,15728640,0,0,15,515
+step_B1_T1_m35,461,21,dn.recur,32,0,0,16,256,784,1,15,27133,408960,245760,0,0,1228800,15,161
+step_B1_T1_m35,462,21,dn.recur,16,35,8704,128,128,1,16,15,1111309,11813760,7864320,3932160,0,0,15,540
+step_B1_T1_m35,463,21,dn.regs,3,0,0,14,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,464,21,dn.out_norm,32,0,0,16,128,775,1,15,99680,508800,122880,0,0,3440640,15,1084
+step_B1_T1_m35,465,21,dn.out_norm,32,0,8960,1,2048,100,1,15,45098,140160,32640,0,0,683520,15,144
+step_B1_T1_m35,466,21,dn.out_proj,16,2,8259,1,1024,2048,1,15,382459,17790720,61440,125829120,0,0,15,70
+step_B1_T1_m35,467,21,mlp.norm,32,0,8960,1,1024,768,1,15,32505,201600,16320,0,0,533760,15,399
+step_B1_T1_m35,468,21,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1129419,61949760,430080,440401920,0,0,15,1666
+step_B1_T1_m35,469,21,mlp.act,32,0,8960,1,7168,769,1,15,114227,447360,57120,0,0,1781760,15,492
+step_B1_T1_m35,470,21,mlp.down,16,2,8259,1,1024,3584,1,15,559575,33052800,61440,220200960,0,0,15,303
+step_B1_T1_m35,471,22,dn.norm,32,0,8960,1,1024,768,1,15,31448,186240,16320,0,0,533760,15,382
+step_B1_T1_m35,472,22,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252895,71073600,493440,505282560,0,0,15,2179
+step_B1_T1_m35,473,22,dn.conv,49,0,0,1,24576,0,0,15,14179,370560,368640,0,0,0,15,431
+step_B1_T1_m35,474,22,dn.conv,32,0,0,1,12288,776,1,15,93068,1491840,368640,0,0,744960,15,3858
+step_B1_T1_m35,475,22,dn.conv,32,0,0,1,12288,777,1,15,192767,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,476,22,dn.qk_l2norm,32,0,0,16,128,102,1,15,45323,263040,122880,0,0,1658880,15,597
+step_B1_T1_m35,477,22,dn.qk_l2norm,32,0,0,16,128,102,1,15,44300,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,478,22,dn.gates,32,0,0,1,32,796,1,15,9159,21120,1920,0,0,380160,15,160
+step_B1_T1_m35,479,22,dn.gates,16,0,8192,16,2,16,1,15,8376,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,480,22,dn.gates,32,0,0,16,128,69,1,15,16063,278400,960,0,0,737280,15,0
+step_B1_T1_m35,481,22,dn.recur,16,17,8224,2,128,128,16,15,578752,8142720,245760,15728640,0,0,15,531
+step_B1_T1_m35,482,22,dn.recur,32,0,0,16,256,784,1,15,27204,408960,245760,0,0,1228800,15,251
+step_B1_T1_m35,483,22,dn.recur,16,35,8704,128,128,1,16,15,1111551,11813760,7864320,3932160,0,0,15,539
+step_B1_T1_m35,484,22,dn.regs,3,0,0,14,0,0,0,15,841,1920,0,0,0,0,15,0
+step_B1_T1_m35,485,22,dn.out_norm,32,0,0,16,128,775,1,15,99698,508800,122880,0,0,3440640,15,972
+step_B1_T1_m35,486,22,dn.out_norm,32,0,8960,1,2048,100,1,15,45085,140160,32640,0,0,683520,15,144
+step_B1_T1_m35,487,22,dn.out_proj,16,2,8259,1,1024,2048,1,15,383649,17790720,61440,125829120,0,0,15,52
+step_B1_T1_m35,488,22,mlp.norm,32,0,8960,1,1024,768,1,15,32426,201600,16320,0,0,533760,15,407
+step_B1_T1_m35,489,22,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1129039,61949760,430080,440401920,0,0,15,921
+step_B1_T1_m35,490,22,mlp.act,32,0,8960,1,7168,769,1,15,114224,447360,57120,0,0,1781760,15,356
+step_B1_T1_m35,491,22,mlp.down,16,2,8259,1,1024,3584,1,15,559455,33052800,61440,220200960,0,0,15,702
+step_B1_T1_m35,492,23,attn.norm,32,0,8960,1,1024,768,1,15,31389,186240,16320,0,0,533760,15,393
+step_B1_T1_m35,493,23,attn.qkv,16,0,8259,1,5120,1024,1,15,782307,44255040,307200,314572800,0,0,15,1061
+step_B1_T1_m35,494,23,attn.qk_norm,32,0,0,8,256,97,1,15,35746,385920,122880,0,0,921600,15,409
+step_B1_T1_m35,495,23,attn.qk_norm,32,0,0,2,256,97,1,15,9919,94080,30720,0,0,230400,15,120
+step_B1_T1_m35,496,23,attn.rope,32,0,0,8,64,99,1,15,7507,78720,30720,0,0,399360,15,552
+step_B1_T1_m35,497,23,attn.rope,32,0,0,2,64,99,1,15,2490,17280,7680,0,0,99840,15,0
+step_B1_T1_m35,498,23,attn.q_quant,32,0,8960,8,256,100,1,15,45074,140160,32640,0,0,737280,15,0
+step_B1_T1_m35,499,23,attn.kv_write,32,0,8960,1,256,100,2,15,12315,32640,8160,0,0,184320,15,1476
+step_B1_T1_m35,500,23,attn.kv_write,32,0,8960,1,256,772,2,15,10351,78720,7740,0,0,230400,15,891
+step_B1_T1_m35,501,23,attn.qk,16,0,8243,4,8,256,2,15,11332,357120,15840,1507328,0,0,15,1127
+step_B1_T1_m35,502,23,attn.softmax,32,0,800,4,8,791,2,15,31252,75648,5432,0,0,1505280,15,362
+step_B1_T1_m35,503,23,attn.pv,16,1,51,4,256,8,2,15,18006,524160,122880,1507328,0,0,15,67
+step_B1_T1_m35,504,23,attn.regs,3,0,0,10,0,0,0,15,831,1920,0,0,0,0,15,0
+step_B1_T1_m35,505,23,attn.regs,3,0,0,12,0,0,0,15,806,1920,0,0,0,0,15,0
+step_B1_T1_m35,506,23,attn.regs,3,0,0,11,0,0,0,15,800,1920,0,0,0,0,15,0
+step_B1_T1_m35,507,23,attn.regs,3,0,0,13,0,0,0,15,796,1920,0,0,0,0,15,0
+step_B1_T1_m35,508,23,attn.gate,32,0,8960,8,256,771,1,15,64994,263040,32640,0,0,1044480,15,206
+step_B1_T1_m35,509,23,attn.o_proj,16,2,8259,1,1024,2048,1,15,336444,17790720,61440,125829120,0,0,15,477
+step_B1_T1_m35,510,23,mlp.norm,32,0,8960,1,1024,768,1,15,32360,201600,16320,0,0,533760,15,225
+step_B1_T1_m35,511,23,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1092856,61949760,430080,440401920,0,0,15,495
+step_B1_T1_m35,512,23,mlp.act,32,0,8960,1,7168,769,1,15,114210,447360,57120,0,0,1781760,15,526
+step_B1_T1_m35,513,23,mlp.down,16,2,8259,1,1024,3584,1,15,557646,33052800,61440,220200960,0,0,15,309
+step_B1_T1_m35,514,-1,final_norm,32,0,0,1,1024,97,1,15,13400,201600,61440,0,0,241920,15,1170
+step_B1_T1_m35,515,-1,lm_head,32,0,8960,1,1024,100,1,15,24315,78720,16320,0,0,345600,15,554
+step_B1_T1_m35,516,-1,lm_head,16,0,8243,1,248320,1024,1,15,73245039,4290987840,14899200,15256780800,0,0,15,123114
+step_B1_T1_m35,517,-1,argmax,32,0,1280,1,248320,67,1,15,485770,14916480,60,0,0,11205120,15,1538
+=== prof.csv end
+=== qwen3.5-0.8b-q4.npullm greedy profiled f16s
+npu-llm: qwen3.5-0.8b-q4.npullm
+  Qwen3.5 H=1024 L=24 (attn 6, deltanet 18) V=248320 heads 8/2 x 256, lin 16/16 x 128, MTP
+  weights=q4 lm_head=q8 kv=int8  weight bytes/token=550.1 MB  arena=160.4 MB  load 57.17s  (NPU)
+prompt (25 tokens): <|im_start|>user
+Explain in two sentences why on-device language models are useful.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+---
+On-device language models are useful because they allow models to learn language patterns directly from
+---
+prompt 25 tok, generated 16 tok; prefill 1.93s; decode 5.06s (2.96 tok/s wall clock); steps 15, tokens/step 1.000, descriptors/step 518, npu.exec/step 1.00
+npu (decode): busy 198419719 cycles, read 9070645312 B, written 241207572 B, 7770 descriptors, 457633 TLB misses
+npu (prefill): busy 92712637 cycles, read 2021641344 B, written 194882028 B, 1784 descriptors, 58658 TLB misses
+{
+ "model": "qwen3.5-0.8b-q4.npullm",
+ "weights": "q4",
+ "kv": "int8",
+ "prompt_tokens": 25,
+ "gen_tokens": 16,
+ "steps": 15,
+ "descs": 7770,
+ "execs": 15,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 1.92896,
+ "decode_s": 5.06372,
+ "npu_decode": {
+  "busy_cycles": 198419719,
+  "bytes_rd": 9070645312,
+  "bytes_wr": 241207572,
+  "macs": 45487865856,
+  "fmacs": 0,
+  "vec_elems": 358483200,
+  "descs": 7770,
+  "tlb_misses": 457633
+ },
+ "npu_prefill": {
+  "busy_cycles": 92712637,
+  "bytes_rd": 2021641344,
+  "bytes_wr": 194882028,
+  "macs": 15913861120,
+  "fmacs": 0,
+  "vec_elems": 745086208,
+  "descs": 1784,
+  "tlb_misses": 58658
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 513, 5222, 1521, 781, 2070, 3983, 310, 3827, 3992, 12261, 5774, 494]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models are useful because they allow models to learn language patterns directly from"]
+}
+=== prof.csv begin f16s
+graph,idx,layer,label,opcode,flags,x,s2,s3,s4,s5,calls,busy,bytes_rd,bytes_wr,macs,fmacs,vec_elems,descs,tlb
+step_B1_T1_m35,0,-1,embed,48,0,0,1,2048,5,0,15,4382,33600,30720,0,0,0,15,1439
+step_B1_T1_m35,1,-1,embed,32,0,1,1,1024,0,1,15,5731,48000,61440,0,0,53760,15,967
+step_B1_T1_m35,2,-1,rope,48,0,0,1,256,5,0,15,3107,6720,3840,0,0,0,15,916
+step_B1_T1_m35,3,-1,dn.conv_shift,49,0,0,18,73728,0,0,15,675363,19908480,19906560,0,0,0,15,2460
+step_B1_T1_m35,4,0,dn.norm,32,0,8960,1,1024,768,1,15,34690,201600,16320,0,0,533760,15,1857
+step_B1_T1_m35,5,0,dn.in_proj,16,0,8259,1,8224,1024,1,15,1446056,71073600,493440,505282560,0,0,15,2947
+step_B1_T1_m35,6,0,dn.conv,49,0,0,1,24576,0,0,15,13973,370560,368640,0,0,0,15,393
+step_B1_T1_m35,7,0,dn.conv,32,0,0,1,12288,776,1,15,92017,1491840,368640,0,0,744960,15,5048
+step_B1_T1_m35,8,0,dn.conv,32,0,0,1,12288,777,1,15,191912,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,9,0,dn.qk_l2norm,32,0,0,16,128,102,1,15,45901,263040,122880,0,0,1658880,15,1087
+step_B1_T1_m35,10,0,dn.qk_l2norm,32,0,0,16,128,102,1,15,44219,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,11,0,dn.gates,32,0,0,1,32,796,1,15,10064,21120,1920,0,0,380160,15,1126
+step_B1_T1_m35,12,0,dn.gates,16,0,8192,16,2,16,1,15,8324,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,13,0,dn.gates,32,0,0,16,128,69,1,15,16236,278400,960,0,0,737280,15,99
+step_B1_T1_m35,14,0,dn.recur,16,17,8224,2,128,128,16,15,579225,8142720,245760,15728640,0,0,15,494
+step_B1_T1_m35,15,0,dn.recur,32,0,0,16,256,784,1,15,27670,408960,245760,0,0,1228800,15,706
+step_B1_T1_m35,16,0,dn.recur,16,35,8704,128,128,1,16,15,1111242,11813760,7864320,3932160,0,0,15,326
+step_B1_T1_m35,17,0,dn.regs,3,0,0,14,0,0,0,15,808,1920,0,0,0,0,15,0
+step_B1_T1_m35,18,0,dn.out_norm,32,0,0,16,128,775,1,15,100070,508800,122880,0,0,3440640,15,1265
+step_B1_T1_m35,19,0,dn.out_norm,32,0,8960,1,2048,100,1,15,45195,140160,32640,0,0,683520,15,155
+step_B1_T1_m35,20,0,dn.out_proj,16,2,8259,1,1024,2048,1,15,390882,17790720,61440,125829120,0,0,15,116
+step_B1_T1_m35,21,0,mlp.norm,32,0,8960,1,1024,768,1,15,32585,201600,16320,0,0,533760,15,571
+step_B1_T1_m35,22,0,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1133546,61949760,430080,440401920,0,0,15,1608
+step_B1_T1_m35,23,0,mlp.act,32,0,8960,1,7168,769,1,15,114211,447360,57120,0,0,1781760,15,440
+step_B1_T1_m35,24,0,mlp.down,16,2,8259,1,1024,3584,1,15,558945,33052800,61440,220200960,0,0,15,194
+step_B1_T1_m35,25,1,dn.norm,32,0,8960,1,1024,768,1,15,31400,186240,16320,0,0,533760,15,376
+step_B1_T1_m35,26,1,dn.in_proj,16,0,8259,1,8224,1024,1,15,1251653,71073600,493440,505282560,0,0,15,1825
+step_B1_T1_m35,27,1,dn.conv,49,0,0,1,24576,0,0,15,14226,370560,368640,0,0,0,15,413
+step_B1_T1_m35,28,1,dn.conv,32,0,0,1,12288,776,1,15,91943,1491840,368640,0,0,744960,15,3603
+step_B1_T1_m35,29,1,dn.conv,32,0,0,1,12288,777,1,15,191944,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,30,1,dn.qk_l2norm,32,0,0,16,128,102,1,15,45357,263040,122880,0,0,1658880,15,586
+step_B1_T1_m35,31,1,dn.qk_l2norm,32,0,0,16,128,102,1,15,44234,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,32,1,dn.gates,32,0,0,1,32,796,1,15,9195,21120,1920,0,0,380160,15,200
+step_B1_T1_m35,33,1,dn.gates,16,0,8192,16,2,16,1,15,8340,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,34,1,dn.gates,32,0,0,16,128,69,1,15,16132,278400,960,0,0,737280,15,0
+step_B1_T1_m35,35,1,dn.recur,16,17,8224,2,128,128,16,15,581547,8142720,245760,15728640,0,0,15,1135
+step_B1_T1_m35,36,1,dn.recur,32,0,0,16,256,784,1,15,27815,408960,245760,0,0,1228800,15,875
+step_B1_T1_m35,37,1,dn.recur,16,35,8704,128,128,1,16,15,1111417,11813760,7864320,3932160,0,0,15,390
+step_B1_T1_m35,38,1,dn.regs,3,0,0,14,0,0,0,15,808,1920,0,0,0,0,15,0
+step_B1_T1_m35,39,1,dn.out_norm,32,0,0,16,128,775,1,15,99193,508800,122880,0,0,3440640,15,1071
+step_B1_T1_m35,40,1,dn.out_norm,32,0,8960,1,2048,100,1,15,45074,140160,32640,0,0,683520,15,120
+step_B1_T1_m35,41,1,dn.out_proj,16,2,8259,1,1024,2048,1,15,383307,17790720,61440,125829120,0,0,15,748
+step_B1_T1_m35,42,1,mlp.norm,32,0,8960,1,1024,768,1,15,32769,201600,16320,0,0,533760,15,502
+step_B1_T1_m35,43,1,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1492841,61949760,430080,440401920,0,0,15,1445
+step_B1_T1_m35,44,1,mlp.act,32,0,8960,1,7168,769,1,15,114227,447360,57120,0,0,1781760,15,512
+step_B1_T1_m35,45,1,mlp.down,16,2,8259,1,1024,3584,1,15,559237,33052800,61440,220200960,0,0,15,403
+step_B1_T1_m35,46,2,dn.norm,32,0,8960,1,1024,768,1,15,31371,186240,16320,0,0,533760,15,362
+step_B1_T1_m35,47,2,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252873,71073600,493440,505282560,0,0,15,2091
+step_B1_T1_m35,48,2,dn.conv,49,0,0,1,24576,0,0,15,13935,370560,368640,0,0,0,15,395
+step_B1_T1_m35,49,2,dn.conv,32,0,0,1,12288,776,1,15,87358,1491840,368640,0,0,744960,15,4808
+step_B1_T1_m35,50,2,dn.conv,32,0,0,1,12288,777,1,15,193087,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,51,2,dn.qk_l2norm,32,0,0,16,128,102,1,15,45473,263040,122880,0,0,1658880,15,600
+step_B1_T1_m35,52,2,dn.qk_l2norm,32,0,0,16,128,102,1,15,44224,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,53,2,dn.gates,32,0,0,1,32,796,1,15,9885,21120,1920,0,0,380160,15,1046
+step_B1_T1_m35,54,2,dn.gates,16,0,8192,16,2,16,1,15,8325,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,55,2,dn.gates,32,0,0,16,128,69,1,15,16250,278400,960,0,0,737280,15,96
+step_B1_T1_m35,56,2,dn.recur,16,17,8224,2,128,128,16,15,579059,8142720,245760,15728640,0,0,15,501
+step_B1_T1_m35,57,2,dn.recur,32,0,0,16,256,784,1,15,27172,408960,245760,0,0,1228800,15,209
+step_B1_T1_m35,58,2,dn.recur,16,35,8704,128,128,1,16,15,1111279,11813760,7864320,3932160,0,0,15,340
+step_B1_T1_m35,59,2,dn.regs,3,0,0,14,0,0,0,15,799,1920,0,0,0,0,15,0
+step_B1_T1_m35,60,2,dn.out_norm,32,0,0,16,128,775,1,15,99389,508800,122880,0,0,3440640,15,758
+step_B1_T1_m35,61,2,dn.out_norm,32,0,8960,1,2048,100,1,15,45075,140160,32640,0,0,683520,15,155
+step_B1_T1_m35,62,2,dn.out_proj,16,2,8259,1,1024,2048,1,15,380244,17790720,61440,125829120,0,0,15,60
+step_B1_T1_m35,63,2,mlp.norm,32,0,8960,1,1024,768,1,15,32504,201600,16320,0,0,533760,15,160
+step_B1_T1_m35,64,2,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1130038,61949760,430080,440401920,0,0,15,515
+step_B1_T1_m35,65,2,mlp.act,32,0,8960,1,7168,769,1,15,114236,447360,57120,0,0,1781760,15,310
+step_B1_T1_m35,66,2,mlp.down,16,2,8259,1,1024,3584,1,15,559209,33052800,61440,220200960,0,0,15,200
+step_B1_T1_m35,67,3,attn.norm,32,0,8960,1,1024,768,1,15,32145,186240,16320,0,0,533760,15,1021
+step_B1_T1_m35,68,3,attn.qkv,16,0,8259,1,5120,1024,1,15,782206,44255040,307200,314572800,0,0,15,1725
+step_B1_T1_m35,69,3,attn.qk_norm,32,0,0,8,256,97,1,15,36336,385920,122880,0,0,921600,15,1070
+step_B1_T1_m35,70,3,attn.qk_norm,32,0,0,2,256,97,1,15,9930,94080,30720,0,0,230400,15,670
+step_B1_T1_m35,71,3,attn.rope,32,0,0,8,64,99,1,15,7518,78720,30720,0,0,399360,15,552
+step_B1_T1_m35,72,3,attn.rope,32,0,0,2,64,99,1,15,2462,17280,7680,0,0,99840,15,0
+step_B1_T1_m35,73,3,attn.q_quant,32,0,8960,8,256,100,1,15,45033,140160,32640,0,0,737280,15,0
+step_B1_T1_m35,74,3,attn.kv_write,32,0,8960,1,256,100,2,15,12302,32640,8160,0,0,184320,15,859
+step_B1_T1_m35,75,3,attn.kv_write,32,0,8960,1,256,772,2,15,10995,78720,7740,0,0,230400,15,1529
+step_B1_T1_m35,76,3,attn.qk,16,0,8755,4,8,256,2,15,11306,357120,7920,1507328,0,0,15,932
+step_B1_T1_m35,77,3,attn.softmax,32,0,802,4,8,791,2,15,31572,60288,5432,0,0,1505280,15,641
+step_B1_T1_m35,78,3,attn.pv,16,1,51,4,256,8,2,15,17957,524160,122880,1507328,0,0,15,67
+step_B1_T1_m35,79,3,attn.regs,3,0,0,10,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,80,3,attn.regs,3,0,0,12,0,0,0,15,800,1920,0,0,0,0,15,0
+step_B1_T1_m35,81,3,attn.regs,3,0,0,11,0,0,0,15,807,1920,0,0,0,0,15,0
+step_B1_T1_m35,82,3,attn.regs,3,0,0,13,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,83,3,attn.gate,32,0,8960,8,256,771,1,15,64992,263040,32640,0,0,1044480,15,180
+step_B1_T1_m35,84,3,attn.o_proj,16,2,8259,1,1024,2048,1,15,336347,17790720,61440,125829120,0,0,15,280
+step_B1_T1_m35,85,3,mlp.norm,32,0,8960,1,1024,768,1,15,32372,201600,16320,0,0,533760,15,285
+step_B1_T1_m35,86,3,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1092649,61949760,430080,440401920,0,0,15,693
+step_B1_T1_m35,87,3,mlp.act,32,0,8960,1,7168,769,1,15,114143,447360,57120,0,0,1781760,15,514
+step_B1_T1_m35,88,3,mlp.down,16,2,8259,1,1024,3584,1,15,557159,33052800,61440,220200960,0,0,15,316
+step_B1_T1_m35,89,4,dn.norm,32,0,8960,1,1024,768,1,15,31366,186240,16320,0,0,533760,15,318
+step_B1_T1_m35,90,4,dn.in_proj,16,0,8259,1,8224,1024,1,15,1251137,71073600,493440,505282560,0,0,15,1387
+step_B1_T1_m35,91,4,dn.conv,49,0,0,1,24576,0,0,15,14072,370560,368640,0,0,0,15,419
+step_B1_T1_m35,92,4,dn.conv,32,0,0,1,12288,776,1,15,92014,1491840,368640,0,0,744960,15,7261
+step_B1_T1_m35,93,4,dn.conv,32,0,0,1,12288,777,1,15,192251,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,94,4,dn.qk_l2norm,32,0,0,16,128,102,1,15,45337,263040,122880,0,0,1658880,15,671
+step_B1_T1_m35,95,4,dn.qk_l2norm,32,0,0,16,128,102,1,15,44438,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,96,4,dn.gates,32,0,0,1,32,796,1,15,9351,21120,1920,0,0,380160,15,583
+step_B1_T1_m35,97,4,dn.gates,16,0,8192,16,2,16,1,15,8353,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,98,4,dn.gates,32,0,0,16,128,69,1,15,16133,278400,960,0,0,737280,15,48
+step_B1_T1_m35,99,4,dn.recur,16,17,8224,2,128,128,16,15,581499,8142720,245760,15728640,0,0,15,1295
+step_B1_T1_m35,100,4,dn.recur,32,0,0,16,256,784,1,15,27932,408960,245760,0,0,1228800,15,938
+step_B1_T1_m35,101,4,dn.recur,16,35,8704,128,128,1,16,15,1111491,11813760,7864320,3932160,0,0,15,388
+step_B1_T1_m35,102,4,dn.regs,3,0,0,14,0,0,0,15,808,1920,0,0,0,0,15,0
+step_B1_T1_m35,103,4,dn.out_norm,32,0,0,16,128,775,1,15,99413,508800,122880,0,0,3440640,15,755
+step_B1_T1_m35,104,4,dn.out_norm,32,0,8960,1,2048,100,1,15,45023,140160,32640,0,0,683520,15,138
+step_B1_T1_m35,105,4,dn.out_proj,16,2,8259,1,1024,2048,1,15,381813,17790720,61440,125829120,0,0,15,66
+step_B1_T1_m35,106,4,mlp.norm,32,0,8960,1,1024,768,1,15,32665,201600,16320,0,0,533760,15,576
+step_B1_T1_m35,107,4,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1129542,61949760,430080,440401920,0,0,15,1103
+step_B1_T1_m35,108,4,mlp.act,32,0,8960,1,7168,769,1,15,114203,447360,57120,0,0,1781760,15,455
+step_B1_T1_m35,109,4,mlp.down,16,2,8259,1,1024,3584,1,15,558789,33052800,61440,220200960,0,0,15,244
+step_B1_T1_m35,110,5,dn.norm,32,0,8960,1,1024,768,1,15,31391,186240,16320,0,0,533760,15,383
+step_B1_T1_m35,111,5,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252142,71073600,493440,505282560,0,0,15,1340
+step_B1_T1_m35,112,5,dn.conv,49,0,0,1,24576,0,0,15,14103,370560,368640,0,0,0,15,402
+step_B1_T1_m35,113,5,dn.conv,32,0,0,1,12288,776,1,15,92888,1491840,368640,0,0,744960,15,4074
+step_B1_T1_m35,114,5,dn.conv,32,0,0,1,12288,777,1,15,191988,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,115,5,dn.qk_l2norm,32,0,0,16,128,102,1,15,45315,263040,122880,0,0,1658880,15,492
+step_B1_T1_m35,116,5,dn.qk_l2norm,32,0,0,16,128,102,1,15,44200,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,117,5,dn.gates,32,0,0,1,32,796,1,15,9773,21120,1920,0,0,380160,15,764
+step_B1_T1_m35,118,5,dn.gates,16,0,8192,16,2,16,1,15,8338,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,119,5,dn.gates,32,0,0,16,128,69,1,15,16059,278400,960,0,0,737280,15,0
+step_B1_T1_m35,120,5,dn.recur,16,17,8224,2,128,128,16,15,577342,8142720,245760,15728640,0,0,15,502
+step_B1_T1_m35,121,5,dn.recur,32,0,0,16,256,784,1,15,27241,408960,245760,0,0,1228800,15,302
+step_B1_T1_m35,122,5,dn.recur,16,35,8704,128,128,1,16,15,1111327,11813760,7864320,3932160,0,0,15,331
+step_B1_T1_m35,123,5,dn.regs,3,0,0,14,0,0,0,15,806,1920,0,0,0,0,15,0
+step_B1_T1_m35,124,5,dn.out_norm,32,0,0,16,128,775,1,15,99543,508800,122880,0,0,3440640,15,1063
+step_B1_T1_m35,125,5,dn.out_norm,32,0,8960,1,2048,100,1,15,44958,140160,32640,0,0,683520,15,120
+step_B1_T1_m35,126,5,dn.out_proj,16,2,8259,1,1024,2048,1,15,384584,17790720,61440,125829120,0,0,15,67
+step_B1_T1_m35,127,5,mlp.norm,32,0,8960,1,1024,768,1,15,32413,201600,16320,0,0,533760,15,233
+step_B1_T1_m35,128,5,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1128491,61949760,430080,440401920,0,0,15,1100
+step_B1_T1_m35,129,5,mlp.act,32,0,8960,1,7168,769,1,15,114254,447360,57120,0,0,1781760,15,524
+step_B1_T1_m35,130,5,mlp.down,16,2,8259,1,1024,3584,1,15,560064,33052800,61440,220200960,0,0,15,259
+step_B1_T1_m35,131,6,dn.norm,32,0,8960,1,1024,768,1,15,32610,186240,16320,0,0,533760,15,1051
+step_B1_T1_m35,132,6,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252963,71073600,493440,505282560,0,0,15,1666
+step_B1_T1_m35,133,6,dn.conv,49,0,0,1,24576,0,0,15,14175,370560,368640,0,0,0,15,396
+step_B1_T1_m35,134,6,dn.conv,32,0,0,1,12288,776,1,15,93354,1491840,368640,0,0,744960,15,3857
+step_B1_T1_m35,135,6,dn.conv,32,0,0,1,12288,777,1,15,191927,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,136,6,dn.qk_l2norm,32,0,0,16,128,102,1,15,45393,263040,122880,0,0,1658880,15,580
+step_B1_T1_m35,137,6,dn.qk_l2norm,32,0,0,16,128,102,1,15,44269,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,138,6,dn.gates,32,0,0,1,32,796,1,15,9252,21120,1920,0,0,380160,15,200
+step_B1_T1_m35,139,6,dn.gates,16,0,8192,16,2,16,1,15,8373,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,140,6,dn.gates,32,0,0,16,128,69,1,15,16095,278400,960,0,0,737280,15,0
+step_B1_T1_m35,141,6,dn.recur,16,17,8224,2,128,128,16,15,577148,8142720,245760,15728640,0,0,15,531
+step_B1_T1_m35,142,6,dn.recur,32,0,0,16,256,784,1,15,27857,408960,245760,0,0,1228800,15,853
+step_B1_T1_m35,143,6,dn.recur,16,35,8704,128,128,1,16,15,1111079,11813760,7864320,3932160,0,0,15,422
+step_B1_T1_m35,144,6,dn.regs,3,0,0,14,0,0,0,15,804,1920,0,0,0,0,15,0
+step_B1_T1_m35,145,6,dn.out_norm,32,0,0,16,128,775,1,15,99630,508800,122880,0,0,3440640,15,1166
+step_B1_T1_m35,146,6,dn.out_norm,32,0,8960,1,2048,100,1,15,44990,140160,32640,0,0,683520,15,132
+step_B1_T1_m35,147,6,dn.out_proj,16,2,8259,1,1024,2048,1,15,382903,17790720,61440,125829120,0,0,15,121
+step_B1_T1_m35,148,6,mlp.norm,32,0,8960,1,1024,768,1,15,32650,201600,16320,0,0,533760,15,624
+step_B1_T1_m35,149,6,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1129015,61949760,430080,440401920,0,0,15,1446
+step_B1_T1_m35,150,6,mlp.act,32,0,8960,1,7168,769,1,15,114203,447360,57120,0,0,1781760,15,484
+step_B1_T1_m35,151,6,mlp.down,16,2,8259,1,1024,3584,1,15,558752,33052800,61440,220200960,0,0,15,327
+step_B1_T1_m35,152,7,attn.norm,32,0,8960,1,1024,768,1,15,31388,186240,16320,0,0,533760,15,261
+step_B1_T1_m35,153,7,attn.qkv,16,0,8259,1,5120,1024,1,15,781744,44255040,307200,314572800,0,0,15,1082
+step_B1_T1_m35,154,7,attn.qk_norm,32,0,0,8,256,97,1,15,35746,385920,122880,0,0,921600,15,503
+step_B1_T1_m35,155,7,attn.qk_norm,32,0,0,2,256,97,1,15,9886,94080,30720,0,0,230400,15,689
+step_B1_T1_m35,156,7,attn.rope,32,0,0,8,64,99,1,15,7481,78720,30720,0,0,399360,15,561
+step_B1_T1_m35,157,7,attn.rope,32,0,0,2,64,99,1,15,2460,17280,7680,0,0,99840,15,0
+step_B1_T1_m35,158,7,attn.q_quant,32,0,8960,8,256,100,1,15,45078,140160,32640,0,0,737280,15,0
+step_B1_T1_m35,159,7,attn.kv_write,32,0,8960,1,256,100,2,15,12324,32640,8160,0,0,184320,15,854
+step_B1_T1_m35,160,7,attn.kv_write,32,0,8960,1,256,772,2,15,10848,78720,7740,0,0,230400,15,1498
+step_B1_T1_m35,161,7,attn.qk,16,0,8755,4,8,256,2,15,11120,357120,7920,1507328,0,0,15,969
+step_B1_T1_m35,162,7,attn.softmax,32,0,802,4,8,791,2,15,31299,60288,5432,0,0,1505280,15,478
+step_B1_T1_m35,163,7,attn.pv,16,1,51,4,256,8,2,15,18922,524160,122880,1507328,0,0,15,801
+step_B1_T1_m35,164,7,attn.regs,3,0,0,10,0,0,0,15,817,1920,0,0,0,0,15,0
+step_B1_T1_m35,165,7,attn.regs,3,0,0,12,0,0,0,15,811,1920,0,0,0,0,15,0
+step_B1_T1_m35,166,7,attn.regs,3,0,0,11,0,0,0,15,802,1920,0,0,0,0,15,0
+step_B1_T1_m35,167,7,attn.regs,3,0,0,13,0,0,0,15,823,1920,0,0,0,0,15,0
+step_B1_T1_m35,168,7,attn.gate,32,0,8960,8,256,771,1,15,65069,263040,32640,0,0,1044480,15,190
+step_B1_T1_m35,169,7,attn.o_proj,16,2,8259,1,1024,2048,1,15,337028,17790720,61440,125829120,0,0,15,507
+step_B1_T1_m35,170,7,mlp.norm,32,0,8960,1,1024,768,1,15,32374,201600,16320,0,0,533760,15,312
+step_B1_T1_m35,171,7,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1093464,61949760,430080,440401920,0,0,15,1297
+step_B1_T1_m35,172,7,mlp.act,32,0,8960,1,7168,769,1,15,114185,447360,57120,0,0,1781760,15,499
+step_B1_T1_m35,173,7,mlp.down,16,2,8259,1,1024,3584,1,15,556877,33052800,61440,220200960,0,0,15,268
+step_B1_T1_m35,174,8,dn.norm,32,0,8960,1,1024,768,1,15,31386,186240,16320,0,0,533760,15,382
+step_B1_T1_m35,175,8,dn.in_proj,16,0,8259,1,8224,1024,1,15,1251962,71073600,493440,505282560,0,0,15,1667
+step_B1_T1_m35,176,8,dn.conv,49,0,0,1,24576,0,0,15,14169,370560,368640,0,0,0,15,406
+step_B1_T1_m35,177,8,dn.conv,32,0,0,1,12288,776,1,15,91585,1491840,368640,0,0,744960,15,4702
+step_B1_T1_m35,178,8,dn.conv,32,0,0,1,12288,777,1,15,192371,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,179,8,dn.qk_l2norm,32,0,0,16,128,102,1,15,46233,263040,122880,0,0,1658880,15,1112
+step_B1_T1_m35,180,8,dn.qk_l2norm,32,0,0,16,128,102,1,15,44585,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,181,8,dn.gates,32,0,0,1,32,796,1,15,9763,21120,1920,0,0,380160,15,856
+step_B1_T1_m35,182,8,dn.gates,16,0,8192,16,2,16,1,15,8336,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,183,8,dn.gates,32,0,0,16,128,69,1,15,16163,278400,960,0,0,737280,15,108
+step_B1_T1_m35,184,8,dn.recur,16,17,8224,2,128,128,16,15,578490,8142720,245760,15728640,0,0,15,525
+step_B1_T1_m35,185,8,dn.recur,32,0,0,16,256,784,1,15,27208,408960,245760,0,0,1228800,15,320
+step_B1_T1_m35,186,8,dn.recur,16,35,8704,128,128,1,16,15,1111332,11813760,7864320,3932160,0,0,15,513
+step_B1_T1_m35,187,8,dn.regs,3,0,0,14,0,0,0,15,811,1920,0,0,0,0,15,0
+step_B1_T1_m35,188,8,dn.out_norm,32,0,0,16,128,775,1,15,99479,508800,122880,0,0,3440640,15,885
+step_B1_T1_m35,189,8,dn.out_norm,32,0,8960,1,2048,100,1,15,44986,140160,32640,0,0,683520,15,144
+step_B1_T1_m35,190,8,dn.out_proj,16,2,8259,1,1024,2048,1,15,382757,17790720,61440,125829120,0,0,15,454
+step_B1_T1_m35,191,8,mlp.norm,32,0,8960,1,1024,768,1,15,32395,201600,16320,0,0,533760,15,117
+step_B1_T1_m35,192,8,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1128135,61949760,430080,440401920,0,0,15,1106
+step_B1_T1_m35,193,8,mlp.act,32,0,8960,1,7168,769,1,15,114210,447360,57120,0,0,1781760,15,523
+step_B1_T1_m35,194,8,mlp.down,16,2,8259,1,1024,3584,1,15,559648,33052800,61440,220200960,0,0,15,487
+step_B1_T1_m35,195,9,dn.norm,32,0,8960,1,1024,768,1,15,32145,186240,16320,0,0,533760,15,1076
+step_B1_T1_m35,196,9,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252662,71073600,493440,505282560,0,0,15,2518
+step_B1_T1_m35,197,9,dn.conv,49,0,0,1,24576,0,0,15,14013,370560,368640,0,0,0,15,403
+step_B1_T1_m35,198,9,dn.conv,32,0,0,1,12288,776,1,15,90749,1491840,368640,0,0,744960,15,4469
+step_B1_T1_m35,199,9,dn.conv,32,0,0,1,12288,777,1,15,192021,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,200,9,dn.qk_l2norm,32,0,0,16,128,102,1,15,45392,263040,122880,0,0,1658880,15,593
+step_B1_T1_m35,201,9,dn.qk_l2norm,32,0,0,16,128,102,1,15,44258,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,202,9,dn.gates,32,0,0,1,32,796,1,15,9474,21120,1920,0,0,380160,15,615
+step_B1_T1_m35,203,9,dn.gates,16,0,8192,16,2,16,1,15,8344,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,204,9,dn.gates,32,0,0,16,128,69,1,15,16177,278400,960,0,0,737280,15,72
+step_B1_T1_m35,205,9,dn.recur,16,17,8224,2,128,128,16,15,576727,8142720,245760,15728640,0,0,15,515
+step_B1_T1_m35,206,9,dn.recur,32,0,0,16,256,784,1,15,27913,408960,245760,0,0,1228800,15,869
+step_B1_T1_m35,207,9,dn.recur,16,35,8704,128,128,1,16,15,1111493,11813760,7864320,3932160,0,0,15,369
+step_B1_T1_m35,208,9,dn.regs,3,0,0,14,0,0,0,15,825,1920,0,0,0,0,15,0
+step_B1_T1_m35,209,9,dn.out_norm,32,0,0,16,128,775,1,15,99635,508800,122880,0,0,3440640,15,1049
+step_B1_T1_m35,210,9,dn.out_norm,32,0,8960,1,2048,100,1,15,44987,140160,32640,0,0,683520,15,120
+step_B1_T1_m35,211,9,dn.out_proj,16,2,8259,1,1024,2048,1,15,382879,17790720,61440,125829120,0,0,15,52
+step_B1_T1_m35,212,9,mlp.norm,32,0,8960,1,1024,768,1,15,32811,201600,16320,0,0,533760,15,751
+step_B1_T1_m35,213,9,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1129548,61949760,430080,440401920,0,0,15,346
+step_B1_T1_m35,214,9,mlp.act,32,0,8960,1,7168,769,1,15,114195,447360,57120,0,0,1781760,15,243
+step_B1_T1_m35,215,9,mlp.down,16,2,8259,1,1024,3584,1,15,559438,33052800,61440,220200960,0,0,15,248
+step_B1_T1_m35,216,10,dn.norm,32,0,8960,1,1024,768,1,15,31355,186240,16320,0,0,533760,15,371
+step_B1_T1_m35,217,10,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252176,71073600,493440,505282560,0,0,15,2383
+step_B1_T1_m35,218,10,dn.conv,49,0,0,1,24576,0,0,15,14116,370560,368640,0,0,0,15,422
+step_B1_T1_m35,219,10,dn.conv,32,0,0,1,12288,776,1,15,92657,1491840,368640,0,0,744960,15,4599
+step_B1_T1_m35,220,10,dn.conv,32,0,0,1,12288,777,1,15,192629,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,221,10,dn.qk_l2norm,32,0,0,16,128,102,1,15,45393,263040,122880,0,0,1658880,15,644
+step_B1_T1_m35,222,10,dn.qk_l2norm,32,0,0,16,128,102,1,15,44308,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,223,10,dn.gates,32,0,0,1,32,796,1,15,9196,21120,1920,0,0,380160,15,406
+step_B1_T1_m35,224,10,dn.gates,16,0,8192,16,2,16,1,15,8361,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,225,10,dn.gates,32,0,0,16,128,69,1,15,16215,278400,960,0,0,737280,15,104
+step_B1_T1_m35,226,10,dn.recur,16,17,8224,2,128,128,16,15,576353,8142720,245760,15728640,0,0,15,527
+step_B1_T1_m35,227,10,dn.recur,32,0,0,16,256,784,1,15,28560,408960,245760,0,0,1228800,15,1589
+step_B1_T1_m35,228,10,dn.recur,16,35,8704,128,128,1,16,15,1111378,11813760,7864320,3932160,0,0,15,431
+step_B1_T1_m35,229,10,dn.regs,3,0,0,14,0,0,0,15,804,1920,0,0,0,0,15,0
+step_B1_T1_m35,230,10,dn.out_norm,32,0,0,16,128,775,1,15,99496,508800,122880,0,0,3440640,15,1070
+step_B1_T1_m35,231,10,dn.out_norm,32,0,8960,1,2048,100,1,15,44981,140160,32640,0,0,683520,15,129
+step_B1_T1_m35,232,10,dn.out_proj,16,2,8259,1,1024,2048,1,15,383593,17790720,61440,125829120,0,0,15,36
+step_B1_T1_m35,233,10,mlp.norm,32,0,8960,1,1024,768,1,15,32857,201600,16320,0,0,533760,15,801
+step_B1_T1_m35,234,10,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1127935,61949760,430080,440401920,0,0,15,664
+step_B1_T1_m35,235,10,mlp.act,32,0,8960,1,7168,769,1,15,114163,447360,57120,0,0,1781760,15,497
+step_B1_T1_m35,236,10,mlp.down,16,2,8259,1,1024,3584,1,15,559249,33052800,61440,220200960,0,0,15,243
+step_B1_T1_m35,237,11,attn.norm,32,0,8960,1,1024,768,1,15,31389,186240,16320,0,0,533760,15,391
+step_B1_T1_m35,238,11,attn.qkv,16,0,8259,1,5120,1024,1,15,781447,44255040,307200,314572800,0,0,15,1224
+step_B1_T1_m35,239,11,attn.qk_norm,32,0,0,8,256,97,1,15,36373,385920,122880,0,0,921600,15,1095
+step_B1_T1_m35,240,11,attn.qk_norm,32,0,0,2,256,97,1,15,9758,94080,30720,0,0,230400,15,545
+step_B1_T1_m35,241,11,attn.rope,32,0,0,8,64,99,1,15,7465,78720,30720,0,0,399360,15,520
+step_B1_T1_m35,242,11,attn.rope,32,0,0,2,64,99,1,15,2467,17280,7680,0,0,99840,15,0
+step_B1_T1_m35,243,11,attn.q_quant,32,0,8960,8,256,100,1,15,45109,140160,32640,0,0,737280,15,0
+step_B1_T1_m35,244,11,attn.kv_write,32,0,8960,1,256,100,2,15,12310,32640,8160,0,0,184320,15,918
+step_B1_T1_m35,245,11,attn.kv_write,32,0,8960,1,256,772,2,15,10403,78720,7740,0,0,230400,15,1481
+step_B1_T1_m35,246,11,attn.qk,16,0,8755,4,8,256,2,15,11155,357120,7920,1507328,0,0,15,895
+step_B1_T1_m35,247,11,attn.softmax,32,0,802,4,8,791,2,15,31416,60288,5432,0,0,1505280,15,469
+step_B1_T1_m35,248,11,attn.pv,16,1,51,4,256,8,2,15,18044,524160,122880,1507328,0,0,15,60
+step_B1_T1_m35,249,11,attn.regs,3,0,0,10,0,0,0,15,816,1920,0,0,0,0,15,0
+step_B1_T1_m35,250,11,attn.regs,3,0,0,12,0,0,0,15,799,1920,0,0,0,0,15,0
+step_B1_T1_m35,251,11,attn.regs,3,0,0,11,0,0,0,15,811,1920,0,0,0,0,15,0
+step_B1_T1_m35,252,11,attn.regs,3,0,0,13,0,0,0,15,819,1920,0,0,0,0,15,0
+step_B1_T1_m35,253,11,attn.gate,32,0,8960,8,256,771,1,15,65059,263040,32640,0,0,1044480,15,234
+step_B1_T1_m35,254,11,attn.o_proj,16,2,8259,1,1024,2048,1,15,336253,17790720,61440,125829120,0,0,15,254
+step_B1_T1_m35,255,11,mlp.norm,32,0,8960,1,1024,768,1,15,32334,201600,16320,0,0,533760,15,214
+step_B1_T1_m35,256,11,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1091460,61949760,430080,440401920,0,0,15,991
+step_B1_T1_m35,257,11,mlp.act,32,0,8960,1,7168,769,1,15,114434,447360,57120,0,0,1781760,15,658
+step_B1_T1_m35,258,11,mlp.down,16,2,8259,1,1024,3584,1,15,567344,33052800,61440,220200960,0,0,15,325
+step_B1_T1_m35,259,12,dn.norm,32,0,8960,1,1024,768,1,15,32767,187264,16320,0,0,533760,15,1093
+step_B1_T1_m35,260,12,dn.in_proj,16,0,8259,1,8224,1024,1,15,1254222,71073600,493440,505282560,0,0,15,1896
+step_B1_T1_m35,261,12,dn.conv,49,0,0,1,24576,0,0,15,14093,370560,368640,0,0,0,15,404
+step_B1_T1_m35,262,12,dn.conv,32,0,0,1,12288,776,1,15,92599,1491840,368640,0,0,744960,15,4155
+step_B1_T1_m35,263,12,dn.conv,32,0,0,1,12288,777,1,15,191970,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,264,12,dn.qk_l2norm,32,0,0,16,128,102,1,15,45943,263040,122880,0,0,1658880,15,1174
+step_B1_T1_m35,265,12,dn.qk_l2norm,32,0,0,16,128,102,1,15,44300,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,266,12,dn.gates,32,0,0,1,32,796,1,15,9777,21120,1920,0,0,380160,15,862
+step_B1_T1_m35,267,12,dn.gates,16,0,8192,16,2,16,1,15,8377,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,268,12,dn.gates,32,0,0,16,128,69,1,15,16162,278400,960,0,0,737280,15,108
+step_B1_T1_m35,269,12,dn.recur,16,17,8224,2,128,128,16,15,577302,8142720,245760,15728640,0,0,15,523
+step_B1_T1_m35,270,12,dn.recur,32,0,0,16,256,784,1,15,27845,408960,245760,0,0,1228800,15,910
+step_B1_T1_m35,271,12,dn.recur,16,35,8704,128,128,1,16,15,1111595,11813760,7864320,3932160,0,0,15,485
+step_B1_T1_m35,272,12,dn.regs,3,0,0,14,0,0,0,15,854,1920,0,0,0,0,15,0
+step_B1_T1_m35,273,12,dn.out_norm,32,0,0,16,128,775,1,15,99877,508800,122880,0,0,3440640,15,1073
+step_B1_T1_m35,274,12,dn.out_norm,32,0,8960,1,2048,100,1,15,44984,140160,32640,0,0,683520,15,185
+step_B1_T1_m35,275,12,dn.out_proj,16,2,8259,1,1024,2048,1,15,382811,17790720,61440,125829120,0,0,15,105
+step_B1_T1_m35,276,12,mlp.norm,32,0,8960,1,1024,768,1,15,32693,201600,16320,0,0,533760,15,674
+step_B1_T1_m35,277,12,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1129350,61949760,430080,440401920,0,0,15,1618
+step_B1_T1_m35,278,12,mlp.act,32,0,8960,1,7168,769,1,15,114233,447360,57120,0,0,1781760,15,511
+step_B1_T1_m35,279,12,mlp.down,16,2,8259,1,1024,3584,1,15,559069,33052800,61440,220200960,0,0,15,246
+step_B1_T1_m35,280,13,dn.norm,32,0,8960,1,1024,768,1,15,31400,186240,16320,0,0,533760,15,288
+step_B1_T1_m35,281,13,dn.in_proj,16,0,8259,1,8224,1024,1,15,1253320,71073600,493440,505282560,0,0,15,1738
+step_B1_T1_m35,282,13,dn.conv,49,0,0,1,24576,0,0,15,14132,370560,368640,0,0,0,15,415
+step_B1_T1_m35,283,13,dn.conv,32,0,0,1,12288,776,1,15,93191,1491840,368640,0,0,744960,15,4685
+step_B1_T1_m35,284,13,dn.conv,32,0,0,1,12288,777,1,15,192420,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,285,13,dn.qk_l2norm,32,0,0,16,128,102,1,15,45332,263040,122880,0,0,1658880,15,587
+step_B1_T1_m35,286,13,dn.qk_l2norm,32,0,0,16,128,102,1,15,44242,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,287,13,dn.gates,32,0,0,1,32,796,1,15,9175,21120,1920,0,0,380160,15,160
+step_B1_T1_m35,288,13,dn.gates,16,0,8192,16,2,16,1,15,8371,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,289,13,dn.gates,32,0,0,16,128,69,1,15,16124,278400,960,0,0,737280,15,0
+step_B1_T1_m35,290,13,dn.recur,16,17,8224,2,128,128,16,15,578765,8142720,245760,15728640,0,0,15,509
+step_B1_T1_m35,291,13,dn.recur,32,0,0,16,256,784,1,15,28511,408960,245760,0,0,1228800,15,1658
+step_B1_T1_m35,292,13,dn.recur,16,35,8704,128,128,1,16,15,1111550,11813760,7864320,3932160,0,0,15,448
+step_B1_T1_m35,293,13,dn.regs,3,0,0,14,0,0,0,15,802,1920,0,0,0,0,15,0
+step_B1_T1_m35,294,13,dn.out_norm,32,0,0,16,128,775,1,15,99807,508800,122880,0,0,3440640,15,1149
+step_B1_T1_m35,295,13,dn.out_norm,32,0,8960,1,2048,100,1,15,44982,140160,32640,0,0,683520,15,138
+step_B1_T1_m35,296,13,dn.out_proj,16,2,8259,1,1024,2048,1,15,383491,17790720,61440,125829120,0,0,15,85
+step_B1_T1_m35,297,13,mlp.norm,32,0,8960,1,1024,768,1,15,32800,201600,16320,0,0,533760,15,733
+step_B1_T1_m35,298,13,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1129439,61949760,430080,440401920,0,0,15,1446
+step_B1_T1_m35,299,13,mlp.act,32,0,8960,1,7168,769,1,15,114227,447360,57120,0,0,1781760,15,523
+step_B1_T1_m35,300,13,mlp.down,16,2,8259,1,1024,3584,1,15,558606,33052800,61440,220200960,0,0,15,238
+step_B1_T1_m35,301,14,dn.norm,32,0,8960,1,1024,768,1,15,31393,186240,16320,0,0,533760,15,298
+step_B1_T1_m35,302,14,dn.in_proj,16,0,8259,1,8224,1024,1,15,1253176,71073600,493440,505282560,0,0,15,2168
+step_B1_T1_m35,303,14,dn.conv,49,0,0,1,24576,0,0,15,14015,370560,368640,0,0,0,15,403
+step_B1_T1_m35,304,14,dn.conv,32,0,0,1,12288,776,1,15,90266,1491840,368640,0,0,744960,15,3777
+step_B1_T1_m35,305,14,dn.conv,32,0,0,1,12288,777,1,15,192055,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,306,14,dn.qk_l2norm,32,0,0,16,128,102,1,15,45341,263040,122880,0,0,1658880,15,490
+step_B1_T1_m35,307,14,dn.qk_l2norm,32,0,0,16,128,102,1,15,44263,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,308,14,dn.gates,32,0,0,1,32,796,1,15,9809,21120,1920,0,0,380160,15,947
+step_B1_T1_m35,309,14,dn.gates,16,0,8192,16,2,16,1,15,8360,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,310,14,dn.gates,32,0,0,16,128,69,1,15,16141,278400,960,0,0,737280,15,56
+step_B1_T1_m35,311,14,dn.recur,16,17,8224,2,128,128,16,15,577831,8142720,245760,15728640,0,0,15,517
+step_B1_T1_m35,312,14,dn.recur,32,0,0,16,256,784,1,15,27202,408960,245760,0,0,1228800,15,233
+step_B1_T1_m35,313,14,dn.recur,16,35,8704,128,128,1,16,15,1111588,11813760,7864320,3932160,0,0,15,503
+step_B1_T1_m35,314,14,dn.regs,3,0,0,14,0,0,0,15,821,1920,0,0,0,0,15,0
+step_B1_T1_m35,315,14,dn.out_norm,32,0,0,16,128,775,1,15,99567,508800,122880,0,0,3440640,15,1032
+step_B1_T1_m35,316,14,dn.out_norm,32,0,8960,1,2048,100,1,15,44979,140160,32640,0,0,683520,15,129
+step_B1_T1_m35,317,14,dn.out_proj,16,2,8259,1,1024,2048,1,15,383456,17790720,61440,125829120,0,0,15,80
+step_B1_T1_m35,318,14,mlp.norm,32,0,8960,1,1024,768,1,15,32437,201600,16320,0,0,533760,15,368
+step_B1_T1_m35,319,14,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1131047,61949760,430080,440401920,0,0,15,1810
+step_B1_T1_m35,320,14,mlp.act,32,0,8960,1,7168,769,1,15,114220,447360,57120,0,0,1781760,15,336
+step_B1_T1_m35,321,14,mlp.down,16,2,8259,1,1024,3584,1,15,558824,33052800,61440,220200960,0,0,15,220
+step_B1_T1_m35,322,15,attn.norm,32,0,8960,1,1024,768,1,15,31403,186240,16320,0,0,533760,15,381
+step_B1_T1_m35,323,15,attn.qkv,16,0,8259,1,5120,1024,1,15,782206,44255040,307200,314572800,0,0,15,1297
+step_B1_T1_m35,324,15,attn.qk_norm,32,0,0,8,256,97,1,15,36416,385920,122880,0,0,921600,15,1096
+step_B1_T1_m35,325,15,attn.qk_norm,32,0,0,2,256,97,1,15,9923,94080,30720,0,0,230400,15,458
+step_B1_T1_m35,326,15,attn.rope,32,0,0,8,64,99,1,15,7506,78720,30720,0,0,399360,15,545
+step_B1_T1_m35,327,15,attn.rope,32,0,0,2,64,99,1,15,2477,17280,7680,0,0,99840,15,0
+step_B1_T1_m35,328,15,attn.q_quant,32,0,8960,8,256,100,1,15,45059,140160,32640,0,0,737280,15,0
+step_B1_T1_m35,329,15,attn.kv_write,32,0,8960,1,256,100,2,15,12314,32640,8160,0,0,184320,15,870
+step_B1_T1_m35,330,15,attn.kv_write,32,0,8960,1,256,772,2,15,10940,78720,7740,0,0,230400,15,1471
+step_B1_T1_m35,331,15,attn.qk,16,0,8755,4,8,256,2,15,10140,357120,7920,1507328,0,0,15,739
+step_B1_T1_m35,332,15,attn.softmax,32,0,802,4,8,791,2,15,31378,60288,5432,0,0,1505280,15,468
+step_B1_T1_m35,333,15,attn.pv,16,1,51,4,256,8,2,15,18138,524160,122880,1507328,0,0,15,88
+step_B1_T1_m35,334,15,attn.regs,3,0,0,10,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,335,15,attn.regs,3,0,0,12,0,0,0,15,818,1920,0,0,0,0,15,0
+step_B1_T1_m35,336,15,attn.regs,3,0,0,11,0,0,0,15,799,1920,0,0,0,0,15,0
+step_B1_T1_m35,337,15,attn.regs,3,0,0,13,0,0,0,15,823,1920,0,0,0,0,15,0
+step_B1_T1_m35,338,15,attn.gate,32,0,8960,8,256,771,1,15,65050,263040,32640,0,0,1044480,15,214
+step_B1_T1_m35,339,15,attn.o_proj,16,2,8259,1,1024,2048,1,15,336794,17790720,61440,125829120,0,0,15,587
+step_B1_T1_m35,340,15,mlp.norm,32,0,8960,1,1024,768,1,15,32330,201600,16320,0,0,533760,15,106
+step_B1_T1_m35,341,15,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1092734,61949760,430080,440401920,0,0,15,769
+step_B1_T1_m35,342,15,mlp.act,32,0,8960,1,7168,769,1,15,114147,447360,57120,0,0,1781760,15,272
+step_B1_T1_m35,343,15,mlp.down,16,2,8259,1,1024,3584,1,15,556255,33052800,61440,220200960,0,0,15,450
+step_B1_T1_m35,344,16,dn.norm,32,0,8960,1,1024,768,1,15,31411,186240,16320,0,0,533760,15,198
+step_B1_T1_m35,345,16,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252117,71073600,493440,505282560,0,0,15,2003
+step_B1_T1_m35,346,16,dn.conv,49,0,0,1,24576,0,0,15,13959,370560,368640,0,0,0,15,424
+step_B1_T1_m35,347,16,dn.conv,32,0,0,1,12288,776,1,15,91454,1491840,368640,0,0,744960,15,4311
+step_B1_T1_m35,348,16,dn.conv,32,0,0,1,12288,777,1,15,192469,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,349,16,dn.qk_l2norm,32,0,0,16,128,102,1,15,45341,263040,122880,0,0,1658880,15,611
+step_B1_T1_m35,350,16,dn.qk_l2norm,32,0,0,16,128,102,1,15,44234,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,351,16,dn.gates,32,0,0,1,32,796,1,15,9261,21120,1920,0,0,380160,15,475
+step_B1_T1_m35,352,16,dn.gates,16,0,8192,16,2,16,1,15,8337,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,353,16,dn.gates,32,0,0,16,128,69,1,15,16145,278400,960,0,0,737280,15,72
+step_B1_T1_m35,354,16,dn.recur,16,17,8224,2,128,128,16,15,580049,8142720,245760,15728640,0,0,15,506
+step_B1_T1_m35,355,16,dn.recur,32,0,0,16,256,784,1,15,28385,408960,245760,0,0,1228800,15,1445
+step_B1_T1_m35,356,16,dn.recur,16,35,8704,128,128,1,16,15,1111480,11813760,7864320,3932160,0,0,15,494
+step_B1_T1_m35,357,16,dn.regs,3,0,0,14,0,0,0,15,809,1920,0,0,0,0,15,0
+step_B1_T1_m35,358,16,dn.out_norm,32,0,0,16,128,775,1,15,99734,508800,122880,0,0,3440640,15,991
+step_B1_T1_m35,359,16,dn.out_norm,32,0,8960,1,2048,100,1,15,45009,140160,32640,0,0,683520,15,120
+step_B1_T1_m35,360,16,dn.out_proj,16,2,8259,1,1024,2048,1,15,381903,17790720,61440,125829120,0,0,15,52
+step_B1_T1_m35,361,16,mlp.norm,32,0,8960,1,1024,768,1,15,32724,201600,16320,0,0,533760,15,625
+step_B1_T1_m35,362,16,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1129004,61949760,430080,440401920,0,0,15,225
+step_B1_T1_m35,363,16,mlp.act,32,0,8960,1,7168,769,1,15,114192,447360,57120,0,0,1781760,15,170
+step_B1_T1_m35,364,16,mlp.down,16,2,8259,1,1024,3584,1,15,559576,33052800,61440,220200960,0,0,15,320
+step_B1_T1_m35,365,17,dn.norm,32,0,8960,1,1024,768,1,15,31377,186240,16320,0,0,533760,15,243
+step_B1_T1_m35,366,17,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252470,71073600,493440,505282560,0,0,15,2199
+step_B1_T1_m35,367,17,dn.conv,49,0,0,1,24576,0,0,15,14081,370560,368640,0,0,0,15,405
+step_B1_T1_m35,368,17,dn.conv,32,0,0,1,12288,776,1,15,93203,1491840,368640,0,0,744960,15,4451
+step_B1_T1_m35,369,17,dn.conv,32,0,0,1,12288,777,1,15,192183,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,370,17,dn.qk_l2norm,32,0,0,16,128,102,1,15,45757,263040,122880,0,0,1658880,15,512
+step_B1_T1_m35,371,17,dn.qk_l2norm,32,0,0,16,128,102,1,15,44188,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,372,17,dn.gates,32,0,0,1,32,796,1,15,9836,21120,1920,0,0,380160,15,991
+step_B1_T1_m35,373,17,dn.gates,16,0,8192,16,2,16,1,15,8340,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,374,17,dn.gates,32,0,0,16,128,69,1,15,16207,278400,960,0,0,737280,15,113
+step_B1_T1_m35,375,17,dn.recur,16,17,8224,2,128,128,16,15,579437,8142720,245760,15728640,0,0,15,488
+step_B1_T1_m35,376,17,dn.recur,32,0,0,16,256,784,1,15,27345,408960,245760,0,0,1228800,15,316
+step_B1_T1_m35,377,17,dn.recur,16,35,8704,128,128,1,16,15,1110902,11813760,7864320,3932160,0,0,15,388
+step_B1_T1_m35,378,17,dn.regs,3,0,0,14,0,0,0,15,800,1920,0,0,0,0,15,0
+step_B1_T1_m35,379,17,dn.out_norm,32,0,0,16,128,775,1,15,99608,508800,122880,0,0,3440640,15,1004
+step_B1_T1_m35,380,17,dn.out_norm,32,0,8960,1,2048,100,1,15,45036,140160,32640,0,0,683520,15,172
+step_B1_T1_m35,381,17,dn.out_proj,16,2,8259,1,1024,2048,1,15,383907,17790720,61440,125829120,0,0,15,70
+step_B1_T1_m35,382,17,mlp.norm,32,0,8960,1,1024,768,1,15,32460,201600,16320,0,0,533760,15,373
+step_B1_T1_m35,383,17,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1128119,61949760,430080,440401920,0,0,15,497
+step_B1_T1_m35,384,17,mlp.act,32,0,8960,1,7168,769,1,15,114185,447360,57120,0,0,1781760,15,542
+step_B1_T1_m35,385,17,mlp.down,16,2,8259,1,1024,3584,1,15,559197,33052800,61440,220200960,0,0,15,291
+step_B1_T1_m35,386,18,dn.norm,32,0,8960,1,1024,768,1,15,31382,186240,16320,0,0,533760,15,351
+step_B1_T1_m35,387,18,dn.in_proj,16,0,8259,1,8224,1024,1,15,1253185,71073600,493440,505282560,0,0,15,1900
+step_B1_T1_m35,388,18,dn.conv,49,0,0,1,24576,0,0,15,14190,370560,368640,0,0,0,15,406
+step_B1_T1_m35,389,18,dn.conv,32,0,0,1,12288,776,1,15,93103,1491840,368640,0,0,744960,15,3959
+step_B1_T1_m35,390,18,dn.conv,32,0,0,1,12288,777,1,15,192424,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,391,18,dn.qk_l2norm,32,0,0,16,128,102,1,15,45369,263040,122880,0,0,1658880,15,580
+step_B1_T1_m35,392,18,dn.qk_l2norm,32,0,0,16,128,102,1,15,44226,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,393,18,dn.gates,32,0,0,1,32,796,1,15,9259,21120,1920,0,0,380160,15,522
+step_B1_T1_m35,394,18,dn.gates,16,0,8192,16,2,16,1,15,8376,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,395,18,dn.gates,32,0,0,16,128,69,1,15,16180,278400,960,0,0,737280,15,120
+step_B1_T1_m35,396,18,dn.recur,16,17,8224,2,128,128,16,15,578239,8142720,245760,15728640,0,0,15,537
+step_B1_T1_m35,397,18,dn.recur,32,0,0,16,256,784,1,15,27754,408960,245760,0,0,1228800,15,750
+step_B1_T1_m35,398,18,dn.recur,16,35,8704,128,128,1,16,15,1111421,11813760,7864320,3932160,0,0,15,406
+step_B1_T1_m35,399,18,dn.regs,3,0,0,14,0,0,0,15,805,1920,0,0,0,0,15,0
+step_B1_T1_m35,400,18,dn.out_norm,32,0,0,16,128,775,1,15,99725,508800,122880,0,0,3440640,15,1133
+step_B1_T1_m35,401,18,dn.out_norm,32,0,8960,1,2048,100,1,15,45076,140160,32640,0,0,683520,15,144
+step_B1_T1_m35,402,18,dn.out_proj,16,2,8259,1,1024,2048,1,15,381784,17790720,61440,125829120,0,0,15,75
+step_B1_T1_m35,403,18,mlp.norm,32,0,8960,1,1024,768,1,15,32736,201600,16320,0,0,533760,15,566
+step_B1_T1_m35,404,18,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1128529,61949760,430080,440401920,0,0,15,1211
+step_B1_T1_m35,405,18,mlp.act,32,0,8960,1,7168,769,1,15,114248,447360,57120,0,0,1781760,15,510
+step_B1_T1_m35,406,18,mlp.down,16,2,8259,1,1024,3584,1,15,558892,33052800,61440,220200960,0,0,15,325
+step_B1_T1_m35,407,19,attn.norm,32,0,8960,1,1024,768,1,15,31384,186240,16320,0,0,533760,15,300
+step_B1_T1_m35,408,19,attn.qkv,16,0,8259,1,5120,1024,1,15,781477,44255040,307200,314572800,0,0,15,1347
+step_B1_T1_m35,409,19,attn.qk_norm,32,0,0,8,256,97,1,15,35711,385920,122880,0,0,921600,15,507
+step_B1_T1_m35,410,19,attn.qk_norm,32,0,0,2,256,97,1,15,9846,94080,30720,0,0,230400,15,586
+step_B1_T1_m35,411,19,attn.rope,32,0,0,8,64,99,1,15,7415,78720,30720,0,0,399360,15,492
+step_B1_T1_m35,412,19,attn.rope,32,0,0,2,64,99,1,15,2475,17280,7680,0,0,99840,15,0
+step_B1_T1_m35,413,19,attn.q_quant,32,0,8960,8,256,100,1,15,45138,140160,32640,0,0,737280,15,0
+step_B1_T1_m35,414,19,attn.kv_write,32,0,8960,1,256,100,2,15,12300,32640,8160,0,0,184320,15,848
+step_B1_T1_m35,415,19,attn.kv_write,32,0,8960,1,256,772,2,15,10786,78720,7740,0,0,230400,15,794
+step_B1_T1_m35,416,19,attn.qk,16,0,8755,4,8,256,2,15,10192,357120,7920,1507328,0,0,15,767
+step_B1_T1_m35,417,19,attn.softmax,32,0,802,4,8,791,2,15,31480,60288,5432,0,0,1505280,15,459
+step_B1_T1_m35,418,19,attn.pv,16,1,51,4,256,8,2,15,18386,524160,122880,1507328,0,0,15,67
+step_B1_T1_m35,419,19,attn.regs,3,0,0,10,0,0,0,15,1554,1920,0,0,0,0,15,755
+step_B1_T1_m35,420,19,attn.regs,3,0,0,12,0,0,0,15,813,1920,0,0,0,0,15,0
+step_B1_T1_m35,421,19,attn.regs,3,0,0,11,0,0,0,15,812,1920,0,0,0,0,15,0
+step_B1_T1_m35,422,19,attn.regs,3,0,0,13,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,423,19,attn.gate,32,0,8960,8,256,771,1,15,65047,263040,32640,0,0,1044480,15,269
+step_B1_T1_m35,424,19,attn.o_proj,16,2,8259,1,1024,2048,1,15,336708,17790720,61440,125829120,0,0,15,458
+step_B1_T1_m35,425,19,mlp.norm,32,0,8960,1,1024,768,1,15,32436,201600,16320,0,0,533760,15,370
+step_B1_T1_m35,426,19,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1091619,61949760,430080,440401920,0,0,15,1319
+step_B1_T1_m35,427,19,mlp.act,32,0,8960,1,7168,769,1,15,114277,447360,57120,0,0,1781760,15,259
+step_B1_T1_m35,428,19,mlp.down,16,2,8259,1,1024,3584,1,15,556411,33052800,61440,220200960,0,0,15,232
+step_B1_T1_m35,429,20,dn.norm,32,0,8960,1,1024,768,1,15,31365,186240,16320,0,0,533760,15,355
+step_B1_T1_m35,430,20,dn.in_proj,16,0,8259,1,8224,1024,1,15,1251316,71073600,493440,505282560,0,0,15,2027
+step_B1_T1_m35,431,20,dn.conv,49,0,0,1,24576,0,0,15,14128,370560,368640,0,0,0,15,403
+step_B1_T1_m35,432,20,dn.conv,32,0,0,1,12288,776,1,15,90918,1491840,368640,0,0,744960,15,4332
+step_B1_T1_m35,433,20,dn.conv,32,0,0,1,12288,777,1,15,191947,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,434,20,dn.qk_l2norm,32,0,0,16,128,102,1,15,45922,263040,122880,0,0,1658880,15,1183
+step_B1_T1_m35,435,20,dn.qk_l2norm,32,0,0,16,128,102,1,15,44245,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,436,20,dn.gates,32,0,0,1,32,796,1,15,9785,21120,1920,0,0,380160,15,809
+step_B1_T1_m35,437,20,dn.gates,16,0,8192,16,2,16,1,15,8329,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,438,20,dn.gates,32,0,0,16,128,69,1,15,16165,278400,960,0,0,737280,15,99
+step_B1_T1_m35,439,20,dn.recur,16,17,8224,2,128,128,16,15,579660,8142720,245760,15728640,0,0,15,501
+step_B1_T1_m35,440,20,dn.recur,32,0,0,16,256,784,1,15,27257,408960,245760,0,0,1228800,15,322
+step_B1_T1_m35,441,20,dn.recur,16,35,8704,128,128,1,16,15,1111647,11813760,7864320,3932160,0,0,15,387
+step_B1_T1_m35,442,20,dn.regs,3,0,0,14,0,0,0,15,817,1920,0,0,0,0,15,0
+step_B1_T1_m35,443,20,dn.out_norm,32,0,0,16,128,775,1,15,99727,508800,122880,0,0,3440640,15,1073
+step_B1_T1_m35,444,20,dn.out_norm,32,0,8960,1,2048,100,1,15,45032,140160,32640,0,0,683520,15,120
+step_B1_T1_m35,445,20,dn.out_proj,16,2,8259,1,1024,2048,1,15,382390,17790720,61440,125829120,0,0,15,119
+step_B1_T1_m35,446,20,mlp.norm,32,0,8960,1,1024,768,1,15,32493,201600,16320,0,0,533760,15,371
+step_B1_T1_m35,447,20,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1128320,61949760,430080,440401920,0,0,15,1378
+step_B1_T1_m35,448,20,mlp.act,32,0,8960,1,7168,769,1,15,114230,447360,57120,0,0,1781760,15,498
+step_B1_T1_m35,449,20,mlp.down,16,2,8259,1,1024,3584,1,15,558944,33052800,61440,220200960,0,0,15,185
+step_B1_T1_m35,450,21,dn.norm,32,0,8960,1,1024,768,1,15,31377,186240,16320,0,0,533760,15,369
+step_B1_T1_m35,451,21,dn.in_proj,16,0,8259,1,8224,1024,1,15,1253851,71073600,493440,505282560,0,0,15,2303
+step_B1_T1_m35,452,21,dn.conv,49,0,0,1,24576,0,0,15,14007,370560,368640,0,0,0,15,410
+step_B1_T1_m35,453,21,dn.conv,32,0,0,1,12288,776,1,15,91176,1491840,368640,0,0,744960,15,4242
+step_B1_T1_m35,454,21,dn.conv,32,0,0,1,12288,777,1,15,192245,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,455,21,dn.qk_l2norm,32,0,0,16,128,102,1,15,45331,263040,122880,0,0,1658880,15,543
+step_B1_T1_m35,456,21,dn.qk_l2norm,32,0,0,16,128,102,1,15,44234,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,457,21,dn.gates,32,0,0,1,32,796,1,15,9159,21120,1920,0,0,380160,15,320
+step_B1_T1_m35,458,21,dn.gates,16,0,8192,16,2,16,1,15,8336,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,459,21,dn.gates,32,0,0,16,128,69,1,15,16051,278400,960,0,0,737280,15,0
+step_B1_T1_m35,460,21,dn.recur,16,17,8224,2,128,128,16,15,580023,8142720,245760,15728640,0,0,15,576
+step_B1_T1_m35,461,21,dn.recur,32,0,0,16,256,784,1,15,27874,408960,245760,0,0,1228800,15,812
+step_B1_T1_m35,462,21,dn.recur,16,35,8704,128,128,1,16,15,1111785,11813760,7864320,3932160,0,0,15,518
+step_B1_T1_m35,463,21,dn.regs,3,0,0,14,0,0,0,15,804,1920,0,0,0,0,15,0
+step_B1_T1_m35,464,21,dn.out_norm,32,0,0,16,128,775,1,15,99812,508800,122880,0,0,3440640,15,1095
+step_B1_T1_m35,465,21,dn.out_norm,32,0,8960,1,2048,100,1,15,45034,140160,32640,0,0,683520,15,189
+step_B1_T1_m35,466,21,dn.out_proj,16,2,8259,1,1024,2048,1,15,381800,17790720,61440,125829120,0,0,15,372
+step_B1_T1_m35,467,21,mlp.norm,32,0,8960,1,1024,768,1,15,32760,201600,16320,0,0,533760,15,583
+step_B1_T1_m35,468,21,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1129907,61949760,430080,440401920,0,0,15,1026
+step_B1_T1_m35,469,21,mlp.act,32,0,8960,1,7168,769,1,15,114186,447360,57120,0,0,1781760,15,484
+step_B1_T1_m35,470,21,mlp.down,16,2,8259,1,1024,3584,1,15,558758,33052800,61440,220200960,0,0,15,256
+step_B1_T1_m35,471,22,dn.norm,32,0,8960,1,1024,768,1,15,31407,186240,16320,0,0,533760,15,390
+step_B1_T1_m35,472,22,dn.in_proj,16,0,8259,1,8224,1024,1,15,1252921,71073600,493440,505282560,0,0,15,1990
+step_B1_T1_m35,473,22,dn.conv,49,0,0,1,24576,0,0,15,14148,370560,368640,0,0,0,15,405
+step_B1_T1_m35,474,22,dn.conv,32,0,0,1,12288,776,1,15,93043,1491840,368640,0,0,744960,15,4492
+step_B1_T1_m35,475,22,dn.conv,32,0,0,1,12288,777,1,15,192838,1860480,368640,0,0,3141120,15,0
+step_B1_T1_m35,476,22,dn.qk_l2norm,32,0,0,16,128,102,1,15,45351,263040,122880,0,0,1658880,15,535
+step_B1_T1_m35,477,22,dn.qk_l2norm,32,0,0,16,128,102,1,15,44289,247680,122880,0,0,1658880,15,0
+step_B1_T1_m35,478,22,dn.gates,32,0,0,1,32,796,1,15,9170,21120,1920,0,0,380160,15,375
+step_B1_T1_m35,479,22,dn.gates,16,0,8192,16,2,16,1,15,8371,21120,1920,122880,0,0,15,0
+step_B1_T1_m35,480,22,dn.gates,32,0,0,16,128,69,1,15,16072,278400,960,0,0,737280,15,0
+step_B1_T1_m35,481,22,dn.recur,16,17,8224,2,128,128,16,15,579738,8142720,245760,15728640,0,0,15,533
+step_B1_T1_m35,482,22,dn.recur,32,0,0,16,256,784,1,15,27174,408960,245760,0,0,1228800,15,243
+step_B1_T1_m35,483,22,dn.recur,16,35,8704,128,128,1,16,15,1111979,11813760,7864320,3932160,0,0,15,940
+step_B1_T1_m35,484,22,dn.regs,3,0,0,14,0,0,0,15,804,1920,0,0,0,0,15,0
+step_B1_T1_m35,485,22,dn.out_norm,32,0,0,16,128,775,1,15,100204,508800,122880,0,0,3440640,15,1557
+step_B1_T1_m35,486,22,dn.out_norm,32,0,8960,1,2048,100,1,15,45079,140160,32640,0,0,683520,15,135
+step_B1_T1_m35,487,22,dn.out_proj,16,2,8259,1,1024,2048,1,15,383583,17790720,61440,125829120,0,0,15,32
+step_B1_T1_m35,488,22,mlp.norm,32,0,8960,1,1024,768,1,15,32739,201600,16320,0,0,533760,15,522
+step_B1_T1_m35,489,22,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1128950,61949760,430080,440401920,0,0,15,901
+step_B1_T1_m35,490,22,mlp.act,32,0,8960,1,7168,769,1,15,114182,447360,57120,0,0,1781760,15,174
+step_B1_T1_m35,491,22,mlp.down,16,2,8259,1,1024,3584,1,15,559101,33052800,61440,220200960,0,0,15,459
+step_B1_T1_m35,492,23,attn.norm,32,0,8960,1,1024,768,1,15,31392,186240,16320,0,0,533760,15,313
+step_B1_T1_m35,493,23,attn.qkv,16,0,8259,1,5120,1024,1,15,781968,44255040,307200,314572800,0,0,15,1641
+step_B1_T1_m35,494,23,attn.qk_norm,32,0,0,8,256,97,1,15,36361,385920,122880,0,0,921600,15,1047
+step_B1_T1_m35,495,23,attn.qk_norm,32,0,0,2,256,97,1,15,9917,94080,30720,0,0,230400,15,734
+step_B1_T1_m35,496,23,attn.rope,32,0,0,8,64,99,1,15,7503,78720,30720,0,0,399360,15,560
+step_B1_T1_m35,497,23,attn.rope,32,0,0,2,64,99,1,15,2476,17280,7680,0,0,99840,15,0
+step_B1_T1_m35,498,23,attn.q_quant,32,0,8960,8,256,100,1,15,45113,140160,32640,0,0,737280,15,0
+step_B1_T1_m35,499,23,attn.kv_write,32,0,8960,1,256,100,2,15,12300,32640,8160,0,0,184320,15,878
+step_B1_T1_m35,500,23,attn.kv_write,32,0,8960,1,256,772,2,15,10888,78720,7740,0,0,230400,15,1458
+step_B1_T1_m35,501,23,attn.qk,16,0,8755,4,8,256,2,15,10047,357120,7920,1507328,0,0,15,773
+step_B1_T1_m35,502,23,attn.softmax,32,0,802,4,8,791,2,15,31410,60288,5432,0,0,1505280,15,486
+step_B1_T1_m35,503,23,attn.pv,16,1,51,4,256,8,2,15,18178,524160,122880,1507328,0,0,15,67
+step_B1_T1_m35,504,23,attn.regs,3,0,0,10,0,0,0,15,796,1920,0,0,0,0,15,0
+step_B1_T1_m35,505,23,attn.regs,3,0,0,12,0,0,0,15,812,1920,0,0,0,0,15,0
+step_B1_T1_m35,506,23,attn.regs,3,0,0,11,0,0,0,15,795,1920,0,0,0,0,15,0
+step_B1_T1_m35,507,23,attn.regs,3,0,0,13,0,0,0,15,805,1920,0,0,0,0,15,0
+step_B1_T1_m35,508,23,attn.gate,32,0,8960,8,256,771,1,15,65039,263040,32640,0,0,1044480,15,180
+step_B1_T1_m35,509,23,attn.o_proj,16,2,8259,1,1024,2048,1,15,336957,17790720,61440,125829120,0,0,15,370
+step_B1_T1_m35,510,23,mlp.norm,32,0,8960,1,1024,768,1,15,32357,201600,16320,0,0,533760,15,376
+step_B1_T1_m35,511,23,mlp.gate_up,16,0,8259,1,7168,1024,1,15,1092300,61949760,430080,440401920,0,0,15,925
+step_B1_T1_m35,512,23,mlp.act,32,0,8960,1,7168,769,1,15,114149,447360,57120,0,0,1781760,15,512
+step_B1_T1_m35,513,23,mlp.down,16,2,8259,1,1024,3584,1,15,556580,33052800,61440,220200960,0,0,15,303
+step_B1_T1_m35,514,-1,final_norm,32,0,0,1,1024,97,1,15,13378,201600,61440,0,0,241920,15,1132
+step_B1_T1_m35,515,-1,lm_head,32,0,8960,1,1024,100,1,15,24457,78720,16320,0,0,345600,15,686
+step_B1_T1_m35,516,-1,lm_head,16,0,8243,1,248320,1024,1,15,73257792,4290987840,14899200,15256780800,0,0,15,129116
+step_B1_T1_m35,517,-1,argmax,32,0,1280,1,248320,67,1,15,485530,14916480,60,0,0,11205120,15,1323
+=== prof.csv end
+=== /models/run.sh exit 0
+=== init done
+QUEUE36_A

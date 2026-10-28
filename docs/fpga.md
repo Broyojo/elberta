@@ -344,6 +344,19 @@ stage (`npu/rtl/src/main/scala/npu/core/Vxu.scala`: `bankReg`, the hazard and me
 
 Logs: `docs/results/fpga/v11/`. The same RTL goes through Fusion Compiler as `soc_linux_v12` (`NpuLinuxV12Config`).
 
+### The full GEMM epilogue on the board (`socperf_v13`: v12 + A prefetch for the next mBlock, MR-deep A queues, cross-batch prefetch, 183142b; 50 MHz, met, WNS +0.010 ns)
+
+| Item | Result |
+|---|---|
+| Bare-metal regression (`KSPLIT=1 host/regress.sh`) | **all PASS** (the first attempt, right after programming, timed out on every PCIe access; reprogrammed, then PASS) |
+| W4A8 weight stream / `test_pv` | 62.5 B/cycle second pass; P·V and QK as v12 |
+| Qwen3.5-0.8B, `numerics.sh` (10 runs) | token ids, step and acceptance counts **identical to v12** in every run |
+| Decode / prefill NPU cycles | −1.0 % / −1.1 % against v12 in every run |
+| DeltaNet state update (per layer) | fp32 83.6 k → **75.3 k**, fp16 82.1 k → **74.1 k** cycles (v11: 110.7 k / 92.0 k) |
+
+Model (`model/fpga_calib.py v13`, all three prefetches): decode −1.3 % / −2.4 %, DeltaNet 2.58 M against 2.81 / 2.79 M
+per token. Logs: `docs/results/fpga/v13/`.
+
 ### GEMM epilogue at the step rate on the board (`socperf_v12`: v11 + step-rate write packer + next-block old-C prefetch, e41c414; 50 MHz, met, WNS +0.010 ns)
 
 | Item | Result |

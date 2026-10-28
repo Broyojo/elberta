@@ -1,0 +1,89 @@
+[
+ {
+  "model": "qwen3.5-0.8b",
+  "run": "qwen3.5-0.8b state fp32",
+  "weight_stream_B_per_cycle": 53.342109826746594,
+  "measured_mcycles": 13.433930133333332,
+  "model_mcycles": 13.257790586340699,
+  "by_category": {
+   "LM head": {
+    "measured_mcycles": 4.917179333333333,
+    "model_mcycles": 5.064954524748089
+   },
+   "weight GEMMs": {
+    "measured_mcycles": 5.3139927333333326,
+    "model_mcycles": 5.253538088807006
+   },
+   "DeltaNet": {
+    "measured_mcycles": 2.8137123333333336,
+    "model_mcycles": 2.5838243999999997
+   },
+   "attention": {
+    "measured_mcycles": 0.10157033333333335,
+    "model_mcycles": 0.05499357278560488
+   },
+   "other VXU": {
+    "measured_mcycles": 0.2874754,
+    "model_mcycles": 0.3004800000000001
+   }
+  }
+ },
+ {
+  "model": "qwen3.5-0.8b",
+  "run": "qwen3.5-0.8b state fp16",
+  "weight_stream_B_per_cycle": 55.20570129702622,
+  "measured_mcycles": 13.227070533333332,
+  "model_mcycles": 12.909460670967912,
+  "by_category": {
+   "LM head": {
+    "measured_mcycles": 4.917008266666667,
+    "model_mcycles": 4.893977723214458
+   },
+   "weight GEMMs": {
+    "measured_mcycles": 5.134607066666667,
+    "model_mcycles": 5.076399797624416
+   },
+   "DeltaNet": {
+    "measured_mcycles": 2.787427333333334,
+    "model_mcycles": 2.5838243999999997
+   },
+   "attention": {
+    "measured_mcycles": 0.10092866666666667,
+    "model_mcycles": 0.05477875012903878
+   },
+   "other VXU": {
+    "measured_mcycles": 0.28709919999999994,
+    "model_mcycles": 0.3004800000000001
+   }
+  }
+ },
+ {
+  "model": "qwen3.5-0.8b",
+  "run": "qwen3.5-0.8b state fp16 + fp16 scores",
+  "weight_stream_B_per_cycle": 55.21199246906227,
+  "measured_mcycles": 13.227981266666667,
+  "model_mcycles": 12.908324592337578,
+  "by_category": {
+   "LM head": {
+    "measured_mcycles": 4.917851933333334,
+    "model_mcycles": 4.89342008207618
+   },
+   "weight GEMMs": {
+    "measured_mcycles": 5.134022,
+    "model_mcycles": 5.075822060776829
+   },
+   "DeltaNet": {
+    "measured_mcycles": 2.787588533333334,
+    "model_mcycles": 2.5838243999999997
+   },
+   "attention": {
+    "measured_mcycles": 0.10117706666666665,
+    "model_mcycles": 0.054778049484567375
+   },
+   "other VXU": {
+    "measured_mcycles": 0.28734173333333335,
+    "model_mcycles": 0.3004800000000001
+   }
+  }
+ }
+]
