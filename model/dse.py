@@ -25,7 +25,14 @@ CPU_STEP_S = 0.25e-3     # sampling / scheduling per step on the CPU cluster
 # Agentic episode: cached system+tool prompt, then turns of (tool output in, reasoning+call out)
 TASK = dict(sys_ctx=6000, turns=15, in_tok=800, out_tok=250)
 # KV-cache storage format: "q8" (INT8, per-32 fp16 scales) by default; "q4" feeds the MXU's INT8xINT4 path directly
-NUMERICS = dict(kvfmt="q8", headfmt=None)  # headfmt None: the model's deployed LM-head format (HEADFMT)
+NUMERICS = dict(kvfmt=None, headfmt=None)  # None: the model's deployed KV-cache (KVFMT) / LM-head (HEADFMT) format
+# INT4 KV (Hadamard-rotated, npu-llm --kv int4) where it is validated: Qwen3.5-9B wikitext at 2k and 8k tokens,
+# GSM8K (eval/reports/quality.md) and the FPGA board (docs/fpga.md); INT8 elsewhere
+KVFMT = {"Qwen3.5-9B": "q4r"}
+
+
+def kvfmt(m):
+    return NUMERICS["kvfmt"] or KVFMT.get(m.name, "q8")
 # LM head formats validated in the engine: Qwen3.5-9B with GPTQ Q4 weights and a GPTQ Q4 head keeps 87.6 % top-1 /
 # KL 0.075 / ppl +6.0 % vs fp32 over 2.2k long-context decode positions (Q8 head 88.5 % / 0.072 / +5.8 %);
 # sw/npu_llm/reports/validation.md.  Other models keep the Q8 head.
@@ -42,9 +49,9 @@ def mem_needed_gb(m, ctx, B, wfmt="q4"):
     for t in m.layer_types:
         if t == "full":
             nkv, hd = (m.g_kv, m.g_head_dim) if m.g_heads else (m.n_kv, m.head_dim)
-            kv += ctx * nkv * hd * (1 if m.k_eq_v else 2) * KV_BYTES[NUMERICS["kvfmt"]]
+            kv += ctx * nkv * hd * (1 if m.k_eq_v else 2) * KV_BYTES[kvfmt(m)]
         elif t == "sliding":
-            kv += min(ctx, m.sliding_window) * m.n_kv * m.head_dim * 2 * KV_BYTES[NUMERICS["kvfmt"]]
+            kv += min(ctx, m.sliding_window) * m.n_kv * m.head_dim * 2 * KV_BYTES[kvfmt(m)]
         elif t == "linear":
             kv += m.la_v_heads * m.la_dk * m.la_dv * m.la_state_bytes
     return w + B * kv / 1e9 + OS_GB
@@ -89,7 +96,7 @@ def decode_point(hw, m, ctx, B, k, alpha, draft_vocab=32768):
     t = e = 0.0
     if k > 0 and m.mtp_layers:
         for _ in range(k):
-            dt, de = run_ops(hw, mtp_draft_ops(m, ctx, B=B, draft_vocab=draft_vocab, kvfmt=NUMERICS["kvfmt"]))
+            dt, de = run_ops(hw, mtp_draft_ops(m, ctx, B=B, draft_vocab=draft_vocab, kvfmt=kvfmt(m)))
             t += dt + CPU_STEP_S * 0.3
             e += de
     elif k > 0 and m.draft_params:
@@ -99,7 +106,7 @@ def decode_point(hw, m, ctx, B, k, alpha, draft_vocab=32768):
             e += de
     elif k > 0:
         return None
-    vt, ve = run_ops(hw, decode_step_ops(m, ctx, T=k + 1, B=B, kvfmt=NUMERICS["kvfmt"], head_wfmt=headfmt(m)))
+    vt, ve = run_ops(hw, decode_step_ops(m, ctx, T=k + 1, B=B, kvfmt=kvfmt(m), head_wfmt=headfmt(m)))
     t += vt + CPU_STEP_S
     e += ve
     toks = B * tokens_per_step(m, k, alpha)
@@ -114,7 +121,7 @@ def prefill_time(hw, m, ctx, n):
     done = 0
     while done < n:
         c = min(chunk, n - done)
-        dt, de = run_ops(hw, prefill_chunk_ops(m, ctx + done, c))
+        dt, de = run_ops(hw, prefill_chunk_ops(m, ctx + done, c, kvfmt=kvfmt(m)))
         t += dt
         e += de
         done += c

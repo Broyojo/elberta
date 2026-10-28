@@ -92,15 +92,18 @@ def sensitivity(model_key, base_rows, alpha):
     # state kept in fp32 instead of the base fp16
     other = "q8" if dse.headfmt(m) == "q4" else "q4"
     hname = "LM head Q8" if other == "q8" else "LM head Q4 (GPTQ)"
-    for name, kv, sb, head in (("KV cache INT4 (rotated, npu-llm --kv int4)", "q4r", None, None), (hname, None, None, other),
-                               ("KV INT4 + " + hname[:10], "q4r", None, other), ("DeltaNet state fp32", None, 4, None)):
+    okv = "q8" if dse.kvfmt(m) == "q4r" else "q4r"  # the other KV-cache format
+    kname = "KV cache INT8" if okv == "q8" else "KV cache INT4 (rotated, npu-llm --kv int4)"
+    for name, kv, sb, head in ((kname, okv, None, None), (hname, None, None, other),
+                               (kname.split(" (")[0].replace("cache ", "") + " + " + hname[:10], okv, None, other),
+                               ("DeltaNet state fp32", None, 4, None)):
         if sb and not m.la_v_heads:
             continue
-        dse.NUMERICS["kvfmt"] = kv or "q8"
+        dse.NUMERICS["kvfmt"] = kv
         dse.NUMERICS["headfmt"] = head
         mm = replace(m, la_state_bytes=sb) if sb else m
         pts = dse.evaluate(hw0, mm, alpha=alpha)
-        dse.NUMERICS["kvfmt"] = "q8"
+        dse.NUMERICS["kvfmt"] = None
         dse.NUMERICS["headfmt"] = None
         best = min(pts, key=lambda p: p["usd_mtok"] if p["tps_stream"] >= 30 else 1e9)
         res.append(dict(case=name, capex=hw0.capex, usd_mtok=best["usd_mtok"], tps=best["tps_stream"], B=best["B"], k=best["k"]))

@@ -360,6 +360,22 @@ The performance model with this epilogue (unit-testbench calibrated, without the
 socperf_v13 adds) gives 72.9 k cycles per layer for the update (−13 % against the board) and decode totals −1.4 % / −2.4 % (0.8B),
 −3.0 % (9B; DeltaNet 7.21 M against 7.92 / 7.82 M) (`model/fpga_calib.py v12`). Logs: `docs/results/fpga/v12/`.
 
+### Qwen3.5-9B with the INT4 KV cache on the board (`socperf_v12`, `fpga/host/runs/kv4_9.sh`, `npu-llm --kv int4`)
+
+The KV cache in INT4 (q, k, v Hadamard-rotated per head; K with a scale per 32 of head_dim per token, V one scale per
+token) on top of the production numerics (fp16 DeltaNet state and attention scores):
+
+| Run (chat prompt, 25 tokens) | Tokens | Steps / accepted | Host emulation |
+|---|---|---|---|
+| greedy | `1860 63393 3992 3983 21054 279 …` (24) | 23 | **identical** |
+| MTP k = 3 | identical to greedy | 9 / 14 of 27 drafts | **identical** |
+| (INT8 KV, same numerics otherwise) | identical to the INT4-KV greedy, all 24 tokens | 23 | – |
+
+At this short context the KV bytes are negligible, so the step costs what the rotations add: 123.9 M cycles per token
+against 123.2 M with INT8 KV; the four rotation GEMMs per attention layer take 0.70 M cycles per token (0.6 %) and read
+12.9 MB (the performance model's FP32-GEMM costing of them: 0.79 M, 12.3 MB). Quality (wikitext at 2k and 8k tokens,
+GSM8K): `eval/reports/quality.md`. Log: `docs/results/fpga/v12/v12_kv4_9.log`.
+
 ### Long context with the V cache transposed (`socperf_v10`, `npu-llm --v-layout nk`, `fpga/host/runs/longnk.sh`)
 
 On this tile a K × N V row of a 32-column n-group is half a line, and at 21k tokens a head's V no longer fits the L2,

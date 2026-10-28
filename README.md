@@ -81,33 +81,35 @@ These are updated as work completes; `docs/` has the details.
   calibrated on the RTL and the FPGA board (Qwen3.5-0.8B and 9B decode within 0.3–3 % of the board's measured cycles per
   token, the 0.8B at 40 and 21k tokens of context; per-descriptor profiles for every op category). The
   headline SoC is the cheapest multi-agent design for Qwen3.5-9B: N12 at 1.3 GHz, a 16×32×64 MXU that keeps 128
-  token rows resident (2 MB scratchpad, so a 24-agent verify step streams every weight once), 1024 VXU lanes and
+  token rows resident (2 MB scratchpad, so a 32-agent verify step streams every weight once), 1024 VXU lanes and
   12 GB of 256-bit LPDDR5X-9600, with a $261 BOM (83 mm² die; $180 of it is DRAM, $25 amortised NRE):
 
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
-  | one agent (MTP, 5 drafts) | 150 tok/s | $0.042 per million tokens | 0.094 J/token |
-  | 24 concurrent agents (MTP, 3 drafts) | 24 × 51 = 1216 tok/s | $0.0052 per million tokens | 0.0132 J/token |
-  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 33 s | $0.00020 | 463 J |
+  | one agent (MTP, 5 drafts) | 151 tok/s | $0.041 per million tokens | 0.093 J/token |
+  | 32 concurrent agents (MTP, 2 drafts) | 32 × 45 = 1426 tok/s | $0.0044 per million tokens | 0.0112 J/token |
+  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 32 s | $0.00020 | 453 J |
   | cheapest commercial devices, same model and method | 7–43 tok/s | $0.48–0.95 per million tokens | – |
 
   Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 3× less per token
   than the cheapest commercial device (Jetson Orin Nano Super); with multi-token prediction about 8× less, and
-  24 agents sharing the chip about 64× less. A single-agent design with a 384-bit bus reaches 212 tok/s at
+  32 agents sharing the chip about 75× less. A single-agent design with a 384-bit bus reaches 211 tok/s at
   $0.040 per million tokens.
+  The 9B's KV cache is INT4 (`npu-llm --kv int4`: q, k, v Hadamard-rotated per head, K with a scale per 32 of
+  head_dim, V one scale per token), which lets 32 agents share the 12 GB: wikitext perplexity on the production
+  weights 8.190 against 8.198 with INT8 KV at 2k tokens and 7.992 against 8.003 (fp32) at 8k, GSM8K 94/100 as with
+  INT8, and on the FPGA board tokens identical to host emulation and to the INT8-KV run; with INT8 KV the pick is
+  24 agents at $0.0052 per million tokens.
   The design space ties the GEMM engine's resident rows to the scratchpad (its A buffer is mres × mt rows of
   16 KB; RTL unit tests bit-exact at mres 2, 4 and 8): before, a larger scratchpad cost area without buying rows,
   and the pick was an N4 32×32×64 / 1 MB design at 16 × 66 tok/s and $0.0073 per million tokens.
   The model costs attention as `npu-llm` issues it (K and V re-streamed per block of resident GEMM rows, the
   scores through memory; found by profiling prefill on the FPGA board), with speculative-verify attention
   grouped per KV head, the Gated-DeltaNet state and the attention scores stored in fp16 (9B: KL 0.0005 against
-  fp32 state; 0.8B with both: unchanged against the HF reference; fp32 state would cost $0.0061 per million tokens).
+  fp32 state; 0.8B with both: unchanged against the HF reference; fp32 state would cost $0.0050 per million tokens).
   The GEMM epilogue streams the DeltaNet state update at its step rate with the next block's old state and A rows
   read during the current block, across batches too (RTL unit tests: the 8-head rank-4 update 2.55× faster at a
-  150-cycle memory latency).
-  An INT4 KV cache (`npu-llm --kv int4`, Hadamard-rotated) lets 32 agents share the same 12 GB at 45 tok/s each:
-  $0.0044 per million tokens (9B wikitext perplexity on the production weights 8.190 vs 8.198 with INT8 KV at 2k
-  tokens; at 8k tokens 7.992 vs 8.003 fp32; GSM8K and FPGA-board runs in progress).
+  150-cycle memory latency; FPGA board with the first half of it: the 9B's DeltaNet layers −16 %).
   The DeltaNet gates run as one lane-parallel VXU row per token (they were one latency-bound row per head).
   The engine deploys the evaluation's GPTQ Q4 weights and, for the 9B, a GPTQ Q4 LM head. Over 2.2k
   long-context decode positions that gives 87.6 % top-1 against fp32 and perplexity +6.0 %. The earlier
