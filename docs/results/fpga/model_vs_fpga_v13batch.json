@@ -1,0 +1,20 @@
+[
+ {
+  "run": "batch 1 greedy",
+  "B": 1,
+  "measured_mcycles_per_step": 123.44864218181819,
+  "model_mcycles_per_step": 120.99275259146067
+ },
+ {
+  "run": "batch 4 greedy",
+  "B": 4,
+  "measured_mcycles_per_step": 153.861705,
+  "model_mcycles_per_step": 149.7682634444944
+ },
+ {
+  "run": "batch 16 greedy",
+  "B": 16,
+  "measured_mcycles_per_step": 389.0270715454546,
+  "model_mcycles_per_step": 375.47987449707864
+ }
+]

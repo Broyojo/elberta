@@ -1,0 +1,461 @@
+[host] files/linux-v12.elf: 12.5 MB at 0x80000000 (0.02 s)
+[host] files/models12-9b-batch.img: 7944.0 MB at 0x180000000 (7.49 s)
+
+OpenSBI v1.6
+   ____                    _____ ____ _____
+  / __ \                  / ____|  _ \_   _|
+ | |  | |_ __   ___ _ __ | (___ | |_) || |
+ | |  | | '_ \ / _ \ '_ \ \___ \|  _ < | |
+ | |__| | |_) |  __/ | | |____) | |_) || |_
+  \____/| .__/ \___|_| |_|_____/|____/_____|
+        | |
+        |_|
+
+Platform Name               : ucb-bar,chipyard
+Platform Features           : medeleg
+Platform HART Count         : 1
+Platform IPI Device         : aclint-mswi
+Platform Timer Device       : aclint-mtimer @ 50000Hz
+Platform Console Device     : sifive_uart
+Platform HSM Device         : ---
+Platform PMU Device         : ---
+Platform Reboot Device      : ---
+Platform Shutdown Device    : ---
+Platform Suspend Device     : ---
+Platform CPPC Device        : ---
+Firmware Base               : 0x80000000
+Firmware Size               : 325 KB
+Firmware RW Offset          : 0x40000
+Firmware RW Size            : 69 KB
+Firmware Heap Offset        : 0x48000
+Firmware Heap Size          : 37 KB (total), 2 KB (reserved), 13 KB (used), 21 KB (free)
+Firmware Scratch Size       : 4096 B (total), 440 B (used), 3656 B (free)
+Runtime SBI Version         : 2.0
+Standard SBI Extensions     : time,rfnc,ipi,base,hsm,pmu,dbcn,legacy
+Experimental SBI Extensions : fwft,dbtr,sse
+
+Domain0 Name                : root
+Domain0 Boot HART           : 0
+Domain0 HARTs               : 0*
+Domain0 Region00            : 0x0000000002000000-0x000000000200ffff M: (I,R,W) S/U: ()
+Domain0 Region01            : 0x0000000080040000-0x000000008005ffff M: (R,W) S/U: ()
+Domain0 Region02            : 0x0000000080000000-0x000000008003ffff M: (R,X) S/U: ()
+Domain0 Region03            : 0x000000000c000000-0x000000000fffffff M: (I,R,W) S/U: (R,W)
+Domain0 Region04            : 0x0000000000000000-0xffffffffffffffff M: () S/U: (R,W,X)
+Domain0 Next Address        : 0x0000000080200000
+Domain0 Next Arg1           : 0x0000000082200000
+Domain0 Next Mode           : S-mode
+Domain0 SysReset            : yes
+Domain0 SysSuspend          : yes
+
+Boot HART ID                : 0
+Boot HART Domain            : root
+Boot HART Priv Version      : v1.12
+Boot HART Base ISA          : rv64imafdcx
+Boot HART ISA Extensions    : zihpm,sdtrig
+Boot HART PMP Count         : 8
+Boot HART PMP Granularity   : 2 bits
+Boot HART PMP Address Bits  : 32
+Boot HART MHPM Info         : 0 (0x00000000)
+Boot HART Debug Triggers    : 1 triggers
+Boot HART MIDELEG           : 0x0000000000000222
+Boot HART MEDELEG           : 0x000000000000b109
+Linux version 6.12.48 (<user>@<host>) (riscv64-buildroot-linux-gnu-gcc.br_real (Buildroot 2021.11-12449-g1bef613319) 13.3.0, GNU ld (GNU Binutils) 2.41) #16 SMP Tue Oct 27 11:44:02 EDT 2026
+Machine model: ucb-bar,chipyard
+Forcing kernel command line to: earlycon=sbi console=hvc0 loglevel=5
+SBI specification v2.0 detected
+SBI implementation ID=0x1 Version=0x10006
+SBI TIME extension detected
+SBI IPI extension detected
+SBI RFENCE extension detected
+SBI DBCN extension detected
+earlycon: sbi0 at I/O port 0x0 (options '')
+printk: legacy bootconsole [sbi0] enabled
+Vendor extensions are ignored in riscv,isa. Use riscv,isa-extensions instead.
+nd_pmem namespace0.0: unable to guarantee persistence of writes
+Kernel memory protection not selected by kernel config.
+=== edge-llm-soc Linux up: Linux (none) 6.12.48 #16 SMP Tue Oct 27 11:44:02 EDT 2026 riscv64 GNU/Linux
+processor	: 0
+hart		: 0
+isa		: rv64imafdc_zicntr_zicsr_zifencei_zihpm_zfh_zca_zcd_zba_zbb_zbs
+mmu		: sv39
+uarch		: sifive,rocket0
+mvendorid	: 0x0
+marchid		: 0x1
+mimpid		: 0x20181004
+hart isa	: rv64imafdc_zicntr_zicsr_zifencei_zihpm_zfh_zca_zcd_zba_zbb_zbs
+
+              total        used        free      shared  buff/cache   available
+Mem:        4044372      129404     3906032        8936        8936     3830584
+Swap:             0           0           0
+=== running /bin/npu_gemm
+gemv M=1 N=256 K=1024: ok status=0 cycles=3141  weight-bytes/cycle=46.94  MACs/cycle=83
+gemv_warm M=1 N=256 K=1024: ok status=0 cycles=3052  weight-bytes/cycle=48.31  MACs/cycle=85
+gemm M=8 N=64 K=512: ok status=0 cycles=1073  weight-bytes/cycle=17.17  MACs/cycle=244
+TEST PASSED
+=== /bin/npu_gemm exit 0
+=== running /bin/npu_mlp
+mlp block T=4 H=256 I=512: ok status=0 cycles=15509 descs=9 macs=3932160 vec_lane_ops=165888
+TEST PASSED
+=== /bin/npu_mlp exit 0
+=== running /bin/npu_vec
+issuing VEC ADD
+vec add: ok status=0 cycles=499
+TEST PASSED
+=== /bin/npu_vec exit 0
+pmem0 after 5 s (uptime 9.00 s)
+/dev/pmem0 /models ext4 ro,relatime,dax=always 0 0
+=== running /models/run.sh
+=== qwen3.5-9b-q4.npullm batch 1 greedy
+npu-llm: qwen3.5-9b-q4.npullm
+  Qwen3.5 H=4096 L=32 (attn 8, deltanet 24) V=248320 heads 16/4 x 256, lin 16/32 x 128, MTP
+  weights=q4 lm_head=q8 kv=int4  weight bytes/token=4972.3 MB  arena=226.3 MB  load 81.04s  (NPU)
+prompt (25 tokens): <|im_start|>user
+Explain in two sentences why on-device language models are useful.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+---
+On-device language models eliminate the need for constant internet connectivity,
+---
+prompt 25 tok, generated 12 tok; prefill 12.13s; decode 27.56s (0.40 tok/s wall clock); steps 11, tokens/step 1.000, descriptors/step 768, npu.exec/step 1.00
+npu (decode): busy 1357935064 cycles, read 56542242688 B, written 450504300 B, 8448 descriptors, 2444110 TLB misses
+npu (prefill): busy 596005633 cycles, read 18607681664 B, written 539425732 B, 2472 descriptors, 802674 TLB misses
+{
+ "model": "qwen3.5-9b-q4.npullm",
+ "weights": "q4",
+ "kv": "int4",
+ "prompt_tokens": 25,
+ "gen_tokens": 12,
+ "steps": 11,
+ "descs": 8448,
+ "execs": 11,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 12.1335,
+ "decode_s": 27.56086,
+ "npu_decode": {
+  "busy_cycles": 1357935064,
+  "bytes_rd": 56542242688,
+  "bytes_wr": 450504300,
+  "macs": 350130274304,
+  "fmacs": 0,
+  "vec_elems": 734381824,
+  "descs": 8448,
+  "tlb_misses": 2444110
+ },
+ "npu_prefill": {
+  "busy_cycles": 596005633,
+  "bytes_rd": 18607681664,
+  "bytes_wr": 539425732,
+  "macs": 200881864704,
+  "fmacs": 0,
+  "vec_elems": 2094005504,
+  "descs": 2472,
+  "tlb_misses": 802674
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 21054, 279, 1144, 364, 6570, 7361, 29270, 11]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models eliminate the need for constant internet connectivity,"]
+}
+=== qwen3.5-9b-q4.npullm batch 4 greedy
+npu-llm: qwen3.5-9b-q4.npullm
+  Qwen3.5 H=4096 L=32 (attn 8, deltanet 24) V=248320 heads 16/4 x 256, lin 16/32 x 128, MTP
+  weights=q4 lm_head=q8 kv=int4  weight bytes/token=4972.3 MB  arena=513.7 MB  load 90.67s  (NPU)
+[0] On-device language models eliminate the need for constant internet connectivity,
+[1] Here are three essential steps to debug a failing unit test:
+[2] ```bash
+find . -name "*.py" -type
+[3] The capital of Australia is **Canberra**.
+
+It was
+
+---
+prompt 98 tok, generated 48 tok; prefill 46.40s; decode 34.68s (1.27 tok/s wall clock); steps 11, tokens/step 4.000, descriptors/step 960, npu.exec/step 1.00
+npu (decode): busy 1692478755 cycles, read 59923327360 B, written 1802006704 B, 10560 descriptors, 3077292 TLB misses
+npu (prefill): busy 2283323583 cycles, read 70428338560 B, written 2126582160 B, 9936 descriptors, 3136474 TLB misses
+{
+ "model": "qwen3.5-9b-q4.npullm",
+ "weights": "q4",
+ "kv": "int4",
+ "prompt_tokens": 98,
+ "gen_tokens": 48,
+ "steps": 11,
+ "descs": 10560,
+ "execs": 11,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 46.39944,
+ "decode_s": 34.67672,
+ "npu_decode": {
+  "busy_cycles": 1692478755,
+  "bytes_rd": 59923327360,
+  "bytes_wr": 1802006704,
+  "macs": 353014644736,
+  "fmacs": 0,
+  "vec_elems": 2937527296,
+  "descs": 10560,
+  "tlb_misses": 3077292
+ },
+ "npu_prefill": {
+  "busy_cycles": 2283323583,
+  "bytes_rd": 70428338560,
+  "bytes_wr": 2126582160,
+  "macs": 775639138304,
+  "fmacs": 0,
+  "vec_elems": 8224993280,
+  "descs": 9936,
+  "tlb_misses": 3136474
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 21054, 279, 1144, 364, 6570, 7361, 29270, 11],
+  [8160, 513, 2250, 7326, 7123, 310, 7156, 264, 20738, 4821, 1228, 25],
+  [71093, 44675, 198, 3772, 641, 471, 591, 57129, 3181, 1, 471, 1267],
+  [760, 6511, 314, 8071, 369, 2972, 6503, 60241, 159034, 271, 2064, 557]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models eliminate the need for constant internet connectivity,", "Here are three essential steps to debug a failing unit test:", "```bash\nfind . -name \"*.py\" -type", "The capital of Australia is **Canberra**.\n\nIt was"]
+}
+=== qwen3.5-9b-q4.npullm batch 16 greedy
+npu-llm: qwen3.5-9b-q4.npullm
+  Qwen3.5 H=4096 L=32 (attn 8, deltanet 24) V=248320 heads 16/4 x 256, lin 16/32 x 128, MTP
+  weights=q4 lm_head=q8 kv=int4  weight bytes/token=4972.3 MB  arena=1663.5 MB  load 141.19s  (NPU)
+[0] On-device language models eliminate the need for constant internet connectivity,
+[1] Here are three essential steps to debug a failing unit test:
+[2] ```bash
+find . -name "*.py" -type
+[3] The capital of Australia is **Canberra**.
+
+It was
+[4] On-device language models eliminate the need for constant internet connectivity,
+[5] Here are three essential steps to debug a failing unit test:
+[6] ```bash
+find . -name "*.py" -type
+[7] The capital of Australia is **Canberra**.
+
+It was
+[8] On-device language models eliminate the need for constant internet connectivity,
+[9] Here are three essential steps to debug a failing unit test:
+[10] ```bash
+find . -name "*.py" -type
+[11] The capital of Australia is **Canberra**.
+
+It was
+[12] On-device language models eliminate the need for constant internet connectivity,
+[13] Here are three essential steps to debug a failing unit test:
+[14] ```bash
+find . -name "*.py" -type
+[15] The capital of Australia is **Canberra**.
+
+It was
+
+---
+prompt 392 tok, generated 192 tok; prefill 186.19s; decode 87.44s (2.01 tok/s wall clock); steps 11, tokens/step 16.000, descriptors/step 2592, npu.exec/step 1.00
+npu (decode): busy 4279297787 cycles, read 128891195776 B, written 7208026816 B, 28512 descriptors, 12073484 TLB misses
+npu (prefill): busy 9133761476 cycles, read 281713359360 B, written 8506328640 B, 39744 descriptors, 11770043 TLB misses
+{
+ "model": "qwen3.5-9b-q4.npullm",
+ "weights": "q4",
+ "kv": "int4",
+ "prompt_tokens": 392,
+ "gen_tokens": 192,
+ "steps": 11,
+ "descs": 28512,
+ "execs": 11,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 186.19324,
+ "decode_s": 87.44102,
+ "npu_decode": {
+  "busy_cycles": 4279297787,
+  "bytes_rd": 128891195776,
+  "bytes_wr": 7208026816,
+  "macs": 1412058578944,
+  "fmacs": 0,
+  "vec_elems": 11750109184,
+  "descs": 28512,
+  "tlb_misses": 12073484
+ },
+ "npu_prefill": {
+  "busy_cycles": 9133761476,
+  "bytes_rd": 281713359360,
+  "bytes_wr": 8506328640,
+  "macs": 3102556553216,
+  "fmacs": 0,
+  "vec_elems": 32899973120,
+  "descs": 39744,
+  "tlb_misses": 11770043
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 21054, 279, 1144, 364, 6570, 7361, 29270, 11],
+  [8160, 513, 2250, 7326, 7123, 310, 7156, 264, 20738, 4821, 1228, 25],
+  [71093, 44675, 198, 3772, 641, 471, 591, 57129, 3181, 1, 471, 1267],
+  [760, 6511, 314, 8071, 369, 2972, 6503, 60241, 159034, 271, 2064, 557],
+  [1860, 63393, 3992, 3983, 21054, 279, 1144, 364, 6570, 7361, 29270, 11],
+  [8160, 513, 2250, 7326, 7123, 310, 7156, 264, 20738, 4821, 1228, 25],
+  [71093, 44675, 198, 3772, 641, 471, 591, 57129, 3181, 1, 471, 1267],
+  [760, 6511, 314, 8071, 369, 2972, 6503, 60241, 159034, 271, 2064, 557],
+  [1860, 63393, 3992, 3983, 21054, 279, 1144, 364, 6570, 7361, 29270, 11],
+  [8160, 513, 2250, 7326, 7123, 310, 7156, 264, 20738, 4821, 1228, 25],
+  [71093, 44675, 198, 3772, 641, 471, 591, 57129, 3181, 1, 471, 1267],
+  [760, 6511, 314, 8071, 369, 2972, 6503, 60241, 159034, 271, 2064, 557],
+  [1860, 63393, 3992, 3983, 21054, 279, 1144, 364, 6570, 7361, 29270, 11],
+  [8160, 513, 2250, 7326, 7123, 310, 7156, 264, 20738, 4821, 1228, 25],
+  [71093, 44675, 198, 3772, 641, 471, 591, 57129, 3181, 1, 471, 1267],
+  [760, 6511, 314, 8071, 369, 2972, 6503, 60241, 159034, 271, 2064, 557]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models eliminate the need for constant internet connectivity,", "Here are three essential steps to debug a failing unit test:", "```bash\nfind . -name \"*.py\" -type", "The capital of Australia is **Canberra**.\n\nIt was", "On-device language models eliminate the need for constant internet connectivity,", "Here are three essential steps to debug a failing unit test:", "```bash\nfind . -name \"*.py\" -type", "The capital of Australia is **Canberra**.\n\nIt was", "On-device language models eliminate the need for constant internet connectivity,", "Here are three essential steps to debug a failing unit test:", "```bash\nfind . -name \"*.py\" -type", "The capital of Australia is **Canberra**.\n\nIt was", "On-device language models eliminate the need for constant internet connectivity,", "Here are three essential steps to debug a failing unit test:", "```bash\nfind . -name \"*.py\" -type", "The capital of Australia is **Canberra**.\n\nIt was"]
+}
+=== qwen3.5-9b-q4.npullm batch 4 mtp k=2
+npu-llm: qwen3.5-9b-q4.npullm
+  Qwen3.5 H=4096 L=32 (attn 8, deltanet 24) V=248320 heads 16/4 x 256, lin 16/32 x 128, MTP
+  weights=q4 lm_head=q8 kv=int4  weight bytes/token=4972.3 MB  arena=817.0 MB  load 103.71s  (NPU)
+[0] On-device language models eliminate the need for constant internet connectivity,
+[1] Here are three essential steps to debug a failing unit test:
+[2] ```bash
+find . -name "*.py" -type
+[3] The capital of Australia is **Canberra**.
+
+It was
+
+---
+prompt 98 tok, generated 48 tok; prefill 46.41s; decode 34.69s (1.27 tok/s wall clock); steps 11, tokens/step 4.000, descriptors/step 960, npu.exec/step 1.00
+npu (decode): busy 1692672164 cycles, read 59923327360 B, written 1802006704 B, 10560 descriptors, 3124241 TLB misses
+npu (prefill): busy 2283596311 cycles, read 70428345088 B, written 2126582160 B, 9936 descriptors, 2865372 TLB misses
+{
+ "model": "qwen3.5-9b-q4.npullm",
+ "weights": "q4",
+ "kv": "int4",
+ "prompt_tokens": 98,
+ "gen_tokens": 48,
+ "steps": 11,
+ "descs": 10560,
+ "execs": 11,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 46.40882,
+ "decode_s": 34.68972,
+ "npu_decode": {
+  "busy_cycles": 1692672164,
+  "bytes_rd": 59923327360,
+  "bytes_wr": 1802006704,
+  "macs": 353014644736,
+  "fmacs": 0,
+  "vec_elems": 2937527296,
+  "descs": 10560,
+  "tlb_misses": 3124241
+ },
+ "npu_prefill": {
+  "busy_cycles": 2283596311,
+  "bytes_rd": 70428345088,
+  "bytes_wr": 2126582160,
+  "macs": 775639138304,
+  "fmacs": 0,
+  "vec_elems": 8224993280,
+  "descs": 9936,
+  "tlb_misses": 2865372
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 21054, 279, 1144, 364, 6570, 7361, 29270, 11],
+  [8160, 513, 2250, 7326, 7123, 310, 7156, 264, 20738, 4821, 1228, 25],
+  [71093, 44675, 198, 3772, 641, 471, 591, 57129, 3181, 1, 471, 1267],
+  [760, 6511, 314, 8071, 369, 2972, 6503, 60241, 159034, 271, 2064, 557]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models eliminate the need for constant internet connectivity,", "Here are three essential steps to debug a failing unit test:", "```bash\nfind . -name \"*.py\" -type", "The capital of Australia is **Canberra**.\n\nIt was"]
+}
+=== qwen3.5-9b-q4.npullm batch 16 mtp k=2
+error: MTP: at most 6 sequences
+{
+ "model": "qwen3.5-9b-q4.npullm",
+ "weights": "q4",
+ "kv": "int4",
+ "prompt_tokens": 98,
+ "gen_tokens": 48,
+ "steps": 11,
+ "descs": 10560,
+ "execs": 11,
+ "draft_tokens": 0,
+ "accepted": 0,
+ "accept_hist": [],
+ "prefill_s": 46.40882,
+ "decode_s": 34.68972,
+ "npu_decode": {
+  "busy_cycles": 1692672164,
+  "bytes_rd": 59923327360,
+  "bytes_wr": 1802006704,
+  "macs": 353014644736,
+  "fmacs": 0,
+  "vec_elems": 2937527296,
+  "descs": 10560,
+  "tlb_misses": 3124241
+ },
+ "npu_prefill": {
+  "busy_cycles": 2283596311,
+  "bytes_rd": 70428345088,
+  "bytes_wr": 2126582160,
+  "macs": 775639138304,
+  "fmacs": 0,
+  "vec_elems": 8224993280,
+  "descs": 9936,
+  "tlb_misses": 2865372
+ },
+ "outputs": [
+  [1860, 63393, 3992, 3983, 21054, 279, 1144, 364, 6570, 7361, 29270, 11],
+  [8160, 513, 2250, 7326, 7123, 310, 7156, 264, 20738, 4821, 1228, 25],
+  [71093, 44675, 198, 3772, 641, 471, 591, 57129, 3181, 1, 471, 1267],
+  [760, 6511, 314, 8071, 369, 2972, 6503, 60241, 159034, 271, 2064, 557]
+ ],
+ "prompt_ids": [
+  [248045, 846, 198, 814, 20139, 303, 1330, 22157, 3069, 383, 63393, 3992, 3983, 513, 5222, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 826, 2250, 7123, 310, 7156, 264, 20738, 4821, 1228, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 7734, 264, 2716, 12168, 3108, 421, 14159, 279, 4965, 303, 660, 12654, 3425, 13, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271],
+  [248045, 846, 198, 3710, 369, 279, 6511, 314, 8071, 11, 321, 3069, 557, 424, 11543, 30, 248046, 198, 248045, 74455, 198, 248068, 271, 248069, 271]
+ ],
+ "texts": ["On-device language models eliminate the need for constant internet connectivity,", "Here are three essential steps to debug a failing unit test:", "```bash\nfind . -name \"*.py\" -type", "The capital of Australia is **Canberra**.\n\nIt was"]
+}
+=== /models/run.sh exit 0
+=== init done
+QUEUE37_DONE

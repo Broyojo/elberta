@@ -38,7 +38,15 @@
    "violators": 95,
    "hold_wns_ns": -0.31
   },
-  "remaining": "worst: one DMA register (the reorder buffer's zero flag) fanning out to the 512 data bits of a skid queue, -0.04 ns (17 endpoints); every other endpoint at -0.01 ns or better (the VXU special unit's accumulator and reduction stack, GEMM epilogue registers, DMA response queues, the Rocket FPU). RTL fix: the flag replicated per 64 bits (P&R v14)"
+  "remaining": "worst: one DMA register (the reorder buffer's zero flag) fanning out to the 512 data bits of a skid queue, -0.04 ns (17 endpoints); every other endpoint at -0.01 ns or better (the VXU special unit's accumulator and reduction stack, GEMM epilogue registers, DMA response queues, the Rocket FPU). RTL fix: the flag replicated per 64 bits (P&R v14)",
+  "primetime_ports_io_latency_0p85": {
+   "in_to_reg_wns_ns": 0.0,
+   "in_to_reg_violators": 0,
+   "reg_to_out_wns_ns": -0.22,
+   "reg_to_out_violators": 133,
+   "in_to_out_wns_ns": -0.48,
+   "in_to_out_violators": 2
+  }
  },
  "power_w_primetime": {
   "vectorless": {
@@ -46,6 +54,15 @@
    "net_switching": 0.0431,
    "cell_internal": 0.132,
    "leakage": 0.0143
+  },
+  "npu_active_gate_level_saif": {
+   "total": 0.2105,
+   "memory": 0.0302,
+   "clock_network": 0.0731,
+   "register": 0.0315,
+   "combinational": 0.0755,
+   "saif": "v12 compiled-netlist gate-level SAIF of test_mlp's NPU-active window, scaled to 1 GHz",
+   "annotation": "93.25 % of nets from the SAIF"
   }
  },
  "gate_level_simulation": "v12 compiled netlist (VCS, SDF-free, TSMC SRAM models with hold copies): test_vec, test_copy, test_gemm, test_stream PASS, test_mlp SAIF window PASS; bare-metal npu-llm tiny2 tokens 73 489 503 405 782 509 490 889 (identical to RTL)",

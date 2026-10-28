@@ -12,10 +12,10 @@ Write a short shell command that counts the lines in all Python files.
 What is the capital of Australia, and why was it chosen?
 P
 for B in 1 4 16; do
-  echo "=== $M batch $B greedy"
+  rm -f /tmp/b.json; echo "=== $M batch $B greedy"
   /bin/npu-llm $M --prompts-file /tmp/prompts.txt --chat --batch $B -n $N --ctx 2048 $X --json /tmp/b.json; cat /tmp/b.json; echo
 done
 for B in 4 16; do
-  echo "=== $M batch $B mtp k=2"
+  rm -f /tmp/b.json; echo "=== $M batch $B mtp k=2"
   /bin/npu-llm $M --prompts-file /tmp/prompts.txt --chat --batch $B -n $N --ctx 2048 --spec mtp --k 2 $X --json /tmp/b.json; cat /tmp/b.json; echo
 done

@@ -359,6 +359,12 @@ Logs: `docs/results/fpga/v11/`. The same RTL goes through Fusion Compiler as `so
 Model (`model/fpga_calib.py v13`, all three prefetches): decode −1.3 % / −2.4 % (0.8B), −2.9 % (9B); DeltaNet
 2.58 M against 2.81 / 2.79 M per token (0.8B), 6.88 M against 7.47 / 7.37 M (9B). Logs: `docs/results/fpga/v13/`.
 
+Batched decode of Qwen3.5-9B with the headline's numerics (fp16 state and scores, INT4 KV; `fpga/host/runs/batch_prod.sh`,
+`model/fpga_calib.py v13batch`): B = 1 / 4 / 16 greedy, 123.4 / 153.9 / 389.0 M NPU cycles per step against the model's
+121.0 / 149.8 / 375.5 M (**−2.0 / −2.7 / −3.5 %**), every sequence token-identical across batch sizes. 16 sequences
+cost 3.15× one sequence per step (12.7 tokens per B = 1 step-equivalent). The MTP runs of that script used a binary
+without batched MTP and fell back to greedy; they are excluded (`v13_batch9.log`).
+
 ### GEMM epilogue at the step rate on the board (`socperf_v12`: v11 + step-rate write packer + next-block old-C prefetch, e41c414; 50 MHz, met, WNS +0.010 ns)
 
 | Item | Result |

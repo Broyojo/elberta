@@ -97,5 +97,38 @@ def main():
               indent=1)
 
 
+def batch_check(build="v13"):
+    """fpga/host/runs/batch_prod.sh on the board: NPU cycles per step of batched greedy / MTP (k = 2) decode of
+    Qwen3.5-9B with the production numerics (fp16 state and scores, INT4 KV) against the model at the same batch"""
+    import re
+    from workloads import mtp_draft_ops
+    log = open(os.path.join(ROOT, f"docs/results/fpga/{build}/{build}_batch9.log"), errors="replace").read()
+    m = replace(MODELS["qwen3.5-9b"], la_state_bytes=2)
+    out = []
+    for hdr, body in re.findall(r"=== \S+ (batch \d+ [^\n]*)\n(.*?)(?==== |\Z)", log, re.S):
+        B = int(re.search(r"batch (\d+)", hdr).group(1))
+        mtp = "mtp" in hdr
+        js = re.search(r'"npu_decode": \{\s*"busy_cycles": (\d+)', body)
+        st = re.search(r'"steps": (\d+)', body)
+        bw = re.search(r'"bytes_rd": (\d+)', body)
+        if not (js and st) or (mtp and not re.search(r'"accepted": [1-9]', body)):
+            continue  # the v13 binary had no batched MTP: those runs fell back to greedy and are not MTP steps
+        meas = int(js.group(1)) / int(st.group(1))
+        hw = replace(BOARD, dram_eff=44.5 / 64, epi_row_serial=False, scores_f16=True, epi_overlap=True,
+                     epi_xbatch=True, epi_apf=True)
+        ctx = 25 + 6
+        T = 3 if mtp else 1
+        ops = decode_step_ops(m, ctx, T=T, B=B, kvfmt="q4r")
+        if mtp:
+            ops = ops + 2 * mtp_draft_ops(m, ctx, B=B, draft_vocab=None, kvfmt="q4r")  # npu-llm default: full head
+        mod = sum(hw.op_time(o) for o in ops) * F * 1e9
+        out.append({"run": hdr, "B": B, "measured_mcycles_per_step": meas / 1e6, "model_mcycles_per_step": mod / 1e6})
+        print(f"{hdr:22} measured {meas / 1e6:7.1f} M cycles/step, model {mod / 1e6:7.1f} ({mod / meas - 1:+.1%})")
+    json.dump(out, open(os.path.join(ROOT, f"docs/results/fpga/model_vs_fpga_{build}batch.json"), "w"), indent=1)
+
+
 if __name__ == "__main__":
-    main()
+    if BUILD.endswith("batch"):
+        batch_check(BUILD[:-5])
+    else:
+        main()
