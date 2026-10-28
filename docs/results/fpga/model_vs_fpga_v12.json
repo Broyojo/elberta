@@ -85,5 +85,63 @@
     "model_mcycles": 0.3004800000000001
    }
   }
+ },
+ {
+  "model": "qwen3.5-9b",
+  "run": "qwen3.5-9b state fp32",
+  "weight_stream_B_per_cycle": 44.72593983297508,
+  "measured_mcycles": 123.69881385714285,
+  "model_mcycles": 119.97479189457847,
+  "by_category": {
+   "LM head": {
+    "measured_mcycles": 27.156014857142853,
+    "model_mcycles": 24.162517939078146
+   },
+   "weight GEMMs": {
+    "measured_mcycles": 87.05371671428571,
+    "model_mcycles": 87.01938361057235
+   },
+   "DeltaNet": {
+    "measured_mcycles": 7.922925714285715,
+    "model_mcycles": 7.213478399999997
+   },
+   "attention": {
+    "measured_mcycles": 0.250741,
+    "model_mcycles": 0.1398215449279745
+   },
+   "other VXU": {
+    "measured_mcycles": 1.3154155714285714,
+    "model_mcycles": 1.4395903999999993
+   }
+  }
+ },
+ {
+  "model": "qwen3.5-9b",
+  "run": "qwen3.5-9b state fp16 + fp16 scores",
+  "weight_stream_B_per_cycle": 44.910750200390645,
+  "measured_mcycles": 123.23676814285714,
+  "model_mcycles": 119.51725122793653,
+  "by_category": {
+   "LM head": {
+    "measured_mcycles": 27.156948428571425,
+    "model_mcycles": 24.06308800950762
+   },
+   "weight GEMMs": {
+    "measured_mcycles": 86.69548557142856,
+    "model_mcycles": 86.66132732932577
+   },
+   "DeltaNet": {
+    "measured_mcycles": 7.818029571428572,
+    "model_mcycles": 7.213478399999997
+   },
+   "attention": {
+    "measured_mcycles": 0.2506187142857143,
+    "model_mcycles": 0.13976708910314528
+   },
+   "other VXU": {
+    "measured_mcycles": 1.315685857142857,
+    "model_mcycles": 1.4395903999999993
+   }
+  }
  }
 ]

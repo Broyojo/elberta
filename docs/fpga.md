@@ -353,11 +353,12 @@ Logs: `docs/results/fpga/v11/`. The same RTL goes through Fusion Compiler as `so
 | Qwen3.5-0.8B, `numerics.sh` (10 runs) | token ids, step and acceptance counts **identical to v11** in every run |
 | Decode NPU cycles per step | fp32 state −3.7 %, fp16 state −1.5 %, MTP −1.2 to −2.7 %; prefill −0.5 to −0.8 % |
 | DeltaNet state update (per layer, 16 heads of 128 × 128) | fp32 110.7 k → **83.6 k** cycles (−24.5 %), fp16 92.0 k → **82.1 k** (−10.8 %): fp16 no longer saves anything, the update is now compute-bound rather than traffic-bound |
+| Qwen3.5-9B, `numerics9.sh` (5 runs) | token ids and steps **identical to v10**; decode −1.3 % (fp32 state) / −0.7 % (fp16); DeltaNet layers 9.46 → **7.92 M** cycles per token (fp32), 8.65 → **7.82 M** (fp16) |
 | FPGA resources | LUTs 766.7 k, registers 305.6 k (v11 767.1 k / 305.6 k) |
 
 The performance model with this epilogue (unit-testbench calibrated, without the A / cross-batch prefetch that
-socperf_v13 adds) gives 72.9 k cycles per layer for the update (−13 % against the board) and decode totals −1.4 % /
-−2.4 % (`model/fpga_calib.py v12`). Logs: `docs/results/fpga/v12/`.
+socperf_v13 adds) gives 72.9 k cycles per layer for the update (−13 % against the board) and decode totals −1.4 % / −2.4 % (0.8B),
+−3.0 % (9B; DeltaNet 7.21 M against 7.92 / 7.82 M) (`model/fpga_calib.py v12`). Logs: `docs/results/fpga/v12/`.
 
 ### Long context with the V cache transposed (`socperf_v10`, `npu-llm --v-layout nk`, `fpga/host/runs/longnk.sh`)
 
