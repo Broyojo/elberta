@@ -384,6 +384,22 @@ against 123.2 M with INT8 KV; the four rotation GEMMs per attention layer take 0
 12.9 MB (the performance model's FP32-GEMM costing of them: 0.79 M, 12.3 MB). Quality (wikitext at 2k and 8k tokens,
 GSM8K): `eval/reports/quality.md`. Log: `docs/results/fpga/v12/v12_kv4_9.log`.
 
+At long context (`fpga/host/runs/longkv4.sh`: Qwen3.5-0.8B, the 21,000-token prompt of `longctx.sh`, 16 tokens):
+
+| Run | Tokens | Decode, NPU cycles per token | Read per step |
+|---|---|---|---|
+| INT8 KV, V transposed (`--v-layout nk`) | `314 279 220 16 15 15 …`, identical to host emulation | 17.75 M (v10: 18.24 M) | 780 MB |
+| INT4 KV (V K × N) | `19779 12434 61023 …`, identical to host emulation | 19.25 M | 819 MB |
+| INT4 KV + fp16 state / scores | identical to the INT4-KV run | 19.06 M | 796 MB |
+
+The INT4 cache is bit-exact on the board at 21k tokens too, but on this tile it is slower: its V cache is K × N
+(npu-llm's INT4 path has no transposed layout), and with this tile's 32-column n-groups an INT4 V row is 16 bytes of
+a 64-byte line, so P·V reads four times its bytes (`test_pv`: 15.6 B/cycle against 61.9 for INT8 N × K). The
+performance model now charges a whole line for any narrower K × N V row (17.22 / 18.38 M cycles for the two decodes);
+the headline design's 128-column n-groups make an INT4 V row exactly one line. (The prompt is random token ids, so
+the generated text is degenerate in both; the INT4 cache changes the first argmax. Natural-text quality at 8k
+tokens: `eval/reports/quality.md`.) Log: `docs/results/fpga/v12/v12_longkv4.log`.
+
 ### Long context with the V cache transposed (`socperf_v10`, `npu-llm --v-layout nk`, `fpga/host/runs/longnk.sh`)
 
 On this tile a K × N V row of a 32-column n-group is half a line, and at 21k tokens a head's V no longer fits the L2,
