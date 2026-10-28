@@ -7,7 +7,7 @@ greedy, ~40-token context) on Linux, with the per-descriptor NPU profile of each
 The model is set up as the board: the weight stream the build reaches (measured: B/cycle of its weight GEMMs), the
 board's memory latency, and the pre-ring GEMM epilogue of that RTL (rows one after another).
    python3 model/fpga_calib.py [v3|v4|v5]   -> docs/results/fpga/model_vs_fpga[_v4|_v5].json
-   python3 model/fpga_calib.py v10          -> docs/results/fpga/model_vs_fpga_v10.json: socperf_v10 with the
+   python3 model/fpga_calib.py v10 | v12    -> docs/results/fpga/model_vs_fpga_v10.json: socperf_v10 with the
        production numerics (fpga/host/runs/numerics.sh, numerics9.sh profiled runs: fp32 state, fp16 state [+ scores])"""
 import json, os, sys
 from dataclasses import replace
@@ -44,14 +44,16 @@ def model_cat(op):
 
 def runs():
     """(model, label, profile, state bytes, fp16 scores, context)"""
-    if BUILD != "v10":
+    if BUILD not in ("v10", "v12"):
         for key, tag in (("qwen3.5-2b", "2b"), ("qwen3.5-4b", "4b"), ("qwen3.5-9b", "9b")):
             yield key, key, json.load(open(PROF.format(tag))), 4, False, 25 + 16 // 2  # the board runs kept fp32 state
         return
     from prof_analyze import analyze, load_rows
-    d = os.path.join(ROOT, "docs/results/fpga/v10")
-    for key, log, prompt, blocks in (("qwen3.5-0.8b", "v10_numerics.log", 25, ((0, 4, False), (1, 2, False), (2, 2, True))),
-                                     ("qwen3.5-9b", "v10_numerics9.log", 24, ((0, 4, False), (1, 2, True)))):
+    d = os.path.join(ROOT, f"docs/results/fpga/{BUILD}")
+    for key, log, prompt, blocks in (("qwen3.5-0.8b", f"{BUILD}_numerics.log", 25, ((0, 4, False), (1, 2, False), (2, 2, True))),
+                                     ("qwen3.5-9b", f"{BUILD}_numerics9.log", 24, ((0, 4, False), (1, 2, True)))):
+        if not os.path.exists(os.path.join(d, log)):
+            continue
         for b, sb, s16 in blocks:
             tag = f"{key} state fp{8 * sb}" + (" + fp16 scores" if s16 else "")
             yield key, tag, analyze(load_rows(os.path.join(d, log), b)), sb, s16, prompt + 16 // 2
@@ -68,7 +70,8 @@ def main():
         wl = [l for l in CATS["weight GEMMs"] if l in lab]
         stream = sum(lab[l]["bytes_rd"] for l in wl) / sum(lab[l]["busy"] for l in wl)
         hw = replace(BOARD, dram_eff=stream / 64, epi_row_serial=BUILD in ("v3", "v4"),  # v5: old-C ring epilogue
-                     scores_f16=s16, epi_overlap=False, epi_xbatch=False)  # boards up to socperf_v11: serial-C epilogue
+                     scores_f16=s16, epi_overlap=BUILD == "v12", epi_xbatch=False, epi_apf=False)
+        # (boards up to socperf_v11: the serial-C epilogue; socperf_v12: the step-rate packer + next-block old C)
         ops = decode_step_ops(replace(MODELS[key], la_state_bytes=sb), ctx)
         mod = {c: 0.0 for c in meas}
         for o in ops:

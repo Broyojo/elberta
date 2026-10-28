@@ -144,6 +144,8 @@ class HWConfig:
     epi_row_ov: float = 2.4
     # the next batch's scale / old C / A rows prefetched during a batch's last block (RTL after a19faa1)
     epi_xbatch: bool = True
+    # the next mBlock's A rows loaded during the current mBlock's last epilogue, MR-deep A queues (a322c9d, a19faa1)
+    epi_apf: bool = True
     # GEMM operand buffers: a bank is read only on its row tile / column group's step, for rows below M, and when its
     # 64-byte word changes (Gemm.scala "stage 0"); False: the earlier RTL that read all mres*mt A / SA and nt*fma_lat
     # B / SB banks on every step (CAL, PrimeTime with RTL macro activity: 96.5 mW of B-buffer reads in 0.50 W)
@@ -298,8 +300,9 @@ class HWConfig:
                     + (m_blocks - 1) * max(0.0, a_load - rows_time)
                     + (batches - 1) * max(0.0, 2 * lat - rows_time)
                     + (blocks - m_blocks) * max(0.0, lat - blk))
+        a_next = max(0.0, a_load - rows_time) if self.epi_apf else a_load  # a later mBlock's A rows
         return (blocks * blk + batches * (a_load + max(0.0, lat - cmp_steps))
-                + (m_blocks - batches) * max(0.0, a_load - rows_time)
+                + (m_blocks - batches) * a_next
                 + (blocks - m_blocks) * max(0.0, lat - blk))
 
     def attn_split(self, op: Op):
