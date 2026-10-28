@@ -134,6 +134,8 @@ class QwenMTP(nn.Module):
         Vb = N._repeat_kv(Vb[None], rep)[0]
         s_base = torch.matmul(qq, Kb.transpose(-1, -2)) * at.scaling
         mask = torch.ones(L, L, dtype=torch.bool).tril()
+        if getattr(self, "window", 0):  # drafting attends only to the last `window` anchors (sliding window)
+            mask &= torch.ones(L, L, dtype=torch.bool).triu(-(self.window - 1))
         s_base = s_base.masked_fill(~mask, float("-inf"))
         s_ex, V_ex, vs_ex = [], [], []
         for ek, ev in zip(extra_k, extra_v):

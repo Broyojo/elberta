@@ -212,7 +212,8 @@ def cmd_eval(a):
     import mtp as M
     is_qwen = "qwen" in a.model
     out = os.path.join(RUNS, f"spec_{a.model}_{a.config}" + (f"_gen-{a.gen_config}" if a.gen_config else "")
-                       + ("_hpre" if (not is_qwen and a.gemma_hidden == "pre") else "") + ".json")
+                       + ("_hpre" if (not is_qwen and a.gemma_hidden == "pre") else "")
+                       + (f"_w{a.mtp_window}" if a.mtp_window else "") + ".json")
     if os.path.exists(out) and not a.force:
         log("exists, skipping:", out)
         return
@@ -225,6 +226,7 @@ def cmd_eval(a):
     elif is_qwen:
         mt = M.QwenMTP(model, MODELS[a.model])
         mt.quantize(cfg)
+        mt.window = a.mtp_window
 
         def run(ids, k):
             g, _, hpost = M.main_forward(model, ids)
@@ -361,6 +363,7 @@ if __name__ == "__main__":
     ap.add_argument("--gemma-hidden", default="post", choices=["pre", "post"])
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--max-seqs", type=int, default=0)
+    ap.add_argument("--mtp-window", type=int, default=0, help="MTP drafting attends to the last W positions only")
     a = ap.parse_args()
     setup_threads(a.threads)
     {"gen": cmd_gen, "eval": cmd_eval}[a.cmd](a)
