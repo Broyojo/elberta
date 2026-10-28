@@ -105,6 +105,7 @@ class HWConfig:
     dram_lat_cycles: int = 150  # DRAM round trip seen by the NPU (sets DMA in-flight buffer)
     state_lazy: int = 1          # DeltaNet verify: rank-T updates folded into the state every R steps (1: every step)
     state_ng_lat: float = 4.27   # state GEMM: cycles per column group per cycle of memory latency (see op_time "state")
+    dn_vec_bpe: float = 146.0    # DeltaNet VXU bytes per (row x head x (dk + dv)) element (verify steps; op_time "state")
     desc_overhead_ns: float = 1200.0  # CAL (SoC RTL MLP block, 51.4k cycles for 6 descriptors with the pipelined GEMM address/epilogue): fetch, uprog load, fill/drain
     # Several DMA ports = several NPU tiles running one step tensor-parallel (sw/npu_llm/src/tiles.h): every
     # split op costs two tile-barrier latencies (STORER + WAITR, fork and join), and VEC ops too small to split
@@ -287,11 +288,30 @@ class HWConfig:
             else:
                 epi = blocks * blk / P / f + 2 * st / self.bw
             vx *= self.vxu_overhead_dn / self.vxu_overhead
-            # descriptors: decode 10; a verify step's deferred chunk (sw/npu_llm emit_dn_defer: batched over (sequence,
-            # head), ~30 incl. the min(B, TD) block moves) and its fix-up (5)
-            return max(up, st / self.bw) + vx + epi + (10 if T <= 1 else 35 + min(seqs, 4) * 3) * ov
+            if T <= 1:  # decode: 10 descriptors
+                return max(up, st / self.bw) + vx + epi + 10 * ov
+            # verify step (sw/npu_llm emit_dn_defer, two-GEMM chunk, batched over the heads x seqs pairs; T rows padded
+            # to TD for the chunk's TD x TD factors): per pair the dot-product GEMM [k beta ; q] k^T (M = TD + T, N = T,
+            # K = dk: one FP32 accumulator tile, latency-bound over K) and the output GEMM [M^-1 ; N] t (M = TD + T,
+            # K = T, N = dv).  CAL (RTL unit testbench gen_tests.py chunk8, 16 x 32 tile, 64 pairs, TD 8 / T 5): 670 /
+            # 714 / 806 and 179 / 224 / 315 cycles per pair at latency 1 / 25 / 150 (formulas 663 / 684 / 797 and
+            # 170 / 194 / 319)
+            TD = 1 << max(0, (T - 1).bit_length())
+            rows = TD + T
+            g1 = dk * max(self.fma_lat, math.ceil(rows / self.mt) * math.ceil(T / self.nt)) + 150 + 0.9 * lat0
+            fin = rows * dv / min(self.nt, 16) + 65 + lat0
+            chunk = heads * seqs * (g1 + fin) / P / f
+            # the DeltaNet VXU ops (short conv, l2 norms, gates, the chunk's elementwise ops, output norm) are bound by
+            # their requested bytes at this size: CAL (host emulation of npu-llm, NL_HWPROF, Qwen3.5-9B, 32 sequences,
+            # T = 5): 4.60 GB per step = 146 bytes per (row x head x (dk + dv)) element and layer (the earlier chained
+            # chunk: 18.1 GB; docs/results/dn_chunk_gemm.log)
+            vx = max(vx, op.M * heads * (dk + dv) * self.dn_vec_bpe / self.bw)
+            # descriptors: the chunk and fix-up ~46, per sequence block (B <= TD) or chunk row: the l2 norms, v beta and
+            # the output moves 6 each (sw/npu_llm emit_dn_defer; the short conv batched over the sequences)
+            nd = 46 + 6 * (seqs if seqs <= TD else T)
+            return max(up, st / self.bw) + vx + epi + chunk + nd * ov
         if op.kind == "vec":
-            return vx + 6 * ov
+            return max(vx, op.dram_bytes / self.bw) + 6 * ov
         raise ValueError(op.kind)
 
     @staticmethod

@@ -248,19 +248,47 @@ per verify row.
 ## 6. Where the headline step goes, and the next levers
 
 Qwen3.5-9B on the headline SoC (N4 at 1.7 GHz, three tiles of a 16×32×32 MXU with 4 MB scratchpad, 1024 VXU lanes,
-256-bit LPDDR5X-9600), 32 agents, INT4 KV, MTP with 4 drafts at 8k context: about 69 ms per step for 111 tokens.
-The DeltaNet state 26 % (per (sequence, head) pair and layer a state GEMM and the fix-up's update on a tile's GEMM
-engine, calibrated on the RTL unit testbench: about twice their FP32 arithmetic, the state stream and fill not
-overlapping one pair's compute), attention 26 % (per verify layer: INT4 K / V, scores, softmax and P' quantisation
-on the VXU, run in sequence, and about 10 descriptors per sequence, the tiles taking a share of the sequences
-each), MLP weight GEMMs 17 % (one pass over the weights
-for the 160 verify rows), the four draft passes 16 %, DeltaNet projections 4 %, other VXU 4 %, LM head 3.5 %,
-attention projections 3 %. Descriptor overhead (1.2 µs each, latency-bound) is about 8 % of the step.
+256-bit LPDDR5X-9600), 32 agents, INT4 KV, MTP with 4 drafts at 8k context (drafts attending to the last 2,048
+positions): about 86 ms per step for 109 tokens.  The DeltaNet layers 45 % (1.61 ms per layer: their VXU ops 0.71 ms,
+bound by the bytes they request; the fix-up's state update 0.33; the state GEMM 0.25; the chunk's two batched GEMMs
+0.22, the dot-product GEMM [k β ; q] kᵀ latency-bound over K = 128 on one FP32 accumulator tile; descriptors 0.09),
+attention 17.5 % (per verify layer: INT4 K / V, scores, softmax and P' quantisation on the VXU, run in sequence, and
+about 10 descriptors per sequence, the tiles taking a share of the sequences each), MLP weight GEMMs 14 % (one pass
+over the weights for the 160 verify rows), the four draft passes 7.6 %, attention and DeltaNet projections 6 %, other
+VXU 5 %, LM head 3 %, KV rotations 2 %.
+
+**Correction (October 28).**  Until then the model charged the DeltaNet layers' VXU ops by their lane-ops only, and
+put this step at 65 ms ($0.0046 per million tokens at 52.6 tok/s per agent; $0.0048 at 50 without the draft window).
+A host-emulation profile of the 32-agent verify step (`NL_HWPROF`, request bytes per descriptor) showed those ops
+requesting 18.1 GB per step: the deferred chunk's per-pair products ran as VXU chains (a MUL then RANK1 per chunk
+row for U, W and the output product, an RDOT per row for the dot products), every chain step streaming all 1,024
+(sequence, head) pairs, broadcast rows re-read per row — six times the state's own traffic, and growing as TD² per
+pair (T = 5 rows padded to TD = 8).  `npu-llm` now runs the chunk's wide ops over the T real rows (bit-identical) and
+re-associates it into two batched GEMMs (V' = M⁻¹ (v β − (k β e) S), o = s (q e) S + N (v β − (k β e) S),
+N = s ((q kᵀ) ⊙ D) M⁻¹): 4.6 GB per step.  The model charges the DeltaNet VXU ops max(lane-ops, 146 bytes per row ×
+head × (dk + dv) element at the DRAM rate) — the functional model's request bytes, which count a per-row scalar
+stream as full chunks where the RTL merges them into lines, so this errs high by ~7 % — the two GEMMs per pair from
+the RTL unit testbench (`gen_tests.py chunk8`: 806 and 315 cycles at a 150-cycle latency), the per-row elementwise
+ops (RMSNorm, SwiGLU) by their bytes too, and the descriptor count `npu-llm` issues.  Result: 86 ms, $0.0061 per
+million tokens at 40 tok/s per agent, the same design (`docs/results/dn_chunk_gemm.log`).  The FPGA board with the
+A_KM bitstream (v14) and this `npu-llm` is the next check of the DeltaNet term.
 
 The model charged the state three passes before npu-llm achieved it: until the batched deferred verify (October 28)
 a multi-sequence verify kept a state per token (five passes per token: 15 per step at k = 2).
 
 Changes that would still move it, none implemented:
+
+* **DeltaNet VXU traffic** (the largest item, 0.71 ms per layer).  The short conv is 30 % of it: two passes per row,
+  each output row reading 4 window rows and the full 2C weight row, the second pass re-reading the first's output.
+  A load with a uop-constant column offset (the VXU's loads only add cols/2 today) would make it one pass (−18 % of
+  the conv's bytes); keeping broadcast rows (weights) per descriptor instead of re-reading them per row another
+  ~12 % of all VXU bytes.  Fusing the chunk's elementwise ops needs a second output stream.
+* **The dot-product GEMM's FMA chain.**  [k β ; q] kᵀ is 806 cycles per pair, 512 of them the FP32 FMA latency over
+  K = 128 with a single accumulator tile; rotating fmaLat batch entries through the MXU pipeline (or splitting K
+  over partial accumulators) would bring it to ~300.
+* **Lazy state update on the GEMMs.**  Fold every other step's rank-T update into the next (K = 2T): the pending
+  factor's dot products ride free in the dot-product GEMM (its cost is K, not N), and the state product's
+  correction is one output-sized GEMM accumulated into it: about −0.13 ms per layer (−3.7 %).
 
 * **(Rejected) an 8-bit DeltaNet state.** The state is 20 % of the step, all traffic; stored in 8 bits it would be
   about half. But the recurrence compounds the rounding: Qwen3.5-9B teacher-forced over 2.2k tokens against fp32
@@ -275,7 +303,7 @@ Changes that would still move it, none implemented:
 
 * **Concurrent engines.** The sequencer runs one descriptor at a time (`NpuRoCC.scala`: launch, wait for done,
   drain), and the engines share the DMA's client ports, switched by the active engine. Overlapping the VXU's softmax
-  for one sequence with the GEMM engine's QK / P·V of the next (about 3.6 ms of the 69 ms, −5 %) needs per-engine
+  for one sequence with the GEMM engine's QK / P·V of the next (about 3.6 ms of the 86 ms, −4 %) needs per-engine
   DMA clients (11 read / 4 write instead of 5 / 2, each with its reorder buffer), an async descriptor flag and fence,
   and npu-llm emitting sequences with two register banks and double-buffered scores. (A sequencer-only version was
   tried in RTL: the asynchronous engine lost its DMA port when the next descriptor took it, and hung.)

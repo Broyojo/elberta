@@ -204,7 +204,11 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
         # Q8 of the attention output (22.1), fused SwiGLU+Q8 (33.0 with the EXP2 uop; 49.0 before); residual adds are
         # fused into the GEMM epilogue
         inter_a = m.inter or (m.moe_inter * m.top_k + m.shared_inter)
-        ops.append(Op("vec", f"L{li}.elem", M=MT, vec_elems=MT * (2 * 31.2 * h + 22.1 * h + 33.0 * inter_a)))
+        # bytes the VXU requests for them (bound the ops at tens of rows): CAL (host emulation, npu-llm NL_HWPROF,
+        # Qwen3.5-9B verify step of 32 sequences x 5 rows): RMSNorm + Q8 ~13 bytes per element of h (fp32 in, the
+        # weights re-read per row, int8 + scales out), SwiGLU + Q8 ~9 per intermediate element
+        ops.append(Op("vec", f"L{li}.elem", M=MT, vec_elems=MT * (2 * 31.2 * h + 22.1 * h + 33.0 * inter_a),
+                      dram_bytes=MT * (2 * 13 * h + 9 * inter_a)))
         if t in ("full", "sliding"):
             if t == "full" and m.g_heads:
                 nh, nkv, hd = m.g_heads, m.g_kv, m.g_head_dim

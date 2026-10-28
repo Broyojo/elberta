@@ -100,15 +100,20 @@ These are updated as work completes; `docs/` has the details.
 
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
-  | one agent (MTP, 5 drafts) | 147 tok/s | $0.052 per million tokens | 0.088 J/token |
-  | 32 concurrent agents (MTP, 4 drafts) | 32 × 50 = 1609 tok/s | $0.0048 per million tokens | 0.0090 J/token |
-  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 32 s | $0.00025 | 410 J |
+  | one agent (MTP, 5 drafts) | 140 tok/s | $0.055 per million tokens | 0.090 J/token |
+  | 32 concurrent agents (MTP, 4 drafts) | 32 × 40 = 1266 tok/s | $0.0061 per million tokens | 0.0096 J/token |
+  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 35 s | $0.00027 | 425 J |
   | cheapest commercial devices, same model and method | 7–43 tok/s | $0.48–0.95 per million tokens | – |
 
   Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 2.3× less per token
   than the cheapest commercial device (Jetson Orin Nano Super); with multi-token prediction about 6× less, and
-  32 agents sharing the chip about 66× less. A single-agent N12 design (one 16×16×32 tile per port) reaches
-  144 tok/s at $0.043 per million tokens.
+  32 agents sharing the chip about 53× less. The cheapest single-agent design above 60 tok/s is N12 with
+  one 8×16×32 tile per port on 384-bit LPDDR5X: 187 tok/s at $0.045 per million tokens.
+  These figures include a correction of October 28: host-emulation profiles of a 32-agent verify step showed the
+  Gated-DeltaNet layers' VXU ops requesting 18 GB per step (the chunk's per-pair products as VXU chains that
+  stream every (sequence, head) pair per step), which the model had charged as lane-ops only. `npu-llm` now runs
+  the chunk as two batched GEMMs (4.6 GB), and the model charges the measured traffic: the headline went from
+  $0.0048 at 50 tok/s per agent to $0.0061 at 40 (`docs/results/dn_chunk_gemm.log`, `docs/cost_model.md` §6).
   The multi-agent step is bound by the Gated-DeltaNet state work as much as by the weights: every (sequence, head)
   state is its own small FP32 GEMM, which the RTL unit testbench measures at about twice its arithmetic (the state
   stream and pipeline fill do not overlap one pair's compute), so the model charges it that way and splits it over
@@ -116,15 +121,15 @@ These are updated as work completes; `docs/` has the details.
   The 9B's KV cache is INT4 (`npu-llm --kv int4`: q, k, v Hadamard-rotated per head, K with a scale per 32 of
   head_dim, V one scale per token), which lets 32 agents share the 12 GB: wikitext perplexity on the production
   weights 8.190 against 8.198 with INT8 KV at 2k tokens and 7.992 against 8.003 (fp32) at 8k, GSM8K 94/100 as with
-  INT8, and on the FPGA board tokens identical to host emulation and to the INT8-KV run; with INT8 KV the pick is
-  24 agents at $0.0060 per million tokens.
+  INT8, and on the FPGA board tokens identical to host emulation and to the INT8-KV run; with INT8 KV the pick was
+  24 agents at $0.0060 per million tokens (before the October 28 correction, against $0.0048 with INT4).
   The design space ties the GEMM engine's resident rows to the scratchpad (its A buffer is mres × mt rows of
   16 KB; RTL unit tests bit-exact at mres 2, 4 and 8): before, a larger scratchpad cost area without buying rows,
   and the pick was an N4 32×32×64 / 1 MB design at 16 × 66 tok/s and $0.0073 per million tokens.
   The model costs attention as `npu-llm` issues it (K and V re-streamed per block of resident GEMM rows, the
   scores through memory; found by profiling prefill on the FPGA board), with speculative-verify attention
   grouped per KV head, the Gated-DeltaNet state and the attention scores stored in fp16 (9B: KL 0.0005 against
-  fp32 state; 0.8B with both: unchanged against the HF reference; fp32 state would cost $0.0050 per million tokens).
+  fp32 state; 0.8B with both: unchanged against the HF reference; fp32 state cost $0.0050 per million tokens against $0.0048 before the October 28 correction).
   The GEMM epilogue streams the DeltaNet state update at its step rate with the next block's old state and A rows
   read during the current block, across batches too (RTL unit tests: the 8-head rank-4 update 2.55× faster at a
   150-cycle memory latency; FPGA board with the first half of it: the 9B's DeltaNet layers −16 %).
