@@ -203,7 +203,16 @@ class Qwen35 : public Engine {
   // one verify step of T rows for each of the sequences sids (toks: B x T, row-major); argmax of every row
   std::vector<int32_t> verify_seqs(const std::vector<int> &sids, const std::vector<int32_t> &toks, int T);
   void set_seq_regs(int b, Seq &s, int T);
-  void set_seq_table(int b, Seq &s);
+  void set_seq_table(int b, Seq &s, int T = 1);
+  // batched MTP drafting for sequences s0..s0+B-1 after a verify step of T = k + 1 rows each, all in one graph: the
+  // MTP pass over the B x T verified rows (hidden hf_, tokens amax_, positions mpos_), the row mbsel_[b] of every
+  // sequence selected, then k - 1 chained passes of B rows (positions mcpos_[(j - 1) B + b]); draft j of sequence b
+  // in mdr_[j B + b].  Every sequence's MTP attention LOADRs its registers from the table (set_mtp_table).
+  Graph &mtp_batch_graph(int s0, int B, int T, int k);
+  void set_mtp_table(int b, Seq &s, int p, int T, int k);
+  int32_t *mdr_buf() { return mdr_; }
+  int32_t *mbsel_buf() { return mbsel_; }
+  int32_t *mcpos_buf() { return mcpos_; }
   void set_mtp_batch_regs(Seq &s, int pos, int R);
   void set_mtp_chain_regs(Seq &s, int pos);
   int32_t *vtok_buf() { return vtok_; }
@@ -241,6 +250,7 @@ class Qwen35 : public Engine {
   // MTP buffers
   float *mh_ = nullptr, *mhid_ = nullptr, *msel_h_ = nullptr;
   int32_t *vtok_ = nullptr, *mtok_ = nullptr, *mpos_ = nullptr, *msel_ = nullptr;
+  int32_t *mdr_ = nullptr, *mbsel_ = nullptr, *mcpos_ = nullptr;  // batched drafting (mtp_batch_graph)
   // Gated-DeltaNet MXU mapping scratch
   float *sc_ = nullptr, *up_ = nullptr, *do_ = nullptr, *gam_ = nullptr, *bet_ = nullptr, *cum_ = nullptr,
         *ecum_ = nullptr, *dm_ = nullptr, *qk_ = nullptr, *kb_ = nullptr, *kbe_ = nullptr, *qe_ = nullptr, *w_ = nullptr,
@@ -259,9 +269,14 @@ class Qwen35 : public Engine {
   int64_t k_layer_ = 0, ks_layer_ = 0, v_layer_ = 0, vs_layer_ = 0;  // bytes per attention layer
   // batched decode of more sequences than the P-register file holds (> 7): every sequence shares register bank 0
   // and its attention starts with LOADRs of {len, cofs, kw, ksw, vw, vsw} for that layer from this table
-  // [max_seqs][n_attn][6], which decode() fills each step; set while such a graph is built
-  uint64_t *rtab_ = nullptr;
+  // [max_seqs][rtab_E_][6] (entries: the attention layers, then with MTP the batched-draft pass and its chain
+  // steps), which decode() / verify_seqs() fill each step; set while such a graph is built.  Its DeltaNet layers
+  // LOADR the state pointer from stab_ [max_seqs][n_dn] and the conv-shift source from ctab_ [max_seqs].
+  uint64_t *rtab_ = nullptr, *stab_ = nullptr, *ctab_ = nullptr;
+  int64_t rtab_E_ = 0;
   bool rtab_emit_ = false;
+  int rtab_mtp_ = -1;  // >= 0 while an MTP pass is emitted: its table entry (n_attn + rtab_mtp_)
+  uint64_t *rtab_at(int b, int64_t a) const { return rtab_ + ((int64_t)b * rtab_E_ + a) * 6; }
   int64_t dn_layer_ = 0, dn_slot_ = 0, dn_state_ = 0, win_layer_ = 0;
   int n_slots_ = 1;
   char *dn_all_ = nullptr, *win_all_ = nullptr;
@@ -281,6 +296,9 @@ class Qwen35 : public Engine {
   void emit_mlp(Graph &g, const LayerW &w, float *res, int64_t M);
   void emit_mtp(Graph &g, int si, int64_t R, const float *hid_in, const int32_t *tok_in, const int32_t *pos_in,
                 const std::array<int, 6> &regs, bool causal, const int32_t *sel, int32_t *draft_out);
+  void emit_mtp(Graph &g, const std::vector<Seq *> &ss, int64_t T, const float *hid_in, const int32_t *tok_in,
+                const int32_t *pos_in, const std::vector<std::array<int, 6>> &regs, bool causal, const int32_t *sel,
+                int32_t *draft_out);
 };
 
 // engine for the architecture in the model file (qwen3_5, gemma4)

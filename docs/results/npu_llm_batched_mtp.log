@@ -1,0 +1,32 @@
+# npu-llm batched MTP speculative decoding (host emulation, Qwen3.5-0.8B q4, 3 chat prompts cycled, 24 tokens each, k = 2)
+# verify: one step graph for all B sequences (B > 7: shared P-register bank, per-sequence LOADRs of the attention,
+# DeltaNet-state and conv-window registers); drafting: one mtp_batch_graph per round for all sequences
+# (NL_MTP_SEQ_DRAFT=1: one MTP graph per sequence, the previous form). 'prod' = --gdn-state f16 --attn-scores f16 --kv int4,
+# 'fp32' = the default numerics (fp32 DeltaNet state and scores, INT8 KV)
+== B=3  prod, batched drafts
+prompt 72 tok, generated 72 tok; prefill 2.92s; decode 14.45s (4.78 tok/s host emulation); steps 13, tokens/step 5.308, descriptors/step 1562, npu.exec/step 2.00
+speculation (mtp, k=2): drafted 66 accepted 36 (54.5%), accept histogram: 8 14 11
+== B=3  prod, per-sequence drafts
+prompt 72 tok, generated 72 tok; prefill 2.96s; decode 15.27s (4.52 tok/s host emulation); steps 13, tokens/step 5.308, descriptors/step 1654, npu.exec/step 4.00
+speculation (mtp, k=2): drafted 66 accepted 36 (54.5%), accept histogram: 8 14 11
+== B=10 fp32, batched MTP
+prompt 241 tok, generated 240 tok; prefill 9.16s; decode 34.92s (6.59 tok/s host emulation); steps 13, tokens/step 17.692, descriptors/step 4588, npu.exec/step 2.00
+speculation (mtp, k=2): drafted 230 accepted 119 (51.7%), accept histogram: 38 35 42
+== B=10 fp32, batched greedy
+prompt 241 tok, generated 240 tok; prefill 8.67s; decode 18.45s (12.47 tok/s host emulation); steps 23, tokens/step 10.000, descriptors/step 1346, npu.exec/step 1.00
+== B=10 prod, batched drafts
+prompt 241 tok, generated 240 tok; prefill 9.95s; decode 44.27s (5.20 tok/s host emulation); steps 13, tokens/step 17.692, descriptors/step 4620, npu.exec/step 2.00
+speculation (mtp, k=2): drafted 224 accepted 118 (52.7%), accept histogram: 29 48 35
+== B=10 prod, per-sequence drafts
+prompt 241 tok, generated 240 tok; prefill 9.93s; decode 46.80s (4.91 tok/s host emulation); steps 13, tokens/step 17.692, descriptors/step 5055, npu.exec/step 11.00
+speculation (mtp, k=2): drafted 224 accepted 118 (52.7%), accept histogram: 29 48 35
+== B=32 prod, batched drafts
+prompt 767 tok, generated 768 tok; prefill 32.21s; decode 147.76s (4.98 tok/s host emulation); steps 13, tokens/step 56.615, descriptors/step 13882, npu.exec/step 2.00
+speculation (mtp, k=2): drafted 706 accepted 383 (54.2%), accept histogram: 87 149 117
+
+== token checks
+B=3  prod: batched drafts == per-sequence drafts: True
+B=10 fp32: batched MTP == batched greedy (all 10): True
+B=10 prod: batched drafts == per-sequence drafts (all 10): True
+B=10 prod: every sequence == the B=3 run of its prompt: True
+B=32 prod: every sequence == the B=3 run of its prompt: True

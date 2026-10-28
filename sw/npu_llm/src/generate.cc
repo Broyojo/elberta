@@ -238,6 +238,8 @@ std::vector<std::vector<int32_t>> gen_batch_mtp(Qwen35 &e, const std::vector<std
     if (is_eos(e, y[(size_t)b]) || (int)out[(size_t)b].size() >= n) done[(size_t)b] = true;
   }
   std::vector<int32_t> toks((size_t)B * T);
+  const char *sd = getenv("NL_MTP_SEQ_DRAFT");
+  const bool seq_draft = sd && atoi(sd) != 0;
   while (true) {
     bool all = true;
     for (int b = 0; b < B; b++) all = all && done[(size_t)b];
@@ -270,7 +272,24 @@ std::vector<std::vector<int32_t>> gen_batch_mtp(Qwen35 &e, const std::vector<std
         if (is_eos(e, t) || (int)out[(size_t)b].size() >= n) done[(size_t)b] = true;
       }
     }
-    // next drafts per sequence: MTP batch over its k+1 verified rows (selecting row na), then the chain
+    // next drafts: one graph for all sequences (MTP pass over the B x (k+1) verified rows, row na[b] of each
+    // selected, k-1 chained passes of B rows) or, with NL_MTP_SEQ_DRAFT=1, one graph per sequence
+    if (!seq_draft) {
+      int32_t *mbsel = e.mbsel_buf(), *mcpos = e.mcpos_buf(), *mdr = e.mdr_buf();
+      for (int b = 0; b < B; b++) {
+        Seq &s = e.seq(b);
+        for (int i = 0; i <= k; i++) mpos[b * T + i] = p[(size_t)b] + i;
+        for (int j = 1; j < k; j++) mcpos[(j - 1) * B + b] = s.pos - 1 + j;
+        mbsel[b] = b * T + na[(size_t)b];
+        e.set_mtp_table(b, s, p[(size_t)b], T, k);
+      }
+      e.run(e.mtp_batch_graph(0, B, T, k));
+      for (int b = 0; b < B; b++) {
+        e.seq(b).mtp_pos = e.seq(b).pos;
+        for (int j = 0; j < k; j++) drafts[(size_t)b][(size_t)j] = mdr[j * B + b];
+      }
+      continue;
+    }
     for (int b = 0; b < B; b++) {
       Seq &s = e.seq(b);
       for (int i = 0; i <= k; i++) mpos[i] = p[(size_t)b] + i;

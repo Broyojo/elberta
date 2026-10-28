@@ -56,7 +56,7 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   if (c.Hv % c.Hk) throw std::runtime_error("Hv must be a multiple of Hk");
   if (o_.mtp && !c.has_mtp) throw std::runtime_error("model has no MTP head");
   if (o_.max_seqs > 64) throw std::runtime_error("at most 64 sequences");
-  if (o_.mtp && o_.max_seqs > 6) throw std::runtime_error("MTP: at most 6 sequences");
+  if (o_.mtp && o_.max_seqs == 7) throw std::runtime_error("MTP: 7 sequences collide with the chain registers (<= 6 or >= 8)");
 
   // ---- weights
   lw_.resize((size_t)c.L);
@@ -162,11 +162,14 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   if (o_.mtp) {
     mh_ = arena_.alloc_t<float>((size_t)(M * H));
     mhid_ = arena_.alloc_t<float>((size_t)(M * H));
-    msel_h_ = arena_.alloc_t<float>((size_t)H);
+    msel_h_ = arena_.alloc_t<float>((size_t)(M * H));
     vtok_ = arena_.alloc_t<int32_t>((size_t)M);
     mtok_ = arena_.alloc_t<int32_t>((size_t)M);
     mpos_ = arena_.alloc_t<int32_t>((size_t)M);
     msel_ = arena_.alloc_t<int32_t>(16);  // [0] = selected batch row, [1] = 0 (chain)
+    mdr_ = arena_.alloc_t<int32_t>((size_t)(o_.max_seqs * std::max(1, o_.max_draft)));
+    mbsel_ = arena_.alloc_t<int32_t>((size_t)o_.max_seqs);
+    mcpos_ = arena_.alloc_t<int32_t>((size_t)(o_.max_seqs * std::max(1, o_.max_draft)));
   }
   // RoPE table [Lmax][rot]: cos | sin of fp32(pos * inv_freq_f32) (as HF computes it)
   rope_ = arena_.alloc_t<float>((size_t)(Lmax_ * c.rot));
@@ -194,8 +197,12 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   dn_all_ = static_cast<char *>(arena_.alloc((size_t)(dn_layer_ * std::max(1, c.n_dn))));
   win_all_ = static_cast<char *>(arena_.alloc((size_t)(win_layer_ * std::max(1, c.n_dn) * o_.max_seqs)));
   seqs_.resize((size_t)o_.max_seqs);
-  if (o_.max_seqs > 7)
-    rtab_ = static_cast<uint64_t *>(arena_.alloc((size_t)o_.max_seqs * std::max<int64_t>(1, c.n_attn) * 6 * 8));
+  rtab_E_ = std::max<int64_t>(1, c.n_attn) + (o_.mtp ? 1 + std::max(1, o_.max_draft) : 0);
+  if (o_.max_seqs > 7 || o_.mtp) rtab_ = static_cast<uint64_t *>(arena_.alloc((size_t)(o_.max_seqs * rtab_E_ * 6 * 8)));
+  if (o_.max_seqs > 7) {
+    stab_ = static_cast<uint64_t *>(arena_.alloc((size_t)o_.max_seqs * std::max(1, c.n_dn) * 8));
+    ctab_ = static_cast<uint64_t *>(arena_.alloc((size_t)o_.max_seqs * 8));
+  }
   for (size_t i = 0; i < seqs_.size(); i++) {
     seqs_[i].idx = (int)i;
     alloc_seq(seqs_[i]);
@@ -358,9 +365,9 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
     Seq &s = *ss[b];
     const auto &R = regs[b];
     const int64_t r0 = (int64_t)b * T;
-    if (rtab_emit_ && aidx >= 0) {  // shared register bank: this sequence's values for this layer
+    if (rtab_emit_ && (aidx >= 0 || rtab_mtp_ >= 0)) {  // shared register bank: this sequence's values for this layer
       g.label(P + "regs", layer);
-      const uint64_t *e = rtab_ + ((int64_t)b * std::max<int64_t>(1, c.n_attn) + aidx) * 6;
+      const uint64_t *e = rtab_at((int)b, aidx >= 0 ? aidx : std::max<int64_t>(1, c.n_attn) + rtab_mtp_);
       for (int k = 0; k < 6; k++)
         if (o_.kv8 || (k != 3 && k != 5)) g.loadr(R[(size_t)k], e + k);
     }
@@ -757,6 +764,11 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
   for (size_t b = 0; b < (bat && !vx ? 0 : ss.size()); b++) {
     Seq &s = *ss[b];
     auto slot_addr = [&](int j) { return dn_addr(s.idx, j, di); };
+    if (rtab_emit_) {  // shared register bank: this sequence's state slot in this layer
+      g.label("dn.regs", layer);
+      g.loadr(st_regs[b], stab_ + (int64_t)b * std::max(1, c.n_dn) + di);
+      g.label("dn.recur", layer);
+    }
     if (vx) {  // one fused VXU descriptor per (sequence, token); o overwrites v in conv_
       for (int t = 0; t < T; t++) {
         const int64_t m = (int64_t)b * T + t;
@@ -817,9 +829,11 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
     } else {
       emit_dn_chunked(g, di, T, s, st_regs[b], pkb, defer);
     }
-    g.label("dn.regs", layer);
-    g.addr(st_regs[b], dn_layer_);  // next DeltaNet layer
-    g.label("dn.recur", layer);
+    if (!rtab_emit_) {
+      g.label("dn.regs", layer);
+      g.addr(st_regs[b], dn_layer_);  // next DeltaNet layer
+      g.label("dn.recur", layer);
+    }
   }
   g.label("dn.out_norm", layer);
   {
@@ -1034,7 +1048,7 @@ Graph &Qwen35::step_graph(const std::vector<int> &seq_ids, int T, int mode) {
   g->gather(M, c.rot * 4, rope_, posb_, cs_, c.rot * 4, c.rot * 4);
   const bool bat = mode & 16;
   if (bat && (T != 1 || !inplace || o_.gdn_vxu)) throw std::runtime_error("batched-static graphs need T=1 decode");
-  if (banked && (!bat || !rtab_)) throw std::runtime_error("more than 7 sequences need batched-static decode");
+  if (banked && (!rtab_ || (!bat && !stab_))) throw std::runtime_error("more than 7 sequences: no register table");
   rtab_emit_ = banked;
   for (int b = 1; bat && b < B; b++)
     if (seq_ids[(size_t)b] != seq_ids[0] + b) throw std::runtime_error("batched-static graphs need consecutive sequences");
@@ -1042,9 +1056,11 @@ Graph &Qwen35::step_graph(const std::vector<int> &seq_ids, int T, int mode) {
   if (bat)  // every sequence shifts by one row: static addresses, one descriptor
     g->copy2d((int64_t)B * c.n_dn, 3 * c.C * 4, ss[0]->win + c.C, ss[0]->win, win_layer_, win_layer_);
   else
-    for (int b = 0; b < B; b++)  // conv state = last 3 rows of the previous window (src offset in a P-register)
-      g->copy2d(c.n_dn, 3 * c.C * 4, nullptr, ss[(size_t)b]->win, win_layer_, win_layer_,
-                {{6, preg::seq(b, preg::CV)}});
+    for (int b = 0; b < B; b++) {  // conv state = last 3 rows of the previous window (src offset in a P-register)
+      const int cv = preg::seq(banked ? 0 : b, preg::CV);
+      if (banked) g->loadr(cv, ctab_ + b);
+      g->copy2d(c.n_dn, 3 * c.C * 4, nullptr, ss[(size_t)b]->win, win_layer_, win_layer_, {{6, cv}});
+    }
   for (int64_t l = 0; l < c.L; l++) {
     const LayerW &w = lw_[(size_t)l];
     g->label("layer", (int)l);
@@ -1086,8 +1102,15 @@ Graph &Qwen35::step_graph(const std::vector<int> &seq_ids, int T, int mode) {
 // msel_h_ for chained drafting.
 void Qwen35::emit_mtp(Graph &g, int si, int64_t R, const float *hid_in, const int32_t *tok_in, const int32_t *pos_in,
                       const std::array<int, 6> &regs, bool causal, const int32_t *sel, int32_t *draft_out) {
-  const int64_t H = c.H;
-  Seq &s = seqs_[(size_t)si];  // its MTP KV cache
+  emit_mtp(g, {&seqs_[(size_t)si]}, R, hid_in, tok_in, pos_in, {regs}, causal, sel, draft_out);
+}
+
+// B = ss.size() sequences of T rows each (sequence b: rows bT..bT+T-1, its MTP KV cache, registers regs[b]); the row
+// sel[b] of every sequence (all B rows of mhid_ if sel is null) goes through the draft head -> draft_out[b]
+void Qwen35::emit_mtp(Graph &g, const std::vector<Seq *> &ss, int64_t T, const float *hid_in, const int32_t *tok_in,
+                      const int32_t *pos_in, const std::vector<std::array<int, 6>> &regs, bool causal,
+                      const int32_t *sel, int32_t *draft_out) {
+  const int64_t H = c.H, B = (int64_t)ss.size(), R = B * T;
   g.label("mtp.embed", -2);
   emit_embed(g, R, tok_in, ef_);
   g.label("mtp.rope", -2);
@@ -1116,10 +1139,8 @@ void Qwen35::emit_mtp(Graph &g, int si, int64_t R, const float *hid_in, const in
   else { a.f = xf_; a.ldf = 2 * H * 4; }
   g.label("mtp.fc", -2);
   linear(g, mtp_fc_, R, a, mh_, H * 4, false);
-  std::vector<Seq *> ss{&s};
-  std::vector<std::array<int, 6>> rr{regs};
   g.label("mtp.layer", -2);
-  emit_attn(g, mtpw_, -1, mh_, R, (int)R, ss, rr, causal);
+  emit_attn(g, mtpw_, -1, mh_, R, (int)T, ss, regs, causal);
   emit_mlp(g, mtpw_, mh_, R);
   g.label("mtp.norm", -2);
   {
@@ -1131,11 +1152,15 @@ void Qwen35::emit_mtp(Graph &g, int si, int64_t R, const float *hid_in, const in
     v.imm0 = (float)c.eps; v.imm1 = 1.f; v.imm3 = 1.f / (float)H;
     g.vec(v);
   }
-  g.label("mtp.select", -2);
-  g.gather(1, H * 4, mhid_, sel, msel_h_, H * 4, H * 4);
+  const float *hs = mhid_;
+  if (sel) {
+    g.label("mtp.select", -2);
+    g.gather(B, H * 4, mhid_, sel, msel_h_, H * 4, H * 4);
+    hs = msel_h_;
+  }
   Lin dh = lm_head_;  // draft head: optionally only the first draft_vocab token ids (most frequent BPE merges)
   if (o_.draft_vocab > 0 && o_.draft_vocab < dh.N) dh.N = o_.draft_vocab;
-  emit_head(g, dh, msel_h_, 1, H * 4, draft_out, logits_ + (logit_rows_ - 1) * c.V);
+  emit_head(g, dh, hs, B, H * 4, draft_out, logits_ + (logit_rows_ - B) * c.V);
 }
 
 // MTP batch over R rows (prefill chunk or the k+1 rows of the last verify),
@@ -1174,6 +1199,34 @@ Graph &Qwen35::mtp_graph(int R, bool chain_verify, int k, int si, int row0) {
   return ref;
 }
 
+Graph &Qwen35::mtp_batch_graph(int s0, int B, int T, int k) {
+  char name[80];
+  snprintf(name, sizeof name, "mtpb_s%d_B%d_T%d_k%d", s0, B, T, k);
+  auto it = mgraphs_.find(name);
+  if (it != mgraphs_.end()) return *it->second;
+  if (!rtab_ || (int64_t)B * T > Mmax_ || k > o_.max_draft) throw std::runtime_error("mtp_batch_graph: too large");
+  auto g = std::make_unique<Graph>(name);
+  std::vector<Seq *> ss;
+  for (int b = 0; b < B; b++) ss.push_back(&seqs_[(size_t)(s0 + b)]);
+  const std::vector<std::array<int, 6>> regs(
+      (size_t)B, {preg::seq(0, preg::LEN), preg::seq(0, preg::COFS), preg::seq(0, preg::KW), preg::seq(0, preg::KSW),
+                  preg::seq(0, preg::VW), preg::seq(0, preg::VSW)});
+  rtab_emit_ = true;
+  rtab_mtp_ = 0;
+  emit_mtp(*g, ss, T, hf_, amax_, mpos_, regs, true, mbsel_, mdr_);
+  for (int j = 1; j < k; j++) {  // input: draft j of every sequence and its hidden (selected row, then chain rows)
+    rtab_mtp_ = j;
+    emit_mtp(*g, ss, 1, j == 1 ? msel_h_ : mhid_, mdr_ + (j - 1) * B, mcpos_ + (j - 1) * B, regs, false, nullptr,
+             mdr_ + j * B);
+  }
+  rtab_emit_ = false;
+  rtab_mtp_ = -1;
+  g->finalize();
+  Graph &ref = *g;
+  mgraphs_[name] = std::move(g);
+  return ref;
+}
+
 // ============================================================ execution ===
 void Qwen35::set_seq_regs(int b, Seq &s, int T) {
   const int64_t D = c.D, pos = s.pos;
@@ -1189,17 +1242,40 @@ void Qwen35::set_seq_regs(int b, Seq &s, int T) {
   psetr(preg::seq(b, preg::CV), (uint64_t)(uintptr_t)(s.win + s.shift * c.C));
 }
 
-void Qwen35::set_seq_table(int b, Seq &s) {  // T = 1 decode, shared register bank (see rtab_)
-  const int64_t D = c.D, pos = s.pos, na = std::max<int64_t>(1, c.n_attn);
+void Qwen35::set_seq_table(int b, Seq &s, int T) {  // shared register bank (see rtab_)
+  const int64_t D = c.D, pos = s.pos;
   for (int64_t a = 0; a < c.n_attn; a++) {
-    uint64_t *e = rtab_ + ((int64_t)b * na + a) * 6;
-    e[0] = (uint64_t)(pos + 1);
+    uint64_t *e = rtab_at(b, a);
+    e[0] = (uint64_t)(pos + T);
     e[1] = (uint64_t)npu_f2u((float)pos);
     e[2] = (uint64_t)(uintptr_t)mp(s.k, pos * kv_row(D) + a * k_layer_);
     e[4] = (uint64_t)(uintptr_t)mp(s.v, pos * vstep(D) + a * v_layer_);
     if (o_.kv8) {
       e[3] = (uint64_t)(uintptr_t)mp(s.ks, pos * D / 32 * 2 + a * ks_layer_);
       e[5] = (uint64_t)(uintptr_t)mp(s.vs, pos * 2 + a * vs_layer_);
+    }
+  }
+  if (stab_) {
+    for (int di = 0; di < c.n_dn; di++)
+      stab_[(int64_t)b * std::max(1, c.n_dn) + di] = (uint64_t)(uintptr_t)dn_addr(s.idx, s.slot, di);
+    ctab_[b] = (uint64_t)(uintptr_t)(s.win + s.shift * c.C);
+  }
+}
+
+// MTP table entries of sequence b for mtp_batch_graph: the pass over the T verified rows at positions p..p+T-1,
+// then chain step j (1..k-1) writing position s.pos - 1 + j (as set_mtp_batch_regs / set_mtp_chain_regs + ADDRs)
+void Qwen35::set_mtp_table(int b, Seq &s, int p, int T, int k) {
+  const int64_t D = c.D, na = std::max<int64_t>(1, c.n_attn);
+  for (int j = 0; j < k; j++) {
+    uint64_t *e = rtab_at(b, na + j);
+    const int64_t q = j == 0 ? p : s.pos - 1 + j, len = j == 0 ? p + T : q + 1;
+    e[0] = (uint64_t)len;
+    e[1] = (uint64_t)npu_f2u((float)q);
+    e[2] = (uint64_t)(uintptr_t)mp(s.mk, q * kv_row(D));
+    e[4] = (uint64_t)(uintptr_t)mp(s.mv, q * vstep(D));
+    if (o_.kv8) {
+      e[3] = (uint64_t)(uintptr_t)mp(s.mks, q * D / 32 * 2);
+      e[5] = (uint64_t)(uintptr_t)mp(s.mvs, q * 2);
     }
   }
 }
@@ -1330,7 +1406,6 @@ std::vector<int32_t> Qwen35::verify(int si, const std::vector<int32_t> &toks, st
 
 std::vector<int32_t> Qwen35::verify_seqs(const std::vector<int> &sids, const std::vector<int32_t> &toks, int T) {
   const int B = (int)sids.size();
-  if (B > 7) throw std::runtime_error("batched verify: at most 7 sequences");
   if (deferred(T) && B > 1) throw std::runtime_error("batched verify needs a non-deferred T (k + 1 not a power of two)");
   Graph &g = step_graph(sids, T, 4 | (o_.mtp ? 8 : 0));
   for (int b = 0; b < B; b++) {
@@ -1340,7 +1415,8 @@ std::vector<int32_t> Qwen35::verify_seqs(const std::vector<int> &sids, const std
       tok_[b * T + t] = toks[(size_t)(b * T + t)];
       posb_[b * T + t] = s.pos + t;
     }
-    set_seq_regs(b, s, T);
+    if (B > 7) set_seq_table(b, s, T);
+    else set_seq_regs(b, s, T);
   }
   run(g);
   return std::vector<int32_t>(amax_, amax_ + (int64_t)B * T);

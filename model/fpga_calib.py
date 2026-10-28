@@ -97,12 +97,12 @@ def main():
               indent=1)
 
 
-def batch_check(build="v13"):
+def batch_check(build="v13", log="batch9", tag="batch"):
     """fpga/host/runs/batch_prod.sh on the board: NPU cycles per step of batched greedy / MTP (k = 2) decode of
     Qwen3.5-9B with the production numerics (fp16 state and scores, INT4 KV) against the model at the same batch"""
     import re
     from workloads import mtp_draft_ops
-    log = open(os.path.join(ROOT, f"docs/results/fpga/{build}/{build}_batch9.log"), errors="replace").read()
+    log = open(os.path.join(ROOT, f"docs/results/fpga/{build}/{build}_{log}.log"), errors="replace").read()
     m = replace(MODELS["qwen3.5-9b"], la_state_bytes=2)
     out = []
     for hdr, body in re.findall(r"=== \S+ (batch \d+ [^\n]*)\n(.*?)(?==== |\Z)", log, re.S):
@@ -120,15 +120,20 @@ def batch_check(build="v13"):
         T = 3 if mtp else 1
         ops = decode_step_ops(m, ctx, T=T, B=B, kvfmt="q4r")
         if mtp:
-            ops = ops + 2 * mtp_draft_ops(m, ctx, B=B, draft_vocab=None, kvfmt="q4r")  # npu-llm default: full head
+            dv = re.search(r"--draft-vocab (\d+)", hdr)  # npu-llm default: the full head
+            dv = int(dv.group(1)) if dv else None
+            ops = (ops + mtp_draft_ops(m, ctx, B=B, draft_vocab=dv, kvfmt="q4r", T=3)
+                   + mtp_draft_ops(m, ctx, B=B, draft_vocab=dv, kvfmt="q4r"))
         mod = sum(hw.op_time(o) for o in ops) * F * 1e9
         out.append({"run": hdr, "B": B, "measured_mcycles_per_step": meas / 1e6, "model_mcycles_per_step": mod / 1e6})
         print(f"{hdr:22} measured {meas / 1e6:7.1f} M cycles/step, model {mod / 1e6:7.1f} ({mod / meas - 1:+.1%})")
-    json.dump(out, open(os.path.join(ROOT, f"docs/results/fpga/model_vs_fpga_{build}batch.json"), "w"), indent=1)
+    json.dump(out, open(os.path.join(ROOT, f"docs/results/fpga/model_vs_fpga_{build}{tag}.json"), "w"), indent=1)
 
 
 if __name__ == "__main__":
     if BUILD.endswith("batch"):
         batch_check(BUILD[:-5])
+    elif BUILD.endswith("mtpb"):  # fpga/host/runs/batch_mtp.sh
+        batch_check(BUILD[:-4], "mtp9", "mtpb")
     else:
         main()
