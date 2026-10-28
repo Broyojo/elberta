@@ -252,8 +252,11 @@ VXU 4 %.
 Changes that would still move it, none implemented:
 
 * **Concurrent engines.** The sequencer runs one descriptor at a time (`NpuRoCC.scala`: launch, wait for done,
-  drain). An async flag on a descriptor plus a fence would let the VXU's softmax for one sequence run under the
-  GEMM engine's QK / P·V of the next: about 3.6 ms of the 69 ms (−5 %).
+  drain), and the engines share the DMA's client ports, switched by the active engine. Overlapping the VXU's softmax
+  for one sequence with the GEMM engine's QK / P·V of the next (about 3.6 ms of the 69 ms, −5 %) needs per-engine
+  DMA clients (11 read / 4 write instead of 5 / 2, each with its reorder buffer), an async descriptor flag and fence,
+  and npu-llm emitting sequences with two register banks and double-buffered scores. (A sequencer-only version was
+  tried in RTL: the asynchronous engine lost its DMA port when the next descriptor took it, and hung.)
 * **One pass over the DeltaNet state.** The state is read by the state GEMM and again (and written) by the update; a
   descriptor that keeps each (sequence, head) state — 32 KB in fp16 — resident between the two would cut the state
   traffic by a third (about −4 %). It needs the MXU's B operand and the epilogue's old-C ring fed from one buffer.
