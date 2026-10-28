@@ -239,3 +239,23 @@ per verify row.
   it is below the state's DRAM time.
 * DRAM pricing in late 2026 is unusually volatile, and it dominates the BOM. The conclusions
   (wide bus, minimum capacity) strengthen as DRAM gets more expensive.
+
+## 6. Where the headline step goes, and the next levers
+
+Qwen3.5-9B on the headline SoC (N12, 16×32×64 MXU with 128 resident rows, 1024 VXU lanes, 256-bit LPDDR5X-9600),
+32 agents, INT4 KV, MTP with 2 drafts at 8k context: about 69 ms per step. MLP weight GEMMs 28 % (one pass over the
+weights for the 96 verify rows), attention 24 % (per verify layer: INT4 K / V 1.12 ms, scores 0.50 ms, softmax and P'
+quantisation 0.44 ms on the VXU, run in sequence), the DeltaNet state update 20 % (per (sequence, head) block 1,464
+cycles of epilogue compute against 1,458 of state traffic: balanced), LM head 8 %, DeltaNet projections 7 %, other
+VXU 4 %.
+
+Changes that would still move it, none implemented:
+
+* **Concurrent engines.** The sequencer runs one descriptor at a time (`NpuRoCC.scala`: launch, wait for done,
+  drain). An async flag on a descriptor plus a fence would let the VXU's softmax for one sequence run under the
+  GEMM engine's QK / P·V of the next: about 3.6 ms of the 69 ms (−5 %).
+* **One pass over the DeltaNet state.** The state is read by the state GEMM and again (and written) by the update; a
+  descriptor that keeps each (sequence, head) state — 32 KB in fp16 — resident between the two would cut the state
+  traffic by a third (about −4 %). It needs the MXU's B operand and the epilogue's old-C ring fed from one buffer.
+* **Attention scores on chip.** One sequence's verify scores (1 MB at 8k tokens) fit the L2; the model charges them
+  to DRAM. With the softmax VXU-bound at 0.44 ms against 0.50 ms of score traffic per layer, at most about −1 %.
