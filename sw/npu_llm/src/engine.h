@@ -267,7 +267,7 @@ class Qwen35 : public Engine {
   // [Hv][TD_][TD_] and V' [Hv][TD_][Dv] (T = k + 1 tokens in one chunk of TD_ = the next power of two >= max_draft + 1
   // rows: a padded row only feeds outputs that are discarded; rows of the M-row buffers have MP_ - Mmax_ rows of slack)
   float *packL_ = nullptr, *dmL_ = nullptr, *ecL_ = nullptr, *uL_ = nullptr;
-  int64_t TD_ = 1, MP_ = 0;
+  int64_t TD_ = 1, MP_ = 0, OR_ = 0;  // OR_: rows of och_ (a prefill chunk or a batched verify's B x T rows)
   // batched deferred verify (emit_dn_defer): per (sequence, head) blocks of TD_ rows, every op batched over B x Hv
   float *gamB_ = nullptr, *betB_ = nullptr, *cumB_ = nullptr, *kbB_ = nullptr, *vbB_ = nullptr, *kbeB_ = nullptr,
         *qkB_ = nullptr, *bigB_ = nullptr, *xtB_ = nullptr, *wqB_ = nullptr, *xB_ = nullptr, *ochB_ = nullptr,

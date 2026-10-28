@@ -101,6 +101,7 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   TD_ = 1;
   while (TD_ < o_.max_draft + 1) TD_ *= 2;
   MP_ = M + TD_;
+  OR_ = std::max(Tmax_, M);
   alloc_common(M, Kmax_, M);
   h_ = arena_.alloc_t<float>((size_t)(M * H));
   emb_ = arena_.alloc_t<uint16_t>((size_t)(M * H));
@@ -121,7 +122,7 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
     kb_ = arena_.alloc_t<float>((size_t)(Hv * TM * Dk)); kbe_ = arena_.alloc_t<float>((size_t)(Hv * TM * Dk));
     qe_ = arena_.alloc_t<float>((size_t)(Hv * TM * Dk)); w_ = arena_.alloc_t<float>((size_t)(Hv * TM * Dk));
     vb_ = arena_.alloc_t<float>((size_t)(Hv * TM * Dv)); u_ = arena_.alloc_t<float>((size_t)(Hv * TM * Dv));
-    och_ = arena_.alloc_t<float>((size_t)(Hv * TM * Dv)); kdT_ = arena_.alloc_t<float>((size_t)(Hv * Dk * TM));
+    och_ = arena_.alloc_t<float>((size_t)(Hv * OR_ * Dv)); kdT_ = arena_.alloc_t<float>((size_t)(Hv * Dk * TM));
     const int64_t cmax = std::min<int64_t>(64, TM);
     big_ = arena_.alloc_t<float>((size_t)(Hv * cmax * Hv * cmax));
     xt_ = arena_.alloc_t<float>((size_t)(Hv * cmax * cmax / 2 + 64));
@@ -861,7 +862,7 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
     VecOp v;
     v.fn = NPU_V_RMSNORM_GATED; v.rows = Hv; v.cols = Dv; v.batch = M;
     if (vx) { v.s0 = conv_ + 2 * Hk * Dk; v.rs0 = Dv * 4; v.bs0 = C * 4; }
-    else if (chunked) { v.s0 = och_; v.rs0 = Tmax_ * Dv * 4; v.bs0 = Dv * 4; }
+    else if (chunked) { v.s0 = och_; v.rs0 = OR_ * Dv * 4; v.bs0 = Dv * 4; }
     else { v.s0 = do_ + Dv; v.rs0 = 2 * Dv * 4; v.bs0 = Hv * 2 * Dv * 4; }
     v.s1 = proj_ + C; v.rs1 = Dv * 4; v.bs1 = Wdn * 4;
     v.s2 = w.d.gnorm; v.rs2 = 0; v.bs2 = 0;
@@ -894,12 +895,11 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
 // The state of sequence b is read in place (slot 0, consecutive sequences); the fix-up data stays in the layer's
 // packL_ / dmL_ / ecL_ / uL_ blocks for fixup_graph.
 void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::vector<Seq *> &ss) {
-  const int64_t B = (int64_t)ss.size(), Hv = c.Hv, Hk = c.Hk, Dk = c.Dk, Dv = c.Dv, C = c.C, TD = TD_, TM = Tmax_;
+  const int64_t B = (int64_t)ss.size(), Hv = c.Hv, Hk = c.Hk, Dk = c.Dk, Dv = c.Dv, C = c.C, TD = TD_;
   const int64_t pk = pack_stride(), rep = Hv / Hk, vd = Hv * Dv, Wdn = w.d.in.N, M = B * T, NBH = B * Hv;
   const int64_t s0 = ss[0]->idx, ns = o_.max_seqs;
   for (int64_t b = 1; b < B; b++)
     if (ss[(size_t)b]->idx != s0 + b) throw std::runtime_error("deferred verify: consecutive sequences");
-  if (M > TM) throw std::runtime_error("deferred verify: B x T exceeds Tmax");
   const int layer = g.layer();
   const float qscale = 1.f / std::sqrt((float)Dk);
   // this layer's fix-up blocks for sequences s0.. (layout [layer][sequence][head][...])
@@ -1032,11 +1032,11 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
     if (per_b) {
       v.rows = T; v.batch = Hv;
       v.s0 = ochB_ + x * Hv * TD * Dv; v.rs0 = Dv * 4; v.bs0 = TD * Dv * 4;
-      v.d = och_ + x * T * Dv; v.rsD = Dv * 4; v.bsD = TM * Dv * 4;
+      v.d = och_ + x * T * Dv; v.rsD = Dv * 4; v.bsD = OR_ * Dv * 4;
     } else {
       v.rows = Hv; v.batch = B;
       v.s0 = ochB_ + x * Dv; v.rs0 = TD * Dv * 4; v.bs0 = Hv * TD * Dv * 4;
-      v.d = och_ + x * Dv; v.rsD = TM * Dv * 4; v.bsD = T * Dv * 4;
+      v.d = och_ + x * Dv; v.rsD = OR_ * Dv * 4; v.bsD = T * Dv * 4;
     }
     g.vec(v);
   }
@@ -1150,19 +1150,19 @@ void Qwen35::emit_dn_chunked(Graph &g, int di, int T, Seq &s, int st_reg, float 
       VecOp o;
       o.fn = NPU_V_AXPBY; o.rows = Cn; o.cols = Dv; o.batch = Hv;
       o.s0 = vb_ + Cn * Dv; o.rs0 = Dv * 4; o.bs0 = TM * Dv * 4;
-      o.d = och; o.rsD = Dv * 4; o.bsD = TM * Dv * 4;
+      o.d = och; o.rsD = Dv * 4; o.bsD = OR_ * Dv * 4;
       o.imm0 = qscale; o.imm1 = 0.f;
       g.vec(o);
     } else {
       gemm(Cn, Dv, Dk, w_, Dk * 4, TM * Dk * 4, S0, Dv * sb(), Dk * Dv * sb(), true, uu, Dv * 4, UH * 4, -1.f, true, Hv,
            rd, sdt());
       vec_mul(qp, Hv * pk * 4, pk * 4, ecum + t0, 4, 0, EH * 4, qe_, Dk * 4, TM * Dk * 4, Cn, Dk);
-      gemm(Cn, Dv, Dk, qe_, Dk * 4, TM * Dk * 4, S0, Dv * sb(), Dk * Dv * sb(), true, och, Dv * 4, TM * Dv * 4, qscale,
+      gemm(Cn, Dv, Dk, qe_, Dk * 4, TM * Dk * 4, S0, Dv * sb(), Dk * Dv * sb(), true, och, Dv * 4, OR_ * Dv * 4, qscale,
            false, Hv, rd, sdt());
     }
     gemm(Cn, Cn, Dk, qp, Hv * pk * 4, pk * 4, kp, Hv * pk * 4, pk * 4, false, qk_, TM * 4, TM * TM * 4, qscale, false, Hv);
     vec_mul(qk_, TM * 4, TM * TM * 4, dm, DR * 4, 1, DH * 4, qk_, TM * 4, TM * TM * 4, Cn, Cn);
-    gemm(Cn, Dv, Cn, qk_, TM * 4, TM * TM * 4, uu, Dv * 4, UH * 4, true, och, Dv * 4, TM * Dv * 4, 1.f, true, Hv);
+    gemm(Cn, Dv, Cn, qk_, TM * 4, TM * TM * 4, uu, Dv * 4, UH * 4, true, och, Dv * 4, OR_ * Dv * 4, 1.f, true, Hv);
     // S = exp(cum_last) S + (k * D[last, :])^T V'   (deferred verify: applied after acceptance, fixup_graph)
     if (!defer) {
       VecOp v;
