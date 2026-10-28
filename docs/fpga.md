@@ -364,7 +364,9 @@ The multi-agent headline is dominated by speculative verify steps, so the board 
 (`fpga/host/runs/mtpprof.sh`: MTP k = 3, the T = 4 verify graph, fp16 state + scores; `model/fpga_calib.py v12mtp`).
 Qwen3.5-0.8B: 16.9 M cycles per verify step measured, 17.5 M modelled (+3.9 %): LM head 5.13 / 5.03 M, weight GEMMs
 5.30 / 5.22 M, DeltaNet (chunked path, `dn.chunk` + `dn.recur` + conv / norms) 4.96 / 5.90 M (the model 19 %
-conservative), attention 0.36 / 0.20 M, other VXU 1.12 / 1.18 M.
+conservative), attention 0.36 / 0.20 M, other VXU 1.12 / 1.18 M. Qwen3.5-9B: **134.3 M measured, 134.6 M modelled
+(+0.2 %)**: weight GEMMs 88.3 / 88.1 M, LM head 27.3 / 24.5 M, DeltaNet 12.5 / 15.7 M (26 % conservative), attention
+0.95 / 0.53 M, other VXU 5.2 / 5.7 M.
 
 ### Qwen3.5-9B with the INT4 KV cache on the board (`socperf_v12`, `fpga/host/runs/kv4_9.sh`, `npu-llm --kv int4`)
 

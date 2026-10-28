@@ -27,5 +27,34 @@
     "model_mcycles": 1.176
    }
   }
+ },
+ {
+  "model": "qwen3.5-9b",
+  "run": "qwen3.5-9b verify T=4",
+  "weight_stream_B_per_cycle": 44.16047185058917,
+  "measured_mcycles": 134.28085866666666,
+  "model_mcycles": 134.5746546102943,
+  "by_category": {
+   "LM head": {
+    "measured_mcycles": 27.31718366666667,
+    "model_mcycles": 24.471914459715922
+   },
+   "weight GEMMs": {
+    "measured_mcycles": 88.29642466666667,
+    "model_mcycles": 88.13354881302912
+   },
+   "DeltaNet": {
+    "measured_mcycles": 12.484067166666666,
+    "model_mcycles": 15.713548799999993
+   },
+   "attention": {
+    "measured_mcycles": 0.9525259999999999,
+    "model_mcycles": 0.5318409375492567
+   },
+   "other VXU": {
+    "measured_mcycles": 5.230657166666667,
+    "model_mcycles": 5.723801599999997
+   }
+  }
  }
 ]
