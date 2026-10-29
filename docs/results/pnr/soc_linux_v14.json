@@ -1,0 +1,88 @@
+{
+ "label": "Whole SoC, P&R v14: v12 + the GEMM epilogue changes (step-rate packer and next-block old C were in v12; A prefetch for the next mBlock, MR-deep A queues, cross-batch prefetch, 183142b) + the DMA zero flag replicated per 64 bits (36243fe)",
+ "_note": "run_soc.sh NpuLinuxV14Config 1.0 soc_linux_v14 (NpuLinuxConfig under another name) with MEM_FLOP_DEPTH=8 MEM_CLOCK_GATE=1 FC_SAIF_MAP=1 FC_MAX_TRAN=\"0.15 0.3\" FC_CCD=1, a fresh run from RTL (16.2 h). Areas in um^2. Sign-off (v14signoff2.sh): PrimeTime with the 0.85 ns port latency, two placement-aware hold ECOs (PT_ECO_PHYS, 0.05 ns setup margin) applied in FC as :eco2 and :eco3, vectorless power. Gate-level simulation not rerun for v14.",
+ "memories": {
+  "macros": 268,
+  "macro_area_um2": 2707702
+ },
+ "std_cell_area_um2": {
+  "total": 1737922,
+  "combinational": 732143,
+  "buf_inv": 58836,
+  "noncombinational": 1005780
+ },
+ "total_cell_area_um2": 4445624,
+ "sequential_cells": 416274,
+ "utilization": 0.332,
+ "route": {
+  "drc_after_route_opt": 3
+ },
+ "timing_1ghz": {
+  "fc_after_compile": {
+   "wns_ns": -0.0,
+   "tns_ns": -0.0,
+   "violators": 1
+  },
+  "fc_after_clock_opt": {
+   "wns_ns": -0.29,
+   "tns_ns": -1.07,
+   "violators": 13
+  },
+  "fc_after_route_opt": {
+   "wns_ns": -0.04,
+   "tns_ns": -0.15,
+   "violators": 25
+  },
+  "primetime_route": {
+   "reg2reg_wns_ns": -0.02,
+   "reg2reg_tns_ns": -0.95,
+   "reg2reg_violators": 171,
+   "hold_wns_ns": -0.38,
+   "hold_tns_ns": -111.6,
+   "hold_violators": 697,
+   "worst": "the VXU special unit's reduction stack (stk_13 -> stk_14), -0.02 ns; the DMA flag of v12 (-0.04 ns) is gone"
+  },
+  "primetime_ports_io_latency_0p85": {
+   "in_to_reg_wns_ns": -0.15,
+   "in_to_reg_violators": 4,
+   "reg_to_out_wns_ns": -0.05,
+   "reg_to_out_violators": 3,
+   "in_to_out_wns_ns": -0.37,
+   "in_to_out_violators": 2
+  }
+ },
+ "power_w_primetime": {
+  "vectorless_total": 0.1927,
+  "internal": 0.1332,
+  "switching": 0.0453,
+  "leakage": 0.0143
+ },
+ "hold_eco_physical": {
+  "eco2": {
+   "changes": {
+    "insert_buffer": 3206,
+    "add_buffer_on_route": 512,
+    "size_cell": 380
+   },
+   "setup_reg2reg_wns_ns": -0.09,
+   "setup_reg2reg_violators": 215,
+   "hold_wns_ns": -0.15,
+   "hold_violators": 173,
+   "drc": 8,
+   "power_w": 0.1928
+  },
+  "eco3": {
+   "change_lines": 814,
+   "setup_reg2reg_wns_ns": -0.1,
+   "setup_reg2reg_tns_ns": -1.86,
+   "setup_reg2reg_violators": 216,
+   "hold_wns_ns": -0.02,
+   "hold_tns_ns": -0.12,
+   "hold_violators": 35,
+   "drc": 6,
+   "power_w": 0.1928,
+   "worst_setup": "the DMA reorder buffer's read address into the skid queue (robData -> skidIn), as on v12 after its ECOs"
+  }
+ },
+ "finding": "Compared with v12: reg->reg setup -0.04 -> -0.02 ns before the ECO, reg->out -0.22 -> -0.05 ns with the partner latency, cell area -0.06 %, vectorless power 0.193 W. The two placement-aware hold ECOs close hold (-0.38 -> -0.02 ns) at -0.10 ns setup (v12: -0.08 ns), the worst paths again the DMA reorder-buffer reads the hold buffers lengthen."
+}
