@@ -106,6 +106,7 @@ class HWConfig:
     state_lazy: int = 0          # DeltaNet verify: rank-T updates folded every R steps (0: npu-llm's default, 2 at >= 4 seqs)
     state_ng_lat: float = 2.41   # state GEMM: cycles per column group per cycle of memory latency (see op_time "state")
     dn_vec_bpe_pf: float = 129.0  # the same for prefill chunks
+    gemm_gskip: bool = True       # GEMM skips empty column groups (NPU_CAPS_GSKIP): the chunk's dots over 4 pairs
     dn_vec_bpe: float = 124.0    # DeltaNet VXU bytes per (row x head x (dk + dv)) element (verify steps; op_time "state")
     desc_overhead_ns: float = 1200.0  # CAL (SoC RTL MLP block, 51.4k cycles for 6 descriptors with the pipelined GEMM address/epilogue): fetch, uprog load, fill/drain
     # Several DMA ports = several NPU tiles running one step tensor-parallel (sw/npu_llm/src/tiles.h): every
@@ -309,6 +310,15 @@ class HWConfig:
             TD = 1 << max(0, (T - 1).bit_length())
             rows = TD + T
             g1 = dk * max(self.fma_lat, math.ceil(rows / self.mt) * math.ceil(T / self.nt)) + 150 + 0.9 * lat0
+            if self.gemm_gskip:
+                # 4 pairs per batch entry (npu-llm dots_gemm) with the empty column groups skipped (NPU_CAPS_GSKIP): the
+                # FMA pipeline full over 4 m-tiles, bound by the pairs' A / B rows and the diagonal block.  CAL (RTL unit
+                # testbench chunk8 c8_qk2g, headline tile, mres 16, 128 read slots): 344 cycles per pair at latency 1
+                # and 150 (formula 320); 4 more descriptors per layer
+                GP = 4
+                comp = dk * max(self.fma_lat, math.ceil(GP * 2 * TD / self.mt)) / GP
+                traffic = (3 * TD * dk * 4 + 2 * TD * TD * 4) / min(64.0, self.bw / P / f)
+                g1 = max(comp, traffic) + 120
             fin = rows * dv / min(self.nt, 16) + 65 + lat0
             chunk = heads * seqs * (g1 + fin) / P / f
             # the DeltaNet VXU ops (short conv, l2 norms, gates, the chunk's elementwise ops, output norm) are bound by
@@ -319,7 +329,7 @@ class HWConfig:
             vx = max(vx, op.M * heads * (dk + dv) * self.dn_vec_bpe / self.bw)
             # descriptors: the chunk and fix-up ~46, per sequence block (B <= TD) or chunk row: the l2 norms, v beta and
             # the output moves 6 each (sw/npu_llm emit_dn_defer; the short conv batched over the sequences)
-            nd = 46 + 6 * (seqs if seqs <= TD else T)
+            nd = 46 + 6 * (seqs if seqs <= TD else T) + (4 if self.gemm_gskip else 0)
             return max(up, st / self.bw) + vx + epi + chunk + nd * ov
         if op.kind == "vec":
             return max(vx, op.dram_bytes / self.bw) + 6 * ov
