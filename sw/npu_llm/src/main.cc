@@ -25,7 +25,7 @@ static void usage() {
   fprintf(stderr,
           "usage: npu-llm <model.npullm> [options]\n"
           "  input:   --prompt TEXT | --prompt-file F [--chat] | --prompt-ids 1,2,3 | --ids-file FILE | --prompts-file FILE (one per line)\n"
-          "  decode:  -n N  --spec none|mtp|ngram  --k K  --draft-vocab N  --mtp-window W  --[no-]dn-lazy  --batch B  --ngram N\n"
+          "  decode:  -n N  --spec none|mtp|ngram  --k K  --draft-vocab N  --mtp-window W  --[no-]dn-lazy  --dn-lazy-r R  --batch B  --ngram N\n"
           "  memory:  --ctx N  --chunk N  --kv int8|int4|bf16|f32 [--kv-rot 0|1 (Hadamard rotation of q/k/v; default on for int4)]  --gdn mxu|mxu-slots|vxu (DeltaNet recurrence mapping)\n"
           "  host:    --threads N\n"
           "  tiles:   --tiles T (tensor-parallel over T NPU tiles, one per hart; WAITR/STORER barriers)\n"
@@ -83,6 +83,7 @@ int main(int argc, char **argv) {
   std::string gdn = "mxu", gdn_state = "f32", attn_scores = "f32", v_layout = "kn";
   long long draft_vocab = 0;
   int mtp_window = 0;
+  int dn_lazy_r = 2;
   int dn_lazy = -1;  // --dn-lazy / --no-dn-lazy; default: on for batches of 4 or more
   bool trace_skip_prefill = false, serve = false;
   int trace_tokens = 6, trace_max = 1000;
@@ -128,6 +129,7 @@ int main(int argc, char **argv) {
     else if (a == "--mtp-window") mtp_window = atoi(next().c_str());
     else if (a == "--dn-lazy") dn_lazy = 1;
     else if (a == "--no-dn-lazy") dn_lazy = 0;
+    else if (a == "--dn-lazy-r") dn_lazy_r = atoi(next().c_str());
     else { fprintf(stderr, "unknown option %s\n", a.c_str()); usage(); return 1; }
   }
   try {
@@ -181,6 +183,7 @@ int main(int argc, char **argv) {
     eo.draft_vocab = draft_vocab;
     eo.mtp_window = mtp_window;
     eo.dn_lazy = dn_lazy >= 0 ? dn_lazy != 0 : batch >= 4;
+    eo.dn_lazy_r = dn_lazy_r;
     eo.max_seqs = std::max(1, batch);
     eo.mtp = spec == "mtp";
     eo.max_draft = (spec == "none" && vmode != "verify") ? 0 : k;

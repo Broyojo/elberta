@@ -54,8 +54,9 @@ struct EngineOpts {
   bool gdn_f16 = false;      // Gated-DeltaNet state stored in fp16 between steps (GEMM operand / accumulate in fp32)
   int64_t draft_vocab = 0;   // MTP draft head over token ids [0, draft_vocab) only (0 = full vocabulary)
   int mtp_window = 0;        // batched MTP drafting attends to the last W positions of each MTP KV cache (0 = all)
-  bool dn_lazy = false;      // deferred verify: every other step's DeltaNet state update kept pending and folded into
-                             // the next step's (K = 2T); the pending step corrects its state product with it
+  bool dn_lazy = false;      // deferred verify: the DeltaNet state updates of R - 1 steps kept pending and folded with
+                             // the R-th step's (K = R T); a step with updates pending corrects its state product
+  int dn_lazy_r = 2;         // R
 };
 
 // Per-sequence recurrent state bookkeeping
@@ -65,7 +66,8 @@ struct Seq {
   int shift = 0;  // conv-window rows owed by the last step
   int slot = 0;   // DeltaNet state slot holding the current state
   int mtp_pos = 0;
-  int pend = 0;   // --dn-lazy: rows T of the pending rank-T DeltaNet update (0 = none)
+  int pend = 0;   // --dn-lazy: rows T of the pending rank-T DeltaNet updates (0 = none)
+  int npend = 0;  // --dn-lazy: their number (< R)
   std::vector<int32_t> hist;  // all tokens (prompt + generated)
   // memory
   void *k = nullptr, *ks = nullptr, *v = nullptr, *vs = nullptr;  // attention caches (all attn layers)
@@ -281,13 +283,13 @@ class Qwen35 : public Engine {
   // chunk's [k ; k d] rows, the correction coefficients, the fold's A rows and its beta.  uL_ keeps two halves per pair
   // (V' of the pending step at row 0, of the next at row T): uPS_ floats per (sequence, head) pair
   float *pkdL_ = nullptr, *peL_ = nullptr, *kB2_ = nullptr, *ccB_ = nullptr, *foldA_ = nullptr, *fxe2_ = nullptr;
-  int64_t uPS_ = 0;
-  bool lazy_emit_ = false;  // step_graph mode 64: the verify corrects its state product with the pending update
+  int64_t uPS_ = 0, lazyR_ = 1, PQ_ = 0;  // --dn-lazy: uL_ floats per pair, R, pqB_ row stride
+  int lazy_emit_ = 0;  // step_graph mode bits 6-7: the verify corrects its state product with this many pending updates
   int32_t *fxidx_ = nullptr;  // fix-up: per (sequence, head) the row (sequence, head, n - 1) of the layer's blocks
   void emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::vector<Seq *> &ss);
   Graph &fixup_graph(int s0, int B, int T);
-  Graph &lazy_flush_graph(int si, int T);  // --dn-lazy: fold sequence si's pending update into its state
-  bool lazy_prep(const std::vector<int> &sids, int T, bool deferred_step);  // flush as needed; true: all pending
+  Graph &lazy_flush_graph(int si, int T, int p);  // --dn-lazy: fold sequence si's p pending updates into its state
+  int lazy_prep(const std::vector<int> &sids, int T, bool deferred_step);  // flush as needed; the batch's pending count
   bool deferred(int T) const { return !o_.gdn_vxu && o_.gdn_deferred && T > 1 && T <= TD_ && TD_ <= 64; }
 
   // per-sequence memory geometry

@@ -57,3 +57,18 @@ c8_x ok cycles=60802
 c8_upd_akm ok cycles=89352
 PASSED: 0/4 cases
 SLOTS128_DONE
+# npu-llm --dn-lazy-r R (R - 1 DeltaNet updates pending, folded with the R-th; K = R T), 2026-10-29
+Qwen3.5-0.8B batched MTP, 64 tokens: R = 2 against the previous build (nl_cur, R fixed at 2), R = 2 / 3 / 4 against
+per-token state slots (characters to the first difference, first 4 sequences); prod: fp16 state / scores, INT4 KV
+prod k=2 B=1: R2 vs previous same; first diff vs slots {'r2': [90], 'r3': [90], 'r4': [149]} descs [34368, 27912, 22208]
+prod k=2 B=4: R2 vs previous same; first diff vs slots {'r2': [90, 162, 36, 313], 'r3': [90, 93, 36, 176], 'r4': [149, 83, 36, 194]} descs [49740, 55308, 57218]
+prod k=2 B=9: R2 vs previous same; first diff vs slots {'r2': [90, 162, 36, 313], 'r3': [90, 93, 36, 176], 'r4': [149, 83, 36, 194]} descs [71970, 79761, 82412]
+prod k=4 B=1: R2 vs previous same; first diff vs slots {'r2': [90], 'r3': [90], 'r4': [90]} descs [26996, 30020, 35528]
+prod k=4 B=4: R2 vs previous same; first diff vs slots {'r2': [90, 271, 36, 313], 'r3': [90, 83, 36, 313], 'r4': [90, 83, 36, 313]} descs [52416, 56700, 54972]
+prod k=4 B=9: R2 vs previous same; first diff vs slots {'r2': [90, 271, 36, 313], 'r3': [90, 83, 36, 313], 'r4': [90, 83, 36, 313]} descs [80276, 86550, 83827]
+fp32 k=2 B=1: R2 vs previous same; first diff vs slots {'r2': [90], 'r3': [267], 'r4': [267]} descs [29996, 28196, 28412]
+fp32 k=2 B=4: R2 vs previous same; first diff vs slots {'r2': [90, 162, 57, 327], 'r3': [267, 178, 57, 327], 'r4': [267, 274, 57, 327]} descs [52032, 55806, 54450]
+fp32 k=2 B=9: R2 vs previous same; first diff vs slots {'r2': [90, 162, 57, 327], 'r3': [267, 178, 57, 327], 'r4': [267, 274, 57, 327]} descs [75744, 81000, 78903]
+fp32 k=4 B=1: R2 vs previous same; first diff vs slots {'r2': [99], 'r3': [99], 'r4': [267]} descs [27500, 26622, 29332]
+fp32 k=4 B=4: R2 vs previous same; first diff vs slots {'r2': [99, 179, 57, 279], 'r3': [99, 162, 57, 327], 'r4': [267, 274, 57, 327]} descs [60384, 59146, 57584]
+fp32 k=4 B=9: R2 vs previous same; first diff vs slots {'r2': [99, 179, 57, 279], 'r3': [99, 162, 57, 327], 'r4': [267, 274, 57, 327]} descs [93219, 90986, 88429]
