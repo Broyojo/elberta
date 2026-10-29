@@ -249,10 +249,10 @@ per verify row.
 
 Qwen3.5-9B on the headline SoC (N4 at 1.7 GHz, three tiles of a 16×32×32 MXU with 4 MB scratchpad, 1024 VXU lanes,
 256-bit LPDDR5X-9600), 32 agents, INT4 KV, MTP with 4 drafts at 8k context (drafts attending to the last 2,048
-positions): about 82 ms per step for 109 tokens.  The DeltaNet layers 42 % (1.45 ms per layer: their VXU ops 0.60 ms,
-bound by the bytes they request; the fix-up's state update 0.33; the state GEMM 0.25; the chunk's two batched GEMMs
+positions): about 80 ms per step for 109 tokens.  The DeltaNet layers 41 % (1.35 ms per layer: their VXU ops 0.60 ms,
+bound by the bytes they request; the fix-up's state update, folded every other step (`--dn-lazy`), ~0.24; the state GEMM 0.25; the chunk's two batched GEMMs
 0.22, the dot-product GEMM [k β ; q] kᵀ latency-bound over K = 128 on one FP32 accumulator tile; descriptors 0.09),
-attention 18 % (per verify layer: INT4 K / V, scores, softmax and P' quantisation on the VXU, run in sequence, and
+attention 19 % (per verify layer: INT4 K / V, scores, softmax and P' quantisation on the VXU, run in sequence, and
 about 10 descriptors per sequence, the tiles taking a share of the sequences each), MLP weight GEMMs 14 % (one pass
 over the weights for the 160 verify rows), the four draft passes 7.6 %, attention and DeltaNet projections 6 %, other
 VXU 5 %, LM head 3 %, KV rotations 2 %.
@@ -270,9 +270,10 @@ head × (dk + dv) element at the DRAM rate) — the functional model's request b
 stream as full chunks where the RTL merges them into lines, so this errs high by ~7 % — the two GEMMs per pair from
 the RTL unit testbench (`gen_tests.py chunk8`: 806 and 315 cycles at a 150-cycle latency), the per-row elementwise
 ops (RMSNorm, SwiGLU) by their bytes too, and the descriptor count `npu-llm` issues.  Result: 85 ms, $0.0060 per
-million tokens at 40 tok/s per agent, the same design; the one-pass conv then 82 ms, $0.0058 at 41.4, (with the state GEMM recalibrated on the testbench with the
+million tokens at 40 tok/s per agent, the same design; the one-pass conv then 82 ms, $0.0058 at 41.4; the lazy update 80 ms, $0.0057 at 42.6, (with the state GEMM recalibrated on the testbench with the
 SoC's 128 DMA read slots: 976 cycles per pair at a 150-cycle latency, 1,298 with the default 16) (`docs/results/dn_chunk_gemm.log`).  The FPGA board with the
-A_KM bitstream (v14) and this `npu-llm` is the next check of the DeltaNet term.
+A_KM bitstream (v14) and this `npu-llm` measures batched-MTP steps within 5–7 % of the model at 4, 16 and 32
+sequences (DeltaNet at B = 16: 261.5 M cycles per step against 231.7 modelled; `docs/fpga.md`).
 
 The model charged the state three passes before npu-llm achieved it: until the batched deferred verify (October 28)
 a multi-sequence verify kept a state per token (five passes per token: 15 per step at k = 2).
@@ -286,12 +287,12 @@ Changes that would still move it, none implemented:
 * **The dot-product GEMM's FMA chain.**  [k β ; q] kᵀ is 806 cycles per pair, 512 of them the FP32 FMA latency over
   K = 128 with a single accumulator tile; rotating fmaLat batch entries through the MXU pipeline (or splitting K
   over partial accumulators) would bring it to ~300.
-* **Lazy state update** (`npu-llm --dn-lazy`, implemented, off by default): every other step's rank-T update is
-  kept pending and folded into the next (K = 2T); the pending step's dot products ride in the dot-product GEMM and its
-  state product takes alpha = E plus one accumulating output-sized GEMM.  Texts agree with the default at the rounding
-  level (`docs/results/dn_lazy.log`); the model (`state_lazy = 2`) puts it at −2.5 % of the headline step, pending the
-  board.  (Widening the GEMM epilogue to 32 fp16 columns per cycle would halve the update in the unit testbench, but at
-  the headline the update is bound by each tile's share of DRAM bandwidth already.)
+* **Lazy state update** (`npu-llm --dn-lazy`, done; the default at 4 or more sequences): every other step's rank-T
+  update is kept pending and folded into the next (K = 2T); the pending step's dot products ride in the dot-product
+  GEMM and its state product takes alpha = E plus one accumulating output-sized GEMM.  FPGA board: −2.9 / −3.0 % per
+  step at 16 / 32 sequences, the texts unchanged; in the picks (`state_lazy` follows npu-llm's default).  (Widening
+  the GEMM epilogue to 32 fp16 columns per cycle would halve the update in the unit testbench, but at the headline
+  the update is bound by each tile's share of DRAM bandwidth already.)
 * **(Rejected) an 8-bit DeltaNet state.** The state is 20 % of the step, all traffic; stored in 8 bits it would be
   about half. But the recurrence compounds the rounding: Qwen3.5-9B teacher-forced over 2.2k tokens against fp32
   (`eval/dn_state_precision.py`, `eval/reports/dn_state_qwen3.5-9b.json`), top-1 agreement / perplexity: fp16 99.6 % /
@@ -305,7 +306,7 @@ Changes that would still move it, none implemented:
 
 * **Concurrent engines.** The sequencer runs one descriptor at a time (`NpuRoCC.scala`: launch, wait for done,
   drain), and the engines share the DMA's client ports, switched by the active engine. Overlapping the VXU's softmax
-  for one sequence with the GEMM engine's QK / P·V of the next (about 3.6 ms of the 82 ms, −4 %) needs per-engine
+  for one sequence with the GEMM engine's QK / P·V of the next (about 3.6 ms of the 80 ms, −4.5 %) needs per-engine
   DMA clients (11 read / 4 write instead of 5 / 2, each with its reorder buffer), an async descriptor flag and fence,
   and npu-llm emitting sequences with two register banks and double-buffered scores. (A sequencer-only version was
   tried in RTL: the asynchronous engine lost its DMA port when the next descriptor took it, and hung.)

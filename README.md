@@ -101,20 +101,22 @@ These are updated as work completes; `docs/` has the details.
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
   | one agent (MTP, 5 drafts) | 140 tok/s | $0.055 per million tokens | 0.090 J/token |
-  | 32 concurrent agents (MTP, 4 drafts) | 32 × 41 = 1326 tok/s | $0.0058 per million tokens | 0.0095 J/token |
+  | 32 concurrent agents (MTP, 4 drafts) | 32 × 43 = 1363 tok/s | $0.0057 per million tokens | 0.0094 J/token |
   | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 35 s | $0.00026 | 424 J |
   | cheapest commercial devices, same model and method | 7–43 tok/s | $0.48–0.95 per million tokens | – |
 
   Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 2.3× less per token
   than the cheapest commercial device (Jetson Orin Nano Super); with multi-token prediction about 6× less, and
-  32 agents sharing the chip about 55× less. The cheapest single-agent design above 60 tok/s is N12 with
+  32 agents sharing the chip about 57× less. The cheapest single-agent design above 60 tok/s is N12 with
   one 8×16×32 tile per port on 384-bit LPDDR5X: 188 tok/s at $0.045 per million tokens.
   These figures include a correction of October 28: host-emulation profiles of a 32-agent verify step showed the
   Gated-DeltaNet layers' VXU ops requesting 18 GB per step (the chunk's per-pair products as VXU chains that
   stream every (sequence, head) pair per step), which the model had charged as lane-ops only. `npu-llm` now runs
   the chunk as two batched GEMMs (4.6 GB), and the model charges the measured traffic: the headline went from
-  $0.0048 at 50 tok/s per agent to $0.0060 at 40; the one-pass short conv (VXU loads at row offsets) brought it to
-  $0.0058 at 41 (`docs/results/dn_chunk_gemm.log`, `vxu_ldoff.log`, `docs/cost_model.md` §6).
+  $0.0048 at 50 tok/s per agent to $0.0060 at 40; the one-pass short conv (VXU loads at row offsets) and the lazy
+  state update brought it to $0.0057 at 43 (`docs/results/dn_chunk_gemm.log`, `vxu_ldoff.log`, `dn_lazy.log`,
+  `docs/cost_model.md` §6).  The FPGA board with this DeltaNet path measures batched-MTP steps of Qwen3.5-9B within
+  5–7 % of the model at 4, 16 and 32 agents (`docs/fpga.md`, socperf_v14).
   The multi-agent step is bound by the Gated-DeltaNet state work as much as by the weights: every (sequence, head)
   state is its own small FP32 GEMM, which the RTL unit testbench measures at about twice its arithmetic (the state
   stream and pipeline fill do not overlap one pair's compute), so the model charges it that way and splits it over

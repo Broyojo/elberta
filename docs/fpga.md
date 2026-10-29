@@ -344,6 +344,27 @@ stage (`npu/rtl/src/main/scala/npu/core/Vxu.scala`: `bankReg`, the hazard and me
 
 Logs: `docs/results/fpga/v11/`. The same RTL goes through Fusion Compiler as `soc_linux_v12` (`NpuLinuxV12Config`).
 
+### The DeltaNet verify as two GEMMs with A stored K × M (`socperf_v14`: v13 + NPU_GF_A_KM and its A prefetch; 50 MHz, met; `linux-v20.elf`, `fpga/host/runs/batch_v19.sh`)
+
+The bitstream adds the GEMM's A operand stored K × M (the deferred verify's state update reads k d rows directly,
+without the identity-GEMM transpose that took 229 of the 499 M DeltaNet cycles per step on v13) and `linux-v20`'s
+npu-llm runs the chunk as two batched GEMMs instead of VXU chains, the short conv batched over the sequences and,
+optionally, `--dn-lazy`.  The on-board regression passes with `test_akm` (`docs/results/fpga/v14/v14_regress.log`).
+Qwen3.5-9B, production numerics, batched MTP k = 2 (`docs/results/fpga/v14/v14_batch9_v20.log`,
+`model/fpga_calib.py v14b19`), NPU cycles per step:
+
+| batch | measured | model | | with `--dn-lazy` measured | model | |
+|---|---|---|---|---|---|---|
+| 4 | 391.9 M | 370.1 M | −5.6 % | | | |
+| 16 | 1226.7 M | 1147.0 M | −6.5 % | 1190.9 M | 1124.3 M | −5.6 % |
+| 32 | 2453.2 M | 2303.8 M | −6.1 % | 2380.7 M | 2258.4 M | −5.1 % |
+
+The model had been −18 to −22 % on v13 (DeltaNet measured 499 M cycles per step at B = 16 against 236 modelled);
+on v14 the B = 16 profile's DeltaNet is 261.5 M against 231.7 (218.8 against 209.0 with `--dn-lazy`), the rest of
+the step within a few percent per category except the LM head (+14 % measured) and attention (small at 30 tokens of
+context).  `--dn-lazy` is 2.9–3.0 % faster per step with the texts unchanged (16 / 16 and 32 / 32 sequences), and is
+npu-llm's default for batches of 4 or more since.
+
 ### The full GEMM epilogue on the board (`socperf_v13`: v12 + A prefetch for the next mBlock, MR-deep A queues, cross-batch prefetch, 183142b; 50 MHz, met, WNS +0.010 ns)
 
 | Item | Result |
