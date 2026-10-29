@@ -106,3 +106,12 @@ per chunk (all layers; DeltaNet ops vs the rest):
   proj        rd    948.0 MB wr    101.1 MB per chunk  descs 48
   vec         rd   1188.7 MB wr    433.7 MB per chunk  descs 554
 DeltaNet VXU: 1.62 GB per chunk / 24 layers / (64 rows x 32 heads x 256) = 129 bytes per element (the verify step: 124)
+
+## 7. The headline shape: 32 sequences, k = 3 (T = TD = 4), current npu-llm (one-pass conv, lazy update, dot products over 4 pairs)
+prompt 784 tok, generated 192 tok; prefill 314.68s; decode 71.72s (2.23 tok/s host emulation); steps 2, tokens/step 80.000, descriptors/step 8257, npu.exec/step 3.00
+speculation (mtp, k=3): drafted 192 accepted 184 (95.8%), accept histogram: 0 0 8 56
+  gemm    2393.6 MB per verify step
+  proj    1188.7 MB per verify step
+  vec     3301.2 MB per verify step
+  vec bytes per (row x head x 256) element and layer: 131.2
+with section 3 (T = 5: 3.90 GB): DeltaNet VXU bytes per layer = pairs x (36.6 KB + 24.4 KB x T) (model/hw.py dn_vec_pair / dn_vec_row)

@@ -94,15 +94,15 @@ These are updated as work completes; `docs/` has the details.
   calibrated on the RTL and the FPGA board (Qwen3.5-0.8B and 9B decode within 0.3–3 % of the board's measured cycles per
   token, the 0.8B at 40 and 21k tokens of context; per-descriptor profiles for every op category). The
   headline SoC is the cheapest multi-agent design for Qwen3.5-9B within a 25 W peak budget: N4 at 1.7 GHz, three NPU
-  tiles (one per LPDDR5X DMA port), each with a 16×32×32 MXU and a 2 MB scratchpad (128 token rows resident, so a
-  32-agent verify step of 4 rows each streams every weight once), 1024 VXU lanes and 12 GB of 256-bit LPDDR5X-9600,
-  with a $333 BOM (46 mm² die; $180 of it is DRAM, $90 amortised N4 NRE):
+  tiles (one per LPDDR5X DMA port), each with a 16×32×32 MXU and a 4 MB scratchpad (256 token rows resident, so a
+  32-agent verify step of 5 rows each streams every weight once), 1024 VXU lanes and 12 GB of 256-bit LPDDR5X-9600,
+  with a $334 BOM (48 mm² die; $180 of it is DRAM, $90 amortised N4 NRE):
 
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
-  | one agent (MTP, 5 drafts) | 140 tok/s | $0.055 per million tokens | 0.089 J/token |
-  | 32 concurrent agents (MTP, 3 drafts) | 32 × 44 = 1403 tok/s | $0.0055 per million tokens | 0.0094 J/token |
-  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 34 s | $0.00026 | 428 J |
+  | one agent (MTP, 5 drafts) | 140 tok/s | $0.055 per million tokens | 0.090 J/token |
+  | 32 concurrent agents (MTP, 4 drafts) | 32 × 44 = 1397 tok/s | $0.0055 per million tokens | 0.0094 J/token |
+  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 34 s | $0.00026 | 423 J |
   | cheapest commercial devices, same model and method | 7–43 tok/s | $0.48–0.95 per million tokens | – |
 
   Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 2.3× less per token
@@ -115,7 +115,7 @@ These are updated as work completes; `docs/` has the details.
   the chunk as two batched GEMMs (4.6 GB), and the model charges the measured traffic: the headline went from
   $0.0048 at 50 tok/s per agent to $0.0060 at 40; the one-pass short conv (VXU loads at row offsets) and the lazy
   state update brought it to $0.0057 at 43, and the GEMM engine skipping empty column groups (the chunk's dot
-  products over 4 pairs per batch entry) to $0.0055 at 44 with 3 drafts and a 2 MB scratchpad
+  products over 4 pairs per batch entry) to $0.0055 at 44 (a 2 MB-scratchpad design with 3 drafts is within 0.5 %)
   (`docs/results/dn_chunk_gemm.log`, `vxu_ldoff.log`, `dn_lazy.log`, `gemm_gskip.log`, `docs/cost_model.md` §6).  The FPGA board with this DeltaNet path measures batched-MTP steps of Qwen3.5-9B within
   5–7 % of the model at 4, 16 and 32 agents (`docs/fpga.md`, socperf_v14).
   The multi-agent step is bound by the Gated-DeltaNet state work as much as by the weights: every (sequence, head)
