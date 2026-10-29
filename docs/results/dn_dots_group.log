@@ -1,0 +1,32 @@
+# The chunk's dot-product GEMM [k beta ; q] k^T with 4 (sequence, head) pairs per batch entry (npu-llm NL_DOTS_GROUP=4), 2026-10-28
+
+## npu-llm (Qwen3.5-0.8B batched MTP, production numerics): NL_DOTS_GROUP=1 vs 4
+--no-dn-lazy k=2 B=4 same descs 22456 23464
+--no-dn-lazy k=2 B=9 same descs 32830 33838
+--no-dn-lazy k=4 B=4 same descs 21816 22680
+--no-dn-lazy k=4 B=9 same descs 33756 34620
+--dn-lazy k=2 B=4 same descs 24798 25878
+--dn-lazy k=2 B=9 same descs 35913 36993
+--dn-lazy k=4 B=4 same descs 26208 27216
+--dn-lazy k=4 B=9 same descs 40138 41146
+
+## GEMM unit testbench, 64 pairs (16 groups), cycles: c8_qk2 one pair per entry, c8_qk2g four
+16x32 tile, mres 2, 16 read slots:
+== lat 1
+c8_qk2 ok cycles=42865
+c8_qk2g ok cycles=50463
+== lat 150
+c8_qk2 ok cycles=51561
+c8_qk2g ok cycles=47681
+16x32 tile, mres 16 (the headline's resident rows), 128 read slots: latency 1
+c8_qk2 ok cycles=42865
+c8_qk2g ok cycles=46457
+c8_f ok cycles=11476
+c8_x ok cycles=81576
+c8_upd_akm ok cycles=80996
+latency 150
+c8_qk2 ok cycles=51561
+c8_qk2g ok cycles=46081
+c8_f ok cycles=20186
+c8_x ok cycles=62438
+c8_upd_akm ok cycles=90121

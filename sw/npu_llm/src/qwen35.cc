@@ -142,7 +142,7 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
       kbB_ = f(NBH * TD * Dk); vbB_ = f(NBH * TD * Dv); kbeB_ = f(NBH * TD * Dk); qkB_ = f(NBH * TD * TD);
       bigB_ = f(NBH * TD * (TD + 1)); xtB_ = f(NBH * TD * TD / 2); wqB_ = f(NBH * 2 * TD * Dk);
       xB_ = f(NBH * 2 * TD * Dv); ochB_ = f(NBH * TD * Dv); kdB_ = f(NBH * Dk * 2 * TD); fxe_ = f(NBH); fxd_ = f(NBH * TD);
-      aqB_ = f(NBH * 2 * TD * Dk); pqB_ = f(NBH * 4 * TD * TD); fB_ = f(NBH * 2 * TD * TD); yB_ = f(NBH * 2 * TD * Dv);
+      aqB_ = f(NBH * 2 * TD * Dk); pqB_ = f(NBH * 4 * TD * TD); dgB_ = f(NBH * 2 * TD * 4 * 2 * TD); fB_ = f(NBH * 2 * TD * TD); yB_ = f(NBH * 2 * TD * Dv);
       if (o_.dn_lazy) {
         pkdL_ = arena_.alloc_t<float>((size_t)(nd * NBH * TD * Dk + 64));
         peL_ = arena_.alloc_t<float>((size_t)(nd * NBH + 64));
@@ -1111,20 +1111,38 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
     vec(NPU_V_MUL, TR, Dk, NBH, aqB_, Dk * 4, 2 * TD * Dk * 4, ecum, 4, 0, TD * 4, wqB_, Dk * 4, 2 * TD * Dk * 4);
     vec(NPU_V_MUL, TR, Dk, NBH, pB + Dk, pk * 4, TD * pk * 4, ecum, 4, 0, TD * 4, wqB_ + TD * Dk, Dk * 4, 2 * TD * Dk * 4);
     // [k beta ; q] k^T: rows [0, TD) k beta k^T, rows [TD, TD + T) q k^T; with a pending update also [k beta ; q] (k d)^T
-    // in columns [TD, TD + T) (the GEMM's cost is its K, not its N)
+    // in columns [TD, TD + T) (the GEMM's cost is its K, not its N).  One FP32 accumulator tile per pair leaves the MXU
+    // waiting on its FMA latency over K = Dk (~512 of ~800 cycles per pair); GP consecutive pairs per batch entry give
+    // GP m-tiles to rotate (their cross-pair products are not used), and GP small copies take each pair's diagonal
+    // block into pqB_ -- every kept element is the same fma chain (bit-identical).  Opt-in (NL_DOTS_GROUP=4): on the
+    // headline tile's RTL (16 x 32, mres 16, 128 read slots) it is -10.6 % per pair at a 150-cycle latency but +8 % at
+    // 1 (the group's A rows and epilogue, not the FMA latency, then bound it; docs/results/dn_dots_group.log)
+    static const int GPe = getenv("NL_DOTS_GROUP") ? atoi(getenv("NL_DOTS_GROUP")) : 1;
+    auto dots_gemm = [&](const float *Bm, int64_t ldb, int64_t nbr, int64_t ncols) {  // nbr: B rows per pair
+      const int64_t GP = GPe > 1 && GPe <= 4 && NBH % GPe == 0 ? GPe : 1;  // dgB_ holds up to 4
+      if (GP == 1) {
+        gemm(TD + TR, ncols, Dk, aqB_, Dk * 4, 2 * TD * Dk * 4, Bm, ldb, nbr * ldb, false, pqB_, PQ * 4,
+             2 * TD * PQ * 4, 1.f, false, NBH);
+        return;
+      }
+      const int64_t Mg = GP * 2 * TD, Ng = GP * nbr, NG = NBH / GP;
+      gemm(Mg, Ng, Dk, aqB_, Dk * 4, Mg * Dk * 4, Bm, ldb, GP * nbr * ldb, false, dgB_, Ng * 4, Mg * Ng * 4, 1.f, false,
+           NG);
+      for (int64_t q = 0; q < GP; q++)
+        vec(NPU_V_COPY, TD + TR, ncols, NG, dgB_ + q * 2 * TD * Ng + q * nbr, Ng * 4, Mg * Ng * 4, nullptr, 0, 0, 0,
+            pqB_ + q * 2 * TD * PQ, PQ * 4, GP * 2 * TD * PQ * 4);
+    };
     if (corr) {
       const float *pkd = pkdL_ + ((int64_t)di * ns + s0) * Hv * TD * Dk;
       vec(NPU_V_COPY, TR, Dk, NBH, pB, pk * 4, TD * pk * 4, nullptr, 0, 0, 0, kB2_, Dk * 4, 2 * TD * Dk * 4);
       vec(NPU_V_COPY, TR, Dk, NBH, pkd, Dk * 4, TD * Dk * 4, nullptr, 0, 0, 0, kB2_ + TD * Dk, Dk * 4, 2 * TD * Dk * 4);
-      gemm(TD + TR, TD + TR, Dk, aqB_, Dk * 4, 2 * TD * Dk * 4, kB2_, Dk * 4, 2 * TD * Dk * 4, false, pqB_, PQ * 4,
-           2 * TD * PQ * 4, 1.f, false, NBH);
+      dots_gemm(kB2_, Dk * 4, 2 * TD, TD + TR);
       // correction coefficients e_i (a_i . (k d)_j) of the state product's rows [k beta e ; q e]
       for (int part = 0; part < 2; part++)
         vec(NPU_V_MUL, TR, TR, NBH, pqB_ + part * TD * PQ + TD, PQ * 4, 2 * TD * PQ * 4, ecum, 4, 0, TD * 4,
             ccB_ + part * TD * TD, TD * 4, 2 * TD * TD * 4);
     } else {
-      gemm(TD + TR, TR, Dk, aqB_, Dk * 4, 2 * TD * Dk * 4, pB, pk * 4, TD * pk * 4, false, pqB_, PQ * 4, 2 * TD * PQ * 4,
-           1.f, false, NBH);
+      dots_gemm(pB, pk * 4, TD, TR);
     }
     {
       VecOp v;  // M = I + strictly_lower((k beta k^T) * D) in the diagonal-block layout

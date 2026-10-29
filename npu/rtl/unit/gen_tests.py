@@ -895,6 +895,12 @@ def chunk8_cases():
     cases.append(Case("c8_qk2").inp(a, b, c).run(P.gemm(TD + T, T, D, a, b, c, F32, F32, F32, D * 4, pk * 4, TD * 4,
                                                         batch=NB, bsA=2 * TD * D * 4, bsB=TD * pk * 4,
                                                         bsC=2 * TD * TD * 4)).out(c))
+    # the same products with 4 pairs per batch entry (npu-llm dots_gemm: 4 m-tiles keep the FP32 FMA pipeline full)
+    GP = 4
+    a, b, c = f(NB // GP, GP * 2 * TD, D), f(NB // GP, GP * TD, pk), arr(np.zeros((NB // GP, GP * 2 * TD, GP * TD), np.float32))
+    cases.append(Case("c8_qk2g").inp(a, b, c).run(P.gemm(GP * 2 * TD, GP * TD, D, a, b, c, F32, F32, F32, D * 4, pk * 4,
+                                                         GP * TD * 4, batch=NB // GP, bsA=GP * 2 * TD * D * 4,
+                                                         bsB=GP * TD * pk * 4, bsC=GP * 2 * TD * GP * TD * 4)).out(c))
     a, b, c = f(NB, 2 * TD, TD), f(NB, TD, D), arr(np.zeros((NB, 2 * TD, D), np.float32))
     cases.append(Case("c8_f").inp(a, b, c).run(P.gemm(TD + T, D, T, a, b, c, F32, F32, F32, TD * 4, D * 4, D * 4,
                                                       flags=P.NPU_GF_B_KN, batch=NB, bsA=2 * TD * TD * 4,
