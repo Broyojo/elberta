@@ -1,0 +1,32 @@
+[
+ {
+  "run": "batch 4 mtp k=2 ",
+  "B": 4,
+  "measured_mcycles_per_step": 391.938332,
+  "model_mcycles_per_step": 370.07981062561805
+ },
+ {
+  "run": "batch 16 mtp k=2 ",
+  "B": 16,
+  "measured_mcycles_per_step": 1226.7255524000002,
+  "model_mcycles_per_step": 1147.0175933788764
+ },
+ {
+  "run": "batch 32 mtp k=2 ",
+  "B": 32,
+  "measured_mcycles_per_step": 2453.1806128000003,
+  "model_mcycles_per_step": 2303.7886501734833
+ },
+ {
+  "run": "batch 16 mtp k=2 --dn-lazy",
+  "B": 16,
+  "measured_mcycles_per_step": 1190.921741,
+  "model_mcycles_per_step": 1124.3106701788765
+ },
+ {
+  "run": "batch 32 mtp k=2 --dn-lazy",
+  "B": 32,
+  "measured_mcycles_per_step": 2380.7491492,
+  "model_mcycles_per_step": 2258.3747317734833
+ }
+]

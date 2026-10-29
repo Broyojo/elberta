@@ -103,7 +103,7 @@ class HWConfig:
     # 1.17, the norms and gates 0.36-0.55: many uniform one-beat uops)
     vxu_overhead_dn: float = 0.67
     dram_lat_cycles: int = 150  # DRAM round trip seen by the NPU (sets DMA in-flight buffer)
-    state_lazy: int = 1          # DeltaNet verify: rank-T updates folded into the state every R steps (1: every step)
+    state_lazy: int = 0          # DeltaNet verify: rank-T updates folded every R steps (0: npu-llm's default, 2 at >= 4 seqs)
     state_ng_lat: float = 2.41   # state GEMM: cycles per column group per cycle of memory latency (see op_time "state")
     dn_vec_bpe: float = 124.0    # DeltaNet VXU bytes per (row x head x (dk + dv)) element (verify steps; op_time "state")
     desc_overhead_ns: float = 1200.0  # CAL (SoC RTL MLP block, 51.4k cycles for 6 descriptors with the pipelined GEMM address/epilogue): fetch, uprog load, fill/drain
@@ -278,7 +278,7 @@ class HWConfig:
                 epi = max(blocks * MR * (19.2 + 0.95 * lat) / P / f, 2 * st / self.bw)
             elif self.epi_overlap:  # per tile one client port (CAL: the unit testbench's batched update within 7 %)
                 sb = st / max(1, heads * dk * dv * seqs)
-                R = self.state_lazy if T > 1 else 1
+                R = (self.state_lazy or (2 if seqs >= 4 else 1)) if T > 1 else 1
                 # lazy update (npu-llm --dn-lazy, R = 2): the fix-up keeps every other step's rank-T update pending and
                 # folds it with the next one (K = 2T); the pending step's dot products ride in the chunk's dot-product
                 # GEMM (its cost is K), and its state product is corrected by one output-sized GEMM per pair (M = TD +

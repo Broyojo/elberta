@@ -1,8 +1,9 @@
 [
  {
   "B": 4,
+  "dn_lazy": false,
   "measured_mcycles": 451.172897,
-  "model_mcycles": 371.0697074022473,
+  "model_mcycles": 370.0640574822473,
   "by_category": {
    "draft: LM head": {
     "measured_mcycles": 54.626502666666674,
@@ -22,7 +23,7 @@
    },
    "verify: DeltaNet": {
     "measured_mcycles": 124.48958033333332,
-    "model_mcycles": 59.000879040000015
+    "model_mcycles": 57.995229120000026
    },
    "verify: LM head": {
     "measured_mcycles": 54.910884333333335,
@@ -44,8 +45,9 @@
  },
  {
   "B": 16,
+  "dn_lazy": false,
   "measured_mcycles": 1463.4175716666668,
-  "model_mcycles": 1150.9771804853933,
+  "model_mcycles": 1146.954580805393,
   "by_category": {
    "draft: LM head": {
     "measured_mcycles": 110.38171133333333,
@@ -65,7 +67,7 @@
    },
    "verify: DeltaNet": {
     "measured_mcycles": 498.94831766666675,
-    "model_mcycles": 235.69355616000004
+    "model_mcycles": 231.6709564800001
    },
    "verify: LM head": {
     "measured_mcycles": 165.54237333333333,

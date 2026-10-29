@@ -118,7 +118,7 @@ def batch_check(build="v13", log="batch9", tag="batch"):
             continue  # the v13 binary had no batched MTP: those runs fell back to greedy and are not MTP steps
         meas = int(js.group(1)) / int(st.group(1))
         hw = replace(BOARD, dram_eff=44.5 / 64, epi_row_serial=False, scores_f16=True, epi_overlap=True,
-                     epi_xbatch=True, epi_apf=True)
+                     epi_xbatch=True, epi_apf=True, state_lazy=1)
         ctx = 25 + 6
         T = 3 if mtp else 1
         ops = decode_step_ops(m, ctx, T=T, B=B, kvfmt="q4r")
@@ -146,7 +146,7 @@ def batchprof_check(build="v13", log="batchprof9", tag="batchprof"):
     Bs = re.findall(r"=== prof\.csv begin batch (\d+)(L?)", text)  # L: npu-llm --dn-lazy (batch_v19.sh)
     m = replace(MODELS["qwen3.5-9b"], la_state_bytes=2)
     hw = replace(BOARD, dram_eff=44.5 / 64, epi_row_serial=False, scores_f16=True, epi_overlap=True, epi_xbatch=True,
-                 epi_apf=True)
+                 epi_apf=True, state_lazy=1)
     out = []
     for blk, (B, lz) in enumerate(Bs):
         B = int(B)

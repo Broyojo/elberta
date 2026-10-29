@@ -28,7 +28,8 @@ def analyze(rows, graph_sub="_T1_"):
     if not dec:
         raise SystemExit(f"no graph matching {graph_sub!r} in {graphs}")
     rs = [r for r in rows if r["graph"] in dec]
-    steps = max(int(r["calls"]) for r in rs)
+    # graphs that alternate (npu-llm --dn-lazy: two verify variants, two fix-up phases) each run part of the steps
+    steps = sum(max(int(r["calls"]) for r in rs if r["graph"] == g) for g in dec)
     tot = defaultdict(float)
     cat = defaultdict(lambda: defaultdict(float))
     op = defaultdict(lambda: defaultdict(float))
