@@ -344,6 +344,22 @@ stage (`npu/rtl/src/main/scala/npu/core/Vxu.scala`: `bankReg`, the hazard and me
 
 Logs: `docs/results/fpga/v11/`. The same RTL goes through Fusion Compiler as `soc_linux_v12` (`NpuLinuxV12Config`).
 
+### The one-pass DeltaNet conv on the board (`socperf_v15`: v14 + VXU LD / ST row offsets, NPU_CAPS_LDOFF; 50 MHz, met; `linux-v21.elf`, `fpga/host/runs/batch_v21.sh`)
+
+On-board regression PASS (`docs/results/fpga/v15/v15_regress.log`).  Qwen3.5-9B production numerics, batched MTP
+k = 2, `--dn-lazy` (the default from linux-v21), the short conv as CONVT_3 + SILU against CONV2 + CONV2_SILU
+(`NL_NO_LDOFF=1`; `docs/results/fpga/v15/v15_batch9_v21.log`, `model/fpga_calib.py v15b21`):
+
+| | one-pass (CONVT) | two-pass (CONV2) |
+|---|---|---|
+| conv bytes read per step, B = 16 (profile) | 163.7 MB | 339.8 MB |
+| conv NPU cycles per step, B = 16 | 21.8 M (CONVT 6.3 + SILU 15.4) | 24.1 M (4.8 + 19.3) |
+| step, B = 16 / 32, measured (model) | 1185.2 / 2370.5 M (−5.1 / −4.7 %) | 1187.9 / 2375.5 M |
+| texts | identical (16 / 16, 32 / 32) | |
+
+The conv's reads halve; on the board's 16-lane VXU its SiLU is compute-bound, so the cycles fall only 10 %
+(the headline's 1024 lanes are bound by the bytes: −0.70 GB per step, `docs/results/vxu_ldoff.log`).
+
 ### The DeltaNet verify as two GEMMs with A stored K × M (`socperf_v14`: v13 + NPU_GF_A_KM and its A prefetch; 50 MHz, met; `linux-v20.elf`, `fpga/host/runs/batch_v19.sh`)
 
 The bitstream adds the GEMM's A operand stored K × M (the deferred verify's state update reads k d rows directly,

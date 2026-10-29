@@ -127,7 +127,9 @@ def batch_check(build="v13", log="batch9", tag="batch"):
             dv = int(dv.group(1)) if dv else None
             ops = (ops + mtp_draft_ops(m, ctx, B=B, draft_vocab=dv, kvfmt="q4r", T=3)
                    + mtp_draft_ops(m, ctx, B=B, draft_vocab=dv, kvfmt="q4r"))
-        if "--dn-lazy" in hdr:
+        # npu-llm --dn-lazy: an option on linux-v20 (socperf_v14), the default at batch >= 4 from linux-v21 (socperf_v15)
+        lazy = "--dn-lazy" in hdr or (build not in ("v13", "v14") and B >= 4 and "--no-dn-lazy" not in hdr)
+        if lazy:
             hw = replace(hw, state_lazy=2)
         mod = sum(hw.op_time(o) for o in ops) * F * 1e9
         out.append({"run": hdr, "B": B, "measured_mcycles_per_step": meas / 1e6, "model_mcycles_per_step": mod / 1e6})
@@ -193,6 +195,8 @@ if __name__ == "__main__":
         batch_check(BUILD[:-5])
     elif BUILD.endswith("batchprof"):  # fpga/host/runs/batchprof.sh
         batchprof_check(BUILD[:-9])
+    elif BUILD.endswith("b21"):  # fpga/host/runs/batch_v21.sh: the one-pass conv against CONV2 + CONV2_SILU
+        batch_check(BUILD[:-3], "batch9_v21", "b21")
     elif BUILD.endswith("b19"):  # fpga/host/runs/batch_v19.sh: profiles, then the batched MTP runs
         batchprof_check(BUILD[:-3], "batch9_v20", "b19prof")
         batch_check(BUILD[:-3], "batch9_v20", "b19")

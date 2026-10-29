@@ -1,0 +1,26 @@
+[
+ {
+  "run": "batch 16 mtp k=2 NL_LDOFF_DEFAULT=1",
+  "B": 16,
+  "measured_mcycles_per_step": 1185.1696402,
+  "model_mcycles_per_step": 1124.3106701788765
+ },
+ {
+  "run": "batch 32 mtp k=2 NL_LDOFF_DEFAULT=1",
+  "B": 32,
+  "measured_mcycles_per_step": 2370.5230868000003,
+  "model_mcycles_per_step": 2258.3747317734833
+ },
+ {
+  "run": "batch 16 mtp k=2 NL_NO_LDOFF=1",
+  "B": 16,
+  "measured_mcycles_per_step": 1187.9039102000002,
+  "model_mcycles_per_step": 1124.3106701788765
+ },
+ {
+  "run": "batch 32 mtp k=2 NL_NO_LDOFF=1",
+  "B": 32,
+  "measured_mcycles_per_step": 2375.5311388,
+  "model_mcycles_per_step": 2258.3747317734833
+ }
+]
