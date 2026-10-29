@@ -279,7 +279,8 @@ Kernel findings:
   (v12 −0.22), cell area 4.446 mm² (−0.06 %), vectorless power 0.193 W.  Hold −0.38 ns (697 endpoints) before the
   ECO; the two placement-aware passes (3,206 + ~400 hold buffers) close it to −0.02 ns (35) at −0.10 ns reg→reg
   setup (216; the DMA reorder-buffer reads again, as on v12 after its ECOs), 6 route DRCs, power unchanged.
-  Gate-level simulation was not rerun for v14.
+  Gate-level simulation of the signed-off netlist (after both ECOs, zero delay): copy, gemm, vec and stream PASS,
+  the tiny LLM's tokens identical to RTL (v14's RTL predates A_KM, which the v16 P&R carries).
 * **FPGA SoC with the VRF read gating (`socperf_v6`):** bare-metal regression PASS (tiny Qwen3.5 tokens identical),
   stream unchanged, Qwen3.5-0.8B greedy / MTP / profiled runs on Linux generate text identical to `socperf_v5` with
   NPU busy cycles within 0.14 % (`docs/results/fpga/v6/`, `docs/fpga.md`).

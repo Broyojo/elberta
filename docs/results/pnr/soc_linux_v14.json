@@ -1,6 +1,6 @@
 {
  "label": "Whole SoC, P&R v14: v12 + the GEMM epilogue changes (step-rate packer and next-block old C were in v12; A prefetch for the next mBlock, MR-deep A queues, cross-batch prefetch, 183142b) + the DMA zero flag replicated per 64 bits (36243fe)",
- "_note": "run_soc.sh NpuLinuxV14Config 1.0 soc_linux_v14 (NpuLinuxConfig under another name) with MEM_FLOP_DEPTH=8 MEM_CLOCK_GATE=1 FC_SAIF_MAP=1 FC_MAX_TRAN=\"0.15 0.3\" FC_CCD=1, a fresh run from RTL (16.2 h). Areas in um^2. Sign-off (v14signoff2.sh): PrimeTime with the 0.85 ns port latency, two placement-aware hold ECOs (PT_ECO_PHYS, 0.05 ns setup margin) applied in FC as :eco2 and :eco3, vectorless power. Gate-level simulation not rerun for v14.",
+ "_note": "run_soc.sh NpuLinuxV14Config 1.0 soc_linux_v14 (NpuLinuxConfig under another name) with MEM_FLOP_DEPTH=8 MEM_CLOCK_GATE=1 FC_SAIF_MAP=1 FC_MAX_TRAN=\"0.15 0.3\" FC_CCD=1, a fresh run from RTL (16.2 h). Areas in um^2. Sign-off (v14signoff2.sh): PrimeTime with the 0.85 ns port latency, two placement-aware hold ECOs (PT_ECO_PHYS, 0.05 ns setup margin) applied in FC as :eco2 and :eco3, vectorless power.",
  "memories": {
   "macros": 268,
   "macro_area_um2": 2707702
@@ -84,5 +84,14 @@
    "worst_setup": "the DMA reorder buffer's read address into the skid queue (robData -> skidIn), as on v12 after its ECOs"
   }
  },
- "finding": "Compared with v12: reg->reg setup -0.04 -> -0.02 ns before the ECO, reg->out -0.22 -> -0.05 ns with the partner latency, cell area -0.06 %, vectorless power 0.193 W. The two placement-aware hold ECOs close hold (-0.38 -> -0.02 ns) at -0.10 ns setup (v12: -0.08 ns), the worst paths again the DMA reorder-buffer reads the hold buffers lengthen."
+ "finding": "Compared with v12: reg->reg setup -0.04 -> -0.02 ns before the ECO, reg->out -0.22 -> -0.05 ns with the partner latency, cell area -0.06 %, vectorless power 0.193 W. The two placement-aware hold ECOs close hold (-0.38 -> -0.02 ns) at -0.10 ns setup (v12: -0.08 ns), the worst paths again the DMA reorder-buffer reads the hold buffers lengthen.",
+ "gate_level_simulation": {
+  "netlist": "ChipTop.eco3.v (after both hold ECOs), zero delay, in the NpuLinuxV12Config VCS harness",
+  "test_copy": "PASS (156 s)",
+  "test_gemm": "PASS (270 s)",
+  "test_vec": "PASS (50 s)",
+  "test_stream": "PASS (213 s)",
+  "npu-llm-tiny2": "tokens 73 489 503 405 782 509 490 889, identical to RTL (12,852 s)",
+  "test_akm": "not applicable: the v14 RTL predates NPU_GF_A_KM (capability bit clear, the test requires it); A_KM is in the v16 P&R"
+ }
 }
