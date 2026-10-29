@@ -344,6 +344,16 @@ stage (`npu/rtl/src/main/scala/npu/core/Vxu.scala`: `bankReg`, the hazard and me
 
 Logs: `docs/results/fpga/v11/`. The same RTL goes through Fusion Compiler as `soc_linux_v12` (`NpuLinuxV12Config`).
 
+### GEMM column-group skipping on the board (`socperf_v16`: v15 + NPU_CAPS_GSKIP; 50 MHz, met; `linux-v22.elf`, `fpga/host/runs/batch_v22.sh`)
+
+On-board regression PASS (`docs/results/fpga/v16/`).  Qwen3.5-9B batched MTP k = 2: the chunk's dot products over 4
+pairs per batch entry against one pair per entry (`NL_DOTS_GROUP=1`): texts identical (16 / 16, 32 / 32), steps
+1182.2 / 2365.3 M cycles against 1178.8 / 2356.9 M (B = 16 / 32; the model −4.9 / −4.5 %).  On the board's 4 × 8
+tile a pair's 7 rows already span two row tiles, so the grouped GEMM issues as many steps per pair (11.6 against
+9.0 M cycles per step for the dot products, the padding rows' traffic) -- it pays on the headline's 16 × 32 tile
+(RTL: 806 → 344 cycles per pair), and npu-llm now groups only where it saves issue steps (from the capability
+word's mt and nt).
+
 ### The one-pass DeltaNet conv on the board (`socperf_v15`: v14 + VXU LD / ST row offsets, NPU_CAPS_LDOFF; 50 MHz, met; `linux-v21.elf`, `fpga/host/runs/batch_v21.sh`)
 
 On-board regression PASS (`docs/results/fpga/v15/v15_regress.log`).  Qwen3.5-9B production numerics, batched MTP

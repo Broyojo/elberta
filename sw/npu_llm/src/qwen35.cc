@@ -1118,8 +1118,21 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
     // the empty column groups of a narrow N (NPU_CAPS_GSKIP; headline tile's RTL: 806 -> 344 cycles per pair at a
     // 150-cycle latency), the default there; without it the engine still issues fmaLat column groups per k and tile
     // (-10.6 / +8 % at latency 150 / 1; docs/results/dn_dots_group.log).  NL_DOTS_GROUP=1 / 4 overrides
-    static const int GPe = getenv("NL_DOTS_GROUP") ? atoi(getenv("NL_DOTS_GROUP"))
-                                                  : ((npurt::caps() & NPU_CAPS_GSKIP) ? 4 : 1);
+    // Grouping helps only where one pair leaves the pipeline short of row tiles: issue steps per k are tiles x
+    // max(column groups, ceil(fmaLat / tiles)) (fmaLat 4); on a 4-row tile (the FPGA board) a pair already spans two
+    // row tiles, the grouped GEMM issues as many steps per pair and only adds traffic (socperf_v16: +0.3 % per step)
+    static const int GPe = [&] {
+      if (getenv("NL_DOTS_GROUP")) return atoi(getenv("NL_DOTS_GROUP"));
+      const uint64_t cp = npurt::caps();
+      const int64_t mt = (int64_t)((cp >> 8) & 0xff), nt = (int64_t)((cp >> 16) & 0xff);
+      if (!(cp & NPU_CAPS_GSKIP) || mt <= 0 || nt <= 0) return 1;
+      auto steps = [&](int64_t rows, int64_t cols) {
+        const int64_t t = (rows + mt - 1) / mt, sn = (cols + nt - 1) / nt;
+        return t * std::max(sn, (4 + t - 1) / t);
+      };
+      // per pair: one pair (TD + TD rows of A, TD columns) against 4 pairs per entry
+      return steps(2 * TD, TD) * 4 > steps(4 * 2 * TD, 4 * TD) ? 4 : 1;
+    }();
     auto dots_gemm = [&](const float *Bm, int64_t ldb, int64_t nbr, int64_t ncols) {  // nbr: B rows per pair
       const int64_t GP = GPe > 1 && GPe <= 4 && NBH % GPe == 0 ? GPe : 1;  // dgB_ holds up to 4
       if (GP == 1) {
