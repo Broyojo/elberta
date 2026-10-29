@@ -354,6 +354,11 @@ tile a pair's 7 rows already span two row tiles, so the grouped GEMM issues as m
 (RTL: 806 → 344 cycles per pair), and npu-llm now groups only where it saves issue steps (from the capability
 word's mt and nt).
 
+`--dn-lazy-r 4` (three DeltaNet updates pending, folded with the fourth; linux-v23, `fpga/host/runs/batch_v23.sh`,
+`docs/results/fpga/v16/v16_batch9_v23.log`) against the default R = 2 on the same board: 1174.5 / 2348.3 against
+1178.8 / 2356.0 M cycles per step at B = 16 / 32 (−0.4 / −0.3 %; the model −1.0 %), texts identical.  The default
+stays R = 2.
+
 ### The one-pass DeltaNet conv on the board (`socperf_v15`: v14 + VXU LD / ST row offsets, NPU_CAPS_LDOFF; 50 MHz, met; `linux-v21.elf`, `fpga/host/runs/batch_v21.sh`)
 
 On-board regression PASS (`docs/results/fpga/v15/v15_regress.log`).  Qwen3.5-9B production numerics, batched MTP
