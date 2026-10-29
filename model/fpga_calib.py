@@ -77,7 +77,7 @@ def main():
             meas[c] += v["busy"]
         wl = [l for l in CATS["weight GEMMs"] if l in lab]
         stream = sum(lab[l]["bytes_rd"] for l in wl) / sum(lab[l]["busy"] for l in wl)
-        hw = replace(BOARD, dram_eff=stream / 64, epi_row_serial=BUILD in ("v3", "v4"),  # v5: old-C ring epilogue
+        hw = replace(BOARD, gemm_gskip=False, dram_eff=stream / 64, epi_row_serial=BUILD in ("v3", "v4"),  # v5: old-C ring epilogue
                      scores_f16=s16, epi_overlap=BUILD.startswith(("v12", "v13")),
                      epi_xbatch=BUILD.startswith("v13"), epi_apf=BUILD.startswith("v13"))
         # (boards up to socperf_v11: the serial-C epilogue; socperf_v12: the step-rate packer + next-block old C)
@@ -117,7 +117,7 @@ def batch_check(build="v13", log="batch9", tag="batch"):
         if not (js and st and done) or (mtp and not re.search(r'"accepted": [1-9]', body)):
             continue  # the v13 binary had no batched MTP: those runs fell back to greedy and are not MTP steps
         meas = int(js.group(1)) / int(st.group(1))
-        hw = replace(BOARD, dram_eff=44.5 / 64, epi_row_serial=False, scores_f16=True, epi_overlap=True,
+        hw = replace(BOARD, gemm_gskip=False, dram_eff=44.5 / 64, epi_row_serial=False, scores_f16=True, epi_overlap=True,
                      epi_xbatch=True, epi_apf=True, state_lazy=1)
         ctx = 25 + 6
         T = 3 if mtp else 1
@@ -147,7 +147,7 @@ def batchprof_check(build="v13", log="batchprof9", tag="batchprof"):
     text = open(path, errors="replace").read()
     Bs = re.findall(r"=== prof\.csv begin batch (\d+)(L?)", text)  # L: npu-llm --dn-lazy (batch_v19.sh)
     m = replace(MODELS["qwen3.5-9b"], la_state_bytes=2)
-    hw = replace(BOARD, dram_eff=44.5 / 64, epi_row_serial=False, scores_f16=True, epi_overlap=True, epi_xbatch=True,
+    hw = replace(BOARD, gemm_gskip=False, dram_eff=44.5 / 64, epi_row_serial=False, scores_f16=True, epi_overlap=True, epi_xbatch=True,
                  epi_apf=True, state_lazy=1)
     out = []
     for blk, (B, lz) in enumerate(Bs):

@@ -1114,10 +1114,12 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
     // in columns [TD, TD + T) (the GEMM's cost is its K, not its N).  One FP32 accumulator tile per pair leaves the MXU
     // waiting on its FMA latency over K = Dk (~512 of ~800 cycles per pair); GP consecutive pairs per batch entry give
     // GP m-tiles to rotate (their cross-pair products are not used), and GP small copies take each pair's diagonal
-    // block into pqB_ -- every kept element is the same fma chain (bit-identical).  Opt-in (NL_DOTS_GROUP=4): on the
-    // headline tile's RTL (16 x 32, mres 16, 128 read slots) it is -10.6 % per pair at a 150-cycle latency but +8 % at
-    // 1 (the group's A rows and epilogue, not the FMA latency, then bound it; docs/results/dn_dots_group.log)
-    static const int GPe = getenv("NL_DOTS_GROUP") ? atoi(getenv("NL_DOTS_GROUP")) : 1;
+    // block into pqB_ -- every kept element is the same fma chain (bit-identical).  It pays where the GEMM engine skips
+    // the empty column groups of a narrow N (NPU_CAPS_GSKIP; headline tile's RTL: 806 -> 344 cycles per pair at a
+    // 150-cycle latency), the default there; without it the engine still issues fmaLat column groups per k and tile
+    // (-10.6 / +8 % at latency 150 / 1; docs/results/dn_dots_group.log).  NL_DOTS_GROUP=1 / 4 overrides
+    static const int GPe = getenv("NL_DOTS_GROUP") ? atoi(getenv("NL_DOTS_GROUP"))
+                                                  : ((npurt::caps() & NPU_CAPS_GSKIP) ? 4 : 1);
     auto dots_gemm = [&](const float *Bm, int64_t ldb, int64_t nbr, int64_t ncols) {  // nbr: B rows per pair
       const int64_t GP = GPe > 1 && GPe <= 4 && NBH % GPe == 0 ? GPe : 1;  // dgB_ holds up to 4
       if (GP == 1) {

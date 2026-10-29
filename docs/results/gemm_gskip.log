@@ -1,0 +1,64 @@
+# GEMM: no empty column groups for a narrow N over several row tiles (NPU_CAPS_GSKIP), 2026-10-29
+Unit regression (gemm, state, chunk, chunk8) on the 16x32 / 4x8 / 8x16 tiles at latency 25 / 150 and with stalls,
+then the headline tile (16x32, mres 16, 128 read slots) chunk8 cycles (64 pairs; c8_qk2g = 4 pairs per batch entry):
+== out/gs_16_32_4_16_2 lat 25
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+PASSED: 0/8 cases failed
+PASSED: 0/5 cases failed
+== out/gs_16_32_4_16_2 lat 150
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+PASSED: 0/8 cases failed
+PASSED: 0/5 cases failed
+== out/gs_16_32_4_16_2 stall
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+PASSED: 0/8 cases failed
+PASSED: 0/5 cases failed
+== out/gs_4_8_4_16_2 lat 25
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+PASSED: 0/8 cases failed
+PASSED: 0/5 cases failed
+== out/gs_4_8_4_16_2 lat 150
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+PASSED: 0/8 cases failed
+PASSED: 0/5 cases failed
+== out/gs_4_8_4_16_2 stall
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+PASSED: 0/8 cases failed
+PASSED: 0/5 cases failed
+== out/gs_8_16_4_16_8 lat 25
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+PASSED: 0/8 cases failed
+PASSED: 0/5 cases failed
+== out/gs_8_16_4_16_8 lat 150
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+PASSED: 0/8 cases failed
+PASSED: 0/5 cases failed
+== out/gs_8_16_4_16_8 stall
+PASSED: 0/22 cases failed
+PASSED: 0/6 cases failed
+PASSED: 0/8 cases failed
+PASSED: 0/5 cases failed
+== headline tile (mres 16, 128 slots) lat 1
+c8_qk2 ok cycles=42865
+c8_qk2g ok cycles=22136
+c8_f ok cycles=11476
+c8_x ok cycles=81576
+c8_upd_akm ok cycles=80996
+PASSED: 0/5 cases
+== headline tile (mres 16, 128 slots) lat 150
+c8_qk2 ok cycles=51561
+c8_qk2g ok cycles=21990
+c8_f ok cycles=20186
+c8_x ok cycles=62438
+c8_upd_akm ok cycles=90121
+PASSED: 0/5 cases
+
+before (docs/results/dn_dots_group.log), headline tile, latency 150: c8_qk2 51561, c8_qk2g 46081

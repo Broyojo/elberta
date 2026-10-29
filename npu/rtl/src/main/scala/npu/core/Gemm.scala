@@ -433,6 +433,14 @@ class GemmEngine(np: NpuParams) extends Module {
   val cKcnt = Mux(K - cKlo > epc, epc, K - cKlo)
   val cItems = Mux(intMode, (cKcnt + 31.U) >> 5, cKcnt) // issue steps in this chunk
   val cTiles = (aRowsRes + (MT - 1).U) >> log2Ceil(MT)
+  // column groups issued per (k, row tile): those holding columns below N, but at least ceil(P / cTiles) so an
+  // accumulator (t, s) is not updated again within the FMA latency (cTiles x groups >= P).  Narrow-N GEMMs with
+  // several row tiles (e.g. the DeltaNet chunk's dot products over 4 pairs per batch entry) no longer issue P - 1
+  // empty column groups per k; groups past N are never read by the epilogue.  Combinational: a registered copy is a
+  // cycle stale when a new column group starts, and cS could then wrap past it.
+  val needS = (cNcols + (NT - 1).U) >> log2Ceil(NT)
+  val sActive = PriorityMux((1 to P).map(k => ((k.U * cTiles >= P.U) && (k.U >= needS), k.U)) :+ (true.B, P.U))
+  val sLast = (sActive - 1.U)(log2Ceil(P max 2) - 1, 0)
   val sCompute :: sDrain :: sEpi :: sNextA :: Nil = Enum(4)
   val cstate = RegInit(sNextA)
   val drainCnt = RegInit(0.U(8.W))
@@ -466,10 +474,10 @@ class GemmEngine(np: NpuParams) extends Module {
   val issue = state === sRun && cstate === sCompute && aLoaded && slotFull(cSlot)
   val globalItem = Mux(intMode, (cl.c << (epcLog - 5.U)) + cJ, cKlo + cJ) // global block j (c * bpc + j) or element k
   val firstK = cl.c === 0.U && cJ === 0.U
-  val lastStepOfChunk = cJ === cItems - 1.U && cT === cTiles - 1.U && cS === (P - 1).U
+  val lastStepOfChunk = cJ === cItems - 1.U && cT === cTiles - 1.U && cS === sLast
   when(issue) {
     cS := cS + 1.U
-    when(cS === (P - 1).U) {
+    when(cS === sLast) {
       cS := 0.U
       cT := cT + 1.U
       when(cT === cTiles - 1.U) {
