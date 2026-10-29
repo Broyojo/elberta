@@ -96,3 +96,13 @@ k=2 B=4 same accepted 50 50 descs 24724 22456
 k=2 B=9 same accepted 109 109 descs 38878 32830
 k=4 B=4 same accepted 60 60 descs 23760 21816
 k=4 B=9 same accepted 132 132 descs 38940 33756
+
+## 6. Prefill: host-emulation traffic of Qwen3.5-9B prefill chunks (64 rows, npu-llm default; 1,229-token prompt, 19 chunks)
+per chunk (all layers; DeltaNet ops vs the rest):
+  calls 19
+  gemm        rd    466.0 MB wr    188.9 MB per chunk  descs 504
+  other_gemm  rd   3239.4 MB wr    304.1 MB per chunk  descs 128
+  other_vec   rd    428.2 MB wr     62.4 MB per chunk  descs 203
+  proj        rd    948.0 MB wr    101.1 MB per chunk  descs 48
+  vec         rd   1188.7 MB wr    433.7 MB per chunk  descs 554
+DeltaNet VXU: 1.62 GB per chunk / 24 layers / (64 rows x 32 heads x 256) = 129 bytes per element (the verify step: 124)

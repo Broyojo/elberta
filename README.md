@@ -102,7 +102,7 @@ These are updated as work completes; `docs/` has the details.
   |---|---|---|---|
   | one agent (MTP, 5 drafts) | 140 tok/s | $0.055 per million tokens | 0.090 J/token |
   | 32 concurrent agents (MTP, 4 drafts) | 32 × 43 = 1363 tok/s | $0.0057 per million tokens | 0.0094 J/token |
-  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 35 s | $0.00026 | 424 J |
+  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 34 s | $0.00026 | 423 J |
   | cheapest commercial devices, same model and method | 7–43 tok/s | $0.48–0.95 per million tokens | – |
 
   Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 2.3× less per token

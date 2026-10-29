@@ -105,6 +105,7 @@ class HWConfig:
     dram_lat_cycles: int = 150  # DRAM round trip seen by the NPU (sets DMA in-flight buffer)
     state_lazy: int = 0          # DeltaNet verify: rank-T updates folded every R steps (0: npu-llm's default, 2 at >= 4 seqs)
     state_ng_lat: float = 2.41   # state GEMM: cycles per column group per cycle of memory latency (see op_time "state")
+    dn_vec_bpe_pf: float = 129.0  # the same for prefill chunks
     dn_vec_bpe: float = 124.0    # DeltaNet VXU bytes per (row x head x (dk + dv)) element (verify steps; op_time "state")
     desc_overhead_ns: float = 1200.0  # CAL (SoC RTL MLP block, 51.4k cycles for 6 descriptors with the pipelined GEMM address/epilogue): fetch, uprog load, fill/drain
     # Several DMA ports = several NPU tiles running one step tensor-parallel (sw/npu_llm/src/tiles.h): every
@@ -294,6 +295,11 @@ class HWConfig:
             vx *= self.vxu_overhead_dn / self.vxu_overhead
             if T <= 1:  # decode: 10 descriptors
                 return max(up, st / self.bw) + vx + epi + 10 * ov
+            if T > 16:  # a prefill chunk (npu-llm emit_dn_chunked: sub-chunks of <= 64 rows, one sequence); its VXU ops
+                # bound by their bytes too: CAL (host emulation, NL_HWPROF, Qwen3.5-9B, 64-row chunks): 1.62 GB per chunk
+                # over the 24 DeltaNet layers = 129 bytes per (row x head x (dk + dv)) element
+                vx = max(vx, op.M * heads * (dk + dv) * self.dn_vec_bpe_pf / self.bw)
+                return max(up, st / self.bw) + vx + epi + 35 * ov
             # verify step (sw/npu_llm emit_dn_defer, two-GEMM chunk, batched over the heads x seqs pairs; T rows padded
             # to TD for the chunk's TD x TD factors): per pair the dot-product GEMM [k beta ; q] k^T (M = TD + T, N = T,
             # K = dk: one FP32 accumulator tile, latency-bound over K) and the output GEMM [M^-1 ; N] t (M = TD + T,
