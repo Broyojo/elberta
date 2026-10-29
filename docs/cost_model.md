@@ -314,5 +314,11 @@ Changes that would still move it, none implemented:
 * **One pass over the DeltaNet state.** The state is read by the state GEMM and again (and written) by the update; a
   descriptor that keeps each (sequence, head) state — 32 KB in fp16 — resident between the two would cut the state
   traffic by a third (about −4 %). It needs the MXU's B operand and the epilogue's old-C ring fed from one buffer.
-* **Attention scores on chip.** One sequence's verify scores (1 MB at 8k tokens) fit the L2; the model charges them
-  to DRAM. With the softmax VXU-bound at 0.44 ms against 0.50 ms of score traffic per layer, at most about −1 %.
+* **Attention scores on chip** (rejected).  At the headline the score traffic bounds a verify layer's softmax (0.62 ms
+  against 0.43 of lane-ops), and one sequence's scores (~1.6 MB with P') would fit a larger L2 -- but QK writes them
+  while the sequence's K cache (~4 MB per layer) streams through the same L2, three tiles at once, so without
+  non-allocating KV reads they would be evicted before the softmax reads them.
+* **Descriptor overhead.**  5.8 % of the headline step (1.2 µs each, ~2,000 cycles at 1.7 GHz).  Descriptors are
+  already streamed ahead of execution and the drain waits only for the L2's write acks; the rest is each engine's
+  own fill and drain (microprogram fetch, the first A / B rows' latency, the epilogue's last writes).  Halving it
+  (−2.9 %) needs operand prefetch across descriptors or concurrent engines (below).
