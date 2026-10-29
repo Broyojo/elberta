@@ -1,0 +1,22 @@
+# npu-llm with all of October 28-29's changes at long context, 2026-10-29
+Qwen3.5-0.8B, production numerics, 8 sequences of ~2.5k-token prompts (random words from the batch prompts + a
+question), MTP k = 4, --mtp-window 2048, 64 tokens.  new: defaults (two-GEMM chunk, lazy update, one-pass conv,
+dot products over 4 pairs); old: NL_DN_V1=1 NL_NO_LDOFF=1 NL_DOTS_GROUP=1 --no-dn-lazy; slots: --gdn mxu-slots.
+Runs (new, old, slots):
+prompt 20198 tok, generated 408 tok; prefill 681.89s; decode 154.80s (2.58 tok/s host emulation); steps 39, tokens/step 10.256, descriptors/step 3078, npu.exec/step 3.00
+speculation (mtp, k=4): drafted 792 accepted 207 (26.1%), accept histogram: 78 66 33 9 12
+prompt 20198 tok, generated 390 tok; prefill 675.93s; decode 168.90s (2.26 tok/s host emulation); steps 41, tokens/step 9.317, descriptors/step 3314, npu.exec/step 3.00
+speculation (mtp, k=4): drafted 744 accepted 203 (27.3%), accept histogram: 69 65 30 10 12
+prompt 20198 tok, generated 418 tok; prefill 678.25s; decode 446.63s (0.92 tok/s host emulation); steps 45, tokens/step 9.111, descriptors/step 4934, npu.exec/step 2.00
+speculation (mtp, k=4): drafted 828 accepted 209 (25.2%), accept histogram: 81 73 34 8 11
+Characters to the first difference from the per-token reference, per sequence:
+0 len 392  new~slots 130  old~slots 138
+1 len 242  new~slots 242  old~slots 242
+2 len 32  new~slots 32  old~slots 32
+3 len 271  new~slots 55  old~slots 55
+4 len 377  new~slots 152  old~slots 122
+5 len 240  new~slots 235  old~slots 240
+6 len 119  new~slots 119  old~slots 119
+7 len 333  new~slots 230  old~slots 310
+accepted [207, 203, 209] descs [120048, 135874, 222030]
+'On-device Python models are useful because they allow developers to write and execute code directly within the terminal, enabling rapid iteration and debugging without needing to install additional en'
