@@ -120,13 +120,16 @@ def batch_check(build="v13", log="batch9", tag="batch"):
         hw = replace(BOARD, gemm_gskip=False, dram_eff=44.5 / 64, epi_row_serial=False, scores_f16=True, epi_overlap=True,
                      epi_xbatch=True, epi_apf=True, state_lazy=1)
         ctx = 25 + 6
-        T = 3 if mtp else 1
+        km = re.search(r"mtp k=(\d+)", hdr)
+        kd = int(km.group(1)) if km else 2  # drafts
+        T = kd + 1 if mtp else 1
         ops = decode_step_ops(m, ctx, T=T, B=B, kvfmt="q4r")
         if mtp:
             dv = re.search(r"--draft-vocab (\d+)", hdr)  # npu-llm default: the full head
             dv = int(dv.group(1)) if dv else None
-            ops = (ops + mtp_draft_ops(m, ctx, B=B, draft_vocab=dv, kvfmt="q4r", T=3)
-                   + mtp_draft_ops(m, ctx, B=B, draft_vocab=dv, kvfmt="q4r"))
+            ops = ops + mtp_draft_ops(m, ctx, B=B, draft_vocab=dv, kvfmt="q4r", T=T)
+            for _ in range(kd - 1):
+                ops = ops + mtp_draft_ops(m, ctx, B=B, draft_vocab=dv, kvfmt="q4r")
         # npu-llm --dn-lazy: an option on linux-v20 (socperf_v14), the default at batch >= 4 from linux-v21 (socperf_v15)
         lazy = "--dn-lazy" in hdr or (build not in ("v13", "v14") and B >= 4 and "--no-dn-lazy" not in hdr)
         if lazy:
@@ -196,6 +199,8 @@ if __name__ == "__main__":
         batch_check(BUILD[:-5])
     elif BUILD.endswith("batchprof"):  # fpga/host/runs/batchprof.sh
         batchprof_check(BUILD[:-9])
+    elif BUILD.endswith("bk4"):  # fpga/host/runs/batch_k4.sh: k = 4
+        batch_check(BUILD[:-3], "batch9_k4", "bk4")
     elif BUILD.endswith("b23"):  # fpga/host/runs/batch_v23.sh: --dn-lazy-r 4 against 2
         batch_check(BUILD[:-3], "batch9_v23", "b23")
     elif BUILD.endswith("b21"):  # fpga/host/runs/batch_v21.sh: the one-pass conv against CONV2 + CONV2_SILU
