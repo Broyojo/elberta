@@ -76,5 +76,14 @@
   "in_to_out_violators": 2,
   "hold_violators": 0,
   "note": "the same 0.85 ns port latency; the port paths depend on that assumption"
+ },
+ "gate_level_simulation": {
+  "netlist": "ChipTop.eco2.v (after the hold ECO), zero delay, in the NpuLinuxV12Config VCS harness",
+  "test_copy": "PASS",
+  "test_gemm": "PASS",
+  "test_vec": "PASS",
+  "test_stream": "PASS",
+  "test_akm": "PASS",
+  "npu-llm-tiny2": "tokens 73 489 503 405 782 509 490 889, identical to RTL"
  }
 }

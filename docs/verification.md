@@ -290,6 +290,8 @@ Kernel findings:
   writes do not fit the masked-write-less dual-port SRAM macro, so one 64 × 512 bank moved to flops (+33 k).
   At 980 MHz (1.02 ns) the same netlist has reg→reg −0.00 ns (4 endpoints, TNS −0.01 ns) and no hold violations; the
   failing endpoints at 1 GHz are spread over the VXU, the GEMM epilogue and the Rocket FPU, no single RTL path.
+  Gate-level simulation of the signed-off netlist (zero delay): copy, gemm, vec, stream and test_akm PASS, the tiny
+  LLM's tokens identical to RTL.
 * **FPGA SoC with the VRF read gating (`socperf_v6`):** bare-metal regression PASS (tiny Qwen3.5 tokens identical),
   stream unchanged, Qwen3.5-0.8B greedy / MTP / profiled runs on Linux generate text identical to `socperf_v5` with
   NPU busy cycles within 0.14 % (`docs/results/fpga/v6/`, `docs/fpga.md`).
