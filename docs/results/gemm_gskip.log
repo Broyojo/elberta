@@ -62,3 +62,8 @@ c8_upd_akm ok cycles=90121
 PASSED: 0/5 cases
 
 before (docs/results/dn_dots_group.log), headline tile, latency 150: c8_qk2 51561, c8_qk2g 46081
+
+## The same skip on the FPGA's 4x8 tile at k = 1 (TD = T = 2: a pair's 4 rows fit one row tile; gen_tests.py chunk2, 64 pairs, 4 pairs per entry)
+latency 25:  c2_qk2 38353, c2_qk2g 21619 cycles (-44 %)
+latency 150: c2_qk2 46353, c2_qk2g 24065 cycles (-48 %)
+(at k = 2 on this tile a pair's 7 rows span two row tiles and grouping saves no issue steps: docs/fpga.md, socperf_v16)

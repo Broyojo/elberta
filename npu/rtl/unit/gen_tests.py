@@ -921,6 +921,23 @@ def chunk8_cases():
     return cases
 
 
+def chunk2_cases():
+    """The chunk's dot products at k = 1 (TD = T = 2), one pair per batch entry and 4: on a 4-row tile a pair then fits
+    one row tile, as a k = 3 / 4 pair does on the headline's 16-row tile."""
+    cases = []
+    D, TD, T, NB, pk, GP = 128, 2, 2, 64, 2 * 128 + 8, 4
+    F32 = P.NPU_DT_F32
+    f = lambda *sh: arr(rng.standard_normal(sh).astype(np.float32))
+    a, b, c = f(NB, 2 * TD, D), f(NB, TD, pk), arr(np.zeros((NB, 2 * TD, TD), np.float32))
+    cases.append(Case("c2_qk2").inp(a, b, c).run(P.gemm(TD + T, T, D, a, b, c, F32, F32, F32, D * 4, pk * 4, TD * 4, batch=NB,
+                                                        bsA=2 * TD * D * 4, bsB=TD * pk * 4, bsC=2 * TD * TD * 4)).out(c))
+    a, b, c = f(NB // GP, GP * 2 * TD, D), f(NB // GP, GP * TD, pk), arr(np.zeros((NB // GP, GP * 2 * TD, GP * TD), np.float32))
+    cases.append(Case("c2_qk2g").inp(a, b, c).run(P.gemm(GP * 2 * TD, GP * TD, D, a, b, c, F32, F32, F32, D * 4, pk * 4,
+                                                         GP * TD * 4, batch=NB // GP, bsA=GP * 2 * TD * D * 4,
+                                                         bsB=GP * TD * pk * 4, bsC=GP * 2 * TD * GP * TD * 4)).out(c))
+    return cases
+
+
 def copy_cases():
     src = arr(rng.integers(0, 256, 8192, dtype=np.uint8))
     dst = arr(np.zeros(8192, np.uint8))
@@ -946,8 +963,8 @@ if __name__ == "__main__":
     which, outdir = sys.argv[1], sys.argv[2]
     os.makedirs(outdir, exist_ok=True)
     gens = {"vxu": vxu_cases, "gemm": gemm_cases, "copy": copy_cases, "state": state_cases, "chunk": chunk_cases,
-            "chunk8": chunk8_cases}
-    for k in ([g for g in gens if g not in ("state", "chunk", "chunk8")] if which == "all" else [which]):
+            "chunk8": chunk8_cases, "chunk2": chunk2_cases}
+    for k in ([g for g in gens if g not in ("state", "chunk", "chunk8", "chunk2")] if which == "all" else [which]):
         cs = gens[k]()
         with open(os.path.join(outdir, f"{k}.tests"), "wb") as f:
             for c in cs:
