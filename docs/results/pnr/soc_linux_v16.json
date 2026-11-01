@@ -63,5 +63,18 @@
   },
   "eco3": "nothing to change"
  },
- "finding": "With FC_CCD=0 FC closes hold itself: 2 PrimeTime hold endpoints at -0.00 ns (v14 with CCD: 697 at -0.38 ns) and a 13-line ECO (v14: ~4,500 changes in two passes), so the sign-off keeps its setup: reg->reg -0.02 ns, 156 endpoints, against -0.10 ns on v14 after its ECOs, 1 route DRC against 6. CCD's useful skew was not earning its keep: reg->reg before any ECO is -0.02 ns either way. FC_CCD=0 is the sign-off flow from here."
+ "finding": "With FC_CCD=0 FC closes hold itself: 2 PrimeTime hold endpoints at -0.00 ns (v14 with CCD: 697 at -0.38 ns) and a 13-line ECO (v14: ~4,500 changes in two passes), so the sign-off keeps its setup: reg->reg -0.02 ns, 156 endpoints, against -0.10 ns on v14 after its ECOs, 1 route DRC against 6. CCD's useful skew was not earning its keep: reg->reg before any ECO is -0.02 ns either way. FC_CCD=0 is the sign-off flow from here.",
+ "timing_980mhz": {
+  "period_ns": 1.02,
+  "netlist": "ChipTop.eco2.v",
+  "reg2reg_wns_ns": -0.0,
+  "reg2reg_tns_ns": -0.01,
+  "reg2reg_violators": 4,
+  "reg_to_out_wns_ns": -0.1,
+  "reg_to_out_violators": 3,
+  "in_to_out_wns_ns": -0.32,
+  "in_to_out_violators": 2,
+  "hold_violators": 0,
+  "note": "the same 0.85 ns port latency; the port paths depend on that assumption"
+ }
 }
