@@ -278,7 +278,7 @@ class Qwen35 : public Engine {
   float *gamB_ = nullptr, *betB_ = nullptr, *cumB_ = nullptr, *kbB_ = nullptr, *vbB_ = nullptr, *kbeB_ = nullptr,
         *qkB_ = nullptr, *bigB_ = nullptr, *xtB_ = nullptr, *wqB_ = nullptr, *xB_ = nullptr, *ochB_ = nullptr,
         *kdB_ = nullptr, *fxe_ = nullptr, *fxd_ = nullptr, *aqB_ = nullptr, *pqB_ = nullptr, *fB_ = nullptr, *yB_ = nullptr,
-        *dgB_ = nullptr;
+        *dgB_ = nullptr, *gB_ = nullptr;
   // --dn-lazy: pending k d rows [layer][sequence][head][TD][Dk] and decay [layer][sequence][head]; scratch for the
   // chunk's [k ; k d] rows, the correction coefficients, the fold's A rows and its beta.  uL_ keeps two halves per pair
   // (V' of the pending step at row 0, of the next at row T): uPS_ floats per (sequence, head) pair

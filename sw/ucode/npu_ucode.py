@@ -658,6 +658,8 @@ LLM_IDS = {
     # NPU_CAPS_LDOFF: a depthwise causal conv (kernel 4) over the T new rows of a [3 + T][C] window, one row per
     # sequence: d row t = sum_j s0 row (t + j) * s1 row j (cols = C; CONV2 + CONV2_SILU's arithmetic before the SiLU)
     **{f"NPU_V_CONVT_{t}": 0x31c + t for t in range(1, 9)},
+    "NPU_V_DECAY_STEP": 0x325,     # one row (rows = 1): d[c] = c == imm0 ? 1 : s0[c] * s1   (D row i from row i - 1 and g_i)
+    "NPU_V_TRI_NEG": 0x326,        # d[r,c] = c < r ? -s0*s1 : 0   (the strictly lower part, negated)
 }
 
 
@@ -1039,6 +1041,33 @@ def _llm_programs(L):
     P.st(0, a)
     P.endpass(); P.end()
     L[ID["NPU_V_TRI_UNIT"]] = P
+
+    # the chunk's decay mask by recurrence: D[i, j] = D[i - 1, j] g_i, D[i, i] = 1 (no exp per element; one row per pair
+    # costs its uops one after another, so seven uops instead of decay_mask's ~20)
+    P = Prog("decay_step")
+    P.pass_(0)
+    a = P.tmp(); P.ld(a, 0)
+    b = P.tmp(); P.ld(b, 1)
+    P.op("MUL", a, a, b)
+    io = P.new("IOTA")
+    eq = P.new("CMPEQ", io, "imm0")
+    P.op("SEL", a, eq, 1.0, a)
+    P.st(0, a)
+    P.endpass(); P.end()
+    L[ID["NPU_V_DECAY_STEP"]] = P
+
+    P = Prog("tri_neg")
+    P.pass_(0)
+    a = P.tmp(); P.ld(a, 0)
+    b = P.tmp(); P.ld(b, 1)
+    P.op("MUL", a, a, b)
+    P.op("NEG", a, a)
+    io = P.new("IOTA")
+    lt = P.new("CMPGT", "row", io)    # c < r
+    P.op("SEL", a, lt, a, 0.0)
+    P.st(0, a)
+    P.endpass(); P.end()
+    L[ID["NPU_V_TRI_NEG"]] = P
 
     P = Prog("gdn_gate_log")
     P.emit(I.NPU_U_PASS, k=3)

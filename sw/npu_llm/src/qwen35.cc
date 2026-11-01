@@ -144,7 +144,7 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
       kbB_ = f(NBH * TD * Dk); vbB_ = f(NBH * TD * Dv); kbeB_ = f(NBH * TD * Dk); qkB_ = f(NBH * TD * TD);
       bigB_ = f(NBH * TD * (TD + 1)); xtB_ = f(NBH * TD * TD / 2); wqB_ = f(NBH * 2 * TD * Dk);
       xB_ = f(NBH * 2 * TD * Dv); ochB_ = f(NBH * TD * Dv); kdB_ = f(NBH * Dk * PQ_); fxe_ = f(NBH); fxd_ = f(NBH * TD);
-      aqB_ = f(NBH * 2 * TD * Dk); pqB_ = f(NBH * 2 * TD * PQ_); dgB_ = f(NBH * 2 * TD * 4 * PQ_); fB_ = f(NBH * 2 * TD * TD); yB_ = f(NBH * 2 * TD * Dv);
+      aqB_ = f(NBH * 2 * TD * Dk); pqB_ = f(NBH * 2 * TD * PQ_); dgB_ = f(NBH * 2 * TD * 4 * PQ_); gB_ = f(NBH * TD); fB_ = f(NBH * 2 * TD * TD); yB_ = f(NBH * 2 * TD * Dv);
       if (o_.dn_lazy) {
         pkdL_ = arena_.alloc_t<float>((size_t)(nd * NBH * (lazyR_ - 1) * TD * Dk + 64));
         peL_ = arena_.alloc_t<float>((size_t)(nd * NBH + 64));
@@ -1076,14 +1076,31 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
   }
   g.label("dn.chunk", layer);
   vec(NPU_V_CUMSUM, Hv, TD, B, gamB_, TD * 4, Hv * TD * 4, nullptr, 0, 0, 0, cumB_, TD * 4, Hv * TD * 4);
-  vec(NPU_V_EXP, Hv, TD, B, cumB_, TD * 4, Hv * TD * 4, nullptr, 0, 0, 0, ecum, TD * 4, Hv * TD * 4);
-  {
+  if (dn_v1) {
+    vec(NPU_V_EXP, Hv, TD, B, cumB_, TD * 4, Hv * TD * 4, nullptr, 0, 0, 0, ecum, TD * 4, Hv * TD * 4);
     VecOp m;
     m.fn = NPU_V_DECAY_MASK; m.rows = TD; m.cols = TD; m.batch = NBH;
     m.s0 = cumB_; m.rs0 = 4; m.cs0 = 0; m.bs0 = TD * 4;
     m.s1 = cumB_; m.rs1 = 0; m.cs1 = 1; m.bs1 = TD * 4;
     m.d = dm; m.rsD = TD * 4; m.bsD = TD * TD * 4;
     g.vec(m);
+  } else {
+    // The T x T factors cost per row, whatever the lanes (a row's uops run one after another: at 1,024 pairs a decay
+    // mask of 97 cycles per row, an inverse of 14 small GEMM entries per pair).  exp as one long row of all pairs;
+    // D[i, j] = D[i - 1, j] g_i, one short row per pair (rounding-level from exp(cum_i - cum_j))
+    vec(NPU_V_EXP, 1, NBH * TD, 1, cumB_, 0, 0, nullptr, 0, 0, 0, ecum, 0, 0);
+    vec(NPU_V_EXP, 1, NBH * TD, 1, gamB_, 0, 0, nullptr, 0, 0, 0, gB_, 0, 0);
+    for (int64_t i = 0; i < TR; i++) {
+      VecOp m;
+      m.fn = NPU_V_DECAY_STEP; m.rows = 1; m.cols = TR; m.batch = NBH;
+      if (i) {
+        m.s0 = dm + (i - 1) * TD; m.rs0 = 0; m.bs0 = TD * TD * 4;
+        m.s1 = gB_ + i; m.rs1 = 0; m.cs1 = 0; m.bs1 = TD * 4;
+      }
+      m.d = dm + i * TD; m.rsD = 0; m.bsD = TD * TD * 4;
+      m.imm0 = (float)i;
+      g.vec(m);
+    }
   }
   // k beta, v beta (v from the token-major conv rows), k beta exp(cum)
   if (dn_v1) vec(NPU_V_MUL, TR, Dk, NBH, pB, pk * 4, TD * pk * 4, betB_, 4, 0, TD * 4, kbB_, Dk * 4, TD * Dk * 4);
@@ -1164,19 +1181,25 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
       dots_gemm(pB, pk * 4, TD, TR);
     }
     {
-      VecOp v;  // M = I + strictly_lower((k beta k^T) * D) in the diagonal-block layout
-      v.fn = NPU_V_TRI_UNIT; v.rows = TD; v.cols = TD; v.batch = NBH;
+      VecOp v;  // -strictly_lower((k beta k^T) * D) of M = I + strictly_lower(..)
+      v.fn = NPU_V_TRI_NEG; v.rows = TR; v.cols = TR; v.batch = NBH;
       v.s0 = pqB_; v.rs0 = PQ * 4; v.bs0 = 2 * TD * PQ * 4;
       v.s1 = dm; v.rs1 = TD * 4; v.bs1 = TD * TD * 4;
-      v.d = bigB_; v.rsD = TD * 4; v.bsD = TD * (TD + 1) * 4;
+      v.d = bigB_; v.rsD = TD * 4; v.bsD = TD * TD * 4;
       g.vec(v);
     }
     g.label("dn.chunk_inv", layer);
-    for (int64_t sb = 1; sb < TD; sb *= 2) {
-      const int64_t P = NBH * TD / (2 * sb), bs = 2 * sb * (TD + 1) * 4;
-      gemm(sb, sb, sb, bigB_ + sb * TD, TD * 4, bs, bigB_, TD * 4, bs, true, xtB_, sb * 4, sb * sb * 4, 1.f, false, P);
-      gemm(sb, sb, sb, bigB_ + sb * TD + sb, TD * 4, bs, xtB_, sb * 4, sb * sb * 4, true, bigB_ + sb * TD, TD * 4, bs,
-           -1.f, false, P);
+    // M^-1 by a forward sweep into F's top rows: from I, X[i, :] += -L[i, j] X[j, :] for j < T, i > j (RANK1 over the
+    // rows below j, X[j, :] having j + 1 columns): T (T - 1) / 2 rows per pair
+    vec(NPU_V_COPY, TR, TR, NBH, ident_, Dk * 4, 0, nullptr, 0, 0, 0, fB_, TD * 4, 2 * TD * TD * 4);
+    for (int64_t j = 0; j + 1 < TR; j++) {
+      VecOp v;
+      v.fn = NPU_V_RANK1; v.rows = TR - 1 - j; v.cols = j + 1; v.batch = NBH;
+      v.s0 = fB_ + (j + 1) * TD; v.rs0 = TD * 4; v.bs0 = 2 * TD * TD * 4; v.imm0 = 1.f;
+      v.s1 = bigB_ + (j + 1) * TD + j; v.rs1 = TD * 4; v.cs1 = 0; v.bs1 = TD * TD * 4;
+      v.s2 = fB_ + j * TD; v.rs2 = 0; v.cs2 = 1; v.bs2 = 2 * TD * TD * 4;
+      v.d = fB_ + (j + 1) * TD; v.rsD = TD * 4; v.bsD = 2 * TD * TD * 4;
+      g.vec(v);
     }
     g.label("dn.chunk", layer);
     // Q = s (q k^T) * D into qkB_; F = [M^-1 ; N] with N = Q M^-1 (T x T: a short VXU chain on TD x TD data)
@@ -1190,8 +1213,24 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
       o.imm0 = qscale; o.imm1 = 0.f;
       g.vec(o);
     }
-    vec(NPU_V_COPY, TR, TD, NBH, bigB_, TD * 4, TD * (TD + 1) * 4, nullptr, 0, 0, 0, fB_, TD * 4, 2 * TD * TD * 4);
-    small_mm(qkB_, TD, TD * TD, bigB_, TD * (TD + 1), fB_ + TD * TD, TD, 2 * TD * TD, TD, true);
+    // N = Q X, both lower triangular: row r of N sums j <= r, X[j, :] has j + 1 columns (T (T + 1) / 2 rows per pair)
+    for (int64_t j = 0; j < TR; j++) {
+      VecOp v;
+      float *Nr = fB_ + TD * TD + j * TD;
+      v.rows = TR - j; v.cols = j ? j + 1 : TR; v.batch = NBH;
+      if (j == 0) {
+        v.fn = NPU_V_MUL;
+        v.s0 = qkB_; v.rs0 = TD * 4; v.cs0 = 0; v.bs0 = TD * TD * 4;
+        v.s1 = fB_; v.rs1 = 0; v.cs1 = 1; v.bs1 = 2 * TD * TD * 4;
+      } else {
+        v.fn = NPU_V_RANK1;
+        v.s0 = Nr; v.rs0 = TD * 4; v.bs0 = 2 * TD * TD * 4; v.imm0 = 1.f;
+        v.s1 = qkB_ + j * TD + j; v.rs1 = TD * 4; v.cs1 = 0; v.bs1 = TD * TD * 4;
+        v.s2 = fB_ + j * TD; v.rs2 = 0; v.cs2 = 1; v.bs2 = 2 * TD * TD * 4;
+      }
+      v.d = Nr; v.rsD = TD * 4; v.bsD = 2 * TD * TD * 4;
+      g.vec(v);
+    }
     // [k beta e ; q e] S (the state read once), t = v beta - (k beta e) S, [V' ; N t] = F t
     if (corr) {
       // S_eff = E S + (k d)^T V'_pending: [k beta e ; q e] S_eff = E ([k beta e ; q e] S) + C V'_pending

@@ -107,6 +107,9 @@ class HWConfig:
     state_ng_lat: float = 2.41   # state GEMM: cycles per column group per cycle of memory latency (see op_time "state")
     dn_vec_bpe_pf: float = 129.0  # the same for prefill chunks
     gemm_gskip: bool = True       # GEMM skips empty column groups (NPU_CAPS_GSKIP): the chunk's dots over 4 pairs
+    dn_small_sweep: bool = True  # DeltaNet chunk: decay recurrence and forward-sweep inverse (npu-llm, not linux-v23)
+    dn_mask_row: float = 97.0    # DeltaNet chunk: decay-mask cycles per row (op_time "state")
+    dn_tri_row: float = 31.0     # ... TRI_UNIT
     dn_vec_pair: float = 36.6e3  # DeltaNet verify VXU bytes per (sequence, head) pair and layer ...
     dn_vec_row: float = 24.4e3   # ... plus per row (T = 5: 124 bytes per element, T = 4: 131; op_time "state")
     dn_vec_bpe: float = 124.0    # DeltaNet VXU bytes per (row x head x (dk + dv)) element (verify steps; op_time "state")
@@ -323,6 +326,22 @@ class HWConfig:
                 g1 = max(comp, traffic) + 120
             fin = rows * dv / min(self.nt, 16) + 65 + lat0
             chunk = heads * seqs * (g1 + fin) / P / f
+            # the chunk's T x T factors per pair: too short for the lanes, they cost per row (a row's uops one after
+            # another).  CAL (socperf_v16, Qwen3.5-9B batched MTP, profile, cycles per row or GEMM entry): decay mask 97,
+            # TRI_UNIT 31, per-pair MUL / AXPBY 15, RANK1 19, copy 9, the inverse's small GEMMs ~55 per entry
+            if self.dn_small_sweep:
+                # npu-llm since the decay recurrence and forward sweep: T rows of each factor, ESTIMATED from uop counts
+                # (decay_step 10 and tri_neg 11 uops, decay_mask's 26 took 97 cycles): 30 per row
+                small = T * (30 + 30 + 9 + 2 * 15) + (T * (T - 1) // 2 + T * (T + 1) // 2) * 19
+            else:
+                small = TD * (self.dn_mask_row + self.dn_tri_row) + T * (2 * 15 + 9) + T * T * 19
+                ninv = 0
+                sb = 1
+                while sb < TD:
+                    ninv += 2 * TD // (2 * sb)
+                    sb *= 2
+                small += ninv * 55
+            chunk += heads * seqs * small / P / f
             # the DeltaNet VXU ops (short conv, l2 norms, gates, the chunk's elementwise ops, output norm) are bound by
             # their requested bytes at this size: CAL (host emulation of npu-llm, NL_HWPROF, Qwen3.5-9B, 32 sequences,
             # T = 5): 3.90 GB per step = 124 bytes per (row x head x (dk + dv)) element and layer with the one-pass conv
@@ -334,7 +353,7 @@ class HWConfig:
             vx = max(vx, dn_bytes / self.bw)
             # descriptors: the chunk and fix-up ~46, per sequence block (B <= TD) or chunk row: the l2 norms, v beta and
             # the output moves 6 each (sw/npu_llm emit_dn_defer; the short conv batched over the sequences)
-            nd = 46 + 6 * (seqs if seqs <= TD else T) + (4 if self.gemm_gskip else 0)
+            nd = 46 + 6 * (seqs if seqs <= TD else T) + (4 if self.gemm_gskip else 0) + (3 if self.dn_small_sweep else 0)
             return max(up, st / self.bw) + vx + epi + chunk + nd * ov
         if op.kind == "vec":
             return max(vx, op.dram_bytes / self.bw) + 6 * ov
@@ -457,7 +476,9 @@ class HWConfig:
         mxu = (self.macs_per_cycle * u["mac_area_um2"] + T * self.mt * self.nt * (self.kt // 32) * u["fma_area_um2"]) * 1e-6 * la * LOGIC_PNR
         vxu = (self.vxu_lanes * u["vxu_lane_um2"] + self.sfu_lanes * u["sfu_lane_um2"]) * 1e-6 * la * LOGIC_PNR
         sram_mm2_per_mb = 8.0 / n["sram"] * 1.15  # MB -> Mb, plus periphery
-        spm = self.spm_mb * T * sram_mm2_per_mb
+        # byte write enables: NPU_GF_A_KM scatters A rows into the banks under a byte mask.  ASSUMPTION +10 % (compiled
+        # bit-write SRAM periphery, typically 5-15 %; the 28 nm dual-port macro has none, P&R v16 maps that bank to flops)
+        spm = self.spm_mb * T * sram_mm2_per_mb * 1.10
         l2 = self.l2_mb * sram_mm2_per_mb
         cpu = self.cpu_cores * u["cpu_core_mm2"] * la
         ctrl = u["ctrl_mm2"] * la * LOGIC_PNR

@@ -115,3 +115,23 @@ speculation (mtp, k=3): drafted 192 accepted 184 (95.8%), accept histogram: 0 0 
   vec     3301.2 MB per verify step
   vec bytes per (row x head x 256) element and layer: 131.2
 with section 3 (T = 5: 3.90 GB): DeltaNet VXU bytes per layer = pairs x (36.6 KB + 24.4 KB x T) (model/hw.py dn_vec_pair / dn_vec_row)
+
+## 8. The chunk's T x T factors: decay mask by recurrence, M^-1 by a forward sweep, N triangular (per-row cost)
+Board profile (socperf_v16, B = 16, k = 2), cycles per row / entry, independent of the lanes: decay mask 97, TRI_UNIT 31, small MUL 15,
+RANK1 19, copy 9, the inverse's small GEMMs ~55 per entry.  Qwen3.5-0.8B, previous build (old) vs recurrence + sweep (new) vs per-token slots:
+prod k=1 B=4: first diff vs slots old [90, 83, 36, 313] new [90, 83, 57, 313] lens [261, 271, 57, 313] accepted [91, 75, 71] descs [58440, 59160, 55575]
+prod k=1 B=9: first diff vs slots old [90, 83, 36, 313] new [90, 83, 57, 313] lens [261, 271, 57, 313] accepted [199, 167, 156] descs [88760, 89480, 116727]
+prod k=2 B=4: first diff vs slots old [90, 162, 36, 313] new [90, 271, 36, 313] lens [261, 271, 57, 313] accepted [121, 115, 92] descs [49740, 51884, 58872]
+prod k=2 B=9: first diff vs slots old [90, 162, 36, 313] new [90, 271, 36, 313] lens [261, 271, 57, 313] accepted [261, 246, 201] descs [71970, 74855, 124311]
+prod k=3 B=4: first diff vs slots old [149, 162, 36, 313] new [76, 162, 36, 176] lens [261, 271, 57, 313] accepted [120, 121, 96] descs [57579, 66565, 66433]
+prod k=3 B=9: first diff vs slots old [149, 162, 36, 313] new [76, 162, 36, 176] lens [261, 271, 57, 313] accepted [253, 268, 209] descs [86223, 98681, 140771]
+prod k=4 B=4: first diff vs slots old [90, 271, 36, 313] new [90, 271, 36, 313] lens [261, 271, 57, 313] accepted [134, 127, 99] descs [52416, 53928, 75060]
+prod k=4 B=9: first diff vs slots old [90, 271, 36, 313] new [90, 271, 36, 313] lens [261, 271, 57, 313] accepted [288, 272, 216] descs [80276, 81788, 159450]
+fp32 k=1 B=4: first diff vs slots old [99, 162, 57, 327] new [99, 162, 57, 327] lens [267, 280, 57, 327] accepted [69, 69, 71] descs [58681, 59419, 54483]
+fp32 k=1 B=9: first diff vs slots old [99, 162, 57, 327] new [99, 162, 57, 327] lens [267, 280, 57, 327] accepted [151, 151, 155] descs [89759, 90497, 115635]
+fp32 k=2 B=4: first diff vs slots old [90, 162, 57, 327] new [99, 162, 57, 327] lens [267, 280, 57, 327] accepted [96, 90, 91] descs [52032, 55896, 56064]
+fp32 k=2 B=9: first diff vs slots old [90, 162, 57, 327] new [99, 162, 57, 327] lens [267, 280, 57, 327] accepted [211, 197, 198] descs [75744, 81090, 119520]
+fp32 k=3 B=4: first diff vs slots old [267, 274, 57, 327] new [267, 178, 57, 327] lens [267, 280, 57, 327] accepted [99, 96, 97] descs [52969, 56480, 65317]
+fp32 k=3 B=9: first diff vs slots old [267, 274, 57, 327] new [267, 178, 57, 327] lens [267, 280, 57, 327] accepted [215, 208, 210] descs [79877, 84256, 139655]
+fp32 k=4 B=4: first diff vs slots old [99, 179, 57, 279] new [99, 179, 57, 279] lens [267, 280, 57, 327] accepted [95, 95, 98] descs [60384, 62166, 76322]
+fp32 k=4 B=9: first diff vs slots old [99, 179, 57, 279] new [99, 179, 57, 279] lens [267, 280, 57, 327] accepted [209, 210, 214] descs [93219, 95001, 163525]

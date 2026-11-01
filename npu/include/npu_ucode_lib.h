@@ -1000,6 +1000,16 @@ static const uint64_t npu_uprog_convt_8[58] = {
   0x0000000004048823ull, 0x000000000408a823ull, 0x00000000040cc823ull, 0x0000000740010011ull,
   0x0000000000000002ull, 0x0000000000000000ull,
 };
+static const uint64_t npu_uprog_decay_step[10] = {
+  0x0000000000000001ull, 0x0000000000000010ull, 0x0000000000002110ull, 0x0000000000040022ull,
+  0x0000000000000234ull, 0x0000000000404328ull, 0x3f80000000506029ull, 0x0000000000000011ull,
+  0x0000000000000002ull, 0x0000000000000000ull,
+};
+static const uint64_t npu_uprog_tri_neg[11] = {
+  0x0000000000000001ull, 0x0000000000000010ull, 0x0000000000002110ull, 0x0000000000040022ull,
+  0x000000000000002bull, 0x0000000000000234ull, 0x00000000000aa327ull, 0x000000000a006029ull,
+  0x0000000000000011ull, 0x0000000000000002ull, 0x0000000000000000ull,
+};
 
 typedef struct { unsigned fn; const char *name; const uint64_t *prog; unsigned len; } npu_uprog_entry_t;
 static const npu_uprog_entry_t npu_uprog_table[] = {
@@ -1098,8 +1108,10 @@ static const npu_uprog_entry_t npu_uprog_table[] = {
   {0x322, "convt_6", npu_uprog_convt_6, 46},
   {0x323, "convt_7", npu_uprog_convt_7, 52},
   {0x324, "convt_8", npu_uprog_convt_8, 58},
+  {0x325, "decay_step", npu_uprog_decay_step, 10},
+  {0x326, "tri_neg", npu_uprog_tri_neg, 11},
 };
-#define NPU_UPROG_TABLE_LEN 95
+#define NPU_UPROG_TABLE_LEN 97
 #define NPU_V_QUANT_Q8_PRESCALE 0x264
 #define NPU_V_LNSTATS 0x100
 #define NPU_V_SOFTMAX_NANROW 0x101
@@ -1140,4 +1152,6 @@ static const npu_uprog_entry_t npu_uprog_table[] = {
 #define NPU_V_CONVT_6 0x322
 #define NPU_V_CONVT_7 0x323
 #define NPU_V_CONVT_8 0x324
+#define NPU_V_DECAY_STEP 0x325
+#define NPU_V_TRI_NEG 0x326
 #endif
