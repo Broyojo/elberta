@@ -281,6 +281,13 @@ Kernel findings:
   setup (216; the DMA reorder-buffer reads again, as on v12 after its ECOs), 6 route DRCs, power unchanged.
   Gate-level simulation of the signed-off netlist (after both ECOs, zero delay): copy, gemm, vec and stream PASS,
   the tiny LLM's tokens identical to RTL (v14's RTL predates A_KM, which the v16 P&R carries).
+  **P&R v16** (`docs/results/pnr/soc_linux_v16.json`: v14 + A_KM, the VXU row offsets and the GEMM column-group
+  skipping, FC's concurrent clock / data optimisation off, 17 h): the hold problem of v10–v14 is gone.  PrimeTime
+  hold 2 endpoints at −0.00 ns (v14: 697 at −0.38 ns), closed by a 13-line placement-aware ECO (v14: ~4,500 changes in
+  two passes; a second pass here finds nothing), so sign-off keeps reg→reg setup at **−0.02 ns** (156 endpoints, the
+  VXU special unit), against −0.10 ns on v14 after its ECOs; 1 route DRC, vectorless power 0.189 W.  CCD's useful skew
+  bought nothing: reg→reg before any ECO is −0.02 ns with or without it.  Cell area +0.7 %: A_KM's byte-masked A-bank
+  writes do not fit the masked-write-less dual-port SRAM macro, so one 64 × 512 bank moved to flops (+33 k).
 * **FPGA SoC with the VRF read gating (`socperf_v6`):** bare-metal regression PASS (tiny Qwen3.5 tokens identical),
   stream unchanged, Qwen3.5-0.8B greedy / MTP / profiled runs on Linux generate text identical to `socperf_v5` with
   NPU busy cycles within 0.14 % (`docs/results/fpga/v6/`, `docs/fpga.md`).

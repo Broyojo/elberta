@@ -1,0 +1,67 @@
+{
+ "label": "Whole SoC, P&R v16: v14 + NPU_GF_A_KM and its A prefetch + VXU LD / ST row offsets (NPU_CAPS_LDOFF) + GEMM column-group skipping (NPU_CAPS_GSKIP), FC's concurrent clock / data optimisation OFF",
+ "_note": "run_soc.sh NpuLinuxV16Config 1.0 soc_linux_v16 (NpuLinuxConfig under another name) with MEM_FLOP_DEPTH=8 MEM_CLOCK_GATE=1 FC_SAIF_MAP=1 FC_MAX_TRAN=\"0.15 0.3\" FC_CCD=0, a fresh run from RTL (17.0 h). Areas in um^2. Sign-off (v16signoff.sh): PrimeTime with the 0.85 ns port latency, the placement-aware hold ECO (13 lines; the second pass found nothing to change), vectorless power.",
+ "memories": {
+  "macros_area_um2": 2612116,
+  "note": "A_KM's byte-masked writes keep the A bank out of the masked-write-less dual-port SRAM macro: one 64 x 512 bank moved to flops (+33 k flops, -95.6 k um^2 of macro; cell area +0.7 %). The headline's megabyte scratchpads need an SRAM with byte write enables."
+ },
+ "std_cell_area_um2": {
+  "total": 1865676,
+  "combinational": 778550,
+  "buf_inv": 67058,
+  "noncombinational": 1087126
+ },
+ "total_cell_area_um2": 4477792,
+ "sequential_cells": 449506,
+ "utilization": 0.362,
+ "timing_1ghz": {
+  "fc_after_compile": {
+   "wns_ns": -0.0,
+   "violators": 2
+  },
+  "fc_after_clock_opt": {
+   "wns_ns": -0.22,
+   "tns_ns": -1.17,
+   "violators": 19,
+   "hold_violators": 0
+  },
+  "fc_after_route_opt": {
+   "wns_ns": -0.09,
+   "tns_ns": -0.27,
+   "violators": 21,
+   "hold_violators": 0
+  },
+  "primetime_route": {
+   "reg2reg_wns_ns": -0.02,
+   "reg2reg_tns_ns": -0.97,
+   "reg2reg_violators": 156,
+   "hold_wns_ns": -0.0,
+   "hold_violators": 2,
+   "worst": "the VXU special unit (k -> acc), -0.02 ns"
+  },
+  "primetime_ports_io_latency_0p85": {
+   "in_to_reg_wns_ns": 0.0,
+   "in_to_reg_violators": 0,
+   "reg_to_out_wns_ns": -0.12,
+   "reg_to_out_violators": 34,
+   "in_to_out_wns_ns": -0.33,
+   "in_to_out_violators": 2
+  }
+ },
+ "power_w_primetime": {
+  "vectorless_total": 0.1894
+ },
+ "hold_eco_physical": {
+  "eco2": {
+   "change_lines": 13,
+   "setup_reg2reg_wns_ns": -0.02,
+   "setup_reg2reg_tns_ns": -0.97,
+   "setup_reg2reg_violators": 156,
+   "hold_violators": 0,
+   "drc": 1,
+   "power_w": 0.1894
+  },
+  "eco3": "nothing to change"
+ },
+ "finding": "With FC_CCD=0 FC closes hold itself: 2 PrimeTime hold endpoints at -0.00 ns (v14 with CCD: 697 at -0.38 ns) and a 13-line ECO (v14: ~4,500 changes in two passes), so the sign-off keeps its setup: reg->reg -0.02 ns, 156 endpoints, against -0.10 ns on v14 after its ECOs, 1 route DRC against 6. CCD's useful skew was not earning its keep: reg->reg before any ECO is -0.02 ns either way. FC_CCD=0 is the sign-off flow from here."
+}
