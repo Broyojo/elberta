@@ -247,15 +247,24 @@ per verify row.
 
 ## 6. Where the headline step goes, and the next levers
 
-Qwen3.5-9B on the headline SoC (N4 at 1.7 GHz, three tiles of a 16×32×32 MXU with 4 MB scratchpad, 1024 VXU lanes,
-256-bit LPDDR5X-9600), 32 agents, INT4 KV, MTP with 4 drafts at 8k context (drafts attending to the last 2,048
-positions): about 78 ms per step for 109 tokens.  The DeltaNet layers 39 % (1.27 ms per layer: their VXU ops, bound by
-the bytes they request -- 36.6 KB per (sequence, head) pair plus 24.4 KB per row; the state update, folded every other
-step (`--dn-lazy`); the state GEMM; the chunk's two batched GEMMs, the dot products over 4 pairs per batch entry;
-descriptors), weight GEMMs 25.5 % (one pass over the weights for the 160 verify rows), attention 19 % (per verify
-layer: INT4 K / V, scores, softmax and P' quantisation on the VXU, run in sequence, and about 10 descriptors per
-sequence, the tiles taking a share of the sequences each), the four draft passes 8 %, other VXU 5.5 %, KV rotations
-2 %.  (3 drafts with a 2 MB scratchpad: 69 ms for 96 tokens, within 0.5 % on cost.)
+Qwen3.5-9B on the headline SoC (N4 at 1.7 GHz, three tiles of a 16×32×32 MXU with 2 MB scratchpad, 1024 VXU lanes,
+256-bit LPDDR5X-9600), 32 agents, INT4 KV, MTP with 3 drafts at 8k context (drafts attending to the last 2,048
+positions): about 72 ms per step for 96 tokens.  The DeltaNet layers 41 % (1.24 ms per layer: their VXU ops, bound by
+the bytes they request -- 36.6 KB per (sequence, head) pair plus 24.4 KB per row; the chunk's T × T factors, bound by
+rows; the state update, folded every other step (`--dn-lazy`); the state GEMM; the chunk's two batched GEMMs, the dot
+products over 4 pairs per batch entry; descriptors), weight GEMMs 26 % (one pass over the weights for the 128 verify
+rows), attention 19 % (per verify layer: INT4 K / V, scores, softmax and P' quantisation on the VXU, run in sequence,
+and about 10 descriptors per sequence, the tiles taking a share of the sequences each), the three draft passes 7 %,
+other VXU 5 %, KV rotations 2 %.
+
+**Correction (October 31): per-row costs.**  The chunk's T × T factors (decay mask, M, M⁻¹, N) run one short row per
+pair, and a row's uops run one after another whatever the lanes (socperf_v16: 97 cycles per row of the decay mask, 31 of
+TRI_UNIT, ~55 per small GEMM entry of the doubling inverse).  That is about 1.5 % of a step on the board at 16 agents and
+k = 2, so the board did not show it, but about 12 ms of the headline's step at 1,024 pairs and TD = 8, charged to
+nothing: the headline was really 90 ms at $0.0063 (4 drafts), or 76 ms at $0.0060 (3 drafts).  Charging it takes the
+board gap from −4.6 to −3.4 %.  `npu-llm` now computes D by recurrence (`DECAY_STEP`), M⁻¹ by a forward sweep over the
+T real rows and N over its triangle: 72 ms, $0.0058.  The new programs' per-row costs are estimated from their uop
+counts until the board measures them (`fpga/host/runs/batch_v24.sh`).
 
 **Correction (October 28).**  Until then the model charged the DeltaNet layers' VXU ops by their lane-ops only, and
 put this step at 65 ms ($0.0046 per million tokens at 52.6 tok/s per agent; $0.0048 at 50 without the draft window).
@@ -307,7 +316,7 @@ Changes that would still move it, none implemented:
 
 * **Concurrent engines.** The sequencer runs one descriptor at a time (`NpuRoCC.scala`: launch, wait for done,
   drain), and the engines share the DMA's client ports, switched by the active engine. Overlapping the VXU's softmax
-  for one sequence with the GEMM engine's QK / P·V of the next (about 3.6 ms of the 78 ms, −4.5 %) needs per-engine
+  for one sequence with the GEMM engine's QK / P·V of the next (about 3.6 ms of the 72 ms, −5 %) needs per-engine
   DMA clients (11 read / 4 write instead of 5 / 2, each with its reorder buffer), an async descriptor flag and fence,
   and npu-llm emitting sequences with two register banks and double-buffered scores. (A sequencer-only version was
   tried in RTL: the asynchronous engine lost its DMA port when the next descriptor took it, and hung.)
