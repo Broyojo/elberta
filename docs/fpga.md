@@ -360,9 +360,9 @@ word's mt and nt).
 stays R = 2.
 
 k = 4 (linux-v23, `fpga/host/runs/batch_k4.sh`, `docs/results/fpga/v16/v16_batch9_k4.log`, `model/fpga_calib.py
-v16bk4`): 619.8 / 2018.8 / 4032.5 M cycles per step at B = 4 / 16 / 32, the model −5.0 / −4.9 / −4.8 %: the same
-gap as k = 2, so draft length does not open a new error term.  (These runs predate the per-row charge for the
-chunk's T × T factors; with it the k = 2 gap was −3.0 to −3.4 %.)
+v16bk4`): 619.8 / 2018.8 / 4032.5 M cycles per step at B = 4 / 16 / 32, the model −5.0 / −4.9 / −4.8 %, against
+−3.0 / −3.4 % at k = 2 (B = 32 / 16, the same model): something that grows with the rows per sequence is undercharged
+by about 1.5 % of a step from 3 to 5 rows.  The k = 4 profile in `batch_v24.sh` is to find it.
 
 ### The one-pass DeltaNet conv on the board (`socperf_v15`: v14 + VXU LD / ST row offsets, NPU_CAPS_LDOFF; 50 MHz, met; `linux-v21.elf`, `fpga/host/runs/batch_v21.sh`)
 
