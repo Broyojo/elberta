@@ -63,7 +63,7 @@ and $0.0058.
 
 6. VCU128 bitstream socperf_v17 (NpuFpgaPerfV2Config: socperf_v16 + a second 16-lane engine, 50 MHz, HBM, 512-bit memory port), 2026-11-02:
    timing met; 968.9 k CLB LUTs and 391.6 k registers against socperf_v16's 766.7 k / 305.6 k (+26 % / +28 %: one engine and its five DMA
-   clients; the FPGA spends LUTs on the clients' 1024-bit realigners and flop reorder buffers).  Not yet on the board (system76 offline).
+   clients; how it splits between them is not in the hierarchy report, P&R v17 will show it).  Not yet on the board (system76 offline).
 
 Not measured: the board (offline), a 64-lane SoC, P&R of an NPU with several engines (the DMA grows from 7 + 3 to 17 + 9 clients per tile at
 four engines), 1.7 GHz.  The model's per-row T x T terms still divide by tiles only: conservative.
