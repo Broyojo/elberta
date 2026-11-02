@@ -291,6 +291,8 @@ class Qwen35 : public Engine {
   Graph &lazy_flush_graph(int si, int T, int p);  // --dn-lazy: fold sequence si's p pending updates into its state
   int lazy_prep(const std::vector<int> &sids, int T, bool deferred_step);  // flush as needed; the batch's pending count
   bool deferred(int T) const { return !o_.gdn_vxu && o_.gdn_deferred && T > 1 && T <= TD_ && TD_ <= 64; }
+  // this layer's conv output is pre-SiLU: the verify step's readers apply it (L2NORM_SILU, SILU_MUL)
+  bool silu_late_ = false;
 
   // per-sequence memory geometry
   int64_t k_layer_ = 0, ks_layer_ = 0, v_layer_ = 0, vs_layer_ = 0;  // bytes per attention layer

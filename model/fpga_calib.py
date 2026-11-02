@@ -205,6 +205,8 @@ if __name__ == "__main__":
         batch_check(BUILD[:-5])
     elif BUILD.endswith("batchprof"):  # fpga/host/runs/batchprof.sh
         batchprof_check(BUILD[:-9])
+    elif BUILD.endswith("b26"):  # fpga/host/runs/batch_v26.sh (socperf_v17): k = 3 profiles, B = 16 / 32
+        batchprof_check(BUILD[:-3], "batch9_v26", "b26prof", sweep=True)
     elif BUILD.endswith("b25"):  # fpga/host/runs/batch_v25.sh (socperf_v17): one VXU engine against two
         batch_check(BUILD[:-3], "batch9_v25", "b25", sweep=True, engines=2)
     elif BUILD.endswith("b24"):  # fpga/host/runs/batch_v24.sh: k = 4 profile and runs (decay recurrence, forward sweep), k = 1 dots grouped

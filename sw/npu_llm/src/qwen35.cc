@@ -699,6 +699,11 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
   // weight rows read once; CONV2 + CONV2_SILU read 4 window rows and 4 weight rows per output row), then SILU in place
   static const bool ldoff = (npurt::caps() & NPU_CAPS_LDOFF) && !(getenv("NL_NO_LDOFF") && atoi(getenv("NL_NO_LDOFF")));
   const bool convt = ldoff && !pw && T <= 8;
+  // a deferred verify step reads the conv output only in its q / k L2 norms and v beta: they apply the SiLU as they load
+  // (bit-identical), which saves its pass over the T rows (8 KB per (sequence, head) pair and layer at T = 4;
+  // NL_NO_SILU_LATE=1: the pass)
+  static const bool silu_late_ok = !(getenv("NL_NO_SILU_LATE") && atoi(getenv("NL_NO_SILU_LATE")));
+  silu_late_ = silu_late_ok && convt && !o_.gdn_vxu && !inplace && deferred(T);
   auto conv_rows = [&](float *win, int64_t rsw, int64_t rows, float *out, int64_t rso) {
     VecOp v;
     v.fn = NPU_V_CONVT_1 + (uint32_t)(T - 1); v.rows = rows; v.cols = C;
@@ -706,6 +711,7 @@ void Qwen35::emit_dn(Graph &g, const LayerW &w, int di, int64_t M, int T, const 
     v.s1 = w.d.convw; v.rs1 = 0;
     v.d = out; v.rsD = rso;
     g.vec(v);
+    if (silu_late_) return;
     VecOp sl;
     sl.fn = NPU_V_SILU; sl.rows = rows * T; sl.cols = C;
     sl.s0 = out; sl.rs0 = C * 4;
@@ -1049,15 +1055,22 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
   };
   // l2-normalised k / q of every (sequence, head, chunk row) into pB = [B Hv][TD][k | q | pad]
   g.label("dn.qk_l2norm", layer);
+  // q has no reader but the chunk's A operand [k beta ; q] and q e (the fix-up reads only k): the norm writes it there,
+  // which saves a copy per pair (NL_NO_QDIRECT=1: into pB and copied; NL_DN_V1 reads it from pB)
+  static const bool qdirect = !dn_v1 && !(getenv("NL_NO_QDIRECT") && atoi(getenv("NL_NO_QDIRECT")));
   for (int which = 0; which < 2; which++)
     for (int64_t r = 0; r < rep; r++)
       for (int64_t x = 0; x < (per_b ? B : TR); x++) {
         VecOp v;  // rows: the Hk k-heads (pack head hk rep + r)
-        v.fn = NPU_V_L2NORM; v.rows = Hk; v.cols = Dk; v.batch = per_b ? TR : B;
+        v.fn = silu_late_ ? NPU_V_L2NORM_SILU : NPU_V_L2NORM; v.rows = Hk; v.cols = Dk; v.batch = per_b ? TR : B;
         v.s0 = conv_ + (per_b ? x * T : x) * C + (which ? Hk * Dk : 0); v.rs0 = Dk * 4;
         v.bs0 = (per_b ? C : T * C) * 4;
         v.d = pB + ((per_b ? x * Hv : 0) + r) * TD * pk + (per_b ? 0 : x) * pk + (which ? 0 : Dk);
         v.rsD = rep * TD * pk * 4; v.bsD = (per_b ? pk : Hv * TD * pk) * 4;
+        if (qdirect && which == 0) {  // q straight into the dot-product GEMM's A rows [TD, TD + T) of each pair
+          v.d = aqB_ + ((per_b ? x * Hv : 0) + r) * 2 * TD * Dk + (TD + (per_b ? 0 : x)) * Dk;
+          v.rsD = rep * 2 * TD * Dk * 4; v.bsD = (per_b ? Dk : Hv * 2 * TD * Dk) * 4;
+        }
         v.imm0 = 1e-6f;
         g.vec(v);
       }
@@ -1106,7 +1119,7 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
   if (dn_v1) vec(NPU_V_MUL, TR, Dk, NBH, pB, pk * 4, TD * pk * 4, betB_, 4, 0, TD * 4, kbB_, Dk * 4, TD * Dk * 4);
   for (int64_t x = 0; x < (per_b ? B : TR); x++) {
     VecOp v;
-    v.fn = NPU_V_MUL; v.cols = Dv;
+    v.fn = silu_late_ ? NPU_V_SILU_MUL : NPU_V_MUL; v.cols = Dv;
     if (per_b) {  // sequence x: rows = chunk rows, batch = heads
       v.rows = TR; v.batch = Hv;
       v.s0 = conv_ + x * T * C + 2 * Hk * Dk; v.rs0 = C * 4; v.bs0 = Dv * 4;
@@ -1128,9 +1141,11 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
     //   chunk's dot products are one GEMM [k beta ; q] k^T and its outputs one GEMM [M^-1 ; N] (v beta - (k beta e) S).
     // Equal to the chained form up to fp32 rounding (different association).
     vec(NPU_V_MUL, TR, Dk, NBH, pB, pk * 4, TD * pk * 4, betB_, 4, 0, TD * 4, aqB_, Dk * 4, 2 * TD * Dk * 4);
-    vec(NPU_V_COPY, TR, Dk, NBH, pB + Dk, pk * 4, TD * pk * 4, nullptr, 0, 0, 0, aqB_ + TD * Dk, Dk * 4, 2 * TD * Dk * 4);
+    if (!qdirect)
+      vec(NPU_V_COPY, TR, Dk, NBH, pB + Dk, pk * 4, TD * pk * 4, nullptr, 0, 0, 0, aqB_ + TD * Dk, Dk * 4, 2 * TD * Dk * 4);
     vec(NPU_V_MUL, TR, Dk, NBH, aqB_, Dk * 4, 2 * TD * Dk * 4, ecum, 4, 0, TD * 4, wqB_, Dk * 4, 2 * TD * Dk * 4);
-    vec(NPU_V_MUL, TR, Dk, NBH, pB + Dk, pk * 4, TD * pk * 4, ecum, 4, 0, TD * 4, wqB_ + TD * Dk, Dk * 4, 2 * TD * Dk * 4);
+    vec(NPU_V_MUL, TR, Dk, NBH, aqB_ + TD * Dk, Dk * 4, 2 * TD * Dk * 4, ecum, 4, 0, TD * 4, wqB_ + TD * Dk, Dk * 4,
+        2 * TD * Dk * 4);
     // [k beta ; q] k^T: rows [0, TD) k beta k^T, rows [TD, TD + T) q k^T; with a pending update also [k beta ; q] (k d)^T
     // in columns [TD, TD + T) (the GEMM's cost is its K, not its N).  One FP32 accumulator tile per pair leaves the MXU
     // waiting on its FMA latency over K = Dk (~512 of ~800 cycles per pair); GP consecutive pairs per batch entry give

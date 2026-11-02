@@ -1,0 +1,94 @@
+[
+ {
+  "B": 16,
+  "tag": "",
+  "k": 3,
+  "dn_lazy": true,
+  "measured_mcycles": 1562.581689,
+  "model_mcycles": 1495.374399306068,
+  "by_category": {
+   "draft: LM head": {
+    "measured_mcycles": 165.642894,
+    "model_mcycles": 145.71100786516854
+   },
+   "draft: attention": {
+    "measured_mcycles": 2.8591205,
+    "model_mcycles": 1.6344824413483148
+   },
+   "draft: other VXU": {
+    "measured_mcycles": 13.9354185,
+    "model_mcycles": 13.723195199999997
+   },
+   "draft: weight GEMMs": {
+    "measured_mcycles": 38.349158,
+    "model_mcycles": 36.901529797752815
+   },
+   "verify: DeltaNet": {
+    "measured_mcycles": 251.5204045,
+    "model_mcycles": 253.19413248000012
+   },
+   "verify: LM head": {
+    "measured_mcycles": 220.8307395,
+    "model_mcycles": 194.28116382022472
+   },
+   "verify: attention": {
+    "measured_mcycles": 14.8775955,
+    "model_mcycles": 8.555088798202249
+   },
+   "verify: other VXU": {
+    "measured_mcycles": 115.892561,
+    "model_mcycles": 141.74159359999993
+   },
+   "verify: weight GEMMs": {
+    "measured_mcycles": 738.6737975,
+    "model_mcycles": 699.6322053033712
+   }
+  }
+ },
+ {
+  "B": 32,
+  "tag": "",
+  "k": 3,
+  "dn_lazy": true,
+  "measured_mcycles": 3127.081235,
+  "model_mcycles": 3003.7781444997763,
+  "by_category": {
+   "draft: LM head": {
+    "measured_mcycles": 331.320885,
+    "model_mcycles": 291.4218357303371
+   },
+   "draft: attention": {
+    "measured_mcycles": 5.717166,
+    "model_mcycles": 3.2686048826966294
+   },
+   "draft: other VXU": {
+    "measured_mcycles": 27.8779725,
+    "model_mcycles": 27.4445904
+   },
+   "draft: weight GEMMs": {
+    "measured_mcycles": 76.7781635,
+    "model_mcycles": 74.20255919101123
+   },
+   "verify: DeltaNet": {
+    "measured_mcycles": 504.8543765,
+    "model_mcycles": 506.2834329600002
+   },
+   "verify: LM head": {
+    "measured_mcycles": 441.7706385,
+    "model_mcycles": 390.0025869213484
+   },
+   "verify: attention": {
+    "measured_mcycles": 29.768623,
+    "model_mcycles": 17.1092175964045
+   },
+   "verify: other VXU": {
+    "measured_mcycles": 231.790058,
+    "model_mcycles": 283.46974719999986
+   },
+   "verify: weight GEMMs": {
+    "measured_mcycles": 1477.203352,
+    "model_mcycles": 1410.5755696179783
+   }
+  }
+ }
+]

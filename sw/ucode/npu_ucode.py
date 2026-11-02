@@ -660,6 +660,10 @@ LLM_IDS = {
     **{f"NPU_V_CONVT_{t}": 0x31c + t for t in range(1, 9)},
     "NPU_V_DECAY_STEP": 0x325,     # one row (rows = 1): d[c] = c == imm0 ? 1 : s0[c] * s1   (D row i from row i - 1 and g_i)
     "NPU_V_TRI_NEG": 0x326,        # d[r,c] = c < r ? -s0*s1 : 0   (the strictly lower part, negated)
+    # the short conv's SiLU applied by its readers instead of a pass of its own (npu-llm's verify step): the same uops
+    # as SILU then L2NORM / MUL, so the results are bit-identical
+    "NPU_V_L2NORM_SILU": 0x327,    # l2norm(silu(s0))
+    "NPU_V_SILU_MUL": 0x328,       # d = silu(s0) * s1
 }
 
 
@@ -1068,6 +1072,44 @@ def _llm_programs(L):
     P.st(0, a)
     P.endpass(); P.end()
     L[ID["NPU_V_TRI_NEG"]] = P
+
+    def silu(P, x):  # in place: x = x * sigmoid(x) (the library SILU's uops)
+        s = P.sigmoid(x)
+        P.op("MUL", x, x, s)
+        P.rel(s)
+
+    # L2NORM's two passes, each on silu(s0)
+    P = Prog("l2norm_silu")
+    P.pass_(0)
+    x = P.tmp()
+    P.ld(x, 0)
+    silu(P, x)
+    P.op("MUL", x, x, x)
+    P.op("RSUM", "s0", x)
+    P.rel(x)
+    P.endpass()
+    ms = P.new("MOV", "s0")
+    P.op("ADD", ms, ms, "imm0")
+    r = P.rsqrt(ms)
+    P.pass_(0)
+    x = P.tmp()
+    P.ld(x, 0)
+    silu(P, x)
+    y = P.new("MUL", x, r)
+    P.st(0, y)
+    P.endpass()
+    P.end()
+    L[ID["NPU_V_L2NORM_SILU"]] = P
+
+    P = Prog("silu_mul")
+    P.pass_(0)
+    x = P.tmp(); P.ld(x, 0)
+    b = P.tmp(); P.ld(b, 1)
+    silu(P, x)
+    y = P.new("MUL", x, b)
+    P.st(0, y)
+    P.endpass(); P.end()
+    L[ID["NPU_V_SILU_MUL"]] = P
 
     P = Prog("gdn_gate_log")
     P.emit(I.NPU_U_PASS, k=3)
