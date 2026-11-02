@@ -97,7 +97,7 @@ def main():
               indent=1)
 
 
-def batch_check(build="v13", log="batch9", tag="batch"):
+def batch_check(build="v13", log="batch9", tag="batch", sweep=False):
     """fpga/host/runs/batch_prod.sh on the board: NPU cycles per step of batched greedy / MTP (k = 2) decode of
     Qwen3.5-9B with the production numerics (fp16 state and scores, INT4 KV) against the model at the same batch"""
     import re
@@ -117,7 +117,7 @@ def batch_check(build="v13", log="batch9", tag="batch"):
         if not (js and st and done) or (mtp and not re.search(r'"accepted": [1-9]', body)):
             continue  # the v13 binary had no batched MTP: those runs fell back to greedy and are not MTP steps
         meas = int(js.group(1)) / int(st.group(1))
-        hw = replace(BOARD, gemm_gskip=False, dn_small_sweep=False, dram_eff=44.5 / 64, epi_row_serial=False, scores_f16=True, epi_overlap=True,
+        hw = replace(BOARD, gemm_gskip=False, dn_small_sweep=sweep, dram_eff=44.5 / 64, epi_row_serial=False, scores_f16=True, epi_overlap=True,
                      epi_xbatch=True, epi_apf=True, state_lazy=1)
         ctx = 25 + 6
         km = re.search(r"mtp k=(\d+)", hdr)
@@ -141,7 +141,7 @@ def batch_check(build="v13", log="batch9", tag="batch"):
     json.dump(out, open(os.path.join(ROOT, f"docs/results/fpga/model_vs_fpga_{build}{tag}.json"), "w"), indent=1)
 
 
-def batchprof_check(build="v13", log="batchprof9", tag="batchprof"):
+def batchprof_check(build="v13", log="batchprof9", tag="batchprof", sweep=False):
     """fpga/host/runs/batchprof.sh: per-descriptor profile of batched MTP (k = 2) on the board, per graph (verify step,
     DeltaNet fix-up, batched draft) and category, against the model's ops for the same step"""
     import re
@@ -149,16 +149,20 @@ def batchprof_check(build="v13", log="batchprof9", tag="batchprof"):
     from workloads import mtp_draft_ops
     path = os.path.join(ROOT, f"docs/results/fpga/{build}/{build}_{log}.log")
     text = open(path, errors="replace").read()
-    Bs = re.findall(r"=== prof\.csv begin batch (\d+)(L?)", text)  # L: npu-llm --dn-lazy (batch_v19.sh)
+    # tags: L npu-llm --dn-lazy (batch_v19.sh); G / N the dot products grouped or not (batch_v24.sh)
+    Bs = re.findall(r"=== prof\.csv begin batch (\d+)(\w*)", text)
+    Ks = [int(k) for k in re.findall(r"=== \S+ batch \d+ mtp k=(\d+) profiled", text)] or [2] * len(Bs)
     m = replace(MODELS["qwen3.5-9b"], la_state_bytes=2)
-    hw = replace(BOARD, gemm_gskip=False, dn_small_sweep=False, dram_eff=44.5 / 64, epi_row_serial=False, scores_f16=True, epi_overlap=True, epi_xbatch=True,
+    hw = replace(BOARD, gemm_gskip=False, dn_small_sweep=sweep, dram_eff=44.5 / 64, epi_row_serial=False, scores_f16=True, epi_overlap=True, epi_xbatch=True,
                  epi_apf=True, state_lazy=1)
     out = []
-    for blk, (B, lz) in enumerate(Bs):
+    for blk, (B, tg) in enumerate(Bs):
         B = int(B)
+        kd = Ks[blk] if blk < len(Ks) else 2
+        lz = tg == "L" or (build not in ("v13", "v14") and B >= 4)  # --dn-lazy: the default at batch >= 4 from linux-v21
         hwb = replace(hw, state_lazy=2) if lz else hw
         rows = load_rows(path, blk)
-        T, ctx = 3, 25 + 4
+        T, ctx = kd + 1, 25 + 4
         meas = {}
         for g, sub in (("verify", f"step_B{B}_T{T}_"), ("fix-up", "gdn_f"), ("draft", "mtpb_")):  # gdn_fixup / gdn_flush
             try:
@@ -177,18 +181,18 @@ def batchprof_check(build="v13", log="batchprof9", tag="batchprof"):
         for o in decode_step_ops(m, ctx, T=T, B=B, kvfmt="q4r"):
             k = f"verify: {model_cat(o)}"
             mod[k] = mod.get(k, 0.0) + hwb.op_time(o) * F * 1e9
-        for j in range(2):
-            for o in mtp_draft_ops(m, ctx, B=B, draft_vocab=None, kvfmt="q4r", T=3 if j == 0 else 1):
+        for j in range(kd):
+            for o in mtp_draft_ops(m, ctx, B=B, draft_vocab=None, kvfmt="q4r", T=T if j == 0 else 1):
                 k = "draft: LM head" if o.name == "lm_head" else f"draft: {model_cat(o)}"
                 mod[k] = mod.get(k, 0.0) + hwb.op_time(o) * F * 1e9
         keys = sorted({k for k in list(meas) + list(mod) if "descriptors" not in k})
         tm, tmod = sum(meas.get(k, 0) for k in keys), sum(mod.get(k, 0) for k in keys)
-        print(f"batch {B}{' --dn-lazy' if lz else ''}: measured {tm / 1e6:.1f} M cycles/step, model {tmod / 1e6:.1f} ({tmod / tm - 1:+.1%}); "
+        print(f"batch {B}{tg} k={kd}{' --dn-lazy' if lz else ''}: measured {tm / 1e6:.1f} M cycles/step, model {tmod / 1e6:.1f} ({tmod / tm - 1:+.1%}); "
               f"descriptors/step verify {meas.get('verify descriptors', 0):.0f}, fix-up {meas.get('fix-up descriptors', 0):.0f}, "
               f"draft {meas.get('draft descriptors', 0):.0f}")
         for k in keys:
             print(f"   {k:<26} measured {meas.get(k, 0) / 1e6:8.2f}  model {mod.get(k, 0) / 1e6:8.2f}")
-        out.append({"B": B, "dn_lazy": bool(lz), "measured_mcycles": tm / 1e6, "model_mcycles": tmod / 1e6,
+        out.append({"B": B, "tag": tg, "k": kd, "dn_lazy": bool(lz), "measured_mcycles": tm / 1e6, "model_mcycles": tmod / 1e6,
                     "by_category": {k: {"measured_mcycles": meas.get(k, 0) / 1e6, "model_mcycles": mod.get(k, 0) / 1e6}
                                     for k in keys}})
     json.dump(out, open(os.path.join(ROOT, f"docs/results/fpga/model_vs_fpga_{build}{tag}.json"), "w"), indent=1)
@@ -199,6 +203,9 @@ if __name__ == "__main__":
         batch_check(BUILD[:-5])
     elif BUILD.endswith("batchprof"):  # fpga/host/runs/batchprof.sh
         batchprof_check(BUILD[:-9])
+    elif BUILD.endswith("b24"):  # fpga/host/runs/batch_v24.sh: k = 4 profile and runs (decay recurrence, forward sweep), k = 1 dots grouped
+        batchprof_check(BUILD[:-3], "batch9_v24", "b24prof", sweep=True)
+        batch_check(BUILD[:-3], "batch9_v24", "b24", sweep=True)
     elif BUILD.endswith("bk4"):  # fpga/host/runs/batch_k4.sh: k = 4
         batch_check(BUILD[:-3], "batch9_k4", "bk4")
     elif BUILD.endswith("b23"):  # fpga/host/runs/batch_v23.sh: --dn-lazy-r 4 against 2

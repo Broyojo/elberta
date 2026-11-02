@@ -359,10 +359,23 @@ word's mt and nt).
 1178.8 / 2356.0 M cycles per step at B = 16 / 32 (−0.4 / −0.3 %; the model −1.0 %), texts identical.  The default
 stays R = 2.
 
-k = 4 (linux-v23, `fpga/host/runs/batch_k4.sh`, `docs/results/fpga/v16/v16_batch9_k4.log`, `model/fpga_calib.py
-v16bk4`): 619.8 / 2018.8 / 4032.5 M cycles per step at B = 4 / 16 / 32, the model −5.0 / −4.9 / −4.8 %, against
-−3.0 / −3.4 % at k = 2 (B = 32 / 16, the same model): something that grows with the rows per sequence is undercharged
-by about 1.5 % of a step from 3 to 5 rows.  The k = 4 profile in `batch_v24.sh` is to find it.
+k = 4 and the chunk's T × T factors by recurrence and forward sweep (linux-v24, `fpga/host/runs/batch_v24.sh`,
+`docs/results/fpga/v16/v16_batch9_v24.log`, `model/fpga_calib.py v16b24`; linux-v23 for the previous build, `batch_k4.sh`,
+`v16_batch9_k4.log`):
+
+| | linux-v23 (decay mask, doubling inverse) | linux-v24 (recurrence, sweep) | model |
+|---|---|---|---|
+| step, B = 4 / 16 / 32 (M cycles) | 619.8 / 2018.8 / 4032.5 | 615.1 / 1998.9 / 3995.3 | 591.5 / 1931.6 / 3863.1 (−3.8 / −3.4 / −3.3 %) |
+| texts | | identical to v23 (3 / 3 runs) | |
+
+Per row on the board (profile, B = 16, k = 4, 512 pairs): `DECAY_STEP` 27 cycles, `TRI_NEG` 31 (the model's
+estimates from their uop counts: 30 each), RANK1 ~10 per entry (19 estimated).  The profile also found the state
+GEMM at 2 TD rows (k and q padded to TD = 8 at T = 5: M = 16, 9.6 k cycles per pair on the 4 × 8 tile against 2.7 k at
+T = 2), which the model charged as 2 T; with that the k = 4 gap (−4.8 to −5.0 %) matches k = 1 and 2 (−3.0 to −4.1 %).  On
+the headline's 16-row tile both are one row tile, so the headline does not move.  The rest of the gap: the LM head at
+41.8 B/cycle against the model's 44.5 (its weights see one TLB miss per 3.3 KB on the board, the others one per 23 KB),
+weight GEMMs −4.6 %, other VXU +22 % (the model high).  k = 1 with the dot products over 4 pairs per batch entry
+against one: 1526.8 against 1531.1 M cycles per step at B = 32 (−0.3 %; DeltaNet −1.8 %), texts identical.
 
 ### The one-pass DeltaNet conv on the board (`socperf_v15`: v14 + VXU LD / ST row offsets, NPU_CAPS_LDOFF; 50 MHz, met; `linux-v21.elf`, `fpga/host/runs/batch_v21.sh`)
 

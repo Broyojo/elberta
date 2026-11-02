@@ -313,7 +313,10 @@ class HWConfig:
             # 16 x 32 tile against 614 of compute; the testbench default of 16 slots gave 1,298, i.e. 4.27 x latency)
             lat0 = self.l2_lat_cycles if op.dram_bytes / 3 <= self.l2_mb * 2**20 else self.dram_lat_cycles
             n_ng = math.ceil(dv / (self.nt * self.fma_lat))
-            up = heads * seqs * (math.ceil(2 * T / self.mt) * math.ceil(dv / self.nt) * dk * self.state_gemm_factor
+            # a verify step's state GEMM has 2 TD rows (k and q padded to TD, the next power of two >= T: npu-llm
+            # emit_dn_defer; CAL socperf_v16 k = 4, 4 x 8 tile: M = 16 at T = 5, 9.6 k cycles per pair against 2.7 k at T = 2)
+            Tg = (1 << max(0, (T - 1).bit_length())) if 1 < T <= 16 else T
+            up = heads * seqs * (math.ceil(2 * Tg / self.mt) * math.ceil(dv / self.nt) * dk * self.state_gemm_factor
                                  + n_ng * self.state_ng_lat * lat0) / P / f  # tiles split the pairs
             MR, NG = self.mres * self.mt, self.nt * self.fma_lat
             blocks = heads * math.ceil(dk / MR) * math.ceil(dv / NG) * seqs
