@@ -100,15 +100,15 @@ These are updated as work completes; `docs/` has the details.
 
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
-  | one agent (MTP, 5 drafts) | 138 tok/s | $0.056 per million tokens | 0.094 J/token |
-  | 32 concurrent agents (MTP, 3 drafts) | 32 × 42 = 1345 tok/s | $0.0058 per million tokens | 0.0099 J/token |
-  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 35 s | $0.00027 | 451 J |
+  | one agent (MTP, 5 drafts) | 139 tok/s | $0.056 per million tokens | 0.094 J/token |
+  | 32 concurrent agents (MTP, 3 drafts) | 32 × 44 = 1394 tok/s | $0.0056 per million tokens | 0.0099 J/token |
+  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 35 s | $0.00027 | 450 J |
   | cheapest commercial devices, same model and method | 7–43 tok/s | $0.48–0.95 per million tokens | – |
 
   Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 2.2× less per token
   than the cheapest commercial device (Jetson Orin Nano Super); with multi-token prediction about 6× less, and
-  32 agents sharing the chip about 55× less. The cheapest single-agent design above 60 tok/s is N12 with
-  one 16×16×32 tile per port on 256-bit LPDDR5X: 134 tok/s at $0.046 per million tokens (N6 on 384-bit: 184 tok/s at $0.049).
+  32 agents sharing the chip about 58× less. The cheapest single-agent design above 60 tok/s is N12 with
+  one 16×16×32 tile per port on 256-bit LPDDR5X: 135 tok/s at $0.046 per million tokens (N6 on 384-bit: 186 tok/s at $0.048).
   These figures include a correction of October 28: host-emulation profiles of a 32-agent verify step showed the
   Gated-DeltaNet layers' VXU ops requesting 18 GB per step (the chunk's per-pair products as VXU chains that
   stream every (sequence, head) pair per step), which the model had charged as lane-ops only. `npu-llm` now runs
@@ -122,7 +122,8 @@ These are updated as work completes; `docs/` has the details.
   per tile would have been $0.0073 at 32; the NPU now runs row-local VEC ops across several engines per tile (3.31× on four
   engines in SoC RTL, same tokens; 5.8 % off Qwen3.5-9B steps with two on the FPGA board), which holds $0.0058 at 41 on a
   49 mm² die instead of 46; fewer VXU passes over the DeltaNet rows (the conv's SiLU applied by its readers, q written
-  straight into the chunk's operand: −9 % of their bytes, bit-identical) then took it to $0.00575 at 42
+  straight into the chunk's operand: −9 % of their bytes, bit-identical) then took it to $0.00575 at 42, and charging
+  the chunk's per-row factors over a tile's engines (they divide by batch, as npu-llm splits them) to $0.0056 at 44
   (`docs/results/dn_chunk_gemm.log`, `vxu_ldoff.log`, `dn_lazy.log`, `gemm_gskip.log`, `vxu_engines.log`, `docs/cost_model.md` §6).  The FPGA board with this DeltaNet path measures batched-MTP steps of Qwen3.5-9B within
   5–7 % of the model at 4, 16 and 32 agents (`docs/fpga.md`, socperf_v14).
   The multi-agent step is bound by the Gated-DeltaNet state work as much as by the weights: every (sequence, head)

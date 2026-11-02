@@ -103,6 +103,7 @@ class HWConfig:
     kt: int = 32          # MXU reduction width (multiple of 32)
     bf16_div: int = 4     # BF16 throughput = INT8 throughput / bf16_div
     vxu_lanes: int = 64
+    vxu_vl_max: int = 64  # lanes per VXU engine at most (the FPGA board's engines have 16)
     sfu_lanes: int = 16
     spm_mb: float = 2.0
     l2_mb: float = 2.0
@@ -117,7 +118,9 @@ class HWConfig:
     # 256 per uop chunk, uniform one-beat uops included).  Wider engines take a 256-element chunk in fewer beats than
     # the 5-cycle dependent-uop spacing (HAZ + 1), so the factor grows as max(1, 5 VL / 256) with VL lanes per engine
     # (at most 64); the earlier 1.3 came from RTL runs of an older microcode library.
-    vxu_overhead: float = 0.95
+    # Recalibrated November 2 (socperf_v17, Qwen3.5-9B batched MTP k = 3, B = 16 / 32 profiles: other VXU ops 115.9 /
+    # 231.8 M cycles per step measured against 141.7 / 283.5 modelled at 0.95, the microcode since v10 being leaner): 0.78
+    vxu_overhead: float = 0.78
     # the DeltaNet layer's VXU ops (short conv, L2 norms, gates, gated RMS norm) run their lane-ops faster: CAL
     # (socperf_v10, 0.8B decode profile): 947 k lane-ops per layer in 39.5 k cycles on 16 lanes = 0.67 (the conv
     # 1.17, the norms and gates 0.36-0.55: many uniform one-beat uops)
@@ -228,7 +231,7 @@ class HWConfig:
     def vxu_vl(self):
         want = max(1, self.vxu_lanes // max(1, self.npu_ports))
         vl = 8
-        while vl * 2 <= min(64, want):
+        while vl * 2 <= min(self.vxu_vl_max, want):
             vl *= 2
         return vl
 
@@ -382,7 +385,10 @@ class HWConfig:
                     ninv += 2 * TD // (2 * sb)
                     sb *= 2
                 small += ninv * 55
-            chunk += heads * seqs * small / P / f
+            # these VEC ops divide by batch (their programs never read the batch index): the engines of a tile take a
+            # share of the pairs each (npu-llm split_engines; CAL socperf_v17: a replay of the one-engine profile through
+            # its rules predicts the two-engine step within 0.3 points)
+            chunk += heads * seqs * small / (P * self.vxu_engines) / f
             # the DeltaNet VXU ops (short conv, l2 norms, gates, the chunk's elementwise ops, output norm) are bound by
             # their requested bytes at this size: CAL (host emulation of npu-llm, NL_HWPROF, Qwen3.5-9B, 32 sequences,
             # T = 5): 3.90 GB per step = 124 bytes per (row x head x (dk + dv)) element and layer with the one-pass conv

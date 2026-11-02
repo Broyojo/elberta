@@ -249,13 +249,24 @@ per verify row.
 
 Qwen3.5-9B on the headline SoC (N4 at 1.7 GHz, three tiles of a 16×32×32 MXU with 2 MB scratchpad, four 64-lane VXU
 engines per tile, 256-bit LPDDR5X-9600), 32 agents, INT4 KV, MTP with 3 drafts at 8k context (drafts attending to the
-last 2,048 positions): about 71.6 ms per step for 96 tokens.  The DeltaNet layers 40 % (1.19 ms per layer: their VXU ops
+last 2,048 positions): about 69.1 ms per step for 96 tokens.  The DeltaNet layers 38 % (1.09 ms per layer: their VXU ops
 0.46 ms, bound by the bytes they request -- 10.3 KB per (sequence, head) pair plus 27.8 KB per row; the chunk's T × T factors, bound by
 rows; the state update, folded every other step (`--dn-lazy`); the state GEMM; the chunk's two batched GEMMs, the dot
 products over 4 pairs per batch entry; descriptors), weight GEMMs 26 % (one pass over the weights for the 128 verify
 rows), attention 19 % (per verify layer: INT4 K / V, scores, softmax and P' quantisation on the VXU, run in sequence,
 and about 10 descriptors per sequence, the tiles taking a share of the sequences each), the three draft passes 7 %,
 other VXU 5 %, KV rotations 2 %.
+
+**Per-row factors over the engines (November 2).**  The chunk's T × T factor programs (decay recurrence, TRI_NEG, the
+sweep's RANK1s) cost per row, and the model divided them over the tiles only; they never read the batch index, so
+`split_engines` divides them over a tile's engines too.  Charged that way the step is 69.1 ms ($0.0056 at 43.6 tok/s per
+agent; it was 71.6).  The board supports the method (a replay of its one-engine profile through the split rules
+predicts the two-engine step within 0.3 points) but the model as a whole still overstates the two-engine gain there by
+~1.2 points (−7.1 against −5.9 %), so ~0.4 ms of this is uncertain.  The model also has a lane cap per engine
+(`vxu_vl_max`: 16 on the board, whose second engine is a second 16-lane engine) and `vxu_overhead` 0.78, recalibrated
+from socperf_v17's k = 3 profiles (other VXU 115.9 measured against 141.7 modelled at the old 0.95; the headline's VXU is
+byte-bound, so it does not move).  With it the board's steps are 5.1 to 5.6 % above the model (the LM head 12 % and the
+weight GEMMs 4.5 % above it).
 
 **Fewer passes over the DeltaNet rows (November 2).**  A profile of the verify step's VXU traffic (host emulation,
 Qwen3.5-9B, 32 sequences: 123 KB per (sequence, head) pair and layer) showed the short conv's SiLU as a pass of its own

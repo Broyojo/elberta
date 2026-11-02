@@ -3,36 +3,36 @@
   "run": "batch 4 mtp k=3 NL_VXU_ENGINES=1",
   "B": 4,
   "measured_mcycles_per_step": 433.15357325,
-  "model_mcycles_per_step": 413.4628819721349
+  "model_mcycles_per_step": 408.76049755613496
  },
  {
   "run": "batch 4 mtp k=3 NL_X=1",
   "B": 4,
   "measured_mcycles_per_step": 408.96919125,
-  "model_mcycles_per_step": 385.83385709213485
+  "model_mcycles_per_step": 382.40746488413487
  },
  {
   "run": "batch 16 mtp k=3 NL_VXU_ENGINES=1",
   "B": 16,
   "measured_mcycles_per_step": 1563.06996675,
-  "model_mcycles_per_step": 1495.4479340907865
+  "model_mcycles_per_step": 1476.6383964267866
  },
  {
   "run": "batch 16 mtp k=3 NL_X=1",
   "B": 16,
   "measured_mcycles_per_step": 1470.8355465,
-  "model_mcycles_per_step": 1384.9318345707868
+  "model_mcycles_per_step": 1371.2262657387867
  },
  {
   "run": "batch 32 mtp k=3 NL_VXU_ENGINES=1",
   "B": 32,
   "measured_mcycles_per_step": 3126.4562845,
-  "model_mcycles_per_step": 3003.925214069214
+  "model_mcycles_per_step": 2966.3061387412135
  },
  {
   "run": "batch 32 mtp k=3 NL_X=1",
   "B": 32,
   "measured_mcycles_per_step": 2946.444468,
-  "model_mcycles_per_step": 2782.8930150292135
+  "model_mcycles_per_step": 2755.4818773652137
  }
 ]

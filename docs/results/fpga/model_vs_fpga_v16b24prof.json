@@ -5,7 +5,7 @@
   "k": 4,
   "dn_lazy": true,
   "measured_mcycles": 2022.053256,
-  "model_mcycles": 1931.536821585619,
+  "model_mcycles": 1907.9427691056192,
   "by_category": {
    "draft: LM head": {
     "measured_mcycles": 221.032429,
@@ -13,11 +13,11 @@
    },
    "draft: attention": {
     "measured_mcycles": 3.7984335,
-    "model_mcycles": 2.2042522966292135
+    "model_mcycles": 1.8503585366292135
    },
    "draft: other VXU": {
     "measured_mcycles": 18.5763955,
-    "model_mcycles": 18.2975936
+    "model_mcycles": 17.275395840000005
    },
    "draft: weight GEMMs": {
     "measured_mcycles": 51.1433315,
@@ -25,7 +25,7 @@
    },
    "verify: DeltaNet": {
     "measured_mcycles": 363.264856,
-    "model_mcycles": 353.91030528000016
+    "model_mcycles": 353.9103052800001
    },
    "verify: LM head": {
     "measured_mcycles": 276.310248,
@@ -33,11 +33,11 @@
    },
    "verify: attention": {
     "measured_mcycles": 18.619486,
-    "model_mcycles": 10.852862274157307
+    "model_mcycles": 9.078856514157305
    },
    "verify: other VXU": {
     "measured_mcycles": 144.8531765,
-    "model_mcycles": 177.173632
+    "model_mcycles": 156.72967680000008
    },
    "verify: weight GEMMs": {
     "measured_mcycles": 924.4549,
@@ -51,7 +51,7 @@
   "k": 1,
   "dn_lazy": true,
   "measured_mcycles": 762.613783,
-  "model_mcycles": 733.9296631173034,
+  "model_mcycles": 724.7023122693035,
   "by_category": {
    "draft: LM head": {
     "measured_mcycles": 55.25474775,
@@ -59,11 +59,11 @@
    },
    "draft: attention": {
     "measured_mcycles": 1.00090025,
-    "model_mcycles": 0.5357917986516855
+    "model_mcycles": 0.44754520665168546
    },
    "draft: other VXU": {
     "measured_mcycles": 4.6514455,
-    "model_mcycles": 4.5743984
+    "model_mcycles": 4.31884896
    },
    "draft: weight GEMMs": {
     "measured_mcycles": 12.79767225,
@@ -79,11 +79,11 @@
    },
    "verify: attention": {
     "measured_mcycles": 7.551281,
-    "model_mcycles": 4.286334389213484
+    "model_mcycles": 3.580361653213483
    },
    "verify: other VXU": {
     "measured_mcycles": 57.95231475,
-    "model_mcycles": 70.87751679999997
+    "model_mcycles": 62.69993472000002
    },
    "verify: weight GEMMs": {
     "measured_mcycles": 369.16409725,
@@ -97,7 +97,7 @@
   "k": 1,
   "dn_lazy": true,
   "measured_mcycles": 765.1039735,
-  "model_mcycles": 733.9296631173034,
+  "model_mcycles": 724.7023122693035,
   "by_category": {
    "draft: LM head": {
     "measured_mcycles": 55.2415585,
@@ -105,11 +105,11 @@
    },
    "draft: attention": {
     "measured_mcycles": 1.0002155,
-    "model_mcycles": 0.5357917986516855
+    "model_mcycles": 0.44754520665168546
    },
    "draft: other VXU": {
     "measured_mcycles": 4.65166075,
-    "model_mcycles": 4.5743984
+    "model_mcycles": 4.31884896
    },
    "draft: weight GEMMs": {
     "measured_mcycles": 12.79939125,
@@ -125,11 +125,11 @@
    },
    "verify: attention": {
     "measured_mcycles": 7.55087475,
-    "model_mcycles": 4.286334389213484
+    "model_mcycles": 3.580361653213483
    },
    "verify: other VXU": {
     "measured_mcycles": 57.9529795,
-    "model_mcycles": 70.87751679999997
+    "model_mcycles": 62.69993472000002
    },
    "verify: weight GEMMs": {
     "measured_mcycles": 369.0044115,

@@ -5,7 +5,7 @@
   "k": 3,
   "dn_lazy": true,
   "measured_mcycles": 1562.581689,
-  "model_mcycles": 1495.374399306068,
+  "model_mcycles": 1476.570608458068,
   "by_category": {
    "draft: LM head": {
     "measured_mcycles": 165.642894,
@@ -13,11 +13,11 @@
    },
    "draft: attention": {
     "measured_mcycles": 2.8591205,
-    "model_mcycles": 1.6344824413483148
+    "model_mcycles": 1.3692889693483148
    },
    "draft: other VXU": {
     "measured_mcycles": 13.9354185,
-    "model_mcycles": 13.723195199999997
+    "model_mcycles": 12.956546880000001
    },
    "draft: weight GEMMs": {
     "measured_mcycles": 38.349158,
@@ -25,7 +25,7 @@
    },
    "verify: DeltaNet": {
     "measured_mcycles": 251.5204045,
-    "model_mcycles": 253.19413248000012
+    "model_mcycles": 253.1941324800001
    },
    "verify: LM head": {
     "measured_mcycles": 220.8307395,
@@ -33,11 +33,11 @@
    },
    "verify: attention": {
     "measured_mcycles": 14.8775955,
-    "model_mcycles": 8.555088798202249
+    "model_mcycles": 7.1383039022022485
    },
    "verify: other VXU": {
     "measured_mcycles": 115.892561,
-    "model_mcycles": 141.74159359999993
+    "model_mcycles": 125.38642944000004
    },
    "verify: weight GEMMs": {
     "measured_mcycles": 738.6737975,
@@ -51,7 +51,7 @@
   "k": 3,
   "dn_lazy": true,
   "measured_mcycles": 3127.081235,
-  "model_mcycles": 3003.7781444997763,
+  "model_mcycles": 2966.170562803776,
   "by_category": {
    "draft: LM head": {
     "measured_mcycles": 331.320885,
@@ -59,11 +59,11 @@
    },
    "draft: attention": {
     "measured_mcycles": 5.717166,
-    "model_mcycles": 3.2686048826966294
+    "model_mcycles": 2.73821793869663
    },
    "draft: other VXU": {
     "measured_mcycles": 27.8779725,
-    "model_mcycles": 27.4445904
+    "model_mcycles": 25.911293760000003
    },
    "draft: weight GEMMs": {
     "measured_mcycles": 76.7781635,
@@ -71,7 +71,7 @@
    },
    "verify: DeltaNet": {
     "measured_mcycles": 504.8543765,
-    "model_mcycles": 506.2834329600002
+    "model_mcycles": 506.28343296000014
    },
    "verify: LM head": {
     "measured_mcycles": 441.7706385,
@@ -79,11 +79,11 @@
    },
    "verify: attention": {
     "measured_mcycles": 29.768623,
-    "model_mcycles": 17.1092175964045
+    "model_mcycles": 14.2756478044045
    },
    "verify: other VXU": {
     "measured_mcycles": 231.790058,
-    "model_mcycles": 283.46974719999986
+    "model_mcycles": 250.75941888000008
    },
    "verify: weight GEMMs": {
     "measured_mcycles": 1477.203352,

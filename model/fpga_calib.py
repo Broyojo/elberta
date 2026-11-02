@@ -22,7 +22,7 @@ F = 0.05  # GHz
 BUILD = sys.argv[1] if len(sys.argv) > 1 else "v3"
 PROF = os.path.join(ROOT, f"docs/results/fpga/{BUILD}_models/profile_{{}}.json")
 # FPGA tile: 4 x 8 MXU (x 32), 16 vector lanes, 2 MB L2, one 64-byte memory port = 3.2 GB/s at 50 MHz
-BOARD = HWConfig(name="fpga-perf-tile", node="N28", f_ghz=F, mt=4, nt=8, kt=32, vxu_lanes=16, sfu_lanes=4,
+BOARD = HWConfig(name="fpga-perf-tile", node="N28", f_ghz=F, mt=4, nt=8, kt=32, vxu_lanes=16, vxu_vl_max=16, sfu_lanes=4,
                  spm_mb=0.5, l2_mb=2.0, cpu_cores=1, bus_bits=512, dram_mtps=50, dram_gb=12,
                  dram_lat_cycles=44, l2_lat_cycles=20, epi_row_serial=True, ports=1)
 
