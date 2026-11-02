@@ -47,10 +47,16 @@ and $0.0058.
    (the 2-engine run's only FAIL was the test's own check of an unsampled gold element, fixed before the 4-engine run; every case above passed)
    VEC ADD, memory-bound, 16 rows, 2 engines: 1,501 -> 1,062 cycles (1.41 x): the bytes set the pace, as the model's max() has it.
 
-   bare-metal npu-llm, tiny2, greedy (decode 651 descriptors, none large enough to split):
-   2 engines: 73 489 503 405 782 509 490 889, prefill busy 146,511 cycles, 269 descriptors
-   4 engines: 73 489 503 405 782 509 490 889, prefill busy 136,427 cycles, 299 descriptors
-   The expected tokens on both.  (Decode busy 338,537 / 338,508.)
+   bare-metal npu-llm, tiny2 (H = 128), greedy, one binary, tokens 73 489 503 405 782 509 490 889 on all three:
+   engines  prefill busy cycles    descriptors  decode busy cycles
+   1        183,883                214          338,320
+   2        146,511 (-20 %)        269          338,537
+   4        136,427 (-26 %)        299          338,508
+   Decode's 651 descriptors stay whole: at batch 1 and H = 128 no VEC op earns an engine's start, and GEMMs set the pace, so this model says
+   nothing about the headline's 32-agent step.
+
+   Regression on the one-engine SoC from this RTL (NpuPerf64Config, capability word 4e50000f1008040e): test_veng (async parts run in turn),
+   test_vec, test_copy, test_gemm, test_waitr, test_akm, test_mlp all PASS.
 
 5. Host emulation (functional model), npu-llm, Qwen3.5-0.8B, production numerics, --spec mtp --k 3, -n 48 --ctx 512:
    B = 1, 4, 9 x tiles 1, 3 x NL_VXU_ENGINES 1, 2, 4: identical tokens in 6 / 6 (E = 2) and 6 / 6 (E = 4); 1,463 to 21,674 ops split per graph set.
