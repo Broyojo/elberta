@@ -97,7 +97,7 @@ def main():
               indent=1)
 
 
-def batch_check(build="v13", log="batch9", tag="batch", sweep=False):
+def batch_check(build="v13", log="batch9", tag="batch", sweep=False, engines=1):
     """fpga/host/runs/batch_prod.sh on the board: NPU cycles per step of batched greedy / MTP (k = 2) decode of
     Qwen3.5-9B with the production numerics (fp16 state and scores, INT4 KV) against the model at the same batch"""
     import re
@@ -119,6 +119,8 @@ def batch_check(build="v13", log="batch9", tag="batch", sweep=False):
         meas = int(js.group(1)) / int(st.group(1))
         hw = replace(BOARD, gemm_gskip=False, dn_small_sweep=sweep, dram_eff=44.5 / 64, epi_row_serial=False, scores_f16=True, epi_overlap=True,
                      epi_xbatch=True, epi_apf=True, state_lazy=1)
+        if engines > 1 and "NL_VXU_ENGINES=1" not in hdr:  # VEC ops split over the engines (npu-llm split_engines)
+            hw = replace(hw, vxu_lanes=hw.vxu_lanes * engines)
         ctx = 25 + 6
         km = re.search(r"mtp k=(\d+)", hdr)
         kd = int(km.group(1)) if km else 2  # drafts
@@ -203,6 +205,8 @@ if __name__ == "__main__":
         batch_check(BUILD[:-5])
     elif BUILD.endswith("batchprof"):  # fpga/host/runs/batchprof.sh
         batchprof_check(BUILD[:-9])
+    elif BUILD.endswith("b25"):  # fpga/host/runs/batch_v25.sh (socperf_v17): one VXU engine against two
+        batch_check(BUILD[:-3], "batch9_v25", "b25", sweep=True, engines=2)
     elif BUILD.endswith("b24"):  # fpga/host/runs/batch_v24.sh: k = 4 profile and runs (decay recurrence, forward sweep), k = 1 dots grouped
         batchprof_check(BUILD[:-3], "batch9_v24", "b24prof", sweep=True)
         batch_check(BUILD[:-3], "batch9_v24", "b24", sweep=True)

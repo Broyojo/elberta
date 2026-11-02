@@ -65,5 +65,23 @@ and $0.0058.
    timing met; 968.9 k CLB LUTs and 391.6 k registers against socperf_v16's 766.7 k / 305.6 k (+26 % / +28 %: one engine and its five DMA
    clients; how it splits between them is not in the hierarchy report, P&R v17 will show it).  Not yet on the board (system76 offline).
 
-Not measured: the board (offline), a 64-lane SoC, P&R of an NPU with several engines (the DMA grows from 7 + 3 to 17 + 9 clients per tile at
+7. Board, socperf_v17 + linux-v25 (fpga/host/runs/batch_v25.sh, docs/results/fpga/v17/): regression PASS with exact tiny2 tokens;
+   test_veng 3,850 -> 2,029 cycles (1.89 x), the RTL simulation's cycle counts exactly.  Qwen3.5-9B production numerics, batched MTP
+   k = 3, decode cycles per step, one engine (NL_VXU_ENGINES=1) against two:
+   B    one engine   two engines   change    model one / two (model vs board)      texts
+   4      433.2 M      409.0 M     -5.6 %    413.5 / 385.8 (-4.5 / -5.7 %)         identical
+   16    1563.1 M     1470.8 M     -5.9 %    1495.4 / 1384.9 (-4.3 / -5.8 %)       identical
+   32    3126.5 M     2946.4 M     -5.8 %    3003.9 / 2782.9 (-3.9 / -5.6 %)       identical
+   The model expects -6.7 to -7.4 %: it overstates the gain by ~1.5 points because it charges the board's other VXU ops 22 % high at
+   one engine (profile, v16_batch9_v24.log).  A per-descriptor replay of the board's one-engine profile through split_engines's rules
+   (each part busy / parts + 150 cycles, floored by its bytes at 44.5 B/cycle) predicts -6.2 %: the method holds.
+
+8. The section 1 audit, recalibrated: its cycles per uop are 2 x too high on the board (1,067 M modelled against 541 M measured VEC
+   cycles; per category 0.38 for mlp.act to 0.76 for attn.gate).  With the board's factor per category, at the headline shape:
+   engines per tile   1      2      3      4      6
+   VXU ms per step    33.3   21.2   18.1   17.4   17.0      (bytes floor 15.7)
+   The model charges the headline's VXU at its bytes (no lane-op term left at four engines), so it may be up to 1.7 ms per verify step
+   (2 %) optimistic there, inside its board gap (-3 to -6 %).  (Pre-sweep profile; 16-lane factors applied to 64-lane engines.)
+
+Not measured: a 64-lane SoC, P&R of an NPU with several engines (the DMA grows from 7 + 3 to 17 + 9 clients per tile at
 four engines), 1.7 GHz.  The model's per-row T x T terms still divide by tiles only: conservative.

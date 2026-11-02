@@ -344,6 +344,24 @@ stage (`npu/rtl/src/main/scala/npu/core/Vxu.scala`: `bankReg`, the hazard and me
 
 Logs: `docs/results/fpga/v11/`. The same RTL goes through Fusion Compiler as `soc_linux_v12` (`NpuLinuxV12Config`).
 
+### Two VXU engines on the board (`socperf_v17`: v16 + a second 16-lane engine, NPU_VF_ASYNC; 50 MHz, met; `linux-v25.elf`, `fpga/host/runs/batch_v25.sh`)
+
+968.9 k LUTs and 391.6 k registers (v16: 766.7 k / 305.6 k).  On-board regression PASS with exact tiny2 tokens
+(`docs/results/fpga/v17/v17_regress.log`); `test_veng` 1.89 × on a compute-bound VEC op, cycle for cycle the RTL
+simulation (`v17_veng.log`).  Qwen3.5-9B batched MTP k = 3 with npu-llm splitting VEC ops over both engines against
+one (`NL_VXU_ENGINES=1`), `docs/results/fpga/v17/v17_batch9_v25.log`, `model/fpga_calib.py v17b25`:
+
+| B | one engine (M cycles/step) | two engines | change | model change | texts |
+|---|---|---|---|---|---|
+| 4 | 433.2 | 409.0 | −5.6 % | −6.7 % | identical |
+| 16 | 1563.1 | 1470.8 | −5.9 % | −7.4 % | identical |
+| 32 | 3126.5 | 2946.4 | −5.8 % | −7.4 % | identical |
+
+The model overstates the gain because it charges the board's other VXU ops 22 % high at one engine; replaying the
+one-engine profile descriptor by descriptor through the split rules predicts −6.2 %.  At the headline shape the same
+replay, with the board's cycles per uop, gives 17.4 ms of VXU per verify step on four engines against the 15.7 ms the
+model charges for their bytes (`docs/results/vxu_engines.log` §8).
+
 ### GEMM column-group skipping on the board (`socperf_v16`: v15 + NPU_CAPS_GSKIP; 50 MHz, met; `linux-v22.elf`, `fpga/host/runs/batch_v22.sh`)
 
 On-board regression PASS (`docs/results/fpga/v16/`).  Qwen3.5-9B batched MTP k = 2: the chunk's dot products over 4
