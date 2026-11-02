@@ -71,6 +71,11 @@ class NpuQuadPerf64Config extends Config(
   new freechips.rocketchip.rocket.WithNHugeCores(4) ++
   new chipyard.config.AbstractConfig)
 
+// NpuLinuxConfig (the SoC signed off through P&R) with four VXU engines: does a DMA of 17 + 9 clients close timing?
+class NpuLinuxV4Config extends Config(
+  new Config((site, here, up) => { case npu.NpuKey => up(npu.NpuKey).map(_.copy(vengines = 4)) }) ++
+  new NpuLinuxConfig)
+
 // Minimal NPU for long Linux-boot RTL simulations (same ISA, smallest datapath)
 // UART at 32x115200 so console output does not dominate RTL boot time (build.sh adds current-speed to the DTB)
 class NpuLinuxConfig extends Config(
