@@ -1058,18 +1058,31 @@ void Qwen35::emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::
   // q has no reader but the chunk's A operand [k beta ; q] and q e (the fix-up reads only k): the norm writes it there,
   // which saves a copy per pair (NL_NO_QDIRECT=1: into pB and copied; NL_DN_V1 reads it from pB)
   static const bool qdirect = !dn_v1 && !(getenv("NL_NO_QDIRECT") && atoi(getenv("NL_NO_QDIRECT")));
+  // with the SiLU in the norm and Dk <= one chunk: one pass, and both heads of a pair of v-heads sharing the k-head
+  // written by one descriptor (out0, out1): each q / k element read once, its SiLU computed once (L2NORM_SILU2)
+  static const bool two = !(getenv("NL_NO_L2TWO") && atoi(getenv("NL_NO_L2TWO")));
+  const bool l2two = silu_late_ && two && Dk <= NPU_VCHUNK;
+  struct Dst { float *p; int64_t rs, bs; };
+  auto dest = [&](int which, int64_t r, int64_t x) -> Dst {
+    if (qdirect && which == 0)  // q straight into the dot-product GEMM's A rows [TD, TD + T) of each pair
+      return {aqB_ + ((per_b ? x * Hv : 0) + r) * 2 * TD * Dk + (TD + (per_b ? 0 : x)) * Dk, rep * 2 * TD * Dk * 4,
+              (per_b ? Dk : Hv * 2 * TD * Dk) * 4};
+    return {pB + ((per_b ? x * Hv : 0) + r) * TD * pk + (per_b ? 0 : x) * pk + (which ? 0 : Dk), rep * TD * pk * 4,
+            (per_b ? pk : Hv * TD * pk) * 4};
+  };
   for (int which = 0; which < 2; which++)
-    for (int64_t r = 0; r < rep; r++)
+    for (int64_t r = 0; r < rep; r += l2two ? 2 : 1)
       for (int64_t x = 0; x < (per_b ? B : TR); x++) {
         VecOp v;  // rows: the Hk k-heads (pack head hk rep + r)
-        v.fn = silu_late_ ? NPU_V_L2NORM_SILU : NPU_V_L2NORM; v.rows = Hk; v.cols = Dk; v.batch = per_b ? TR : B;
+        v.fn = l2two ? NPU_V_L2NORM_SILU2 : silu_late_ ? NPU_V_L2NORM_SILU : NPU_V_L2NORM;
+        v.rows = Hk; v.cols = Dk; v.batch = per_b ? TR : B;
         v.s0 = conv_ + (per_b ? x * T : x) * C + (which ? Hk * Dk : 0); v.rs0 = Dk * 4;
         v.bs0 = (per_b ? C : T * C) * 4;
-        v.d = pB + ((per_b ? x * Hv : 0) + r) * TD * pk + (per_b ? 0 : x) * pk + (which ? 0 : Dk);
-        v.rsD = rep * TD * pk * 4; v.bsD = (per_b ? pk : Hv * TD * pk) * 4;
-        if (qdirect && which == 0) {  // q straight into the dot-product GEMM's A rows [TD, TD + T) of each pair
-          v.d = aqB_ + ((per_b ? x * Hv : 0) + r) * 2 * TD * Dk + (TD + (per_b ? 0 : x)) * Dk;
-          v.rsD = rep * 2 * TD * Dk * 4; v.bsD = (per_b ? Dk : Hv * 2 * TD * Dk) * 4;
+        const Dst d0 = dest(which, r, x);
+        v.d = d0.p; v.rsD = d0.rs; v.bsD = d0.bs;
+        if (l2two && r + 1 < rep) {
+          const Dst d1 = dest(which, r + 1, x);
+          v.s2 = d1.p; v.rs2 = d1.rs; v.bs2 = d1.bs;
         }
         v.imm0 = 1e-6f;
         g.vec(v);

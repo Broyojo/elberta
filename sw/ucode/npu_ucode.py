@@ -664,6 +664,9 @@ LLM_IDS = {
     # as SILU then L2NORM / MUL, so the results are bit-identical
     "NPU_V_L2NORM_SILU": 0x327,    # l2norm(silu(s0))
     "NPU_V_SILU_MUL": 0x328,       # d = silu(s0) * s1
+    # cols <= NPU_VCHUNK: L2NORM_SILU in one pass (the row is one chunk: the same reduction tree and uops), the result
+    # stored to out0 and out1 (two heads sharing these rows; out1 absent: dropped)
+    "NPU_V_L2NORM_SILU2": 0x329,
 }
 
 
@@ -1100,6 +1103,24 @@ def _llm_programs(L):
     P.endpass()
     P.end()
     L[ID["NPU_V_L2NORM_SILU"]] = P
+
+    P = Prog("l2norm_silu2")
+    P.pass_(0)
+    x = P.tmp()
+    P.ld(x, 0)
+    silu(P, x)
+    q = P.new("MUL", x, x)
+    P.op("RSUM", "s0", q)
+    P.rel(q)
+    ms = P.new("MOV", "s0")
+    P.op("ADD", ms, ms, "imm0")
+    r = P.rsqrt(ms)
+    y = P.new("MUL", x, r)
+    P.st(0, y)
+    P.st(1, y)
+    P.endpass()
+    P.end()
+    L[ID["NPU_V_L2NORM_SILU2"]] = P
 
     P = Prog("silu_mul")
     P.pass_(0)

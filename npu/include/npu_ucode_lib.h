@@ -1042,6 +1042,21 @@ static const uint64_t npu_uprog_silu_mul[32] = {
   0x00000000020c8423ull, 0x0000000000008336ull, 0x0000000002146429ull, 0x0000000000100022ull,
   0x0000000000040422ull, 0x0000000000008011ull, 0x0000000000000002ull, 0x0000000000000000ull,
 };
+static const uint64_t npu_uprog_l2norm_silu2[50] = {
+  0x0000000000000001ull, 0x0000000000000010ull, 0x000000000000012bull, 0xc2d0000000502225ull,
+  0x42b2000000504226ull, 0x3fb8aa3b00504322ull, 0x000000000000632eull, 0x3f31720001506424ull,
+  0x35bfbe8e02506424ull, 0x394f456300028535ull, 0x3ab6d2340a10a523ull, 0x3c0889900a10a523ull,
+  0x3d2aaa340a10a523ull, 0x3e2aaaaa0a10a523ull, 0x3f0000000a10a523ull, 0x3f8000000a10a523ull,
+  0x3f8000000a10a523ull, 0x00000000000ca52full, 0x3f8000000050a520ull, 0x000000000000a432ull,
+  0x3f8000000a10a224ull, 0x0000000002088323ull, 0x3f8000000a0ca224ull, 0x0000000001886323ull,
+  0x0000000000006236ull, 0x0000000001904329ull, 0x00000000000c0022ull, 0x0000000000000322ull,
+  0x0000000000007840ull, 0x0000000000030335ull, 0x0000000000406320ull, 0x0000000000006533ull,
+  0x3f00000000506122ull, 0x000000000000a235ull, 0x0000000000084422ull, 0x3fc000000a102424ull,
+  0x0000000000104222ull, 0x0000000000084422ull, 0x3fc000000a102424ull, 0x0000000000104222ull,
+  0x0000000000084422ull, 0x3fc000000a102424ull, 0x0000000000104222ull, 0x0000000000004436ull,
+  0x0000000001148229ull, 0x0000000000080422ull, 0x0000000000008011ull, 0x0000000000008111ull,
+  0x0000000000000002ull, 0x0000000000000000ull,
+};
 
 typedef struct { unsigned fn; const char *name; const uint64_t *prog; unsigned len; } npu_uprog_entry_t;
 static const npu_uprog_entry_t npu_uprog_table[] = {
@@ -1144,8 +1159,9 @@ static const npu_uprog_entry_t npu_uprog_table[] = {
   {0x326, "tri_neg", npu_uprog_tri_neg, 11},
   {0x327, "l2norm_silu", npu_uprog_l2norm_silu, 77},
   {0x328, "silu_mul", npu_uprog_silu_mul, 32},
+  {0x329, "l2norm_silu2", npu_uprog_l2norm_silu2, 50},
 };
-#define NPU_UPROG_TABLE_LEN 99
+#define NPU_UPROG_TABLE_LEN 100
 #define NPU_V_QUANT_Q8_PRESCALE 0x264
 #define NPU_V_LNSTATS 0x100
 #define NPU_V_SOFTMAX_NANROW 0x101
@@ -1190,4 +1206,5 @@ static const npu_uprog_entry_t npu_uprog_table[] = {
 #define NPU_V_TRI_NEG 0x326
 #define NPU_V_L2NORM_SILU 0x327
 #define NPU_V_SILU_MUL 0x328
+#define NPU_V_L2NORM_SILU2 0x329
 #endif
