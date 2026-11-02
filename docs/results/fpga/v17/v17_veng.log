@@ -1,0 +1,11 @@
+[host] loaded 0.1 MB in 0.00 s; entry 0x80000000
+VXU engines: 2
+one descriptor: ok status=0 cycles=3850
+E parts: ok status=0 cycles=2029
+speed-up x100: 189
+8 parts: ok status=0 cycles=2293
+all async, then fence: ok status=0 cycles=2534
+async then copy: ok status=0
+SETR between parts: ok status=0
+TEST PASSED
+[host] exit 0 after 0.02 s

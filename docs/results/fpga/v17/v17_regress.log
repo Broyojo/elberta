@@ -1,0 +1,55 @@
+== npu-llm tiny2
+---
+prompt 5 tok, generated 8 tok; prefill 0.00s; decode 0.00s (7708.55 tok/s wall clock); steps 7, tokens/step 1.000, descriptors/step 93, npu.exec/step 1.00
+npu (decode): busy 339513 cycles, read 9037952 B, written 1168916 B, 651 descriptors, 0 TLB misses
+npu (prefill): busy 149699 cycles, read 2397696 B, written 739860 B, 269 descriptors, 0 TLB misses
+npu-llm bare metal: exit 0
+[host] exit 0 after 0.13 s
+TOKENS MATCH
+== test_hello
+hello from rocket
+rocc enabled
+setr done
+getr = 42
+[host] exit 0 after 0.00 s
+== test_copy
+copy2d: 213 cycles
+copy 4KB: 855 cycles (479 B/cycle x100)
+perf: busy=1347 rd=6784 wr=5297 descs=7
+TEST PASSED
+[host] exit 0 after 0.01 s
+== test_gemm
+gemv M=1 N=256 K=1024: ok status=0 cycles=2778  weight-bytes/cycle=53.07  MACs/cycle=94
+gemv_warm M=1 N=256 K=1024: ok status=0 cycles=2592  weight-bytes/cycle=56.88  MACs/cycle=101
+gemm M=8 N=64 K=512: ok status=0 cycles=865  weight-bytes/cycle=21.30  MACs/cycle=303
+TEST PASSED
+[host] exit 0 after 0.00 s
+== test_vec
+[host] loaded 0.0 MB in 0.00 s; entry 0x80000000
+issuing VEC ADD
+vec add: ok status=0 cycles=990
+TEST PASSED
+[host] exit 0 after 0.00 s
+== test_mlp
+[host] loaded 0.3 MB in 0.00 s; entry 0x80000000
+mlp block T=4 H=256 I=512: ok status=0 cycles=15171 descs=6 macs=1572864 vec_lane_ops=165888
+TEST PASSED
+[host] exit 0 after 0.00 s
+== test_waitr
+[host] loaded 0.0 MB in 0.00 s; entry 0x80000000
+wait released by the CPU after 33434 cycles; 4-read timeout after 195 cycles
+TEST PASSED
+[host] exit 0 after 0.00 s
+== test_ksplit
+caps=4e50010f1008040e: A buffer 16384 B, K split 1
+w4a8 accum M=2 N=16 K=20480: ok status=0 cycles=4706
+pv KN heads=3 G=4 D=16 K=19999 (P-register): ok status=0 cycles=65190
+TEST PASSED
+[host] exit 0 after 0.00 s
+== test_akm
+caps=4e50010f1008040e: A stored K x M 1
+update A M x K pairs=4 M=96 N=64 K=4: ok status=0 cycles=9982
+update A K x M pairs=4 M=96 N=64 K=4: ok status=0 cycles=9829
+TEST PASSED
+[host] exit 0 after 0.07 s
+== overall: PASS
