@@ -95,20 +95,20 @@ These are updated as work completes; `docs/` has the details.
   token, the 0.8B at 40 and 21k tokens of context; per-descriptor profiles for every op category). The
   headline SoC is the cheapest multi-agent design for Qwen3.5-9B within a 25 W peak budget: N4 at 1.7 GHz, three NPU
   tiles (one per LPDDR5X DMA port), each with a 16×32×32 MXU and a 2 MB scratchpad (128 token rows resident, so a
-  32-agent verify step of 4 rows each streams every weight once), 1024 VXU lanes and 12 GB of 256-bit LPDDR5X-9600,
-  with a $333 BOM (46 mm² die; $180 of it is DRAM, $90 amortised N4 NRE):
+  32-agent verify step of 4 rows each streams every weight once), four 64-lane VXU engines per tile (768 lanes) and
+  12 GB of 256-bit LPDDR5X-9600, with a $334 BOM (49 mm² die; $180 of it is DRAM, $90 amortised N4 NRE):
 
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
-  | one agent (MTP, 5 drafts) | 140 tok/s | $0.055 per million tokens | 0.090 J/token |
-  | 32 concurrent agents (MTP, 3 drafts) | 32 × 41 = 1324 tok/s | $0.0058 per million tokens | 0.0095 J/token |
-  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 35 s | $0.00027 | 429 J |
+  | one agent (MTP, 5 drafts) | 138 tok/s | $0.056 per million tokens | 0.094 J/token |
+  | 32 concurrent agents (MTP, 3 drafts) | 32 × 41 = 1324 tok/s | $0.0058 per million tokens | 0.0100 J/token |
+  | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 35 s | $0.00027 | 451 J |
   | cheapest commercial devices, same model and method | 7–43 tok/s | $0.48–0.95 per million tokens | – |
 
-  Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 2.3× less per token
+  Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 2.2× less per token
   than the cheapest commercial device (Jetson Orin Nano Super); with multi-token prediction about 6× less, and
   32 agents sharing the chip about 55× less. The cheapest single-agent design above 60 tok/s is N12 with
-  one 8×16×32 tile per port on 384-bit LPDDR5X: 185 tok/s at $0.046 per million tokens.
+  one 16×16×32 tile per port on 256-bit LPDDR5X: 134 tok/s at $0.046 per million tokens (N6 on 384-bit: 184 tok/s at $0.049).
   These figures include a correction of October 28: host-emulation profiles of a 32-agent verify step showed the
   Gated-DeltaNet layers' VXU ops requesting 18 GB per step (the chunk's per-pair products as VXU chains that
   stream every (sequence, head) pair per step), which the model had charged as lane-ops only. `npu-llm` now runs
@@ -117,8 +117,11 @@ These are updated as work completes; `docs/` has the details.
   state update brought it to $0.0057 at 43, and the GEMM engine skipping empty column groups (the chunk's dot
   products over 4 pairs per batch entry) to $0.0055 at 44; a second correction (the chunk's small per-pair factors
   cost per row whatever the lanes, about 12 ms of the step at 1,024 pairs, again uncharged) took it to $0.0060 at 40,
-  and computing them by recurrence and a forward sweep to $0.0058 at 41 with 3 drafts and a 2 MB scratchpad
-  (`docs/results/dn_chunk_gemm.log`, `vxu_ldoff.log`, `dn_lazy.log`, `gemm_gskip.log`, `docs/cost_model.md` §6).  The FPGA board with this DeltaNet path measures batched-MTP steps of Qwen3.5-9B within
+  and computing them by recurrence and a forward sweep to $0.0058 at 41 with 3 drafts and a 2 MB scratchpad.  A third
+  correction (November 1): the 1024 lanes behind those figures could not be built, an engine holding at most 64, and one engine
+  per tile would have been $0.0073 at 32; the NPU now runs row-local VEC ops across several engines per tile (3.31× on four
+  engines in SoC RTL, same tokens), which holds $0.0058 at 41 on a 49 mm² die instead of 46
+  (`docs/results/dn_chunk_gemm.log`, `vxu_ldoff.log`, `dn_lazy.log`, `gemm_gskip.log`, `vxu_engines.log`, `docs/cost_model.md` §6).  The FPGA board with this DeltaNet path measures batched-MTP steps of Qwen3.5-9B within
   5–7 % of the model at 4, 16 and 32 agents (`docs/fpga.md`, socperf_v14).
   The multi-agent step is bound by the Gated-DeltaNet state work as much as by the weights: every (sequence, head)
   state is its own small FP32 GEMM, which the RTL unit testbench measures at about twice its arithmetic (the state

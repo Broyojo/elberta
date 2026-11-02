@@ -35,6 +35,12 @@ struct TileSplitStats {
 std::vector<std::vector<npu_desc_t>> split_tiles(const std::vector<npu_desc_t> &d, int T, volatile uint64_t *flags,
                                                  TileSplitStats *st = nullptr);
 
+// one tile's command buffer with the VEC ops that divide into rows or batches run side by side on E VXU engines
+// (NPU_VF_ASYNC); *split counts the ops divided
+std::vector<npu_desc_t> split_engines(const std::vector<npu_desc_t> &d, int E, int *split = nullptr);
+// VXU engines per tile: NL_VXU_ENGINES, else the NPU's capability word
+int vxu_engines();
+
 // the team of tiles: tile 0 is the calling thread, tiles 1..T-1 are worker threads (host emulation, riscv
 // Linux: pinned to hart h) or the other harts (bare metal, entering tile_worker from the secondary-hart entry)
 int tiles();

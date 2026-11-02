@@ -3,6 +3,7 @@ package npu
 
 object Isa {
   val NPU_CAPS_MAGIC = 20048
+  val NPU_CAPS_VENG_SHIFT = 40
   val NPU_CFG_CTRL = 0
   val NPU_CFG_PERF_RESET = 1
   val NPU_CFG_TLB_FLUSH = 2
@@ -109,6 +110,7 @@ object Isa {
   val NPU_U_TRUNC = 45
   val NPU_U_WFENCE = 3
   val NPU_VCHUNK = 256
+  val NPU_VF_ASYNC_BIT = 0
   val NPU_VREGS = 16
   val NPU_V_ABS = 20
   val NPU_V_ADD = 1

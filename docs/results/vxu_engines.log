@@ -1,0 +1,59 @@
+VXU engines: VEC ops split over several engines per tile (NPU_VF_ASYNC, NpuParams.vengines, npu-llm split_engines), 2026-11-01
+
+Why: the model's headline had 1024 VXU lanes on 3 tiles, 341 lanes per tile, which no RTL could build: one VxuEngine holds at most
+64 lanes (Vxu.scala require), and more would add nothing, since a 256-element chunk per dependent uop is already bound by the 5-cycle
+uop spacing.  At what one engine per tile really gives (192 lanes) the step was 94.2 ms and $0.0073 per million tokens, not 72.8 ms
+and $0.0058.
+
+1. Per-descriptor audit, 32 agents, k = 3, Qwen3.5-9B, profile of the real descriptor stream (host emulation, NL_HWPROF, pre-sweep build),
+   each op max(rows x batch x chunks x uops x cycles / parallel parts, bytes / bandwidth), with the real split rules (tiles.cc):
+   64-lane engines per tile   VXU time per verify step    largest categories (ms)
+   1                           52.8 ms                    mlp.act 13.5, dn.chunk 11.9, dn.conv 5.0, dn.out_norm 4.7
+   2                           30.6 ms                    dn.chunk 8.2, mlp.act 6.7, dn.conv 3.6, dn.out_norm 2.4
+   3                           23.3 ms                    dn.chunk 7.0, mlp.act 4.5, dn.conv 3.1, dn.out_norm 1.6
+   4                           20.1 ms                    dn.chunk 6.4, mlp.act 3.4, dn.conv 2.9, dn.out_norm 1.2
+   6                           18.2 ms                    dn.chunk 5.8, dn.conv 2.9, mlp.act 2.3, dn.out_norm 1.2
+   all bytes at 270 GB/s       15.7 ms (the floor: 4.23 GB per step)
+   Largest op not fully parallel at 4 engines: attn.softmax with 4 rows x 4 batches (reads the row index), 0.46 ms.  9 of 97 programs read
+   the row index, none the batch index, so a batch split covers them.
+
+2. Model at the headline shape (hw.py: vxu_lanes built as engines of at most 64 lanes per tile, logic and state per engine)
+   lanes  engines per tile  step ms  tok/s per agent  $/Mtok   die mm2  VXU mm2
+   192    1                  94.2    32.0             0.00736  43.7     1.53
+   384    2                  78.7    38.3             0.00623  45.6     3.19
+   576    3                  74.2    40.6             0.00592  47.5     4.86
+   768    4                  72.8    41.4             0.00584  49.3     6.52
+   960    5                  72.8    41.4             0.00586  51.2     8.18
+   study.py picks 768 lanes on its own.
+
+3. Area, DC at 1 GHz on TSMC 28HPC+ (VxuEngine alone, SYN_FAST, memories excluded):
+   lanes  cell area um2
+   8        204,254
+   32       554,153
+   64     1,322,721  (WNS 0.00, 567 violating paths, TNS 0.27)
+   The old flat 15.4 k um2 per lane undercharged 64 lanes by 26 %.  ASSUMED, not from a tool: ~200 kbit of VRF and staging as flops at 64 lanes,
+   ~1.0 mm2 before routing (macros at 8 lanes, 0.46 mm2); 120 k um2 and 0.12 mm2 of SRAM per extra engine's five DMA clients.
+
+4. RTL, SoC on Verilator: 4 x 8 tile, 16-lane engines, 64-byte bus, default fixed-latency memory (NpuPerf64V2Config, NpuPerf64V4Config)
+   test_veng: VEC DIV over 16 rows of 320, whole against split, warm (second pass of each)
+                                     2 engines          4 engines
+   one descriptor                    3,850 cycles       3,850 cycles
+   E parts                           2,029 (1.89 x)     1,160 (3.31 x)
+   8 parts                           2,293              1,325
+   E + 1 parts, all async + fence    2,534              1,148
+   async parts, then a copy          ok                 ok
+   SETR between async parts          ok                 ok
+   status                            0                  TEST PASSED
+   (the 2-engine run's only FAIL was the test's own check of an unsampled gold element, fixed before the 4-engine run; every case above passed)
+   VEC ADD, memory-bound, 16 rows, 2 engines: 1,501 -> 1,062 cycles (1.41 x): the bytes set the pace, as the model's max() has it.
+
+   bare-metal npu-llm, tiny2, greedy (decode 651 descriptors, none large enough to split):
+   2 engines: 73 489 503 405 782 509 490 889, prefill busy 146,511 cycles, 269 descriptors
+   4 engines: 73 489 503 405 782 509 490 889, prefill busy 136,427 cycles, 299 descriptors
+   The expected tokens on both.  (Decode busy 338,537 / 338,508.)
+
+5. Host emulation (functional model), npu-llm, Qwen3.5-0.8B, production numerics, --spec mtp --k 3, -n 48 --ctx 512:
+   B = 1, 4, 9 x tiles 1, 3 x NL_VXU_ENGINES 1, 2, 4: identical tokens in 6 / 6 (E = 2) and 6 / 6 (E = 4); 1,463 to 21,674 ops split per graph set.
+
+Not measured: the board (offline), a 64-lane SoC, P&R of an NPU with several engines (the DMA grows from 7 + 3 to 17 + 9 clients per tile at
+four engines), 1.7 GHz.  The model's per-row T x T terms still divide by tiles only: conservative.

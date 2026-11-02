@@ -59,6 +59,10 @@ enum npu_perf_ctr {
 #define NPU_CAPS_AKM (1ull << 33) /* GEMM A operand stored K x M (NPU_GF_A_KM) */
 #define NPU_CAPS_LDOFF (1ull << 34) /* VXU LD / ST flag bit2: element offset + (const & 15) x cols */
 #define NPU_CAPS_GSKIP (1ull << 35) /* GEMM: a narrow N over several row tiles issues no empty column groups (timing only) */
+#define NPU_CAPS_VENG_SHIFT 40 /* bits 43:40: VXU engines - 1; see NPU_VF_ASYNC */
+static inline unsigned npu_caps_vengines(unsigned long long caps) {
+  return (caps >> 48) == NPU_CAPS_MAGIC ? 1 + (unsigned)((caps >> NPU_CAPS_VENG_SHIFT) & 15) : 1;
+}
 static inline unsigned long long npu_caps_make(unsigned abuf_log2, unsigned mt, unsigned nt, unsigned lanes,
                                                int ksplit, int akm, int ldoff, int gskip) {
   return (NPU_CAPS_MAGIC << 48) | (ksplit ? NPU_CAPS_KSPLIT : 0) | (akm ? NPU_CAPS_AKM : 0) | (ldoff ? NPU_CAPS_LDOFF : 0) |
@@ -218,6 +222,12 @@ enum npu_gemm_flags {
  * Operand selectors (5 bit): 0-15 v0-v15; 16-19 imm0..imm3 (descriptor);
  *  20 uop const; 21 row index r; 22 cols; 23 batch index; 24-31 s0-s7.
  */
+/* VEC flags (slot 0 bits 15:8).  NPU_VF_ASYNC: the sequencer moves on as soon as a VXU engine has taken this
+ * descriptor (NPU_CAPS_VENG_SHIFT engines side by side).  The descriptors run in any overlap, so they must touch
+ * disjoint memory (e.g. different rows of one op).  Only VEC, SETR, ADDR, NOP and BARRIER descriptors overlap them; a VEC
+ * descriptor without the flag and every other opcode runs after them, and sees all their writes. */
+#define NPU_VF_ASYNC_BIT 0
+#define NPU_VF_ASYNC (1u << NPU_VF_ASYNC_BIT)
 #define NPU_VCHUNK 256
 #define NPU_UPROG_MAX 128
 #define NPU_VREGS 16

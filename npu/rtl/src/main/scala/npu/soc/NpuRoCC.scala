@@ -14,11 +14,16 @@ import freechips.rocketchip.rocket.MStatus
   * with the CPU in place (unified memory, virtual addresses). */
 class NpuRoCC(opcodes: OpcodeSet)(implicit p: Parameters) extends LazyRoCC(opcodes, nPTWPorts = 1) {
   val np = p(NpuKey).getOrElse(NpuParams())
-  // physical DMA clients: rd0 = descriptor stream, rd1 = LOADR, rd2..6 = engines; wr0 = frontend, wr1..2 = engines
+  // physical DMA clients: rd0 = descriptor stream, rd1 = LOADR, rd2..6 = engines; wr0 = frontend, wr1..2 = engines.
+  // Every further VXU engine (NpuParams.vengines) has its own three read streams and two write streams, and they all
+  // share one more read client for microprogram fetches (one short request, always accepted: nothing can block it).
   val nEngRd = 5
   val nEngWr = 2
+  val xV = np.vengines - 1
+  val nVRd = if (xV > 0) 3 * xV + 1 else 0
+  val nVWr = 2 * xV
   // physical read client 4 = engine port 2 = the GEMM B stream (one short request per K x N row: deep request queue)
-  val dma = LazyModule(new NpuDma(2 + nEngRd, 1 + nEngWr, np, deepRead = Seq(4)))
+  val dma = LazyModule(new NpuDma(2 + nEngRd + nVRd, 1 + nEngWr + nVWr, np, deepRead = Seq(4)))
   val idNode = TLIdentityNode()
   idNode := TLWidthWidget(Dma.lineBytes) := TLBuffer() := dma.node
   override val tlNode = idNode
@@ -33,7 +38,8 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
   // ------------------------------------------------------------ engines --
   val copyE = Module(new CopyEngine)
   val gemmE = Module(new GemmEngine(np))
-  val vxuE = Module(new VxuEngine(np))
+  val vxus = Seq.fill(np.vengines)(Module(new VxuEngine(np)))
+  val vxuE = vxus.head  // shares the engine DMA clients with the GEMM and copy engines
   val engines = Seq(copyE.io, gemmE.io, vxuE.io)
   val eCopy = 0; val eGemm = 1; val eVxu = 2
   val active = RegInit(0.U(2.W))
@@ -71,6 +77,34 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
           phys.data <> e.wr(i).data
         }
       }
+    }
+  }
+
+  // the other VXU engines: their own streams; program fetches share one client, answered in request order
+  if (outer.xV > 0) {
+    val rd0V = 2 + outer.nEngRd
+    val wr0V = 1 + outer.nEngWr
+    for (e <- 1 until np.vengines) {
+      for (i <- 0 until 3) dma.io.rd(rd0V + 3 * (e - 1) + i) <> vxus(e).io.rd(i)
+      for (i <- 0 until 2) dma.io.wr(wr0V + 2 * (e - 1) + i) <> vxus(e).io.wr(i)
+    }
+    val fetch = dma.io.rd(rd0V + 3 * outer.xV)
+    val arb = Module(new RRArbiter(new DmaReadReq, outer.xV))
+    val owner = Module(new Queue(UInt(log2Ceil(np.vengines).W), np.vengines))
+    for (e <- 1 until np.vengines) arb.io.in(e - 1) <> vxus(e).io.rd(3).req
+    fetch.req.valid := arb.io.out.valid && owner.io.enq.ready
+    fetch.req.bits := arb.io.out.bits
+    arb.io.out.ready := fetch.req.ready && owner.io.enq.ready
+    owner.io.enq.valid := arb.io.out.valid && fetch.req.ready
+    owner.io.enq.bits := arb.io.chosen
+    fetch.resp.ready := false.B
+    owner.io.deq.ready := fetch.resp.fire && fetch.resp.bits.last
+    for (e <- 1 until np.vengines) {
+      val p = vxus(e).io.rd(3)
+      val mine = owner.io.deq.valid && owner.io.deq.bits === (e - 1).U
+      p.resp.valid := fetch.resp.valid && mine
+      p.resp.bits := fetch.resp.bits
+      when(mine) { fetch.resp.ready := p.resp.ready }
     }
   }
 
@@ -113,16 +147,17 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
 
   val flushTlb = WireDefault(false.B)
   dma.io.flushTlb := flushTlb
-  vxuE.progFlush := flushTlb
+  vxus.foreach(_.progFlush := flushTlb)
   val perfReset = WireDefault(false.B)
 
   val seqBusy = Wire(Bool())
   val perfVals = VecInit(Seq(
     perfBusy, dma.io.bytesRd, dma.io.bytesWr,
     engines.map(_.macs).reduce(_ + _), 0.U(64.W),
-    engines.map(_.vecElems).reduce(_ + _), perfDescs, dma.io.tlbMisses))
+    (engines ++ vxus.tail.map(_.io)).map(_.vecElems).reduce(_ + _), perfDescs, dma.io.tlbMisses))
   // NPU_PERF_CAPS: what software needs to size its work (npu_caps_make in npu_isa.h)
-  val caps = (BigInt(Isa.NPU_CAPS_MAGIC) << 48) | (BigInt(15) << 32) | (BigInt(np.vlanes) << 24) | (BigInt(np.nt) << 16) |
+  val caps = (BigInt(Isa.NPU_CAPS_MAGIC) << 48) | (BigInt(np.vengines - 1) << 40) | (BigInt(15) << 32) |
+    (BigInt(np.vlanes) << 24) | (BigInt(np.nt) << 16) |
     (BigInt(np.mt) << 8) | BigInt(log2Ceil(np.abufBytes))
   immResp.valid := io.cmd.valid && isImm && immNeedsResp
   immResp.bits.rd := io.cmd.bits.inst.rd
@@ -143,7 +178,12 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
   val descLeft = Reg(UInt(64.W))
   val desc = Reg(Vec(32, UInt(32.W)))
   val dsPending = RegInit(false.B)
-  seqBusy := state =/= sIdle || cmdQ.io.deq.valid
+  // VEC descriptors marked NPU_VF_ASYNC: the sequencer moves on once an engine has taken one.  vBusy: engines running;
+  // vAsync: an async descriptor has run since everything last drained
+  val vBusy = RegInit(VecInit(Seq.fill(np.vengines)(false.B)))
+  val vAsync = RegInit(false.B)
+  val vRunning = vBusy.asUInt.orR
+  seqBusy := state =/= sIdle || cmdQ.io.deq.valid || vRunning
   io.busy := seqBusy || !dma.io.writesIdle
   io.interrupt := false.B
   when(state =/= sIdle) { perfBusy := perfBusy + 1.U }
@@ -168,7 +208,7 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
   wr0.data.bits := DontCare
 
   // the descriptor stream (rd0) may legitimately run ahead; everything else must be quiet
-  val allIdle = dma.io.writesIdle && dma.io.readIdle.asUInt(dma.io.readIdle.length - 1, 1).andR
+  val allIdle = dma.io.writesIdle && dma.io.readIdle.asUInt(dma.io.readIdle.length - 1, 1).andR && !vRunning
   when(cmdQ.io.deq.fire) {
     cur := cmdQ.io.deq.bits
     val c = cmdQ.io.deq.bits
@@ -267,6 +307,7 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
   }
   val engCmd = Mux(kSplit, kCmd(), resolved)
   engines.foreach { e => e.cmd.valid := false.B; e.cmd.bits := engCmd }
+  vxus.tail.foreach { v => v.io.cmd.valid := false.B; v.io.cmd.bits := engCmd }
   val pidx = desc(2)(5, 0)
 
   def nextDesc(): Unit = {
@@ -276,7 +317,12 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
     state := Mux(descLeft === 1.U, sIdle, sFetch)
   }
 
-  when(state === sDecode) {
+  // after async descriptors only more VEC descriptors and P-register moves go ahead (a split's address fix-ups run
+  // between its parts); anything else sees all their results and writes
+  val vHold = vAsync && !allIdle && !(opc === Isa.NPU_OP_VEC.U || opc === Isa.NPU_OP_SETR.U || opc === Isa.NPU_OP_ADDR.U ||
+    opc === Isa.NPU_OP_NOP.U || opc === Isa.NPU_OP_BARRIER.U)
+  when(vAsync && allIdle) { vAsync := false.B }
+  when(state === sDecode && !vHold) {
     switch(opc) {
       is(Isa.NPU_OP_NOP.U, Isa.NPU_OP_BARRIER.U) { nextDesc() }
       is(Isa.NPU_OP_SETR.U) { pregs(pidx) := Cat(desc(7), desc(6)); nextDesc() }
@@ -363,7 +409,8 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
   }
   // engines
   val launched = RegInit(false.B)
-  when(state === sEngine) {
+  val isV = active === eVxu.U
+  when(state === sEngine && !isV) {
     val e = VecInit(engines.map(_.cmd.ready))
     engines.zipWithIndex.foreach { case (en, i) => en.cmd.valid := !launched && active === i.U }
     when(!launched && e(active)) { launched := true.B }
@@ -373,6 +420,25 @@ class NpuRoCCImp(val outer: NpuRoCC)(implicit p: Parameters) extends LazyRoCCMod
       state := sEngineDrain
       when(VecInit(engines.map(_.error))(active)) { err := err | 2.U }
     }
+  }
+  // VEC: the first free engine takes it; a descriptor without NPU_VF_ASYNC then waits for every engine
+  val vFree = VecInit(vxus.zip(vBusy).map { case (v, b) => v.io.cmd.ready && !b })
+  val vPick = PriorityEncoder(vFree.asUInt)
+  val vFire = state === sEngine && isV && !launched && vFree.asUInt.orR
+  val vAsyncDesc = NPU_D.flags(resolved.s(0))(Isa.NPU_VF_ASYNC_BIT)
+  vxus.zipWithIndex.foreach { case (v, i) =>
+    when(vFire && vPick === i.U) { v.io.cmd.valid := true.B; vBusy(i) := true.B }
+    when(v.io.done) {
+      vBusy(i) := false.B
+      when(v.io.error) { err := err | 2.U }
+    }
+  }
+  when(vFire) {
+    when(vAsyncDesc) { vAsync := true.B; nextDesc() }.otherwise { launched := true.B }
+  }
+  when(state === sEngine && isV && launched && !vRunning) {
+    launched := false.B
+    state := sEngineDrain
   }
   when(state === sEngineDrain && allIdle) {
     when(kSplit && kRem > kc) {  // next K chunk

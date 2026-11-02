@@ -62,6 +62,26 @@ UNIT28 = {
 # GEMM engine at ~3.5x (std cells 1.57x DC: flop-mapped scale arrays); study.py shows 3.5x as a sensitivity (+$2 BOM).
 LOGIC_PNR = 2.2
 POWER_PNR = 1.11
+# One VXU engine, 28 nm.  Logic by lanes: DC at 1 GHz (npu/syn/out/vxu_l{8,32,64}_fast: 204, 554, 1323 k um2; superlinear,
+# so no single per-lane figure holds).  State: the register file (16 banks x 256 x 32) and staging FIFOs, ~200 kbit:
+# macros at <= 16 lanes (vxu_l8_v2c: 0.46 mm2), but 64 lanes make them 4 to 8 words deep and 2048 bits wide, below any
+# macro, so flops: ~1.0 mm2 before routing (ASSUMPTION 5 um2 per bit; P&R has not seen this configuration).
+# Each engine after a tile's first also has 3 + 2 DMA clients: ASSUMPTION 120 k um2 logic, 0.12 mm2 of reorder SRAM.
+VXU_ENGINE_LOGIC = ((8, 204e3), (32, 554e3), (64, 1323e3))
+VXU_STATE_FLOPS_UM2 = 1.0e6
+VXU_STATE_MACRO_MM2 = 0.46
+VXU_DMA_LOGIC_UM2 = 120e3
+VXU_DMA_MACRO_MM2 = 0.12
+
+
+def vxu_engine_logic_um2(vl):
+    t = VXU_ENGINE_LOGIC
+    if vl <= t[0][0]:
+        return t[0][1]
+    for (a, x), (b, y) in zip(t, t[1:]):
+        if vl <= b:
+            return x + (y - x) * (vl - a) / (b - a)
+    return t[-1][1]
 _cal = os.path.join(os.path.dirname(__file__), "calib.json")
 if os.path.exists(_cal):
     UNIT28.update(json.load(open(_cal)).get("unit28", {}))
@@ -201,10 +221,28 @@ class HWConfig:
             return self.ports
         return max(1, math.ceil(self.peak_bw / (64 * self.f_ghz * 1e9 * self.port_eff)))
 
+    # The VXU's lanes come in engines: one engine holds at most 64 (a 256-element chunk per 5-cycle dependent-uop
+    # spacing: more lanes in one engine add nothing, Vxu.scala allows powers of two in [8, 64]), so vxu_lanes is built
+    # as vxu_engines engines of vxu_vl lanes on each of the npu_ports tiles, rounded up.
+    @property
+    def vxu_vl(self):
+        want = max(1, self.vxu_lanes // max(1, self.npu_ports))
+        vl = 8
+        while vl * 2 <= min(64, want):
+            vl *= 2
+        return vl
+
+    @property
+    def vxu_engines(self):
+        return max(1, math.ceil(self.vxu_lanes / (self.npu_ports * self.vxu_vl)))
+
+    @property
+    def vxu_lanes_built(self):
+        return self.vxu_engines * self.vxu_vl * self.npu_ports
+
     @property
     def vxu_beat_factor(self):
-        vl = min(64, max(1, self.vxu_lanes // max(1, self.npu_ports)))
-        return max(1.0, 5.0 * vl / 256)
+        return max(1.0, 5.0 * self.vxu_vl / 256)
 
     @property
     def macs_per_cycle(self):
@@ -245,9 +283,9 @@ class HWConfig:
             cyc = math.ceil(op.M / self.mt) * math.ceil(op.N / self.nt) * op.K * self.state_gemm_factor / P
             dram = op.w_bytes * math.ceil(op.M / (self.mres * self.mt))
             return max(cyc / f, dram / self.bw) + ov
-        vx = op.vec_elems / self.vxu_lanes * self.vxu_overhead * self.vxu_beat_factor / f
-        if P > 1 and op.kind == "vec" and op.M < P:
-            vx *= P  # unsplit VEC op on tile 0's lanes
+        vx = op.vec_elems / self.vxu_lanes_built * self.vxu_overhead * self.vxu_beat_factor / f
+        if op.kind == "vec" and op.M < P * self.vxu_engines:
+            vx *= P * self.vxu_engines / max(1, op.M)  # engines split rows: fewer rows than engines leaves some idle
         if op.kind == "attn":
             # QK^T and PV on the MXU int8 path (head rows batched), softmax/quantisation on VXU
             util = min(1.0, op.M / self.mt)
@@ -474,7 +512,15 @@ class HWConfig:
         la = n["la"]
         T = self.npu_ports  # NPU tiles: each its own MXU, A buffer (the scratchpad) and epilogue ring
         mxu = (self.macs_per_cycle * u["mac_area_um2"] + T * self.mt * self.nt * (self.kt // 32) * u["fma_area_um2"]) * 1e-6 * la * LOGIC_PNR
-        vxu = (self.vxu_lanes * u["vxu_lane_um2"] + self.sfu_lanes * u["sfu_lane_um2"]) * 1e-6 * la * LOGIC_PNR
+        engines = self.vxu_engines * T
+        vl = self.vxu_vl
+        logic = engines * vxu_engine_logic_um2(vl) + (engines - T) * VXU_DMA_LOGIC_UM2 + self.sfu_lanes * u["sfu_lane_um2"]
+        macro = (engines - T) * VXU_DMA_MACRO_MM2
+        if vl >= 32:
+            logic += engines * VXU_STATE_FLOPS_UM2
+        else:
+            macro += engines * VXU_STATE_MACRO_MM2
+        vxu = logic * 1e-6 * la * LOGIC_PNR + macro * NODES["N28"]["sram"] / n["sram"]
         sram_mm2_per_mb = 8.0 / n["sram"] * 1.15  # MB -> Mb, plus periphery
         # byte write enables: NPU_GF_A_KM scatters A rows into the banks under a byte mask.  ASSUMPTION +10 % (compiled
         # bit-write SRAM periphery, typically 5-15 %; the 28 nm dual-port macro has none, P&R v16 maps that bank to flops)
@@ -542,7 +588,7 @@ class HWConfig:
         f = self.f_ghz * 1e9
         mxu = (self.macs_per_cycle * f * u["mac_pj"] * e * 1e-12
                + self.npu_ports * self.mt * self.nt * (self.kt // 32) * f * u["fma_pj"] * e * 1e-12)
-        vxu = self.vxu_lanes * f * u["vxu_pj_elem"] * e * 1e-12 * 0.5
+        vxu = self.vxu_lanes_built * f * u["vxu_pj_elem"] * e * 1e-12 * 0.5
         dram = self.bw * 8 * DRAM_PJ_BIT * 1e-12
         return (mxu * self.mxu_eff + vxu) * POWER_PNR + dram + self.static_w() + self.cpu_cores * u["cpu_active_mw"] * 1e-3
 

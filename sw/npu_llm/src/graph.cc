@@ -217,15 +217,23 @@ void Graph::loadr(int preg, const void *addr) {
 
 void Graph::finalize() {
   if (buf_) npurt::free64(buf_);
-  buf_ = static_cast<npu_desc_t *>(npurt::alloc64(std::max<size_t>(1, d_.size()) * sizeof(npu_desc_t)));
-  memcpy(buf_, d_.data(), d_.size() * sizeof(npu_desc_t));
+  int esplit = 0;
+  // NL_HWPROF counts per input descriptor: whole VEC ops on one engine
+  const int E = getenv("NL_HWPROF") ? 1 : vxu_engines();
+  std::vector<npu_desc_t> whole = tiles() > 1 ? d_ : split_engines(d_, E, &esplit);
+  bufn_ = whole.size();
+  buf_ = static_cast<npu_desc_t *>(npurt::alloc64(std::max<size_t>(1, whole.size()) * sizeof(npu_desc_t)));
+  memcpy(buf_, whole.data(), whole.size() * sizeof(npu_desc_t));
   for (auto *p : tbuf_) npurt::free64(p);
   tbuf_.clear();
   tn_.clear();
   if (tiles() > 1) {
     TileSplitStats st;
     auto parts = split_tiles(d_, tiles(), tile_flags(), &st);
-    for (auto &v : parts) {
+    for (auto &t : parts) {
+      int n = 0;
+      const std::vector<npu_desc_t> v = split_engines(t, E, &n);
+      esplit += n;
       auto *p = static_cast<npu_desc_t *>(npurt::alloc64(std::max<size_t>(1, v.size()) * sizeof(npu_desc_t)));
       if (!v.empty()) memcpy(p, v.data(), v.size() * sizeof(npu_desc_t));
       tbuf_.push_back(p);
@@ -246,6 +254,8 @@ void Graph::finalize() {
       }
     }
   }
+  if (getenv("NL_TILES_VERBOSE"))
+    fprintf(stderr, "engines: %s: %zu descs, %d VEC ops over %d engines\n", name_.c_str(), d_.size(), esplit, E);
 }
 
 // ------------------------------------------------------ hardware profile ----
@@ -339,7 +349,7 @@ void Graph::run() {
     }
     return;
   }
-  npu_exec(buf_, d_.size());
+  npu_exec(buf_, bufn_);
   uint64_t e = npu_fence();
   if (e) throw std::runtime_error("NPU error status " + std::to_string(e) + " in graph " + name_);
 }

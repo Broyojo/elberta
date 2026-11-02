@@ -36,6 +36,23 @@ class NpuPerf64Config extends Config(
   new freechips.rocketchip.rocket.WithNHugeCores(1) ++
   new chipyard.config.AbstractConfig)
 
+// NpuPerf64Config with 2 and 4 VXU engines (test_veng, bare-metal npu-llm with VEC ops split over the engines)
+class NpuPerf64V2Config extends Config(
+  new WithNpu(NpuParams(mt = 4, nt = 8, fmaLat = 4, mres = 2, vlanes = 16, vengines = 2, dmaReadSlots = 128, dmaWriteSlots = 16)) ++
+  new chipyard.config.WithSystemBusWidth(512) ++
+  new freechips.rocketchip.subsystem.WithNBanks(4) ++
+  new freechips.rocketchip.subsystem.WithNMemoryChannels(8) ++
+  new freechips.rocketchip.rocket.WithNHugeCores(1) ++
+  new chipyard.config.AbstractConfig)
+
+class NpuPerf64V4Config extends Config(
+  new WithNpu(NpuParams(mt = 4, nt = 8, fmaLat = 4, mres = 2, vlanes = 16, vengines = 4, dmaReadSlots = 128, dmaWriteSlots = 16)) ++
+  new chipyard.config.WithSystemBusWidth(512) ++
+  new freechips.rocketchip.subsystem.WithNBanks(4) ++
+  new freechips.rocketchip.subsystem.WithNMemoryChannels(8) ++
+  new freechips.rocketchip.rocket.WithNHugeCores(1) ++
+  new chipyard.config.AbstractConfig)
+
 // Two tiles, each with an NPU and its own master port, on the 64-byte bus of NpuPerf64Config (test_mcbw)
 class NpuDualPerf64Config extends Config(
   new WithNpu(NpuParams(mt = 4, nt = 8, fmaLat = 4, mres = 2, vlanes = 16, dmaReadSlots = 128, dmaWriteSlots = 16)) ++

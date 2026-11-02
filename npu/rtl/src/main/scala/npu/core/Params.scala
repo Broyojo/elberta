@@ -19,6 +19,7 @@ case class NpuParams(
     bSlots: Int = 4,          // B/SB prefetch slots (chunks in flight ahead of the MXU)
     vlanes: Int = 16,         // VXU fp32 lanes
     vprogs: Int = 4,          // VXU resident microprograms (1 KB each)
+    vengines: Int = 1,        // VXU engines (NPU_VF_ASYNC descriptors run side by side, one engine per row group)
     dmaReadSlots: Int = 16,   // outstanding line reads per read client
     dmaWriteSlots: Int = 8,   // outstanding line writes per write client
     tlbEntries: Int = 16,
@@ -28,6 +29,7 @@ case class NpuParams(
   require(isPow2(abufBytes) && abufBytes >= 1024)
   require(isPow2(bSlots) && bSlots >= 2)
   require(isPow2(vprogs))
+  require(vengines >= 1 && vengines <= 16)
   def ngroup: Int = nt * fmaLat
 }
 

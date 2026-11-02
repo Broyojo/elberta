@@ -200,6 +200,13 @@ quantisation, fused SwiGLU/GeGLU/sigmoid-gate + Q8) use `exp(x) = EXP2(x·log2 e
     polynomial, scale and pack);
   * a store converter that applies the bit-exact RNE and saturation rules and packs INT4 outputs.
 
+* **Several engines (`NpuParams.vengines`):** a tile may hold up to 16 engines, the first sharing the GEMM's DMA clients, each
+  other with three read and two write clients of its own, all sharing one more client for program fetches. A VEC descriptor
+  with `NPU_VF_ASYNC` goes to the first free engine and the sequencer moves on; a VEC without the flag then waits for all of
+  them, and every other opcode waits for them and their writes (SETR and ADDR do not, so a split's address fix-ups run between its
+  parts). `npu-llm` (`split_engines`) divides a VEC op by rows when its program never reads the row index, by batches when it
+  never reads the batch index, into as many parts as earn an engine's start. The capability word reports the engines.
+
 ### 4.5 Verification
 
 | level | method | status |

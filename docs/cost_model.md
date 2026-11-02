@@ -146,7 +146,7 @@ cycle.
 |---|---|
 | node | N28, N12, N6, N4 at 1.0, 1.4, 1.8, 2.0 GHz |
 | MXU (token rows × columns × K per cycle) | 8×16×32, 16×16×32, 16×32×32, 16×32×64, 32×32×64, 32×64×64, 64×64×64 |
-| VXU lanes | 64, 128, 256, 512, 1024 |
+| VXU lanes | 64, 128, 256, 512, 768, 1024, built as engines of at most 64 lanes per tile, rounded up |
 | scratchpad | 1, 2, 4 MB: the GEMM engine's A buffer, mres × mt rows of 16 KB, so it sets the resident token rows (mres = 1 MB-units × 64 / mt, at least 2; RTL unit tests bit-exact at mres 2, 4, 8) and the old-C ring (MR × NG fp32, costed at twice SRAM area) |
 | memory | 64-, 128-, 256-, 384-, 512-bit LPDDR5X-8533 or -9600; the smallest of 1.5/2/3/4 GB per 32 bits that holds weights, 8k-context KV per stream, recurrent state and 2.5 GB for the OS |
 | operating point | 1, 2, 4, 8, 16, 24, 32, 48 concurrent streams; 0–7 draft tokens |
@@ -247,7 +247,8 @@ per verify row.
 
 ## 6. Where the headline step goes, and the next levers
 
-Qwen3.5-9B on the headline SoC (N4 at 1.7 GHz, three tiles of a 16×32×32 MXU with 2 MB scratchpad, 1024 VXU lanes,
+Qwen3.5-9B on the headline SoC (N4 at 1.7 GHz, three tiles of a 16×32×32 MXU with 2 MB scratchpad, four 64-lane VXU
+engines per tile,
 256-bit LPDDR5X-9600), 32 agents, INT4 KV, MTP with 3 drafts at 8k context (drafts attending to the last 2,048
 positions): about 72 ms per step for 96 tokens.  The DeltaNet layers 41 % (1.24 ms per layer: their VXU ops, bound by
 the bytes they request -- 36.6 KB per (sequence, head) pair plus 24.4 KB per row; the chunk's T × T factors, bound by
@@ -256,6 +257,17 @@ products over 4 pairs per batch entry; descriptors), weight GEMMs 26 % (one pass
 rows), attention 19 % (per verify layer: INT4 K / V, scores, softmax and P' quantisation on the VXU, run in sequence,
 and about 10 descriptors per sequence, the tiles taking a share of the sequences each), the three draft passes 7 %,
 other VXU 5 %, KV rotations 2 %.
+
+**Correction (November 1): lanes come in engines.**  The headline's 1024 lanes on three tiles meant 341 lanes per tile, but a
+VXU engine holds at most 64 (`Vxu.scala`), and more would add nothing: a 256-element chunk per dependent uop is already bound
+by the 5-cycle uop spacing.  One engine per tile, which is all the RTL had, would have been 94 ms and $0.0073 at 32 tok/s per
+agent.  An audit of the real descriptor stream puts the VXU at 53 ms of a verify step on one engine per tile, 20 ms on four, against a
+floor of 16 ms for its bytes (`docs/results/vxu_engines.log`).  So the NPU gained engines: `NpuParams.vengines`, a VEC flag
+(`NPU_VF_ASYNC`) that lets the sequencer move on once an engine has taken a descriptor, and `npu-llm` `split_engines`, which
+divides row-local ops by rows or batches.  SoC RTL: 1.89× on two engines, 3.31× on four, compute-bound; same tokens.  `hw.py` now
+builds `vxu_lanes` as engines and charges each one's synthesised logic (superlinear: 204, 554, 1,323 k µm² at 8, 32, 64 lanes), its state
+and its DMA clients; the last two are assumptions until P&R sees this configuration.  The step is unchanged at 72.8 ms; the
+die goes from 46 to 49 mm² and the cost from $0.00580 to $0.00584.  `study.py` picks four engines on its own.
 
 **Correction (October 31): per-row costs.**  The chunk's T × T factors (decay mask, M, M⁻¹, N) run one short row per
 pair, and a row's uops run one after another whatever the lanes (socperf_v16: 97 cycles per row of the decay mask, 31 of

@@ -199,7 +199,7 @@ def sweep(model_key, quick=False, alpha=0.75):
     buses = [64, 128, 256, 384, 512]
     speeds = [8533, 9600]
     for node, (mt, nt, kt), bus, mtps, vx, spm in itertools.product(
-            nodes, mxus, buses, speeds, [64, 128, 256, 512, 1024], [1.0, 2.0, 4.0]):
+            nodes, mxus, buses, speeds, [64, 128, 256, 512, 768, 1024], [1.0, 2.0, 4.0]):
         if quick and (vx != 256 or spm != 2.0):
             continue
         f = NODES[node]["fmax"]

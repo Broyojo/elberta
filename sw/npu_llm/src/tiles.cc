@@ -122,35 +122,51 @@ int split_gemm(const npu_desc_t &d, int T, std::vector<std::vector<npu_desc_t>> 
   return 0;
 }
 
-// split a VEC op over T tiles by rows (or batches) when its microprogram never reads the row / batch index
-// (operand selectors 21 / 23), so every row computes the same thing wherever it starts.
+// split a VEC op over T tiles (or engines) by rows when its microprogram never reads the row index (operand selector
+// 21), by batches when it never reads the batch index (23), so every part computes the same thing wherever it
+// starts, and no two parts store to one place (an output with stride 0).
 constexpr uint64_t kMinSplitElems = 16 << 10;
+// engines: a part must be worth an engine's start (descriptor, program lookup, walker), ~100 cycles
+constexpr int64_t kMinEngineCycles = 200;
 
-bool prog_row_local(const npu_desc_t &d) {
+struct ProgUse {
+  bool ok = false, row = false, batch = false, st[2] = {false, false};
+  int uops = 0;
+};
+
+ProgUse prog_use(const npu_desc_t &d) {
+  ProgUse p;
   const uint64_t *u = (const uint64_t *)(uintptr_t)npu_desc_addr(&d, 30);
-  if (!u) return false;
+  if (!u) return p;
+  p.ok = true;
   for (int i = 0; i < NPU_UPROG_MAX; i++) {
     uint64_t w = u[i];
+    if ((w & 0xff) == NPU_U_END && (w >> 8) == 0) break;  // padding after the program
+    p.uops++;
     for (int sh : {13, 18, 23}) {
       unsigned sel = (unsigned)(w >> sh) & 31u;
-      if (sel == 21 || sel == 23) return false;
+      p.row |= sel == 21;
+      p.batch |= sel == 23;
     }
-    if ((w & 0xff) == NPU_U_END && (w >> 8) == 0) break;  // padding after the program
+    if ((w & 0xff) == NPU_U_ST) p.st[((w >> 8) & 31u) ? 1 : 0] = true;
   }
-  return true;
+  return p;
 }
 
-// rows / cols may come from P-registers for a batch split (unknown size: split whenever batch >= T).
-int split_vec(const npu_desc_t &d, int T, std::vector<std::vector<npu_desc_t>> &tiles) {
+// the axis a VEC op can divide along into T parts: 1 rows, 2 batches, 0 neither
+int vec_axis(const npu_desc_t &d, const ProgUse &u, int T) {
   for (int i : {5, 14, 15, 16, 17, 25, 26, 27, 28, 30, 31})
     if (ind(d, i)) return 0;
   const bool dyn = ind(d, 2) || ind(d, 3);
-  const int64_t rows = d.s[2], cols = d.s[3], batch = d.s[5] ? d.s[5] : 1;
-  if ((!dyn && (uint64_t)rows * cols * batch < kMinSplitElems) || !prog_row_local(d)) return 0;
-  std::vector<std::vector<npu_desc_t>> out(T);
-  const bool by_rows = !dyn && (rows >= T || batch < T);
-  const int64_t n = by_rows ? rows : batch;
-  if (n < T) return 0;
+  const int64_t rows = d.s[2], batch = d.s[5] ? d.s[5] : 1;
+  const bool by_r = !dyn && rows >= T && !u.row && !(u.st[0] && !d.s[16]) && !(u.st[1] && !d.s[17]);
+  const bool by_b = batch >= T && !u.batch && !(u.st[0] && !d.s[27]) && !(u.st[1] && !d.s[28]);
+  return by_r ? 1 : by_b ? 2 : 0;
+}
+
+bool cut_vec(const npu_desc_t &d, int axis, int T, std::vector<std::vector<npu_desc_t>> &out) {
+  const bool by_rows = axis == 1;
+  const int64_t n = by_rows ? (int64_t)d.s[2] : (d.s[5] ? (int64_t)d.s[5] : 1);
   const int64_t per = (n + T - 1) / T;
   for (int h = 0; h < T; h++) {
     int64_t i0 = h * per, k = std::min<int64_t>(per, n - i0);
@@ -160,10 +176,22 @@ int split_vec(const npu_desc_t &d, int T, std::vector<std::vector<npu_desc_t>> &
     std::vector<Adj> adj;
     if (by_rows) adj = {{6, i0 * (int64_t)d.s[14]}, {8, i0 * (int64_t)d.s[15]}, {10, i0 * (int64_t)d.s[16]}, {12, i0 * (int64_t)d.s[17]}};
     else adj = {{6, i0 * (int64_t)d.s[25]}, {8, i0 * (int64_t)d.s[26]}, {10, i0 * (int64_t)d.s[27]}, {12, i0 * (int64_t)d.s[28]}};
-    if (!place(y, adj, out[h])) return 0;
+    if (!place(y, adj, out[h])) return false;
   }
+  return true;
+}
+
+// rows / cols may come from P-registers for a batch split (unknown size: split whenever batch >= T).
+int split_vec(const npu_desc_t &d, int T, std::vector<std::vector<npu_desc_t>> &tiles) {
+  const ProgUse u = prog_use(d);
+  const int axis = u.ok ? vec_axis(d, u, T) : 0;
+  if (!axis) return 0;
+  const int64_t batch = d.s[5] ? d.s[5] : 1;
+  if (!(ind(d, 2) || ind(d, 3)) && (uint64_t)d.s[2] * d.s[3] * batch < kMinSplitElems) return 0;
+  std::vector<std::vector<npu_desc_t>> out(T);
+  if (!cut_vec(d, axis, T, out)) return 0;
   tiles.swap(out);
-  return by_rows ? 3 : 4;
+  return axis == 1 ? 3 : 4;
 }
 
 }  // namespace
@@ -221,6 +249,53 @@ std::vector<std::vector<npu_desc_t>> split_tiles(const std::vector<npu_desc_t> &
   }
   if (st) *st = s;
   return t;
+}
+
+std::vector<npu_desc_t> split_engines(const std::vector<npu_desc_t> &d, int E, int *split) {
+  std::vector<npu_desc_t> out;
+  out.reserve(d.size());
+  int nsplit = 0;
+  for (const npu_desc_t &x : d) {
+    if (E < 2 || NPU_D_OPCODE(x.s[0]) != NPU_OP_VEC || (NPU_D_FLAGS(x.s[0]) & NPU_VF_ASYNC)) {
+      out.push_back(x);
+      continue;
+    }
+    const ProgUse u = prog_use(x);
+    int T = E;
+    if (!(ind(x, 2) || ind(x, 3))) {  // a known size: as many parts as earn an engine's start
+      const int64_t rows = x.s[2], cols = x.s[3], batch = x.s[5] ? x.s[5] : 1;
+      const int64_t chunks = (cols + NPU_VCHUNK - 1) / NPU_VCHUNK;
+      T = (int)std::min<int64_t>(T, rows * batch * chunks * u.uops * 3 / kMinEngineCycles);
+      T = (int)std::min<int64_t>(T, std::max<int64_t>(rows, batch));
+    } else {
+      T = (int)std::min<int64_t>(T, x.s[5] ? (int64_t)x.s[5] : 1);
+    }
+    int axis = 0;
+    for (; T >= 2; T--)
+      if ((axis = u.ok ? vec_axis(x, u, T) : 0)) break;
+    std::vector<std::vector<npu_desc_t>> parts(std::max(T, 1));
+    if (T < 2 || !cut_vec(x, axis, T, parts)) {
+      out.push_back(x);
+      continue;
+    }
+    nsplit++;
+    for (int h = 0; h < T; h++) {
+      if (h + 1 < T && !parts[h + 1].empty())
+        for (npu_desc_t &y : parts[h])
+          if (NPU_D_OPCODE(y.s[0]) == NPU_OP_VEC) y.s[0] |= NPU_VF_ASYNC << 8;
+      out.insert(out.end(), parts[h].begin(), parts[h].end());
+    }
+  }
+  if (split) *split = nsplit;
+  return out;
+}
+
+int vxu_engines() {
+  static const int E = [] {
+    if (const char *s = getenv("NL_VXU_ENGINES")) return std::max(1, atoi(s));
+    return (int)npu_caps_vengines(npurt::caps());
+  }();
+  return E;
 }
 
 // ------------------------------------------------------------------ team ----
