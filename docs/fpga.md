@@ -359,6 +359,11 @@ word's mt and nt).
 1178.8 / 2356.0 M cycles per step at B = 16 / 32 (−0.4 / −0.3 %; the model −1.0 %), texts identical.  The default
 stays R = 2.
 
+k = 4 (linux-v23, `fpga/host/runs/batch_k4.sh`, `docs/results/fpga/v16/v16_batch9_k4.log`, `model/fpga_calib.py
+v16bk4`): 619.8 / 2018.8 / 4032.5 M cycles per step at B = 4 / 16 / 32, the model −5.0 / −4.9 / −4.8 %: the same
+gap as k = 2, so draft length does not open a new error term.  (These runs predate the per-row charge for the
+chunk's T × T factors; with it the k = 2 gap was −3.0 to −3.4 %.)
+
 ### The one-pass DeltaNet conv on the board (`socperf_v15`: v14 + VXU LD / ST row offsets, NPU_CAPS_LDOFF; 50 MHz, met; `linux-v21.elf`, `fpga/host/runs/batch_v21.sh`)
 
 On-board regression PASS (`docs/results/fpga/v15/v15_regress.log`).  Qwen3.5-9B production numerics, batched MTP
@@ -373,7 +378,7 @@ k = 2, `--dn-lazy` (the default from linux-v21), the short conv as CONVT_3 + SIL
 | texts | identical (16 / 16, 32 / 32) | |
 
 The conv's reads halve; on the board's 16-lane VXU its SiLU is compute-bound, so the cycles fall only 10 %
-(the headline's 1024 lanes are bound by the bytes: −0.70 GB per step, `docs/results/vxu_ldoff.log`).
+(the headline's four 64-lane engines per tile are bound by the bytes: −0.70 GB per step, `docs/results/vxu_ldoff.log`).
 
 ### The DeltaNet verify as two GEMMs with A stored K × M (`socperf_v14`: v13 + NPU_GF_A_KM and its A prefetch; 50 MHz, met; `linux-v20.elf`, `fpga/host/runs/batch_v19.sh`)
 
