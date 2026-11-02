@@ -130,8 +130,8 @@ class HWConfig:
     dn_small_sweep: bool = True  # DeltaNet chunk: decay recurrence and forward-sweep inverse (npu-llm, not linux-v23)
     dn_mask_row: float = 97.0    # DeltaNet chunk: decay-mask cycles per row (op_time "state")
     dn_tri_row: float = 31.0     # ... TRI_UNIT
-    dn_vec_pair: float = 36.6e3  # DeltaNet verify VXU bytes per (sequence, head) pair and layer ...
-    dn_vec_row: float = 24.4e3   # ... plus per row (T = 5: 124 bytes per element, T = 4: 131; op_time "state")
+    dn_vec_pair: float = 10.3e3  # DeltaNet verify VXU bytes per (sequence, head) pair and layer ...
+    dn_vec_row: float = 27.84e3  # ... plus per row (T = 4: 121.7 KB per pair, T = 5: 149.5; op_time "state")
     dn_vec_bpe: float = 124.0    # DeltaNet VXU bytes per (row x head x (dk + dv)) element (verify steps; op_time "state")
     desc_overhead_ns: float = 1200.0  # CAL (SoC RTL MLP block, 51.4k cycles for 6 descriptors with the pipelined GEMM address/epilogue): fetch, uprog load, fill/drain
     # Several DMA ports = several NPU tiles running one step tensor-parallel (sw/npu_llm/src/tiles.h): every
@@ -388,8 +388,10 @@ class HWConfig:
             # T = 5): 3.90 GB per step = 124 bytes per (row x head x (dk + dv)) element and layer with the one-pass conv
             # (VXU row offsets, NPU_CAPS_LDOFF; 4.60 GB = 146 without; the earlier chained chunk: 18.1 GB;
             # docs/results/dn_chunk_gemm.log, vxu_ldoff.log)
-            # per (sequence, head) pair a fixed part and a part per row: CAL (the same profile at T = 4, k = 3: 3.30 GB
-            # per step, 131 bytes per element): 36.6 KB per pair + 24.4 KB per row at dk + dv = 256
+            # per (sequence, head) pair a fixed part and a part per row: CAL (host emulation, NL_HWPROF, Qwen3.5-9B, 32
+            # sequences, npu-llm with the recurrence + sweep, the conv's SiLU in its readers and q straight into the chunk
+            # operand: 2.99 GB per step at T = 4, 3.67 at T = 5): 10.3 KB per pair + 27.8 KB per row at dk + dv = 256
+            # (before those three: 36.6 KB + 24.4 KB per row)
             dn_bytes = heads * seqs * (self.dn_vec_pair + self.dn_vec_row * T) * (dk + dv) / 256
             vx = max(vx, dn_bytes / self.bw)
             # descriptors: the chunk and fix-up ~46, per sequence block (B <= TD) or chunk row: the l2 norms, v beta and

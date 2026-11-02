@@ -101,7 +101,7 @@ These are updated as work completes; `docs/` has the details.
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
   | one agent (MTP, 5 drafts) | 138 tok/s | $0.056 per million tokens | 0.094 J/token |
-  | 32 concurrent agents (MTP, 3 drafts) | 32 × 41 = 1324 tok/s | $0.0058 per million tokens | 0.0100 J/token |
+  | 32 concurrent agents (MTP, 3 drafts) | 32 × 42 = 1345 tok/s | $0.0058 per million tokens | 0.0099 J/token |
   | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 35 s | $0.00027 | 451 J |
   | cheapest commercial devices, same model and method | 7–43 tok/s | $0.48–0.95 per million tokens | – |
 
@@ -120,7 +120,9 @@ These are updated as work completes; `docs/` has the details.
   and computing them by recurrence and a forward sweep to $0.0058 at 41 with 3 drafts and a 2 MB scratchpad.  A third
   correction (November 1): the 1024 lanes behind those figures could not be built, an engine holding at most 64, and one engine
   per tile would have been $0.0073 at 32; the NPU now runs row-local VEC ops across several engines per tile (3.31× on four
-  engines in SoC RTL, same tokens), which holds $0.0058 at 41 on a 49 mm² die instead of 46
+  engines in SoC RTL, same tokens; 5.8 % off Qwen3.5-9B steps with two on the FPGA board), which holds $0.0058 at 41 on a
+  49 mm² die instead of 46; fewer VXU passes over the DeltaNet rows (the conv's SiLU applied by its readers, q written
+  straight into the chunk's operand: −9 % of their bytes, bit-identical) then took it to $0.00575 at 42
   (`docs/results/dn_chunk_gemm.log`, `vxu_ldoff.log`, `dn_lazy.log`, `gemm_gskip.log`, `vxu_engines.log`, `docs/cost_model.md` §6).  The FPGA board with this DeltaNet path measures batched-MTP steps of Qwen3.5-9B within
   5–7 % of the model at 4, 16 and 32 agents (`docs/fpga.md`, socperf_v14).
   The multi-agent step is bound by the Gated-DeltaNet state work as much as by the weights: every (sequence, head)

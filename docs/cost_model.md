@@ -248,15 +248,23 @@ per verify row.
 ## 6. Where the headline step goes, and the next levers
 
 Qwen3.5-9B on the headline SoC (N4 at 1.7 GHz, three tiles of a 16×32×32 MXU with 2 MB scratchpad, four 64-lane VXU
-engines per tile,
-256-bit LPDDR5X-9600), 32 agents, INT4 KV, MTP with 3 drafts at 8k context (drafts attending to the last 2,048
-positions): about 72 ms per step for 96 tokens.  The DeltaNet layers 41 % (1.24 ms per layer: their VXU ops, bound by
-the bytes they request -- 36.6 KB per (sequence, head) pair plus 24.4 KB per row; the chunk's T × T factors, bound by
+engines per tile, 256-bit LPDDR5X-9600), 32 agents, INT4 KV, MTP with 3 drafts at 8k context (drafts attending to the
+last 2,048 positions): about 71.6 ms per step for 96 tokens.  The DeltaNet layers 40 % (1.19 ms per layer: their VXU ops
+0.46 ms, bound by the bytes they request -- 10.3 KB per (sequence, head) pair plus 27.8 KB per row; the chunk's T × T factors, bound by
 rows; the state update, folded every other step (`--dn-lazy`); the state GEMM; the chunk's two batched GEMMs, the dot
 products over 4 pairs per batch entry; descriptors), weight GEMMs 26 % (one pass over the weights for the 128 verify
 rows), attention 19 % (per verify layer: INT4 K / V, scores, softmax and P' quantisation on the VXU, run in sequence,
 and about 10 descriptors per sequence, the tiles taking a share of the sequences each), the three draft passes 7 %,
 other VXU 5 %, KV rotations 2 %.
+
+**Fewer passes over the DeltaNet rows (November 2).**  A profile of the verify step's VXU traffic (host emulation,
+Qwen3.5-9B, 32 sequences: 123 KB per (sequence, head) pair and layer) showed the short conv's SiLU as a pass of its own
+and q copied into the chunk's GEMM operand.  `npu-llm` now applies the SiLU in the conv's two readers (L2NORM_SILU,
+SILU_MUL: the same uops, bit-identical) and writes q straight into the operand: 121.7 KB per pair at T = 4 and 149.5 KB
+at T = 5, i.e. 10.3 KB + 27.8 KB per row (it was 36.6 + 24.4 per row, 134 KB at T = 4, before these and the sweep).  The
+step goes from 72.8 to 71.6 ms, $0.00584 to $0.00575.  Texts identical with either change off (12 / 12 each).  Fusing
+the output norm and its Q8 quantisation would save ~4 KB more, but the gated norm already uses the three input streams
+and the VXU's second output shares the third's address slot.
 
 **Correction (November 1): lanes come in engines.**  The headline's 1024 lanes on three tiles meant 341 lanes per tile, but a
 VXU engine holds at most 64 (`Vxu.scala`), and more would add nothing: a 256-element chunk per dependent uop is already bound
