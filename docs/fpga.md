@@ -362,6 +362,19 @@ one-engine profile descriptor by descriptor through the split rules predicts −
 replay, with the board's cycles per uop, gives 17.4 ms of VXU per verify step on four engines against the 15.7 ms the
 model charges for their bytes (`docs/results/vxu_engines.log` §8).
 
+Fewer VXU passes over the DeltaNet rows on the same board (`batch_v25.sh`; `v17_batch9_v26b.log`, `v17_batch9_v27.log`):
+decode M cycles per step, one engine / two, B = 4 / 16 / 32:
+
+| build | B = 4 | B = 16 | B = 32 | texts |
+|---|---|---|---|---|
+| linux-v25 | 433.2 / 409.0 | 1563.1 / 1470.8 | 3126.5 / 2946.4 | |
+| linux-v26: the conv's SiLU in its readers, q into the chunk operand | 439.6 / 411.9 | 1588.1 / 1484.7 | 3177.9 / 2968.8 | identical |
+| linux-v27: + the k / q norms in one pass, both v-heads per descriptor | 430.3 / 407.5 | 1551.4 / 1464.3 | 3104.6 / 2927.5 | identical |
+
+v26 ran four SiLUs per q / k element (two norm passes, two v-heads per k-head) against one, which the board's
+compute-bound 16-lane VXU paid for; v27 runs one and is 0.4–0.7 % faster than v25.  On the headline the saving is in
+the bytes (−9 % of the DeltaNet VXU traffic, `docs/cost_model.md` §6).
+
 ### GEMM column-group skipping on the board (`socperf_v16`: v15 + NPU_CAPS_GSKIP; 50 MHz, met; `linux-v22.elf`, `fpga/host/runs/batch_v22.sh`)
 
 On-board regression PASS (`docs/results/fpga/v16/`).  Qwen3.5-9B batched MTP k = 2: the chunk's dot products over 4
