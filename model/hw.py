@@ -66,11 +66,13 @@ POWER_PNR = 1.11
 # so no single per-lane figure holds).  State: the register file (16 banks x 256 x 32) and staging FIFOs, ~200 kbit:
 # macros at <= 16 lanes (vxu_l8_v2c: 0.46 mm2), but 64 lanes make them 4 to 8 words deep and 2048 bits wide, below any
 # macro, so flops: ~1.0 mm2 before routing (ASSUMPTION 5 um2 per bit; P&R has not seen this configuration).
-# Each engine after a tile's first also has 3 + 2 DMA clients: ASSUMPTION 120 k um2 logic, 0.12 mm2 of reorder SRAM.
+# Each engine after a tile's first also has 3 + 2 DMA clients: CAL (P&R v17, the Linux SoC with four 8-lane engines against v16's
+# one: +0.54 mm2 of standard cells per engine, 0.22 of it the engine's own) ~300 k um2 logic (DC-equivalent); ASSUMPTION
+# 0.12 mm2 of reorder SRAM at the product's 128 read slots (the P&R SoC's 16 are flops, in the 300 k).
 VXU_ENGINE_LOGIC = ((8, 204e3), (32, 554e3), (64, 1323e3))
 VXU_STATE_FLOPS_UM2 = 1.0e6
 VXU_STATE_MACRO_MM2 = 0.46
-VXU_DMA_LOGIC_UM2 = 120e3
+VXU_DMA_LOGIC_UM2 = 300e3
 VXU_DMA_MACRO_MM2 = 0.12
 
 

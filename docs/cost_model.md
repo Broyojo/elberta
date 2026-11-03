@@ -257,6 +257,13 @@ rows), attention 19 % (per verify layer: INT4 K / V, scores, softmax and P' quan
 and about 10 descriptors per sequence, the tiles taking a share of the sequences each), the three draft passes 7 %,
 other VXU 5 %, KV rotations 2 %.
 
+**What an engine costs (November 3, P&R v17).**  The Linux SoC with four 8-lane engines (`NpuLinuxV4Config`) placed and
+routed with v16's flow: 8.97 mm² of cells against v16's 4.48, +0.54 mm² of standard cells per added engine (0.22 the
+engine, ~0.32 its five DMA clients: ~300 k µm² DC-equivalent, not the 120 k assumed) and +0.96 mm² of macros (its
+register file and staging FIFOs as dual-port SRAM clusters; the headline's 64-lane engines keep that state in flops).
+Charged at the measured DMA cost, three engines per tile tie four ($0.00553: 68.9 against 68.6 ms, 47.7 against 49.7
+mm²); `study.py` keeps four.  Timing: see `docs/results/pnr/soc_linux_v17.json`.
+
 **Per-row factors over the engines (November 2).**  The chunk's T × T factor programs (decay recurrence, TRI_NEG, the
 sweep's RANK1s) cost per row, and the model divided them over the tiles only; they never read the batch index, so
 `split_engines` divides them over a tile's engines too.  Charged that way the step is 69.1 ms ($0.0056 at 43.6 tok/s per

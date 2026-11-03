@@ -96,7 +96,7 @@ These are updated as work completes; `docs/` has the details.
   headline SoC is the cheapest multi-agent design for Qwen3.5-9B within a 25 W peak budget: N4 at 1.7 GHz, three NPU
   tiles (one per LPDDR5X DMA port), each with a 16×32×32 MXU and a 2 MB scratchpad (128 token rows resident, so a
   32-agent verify step of 4 rows each streams every weight once), four 64-lane VXU engines per tile (768 lanes) and
-  12 GB of 256-bit LPDDR5X-9600, with a $334 BOM (49 mm² die; $180 of it is DRAM, $90 amortised N4 NRE):
+  12 GB of 256-bit LPDDR5X-9600, with a $334 BOM (50 mm² die; $180 of it is DRAM, $90 amortised N4 NRE):
 
   | Qwen3.5-9B on the headline SoC | throughput | cost | energy |
   |---|---|---|---|
