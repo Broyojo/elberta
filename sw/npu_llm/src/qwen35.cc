@@ -181,6 +181,12 @@ Qwen35::Qwen35(const NlModel &m, const EngineOpts &o) : Engine(m, o) {
   S_ = arena_.alloc_t<float>((size_t)(c.Hq * Tmax_ * Lmax_));
   p8_ = arena_.alloc_t<int8_t>((size_t)(c.Hq * Tmax_ * Lmax_));
   ps_ = arena_.alloc_t<float>((size_t)(c.Hq * Tmax_ * Lmax_ / 32));
+  if (o_.shared_prefix > 0) {
+    if (!o_.kv8 || o_.v_nk || !aog_) throw std::runtime_error("--shared-prefix needs the int8 / int4 KV cache, V K x N and MTP");
+    Ssh_ = arena_.alloc_t<float>((size_t)(c.Hq * M * Lmax_));
+    p8sh_ = arena_.alloc_t<int8_t>((size_t)(c.Hq * M * Lmax_));
+    pssh_ = arena_.alloc_t<float>((size_t)(c.Hq * M * Lmax_ / 32));
+  }
   cs_ = arena_.alloc_t<float>((size_t)(M * c.rot));
   if (o_.mtp) {
     mh_ = arena_.alloc_t<float>((size_t)(M * H));
@@ -394,7 +400,145 @@ void Qwen35::emit_attn(Graph &g, const LayerW &w, int aidx, float *res, int64_t 
   const bool mwin = aidx < 0 && rtab_emit_ && rtab_mtp_ >= 0 && o_.mtp_window > 0;
   if (mwin && !o_.kv8) throw std::runtime_error("--mtp-window needs the int8 / int4 KV cache");
   static constexpr int WIN[4] = {0, 1, 2, 3};
-  for (size_t b = 0; b < ss.size(); b++) {
+  // --shared-prefix (a batched verify whose sequences share their first Sx positions): the batch's rows of a KV head are
+  // one QK GEMM and one P.V GEMM over the prefix, which stream its K / V once (sequence 0's cache: the rows are the same
+  // in every sequence), then each sequence's own positions [Sx, len) as before, its P.V accumulating onto the prefix's.
+  // Queries, scores, P' and outputs in [KV head][sequence][G][T] order.  The QK and softmax are bit-identical to the
+  // grouped form; P.V sums the prefix and the rest separately (fp32, as the sequencer's K split).
+  const int64_t Sx = (aidx >= 0 && !mwin) ? shp_emit_ : 0;
+  const bool shp = Sx > 0 && grouped && o_.kv8 && !o_.v_nk && ss.size() > 1;
+  if (shp) {
+    const int64_t B = (int64_t)ss.size(), GT = G * T, BGT = B * GT;
+    auto sh8 = [&](int64_t off) { return (void *)((char *)Ssh_ + off * ssb); };
+    auto caches = [&](size_t b, void *&kc, void *&vc, void *&ksc, void *&vsc) {
+      Seq &s = *ss[b];
+      kc = mp(s.k, aidx * k_layer_); vc = mp(s.v, aidx * v_layer_);
+      ksc = mp(s.ks, aidx * ks_layer_); vsc = mp(s.vs, aidx * vs_layer_);
+    };
+    auto load_regs = [&](size_t b) {
+      if (!rtab_emit_) return;
+      g.label(P + "regs", layer);
+      const uint64_t *e = rtab_at((int)b, aidx);
+      for (int k = 0; k < 6; k++) g.loadr(regs[b][(size_t)k], e + k);
+    };
+    for (size_t b = 0; b < ss.size(); b++) {  // this step's K / V rows into each sequence's cache
+      const auto &R = regs[b];
+      const int64_t r0 = (int64_t)b * T;
+      void *kc, *vc, *ksc, *vsc;
+      caches(b, kc, vc, ksc, vsc);
+      load_regs(b);
+      g.label(P + "kv_write", layer);
+      VecOp v;
+      v.fn = kv_kquant(); v.rows = T; v.cols = D; v.batch = Hkv;
+      v.s0 = ksrc + r0 * Hkv * D; v.rs0 = Hkv * D * 4; v.bs0 = D * 4;
+      v.d = kc; v.dtD = kv_qdt(); v.rsD = kv_row(D); v.bsD = L * kv_row(D);
+      v.s2 = ksc; v.dt2 = NPU_DT_F16; v.rs2 = D / 32 * 2; v.bs2 = L * D / 32 * 2;
+      v.ind = {{10, R[2]}, {12, R[3]}};
+      g.vec(v);
+      VecOp u;
+      u.fn = kv_vquant(); u.rows = T; u.cols = D; u.batch = Hkv;
+      u.s0 = vsrc + r0 * (v_rs / 4); u.rs0 = v_rs; u.bs0 = v_bs;
+      u.d = vc; u.dtD = kv_qdt(); u.rsD = kv_row(D); u.bsD = L * kv_row(D);
+      u.s2 = vsc; u.dt2 = NPU_DT_F16; u.rs2 = 2; u.cs2 = 1; u.bs2 = L * 2;
+      u.ind = {{10, R[4]}, {12, R[5]}};
+      g.vec(u);
+    }
+    g.label(P + "q_quant", layer);
+    for (int64_t j = 0; j < Hq; j++) {  // query head j = h G + g: rows t, batch the sequences, into [h][b][g][t][D]
+      const int64_t h = j / G, gg = j % G;
+      VecOp v;
+      v.fn = NPU_V_QUANT_Q8; v.rows = T; v.cols = D; v.batch = B;
+      v.s0 = qsrc + j * D; v.rs0 = Hq * D * 4; v.bs0 = T * Hq * D * 4;
+      v.d = q8_ + (h * BGT + gg * T) * D; v.dtD = NPU_DT_I8; v.rsD = D; v.bsD = GT * D;
+      v.s2 = qs_ + (h * BGT + gg * T) * D / 32; v.dt2 = NPU_DT_F16; v.rs2 = D / 32 * 2; v.bs2 = GT * D / 32 * 2;
+      g.vec(v);
+    }
+    void *kc0, *vc0, *ksc0, *vsc0;
+    caches(0, kc0, vc0, ksc0, vsc0);
+    auto qk_gemm = [&](int64_t rows, const int8_t *A, const uint16_t *SA, const void *Bk, const void *SBk, void *C) {
+      GemmOp qk;
+      qk.batch = Hkv; qk.bdiv = 1; qk.M = rows; qk.N = Sx; qk.K = D;
+      qk.A = A; qk.dtA = NPU_DT_I8; qk.lda = D; qk.bsA = BGT * D;
+      qk.SA = SA; qk.ldsa = D / 32 * 2; qk.bsSA = BGT * D / 32 * 2;
+      qk.B = Bk; qk.dtB = kv_qdt(); qk.ldb = kv_row(D); qk.bsB = L * kv_row(D);
+      qk.SB = SBk; qk.ldsb = D / 32 * 2; qk.bsSB = L * D / 32 * 2; qk.dtS = NPU_DT_F16;
+      qk.C = C; qk.dtC = sdt; qk.ldc = L * ssb; qk.bsC = BGT * L * ssb;
+      qk.alpha = scale;
+      return qk;
+    };
+    g.label(P + "qk", layer);
+    g.gemm(qk_gemm(BGT, q8_, qs_, kc0, ksc0, Ssh_));  // the prefix, all sequences
+    for (size_t b = 0; b < ss.size(); b++) {  // each sequence's positions [Sx, len)
+      const auto &R = regs[b];
+      void *kc, *vc, *ksc, *vsc;
+      caches(b, kc, vc, ksc, vsc);
+      load_regs(b);
+      g.label(P + "qk", layer);
+      const int64_t rb = (int64_t)b * GT;
+      GemmOp qk = qk_gemm(GT, q8_ + rb * D, qs_ + rb * D / 32, mp(kc, Sx * kv_row(D)), mp(ksc, Sx * D / 32 * 2),
+                          sh8(rb * L + Sx));
+      qk.ind = {{3, R[0]}};
+      g.addr(R[0], -Sx);
+      g.gemm(qk);
+      g.addr(R[0], Sx);
+      for (int64_t h = 0; h < Hkv; h++) {
+        g.label(P + "softmax", layer);
+        VecOp v;
+        const int64_t o = (h * B + (int64_t)b) * GT * L;
+        v.fn = NPU_V_SOFTMAX_PQ2_CAUSAL; v.rows = T; v.cols = 1; v.batch = G;
+        v.s0 = sh8(o); v.dt0 = sdt; v.rs0 = L * ssb; v.bs0 = T * L * ssb;
+        v.s1 = (uint16_t *)vsc + h * L; v.dt1 = NPU_DT_F16; v.rs1 = 0; v.bs1 = 0;
+        v.d = p8sh_ + o; v.dtD = NPU_DT_I8; v.rsD = L; v.bsD = T * L;
+        v.s2 = pssh_ + o / 32; v.dt2 = NPU_DT_F32; v.rs2 = L / 32 * 4; v.bs2 = T * L / 32 * 4;
+        v.imm0 = 1.f;
+        v.ind = {{3, R[0]}, {24, R[1]}};
+        g.vec(v);
+      }
+    }
+    auto pv_gemm = [&](int64_t rows, const int8_t *A, const float *SA, const void *Bv, float *C) {
+      GemmOp pv;
+      pv.batch = Hkv; pv.bdiv = 1; pv.M = rows; pv.N = D; pv.K = Sx;
+      pv.A = A; pv.dtA = NPU_DT_I8; pv.lda = L; pv.bsA = BGT * L;
+      pv.SA = SA; pv.ldsa = L / 32 * 4; pv.bsSA = BGT * L / 32 * 4; pv.dtS = NPU_DT_F32;
+      pv.B = Bv; pv.dtB = kv_qdt(); pv.ldb = kv_row(D); pv.bsB = L * kv_row(D); pv.flags = NPU_GF_B_KN;
+      pv.C = C; pv.dtC = NPU_DT_F32; pv.ldc = D * 4; pv.bsC = BGT * D * 4;
+      return pv;
+    };
+    g.label(P + "pv", layer);
+    g.gemm(pv_gemm(BGT, p8sh_, pssh_, vc0, aog_));  // the prefix, all sequences
+    for (size_t b = 0; b < ss.size(); b++) {  // + each sequence's positions [Sx, len)
+      const auto &R = regs[b];
+      void *kc, *vc, *ksc, *vsc;
+      caches(b, kc, vc, ksc, vsc);
+      load_regs(b);
+      g.label(P + "pv", layer);
+      const int64_t rb = (int64_t)b * GT;
+      GemmOp pv = pv_gemm(GT, p8sh_ + rb * L + Sx, pssh_ + (rb * L + Sx) / 32, mp(vc, Sx * kv_row(D)), aog_ + rb * D);
+      pv.flags |= NPU_GF_ACCUM; pv.beta = 1.f;
+      pv.ind = {{4, R[0]}};
+      g.addr(R[0], -Sx);
+      g.gemm(pv);
+      g.addr(R[0], Sx);
+    }
+    g.label(P + "pv_copy", layer);
+    for (int64_t j = 0; j < Hq; j++) {  // [h][b][g][t][D] -> [b t][j][D]
+      const int64_t h = j / G, gg = j % G;
+      VecOp cp;
+      cp.fn = NPU_V_COPY; cp.rows = T; cp.cols = D; cp.batch = B;
+      cp.s0 = aog_ + (h * BGT + gg * T) * D; cp.rs0 = D * 4; cp.bs0 = GT * D * 4;
+      cp.d = ao_ + j * D; cp.rsD = Hq * D * 4; cp.bsD = T * Hq * D * 4;
+      g.vec(cp);
+    }
+    g.label(P + "regs", layer);
+    for (size_t b = 0; b < ss.size(); b++) {  // each sequence's cache write pointers to the next attention layer
+      const auto &R = regs[b];
+      g.addr(R[2], k_layer_);
+      g.addr(R[4], v_layer_);
+      g.addr(R[3], ks_layer_);
+      g.addr(R[5], vs_layer_);
+    }
+  }
+  for (size_t b = 0; !shp && b < ss.size(); b++) {
     Seq &s = *ss[b];
     const auto &R = regs[b];
     const int64_t r0 = (int64_t)b * T;
@@ -1595,6 +1739,7 @@ Graph &Qwen35::step_graph(const std::vector<int> &seq_ids, int T, int mode) {
   if (bat && (T != 1 || !inplace || o_.gdn_vxu)) throw std::runtime_error("batched-static graphs need T=1 decode");
   if (banked && (!rtab_ || (!bat && !stab_))) throw std::runtime_error("more than 7 sequences: no register table");
   rtab_emit_ = banked;
+  shp_emit_ = (mode & 256) ? o_.shared_prefix / 32 * 32 : 0;
   lazy_emit_ = (mode >> 6) & 3;
   if (lazy_emit_ && (inplace || !deferred(T))) throw std::runtime_error("--dn-lazy correction outside a deferred verify");
   for (int b = 1; bat && b < B; b++)
@@ -1970,10 +2115,51 @@ std::vector<int32_t> Qwen35::verify(int si, const std::vector<int32_t> &toks, st
 }
 
 
+// --shared-prefix: a batched verify step attends to its first S positions (the option rounded down to 32) once for all
+// sequences when every sequence holds the same S tokens there (their K / V rows are then bit-identical) and is past them
+int Qwen35::shared_prefix_ok(const std::vector<int> &sids, int T) const {
+  const int S = o_.shared_prefix / 32 * 32;
+  const int64_t G = c.Hq / c.Hkv;
+  if (S <= 0 || sids.size() < 2 || T < 2 || T > 8 || G * T > 64 || !aog_) return 0;
+  const Seq &a = seqs_[(size_t)sids[0]];
+  for (int si : sids) {
+    const Seq &s = seqs_[(size_t)si];
+    if (s.pos < S || (int)s.hist.size() < S || (int)a.hist.size() < S) return 0;
+    if (!std::equal(s.hist.begin(), s.hist.begin() + S, a.hist.begin())) return 0;
+  }
+  // NL_SHP_CHECK=1 (host emulation): the cached prefix rows must be byte-identical to sequence 0's
+  static const bool chk = getenv("NL_SHP_CHECK") && atoi(getenv("NL_SHP_CHECK"));
+  if (chk) {
+    const int64_t D = c.D, L = Lmax_;
+    for (int si : sids) {
+      const Seq &s = seqs_[(size_t)si];
+      int64_t bad = 0;
+      for (int64_t l = 0; l < c.n_attn; l++)
+        for (int64_t h = 0; h < c.Hkv; h++) {
+          const int64_t ko = l * k_layer_ + h * L * kv_row(D), so = l * ks_layer_ + h * L * D / 32 * 2;
+          const int64_t vso = l * vs_layer_ + h * L * 2;
+          bad += memcmp((char *)s.k + ko, (char *)a.k + ko, (size_t)(S * kv_row(D))) != 0;
+          bad += memcmp((char *)s.v + ko, (char *)a.v + ko, (size_t)(S * kv_row(D))) != 0;
+          bad += memcmp((char *)s.ks + so, (char *)a.ks + so, (size_t)(S * D / 32 * 2)) != 0;
+          bad += memcmp((char *)s.vs + vso, (char *)a.vs + vso, (size_t)(S * 2)) != 0;
+        }
+      if (bad) fprintf(stderr, "shared prefix: sequence %d differs from %d in %lld (layer, head, plane) blocks\n", si,
+                       sids[0], (long long)bad);
+    }
+  }
+  return S;
+}
+
 std::vector<int32_t> Qwen35::verify_seqs(const std::vector<int> &sids, const std::vector<int32_t> &toks, int T) {
   const int B = (int)sids.size();
   const int pend = lazy_prep(sids, T, deferred(T) && c.n_dn > 0);
-  Graph &g = step_graph(sids, T, 4 | (o_.mtp ? 8 : 0) | (pend << 6));
+  const bool shp = shared_prefix_ok(sids, T) > 0;
+  static bool told = false;
+  if (shp && !told && !o_.quiet_shp) {
+    fprintf(stderr, "shared prefix: %d positions read once for the batch\n", o_.shared_prefix / 32 * 32);
+    told = true;
+  }
+  Graph &g = step_graph(sids, T, 4 | (o_.mtp ? 8 : 0) | (pend << 6) | (shp ? 256 : 0));
   for (int b = 0; b < B; b++) {
     Seq &s = seqs_[(size_t)sids[(size_t)b]];
     if (s.pos + T > Lmax_) throw std::runtime_error("context overflow");

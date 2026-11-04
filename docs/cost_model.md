@@ -257,6 +257,24 @@ rows), attention 19 % (per verify layer: INT4 K / V, scores, softmax and P' quan
 and about 10 descriptors per sequence, the tiles taking a share of the sequences each), the three draft passes 7 %,
 other VXU 5 %, KV rotations 2 %.
 
+**Agents of one application share their prompt's prefix (November 4).**  Agents of the same application start from the
+same system prompt and tool definitions; at 8k context a 6k-token shared prefix is three quarters of the KV cache each
+verify step reads.  `npu-llm --shared-prefix N` (int8 / int4 KV, grouped verify): when every sequence of a batched verify
+holds the same first N tokens (rounded down to 32) and is past them, each KV head's queries of all sequences are one QK
+GEMM and one P.V GEMM over the prefix, reading its K / V once (sequence 0's cache: the rows are byte-identical in every
+sequence, checked with `NL_SHP_CHECK=1`), then each sequence's own positions as before, its P.V accumulating onto the
+prefix's.  The QK and softmax are bit-identical; P.V sums the prefix and the rest separately (fp32, as the sequencer's K
+split), so greedy texts can part at near-ties: Qwen3.5-0.8B with a 450-word shared context, B = 4, k = 3: identical at
+N = 256, one of four texts parting late at 32 and 512; B = 9: coherent texts, three of nine parting at an early
+near-tie ("context provided" / "context you provided").  The model (`decode_step_ops(prefix=)`; the prefix streamed once
+per block of mres x mt rows of the B x G x T queries, four times at 32 x 16 x 4 on a 2 MB scratchpad):
+
+| Qwen3.5-9B, 32 agents, k = 3, 8k context | step | tok/s per agent | $ per million tokens | J/token |
+|---|---|---|---|---|
+| no shared prefix (the headline) | 68.6 ms | 43.9 | 0.0055 | 0.0099 |
+| 4k-token shared prefix | 64.6 ms | 46.6 | 0.0052 | 0.0093 |
+| 6k-token shared prefix | 63.8 ms | 47.2 | 0.0051 | 0.0091 |
+
 **What an engine costs (November 3, P&R v17).**  The Linux SoC with four 8-lane engines (`NpuLinuxV4Config`) placed and
 routed with v16's flow: 8.97 mm² of cells against v16's 4.48, +0.54 mm² of standard cells per added engine (0.22 the
 engine, ~0.32 its five DMA clients: ~300 k µm² DC-equivalent, not the 120 k assumed) and +0.96 mm² of macros (its

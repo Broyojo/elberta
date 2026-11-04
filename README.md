@@ -124,7 +124,9 @@ These are updated as work completes; `docs/` has the details.
   49 mm² die instead of 46; fewer VXU passes over the DeltaNet rows (the conv's SiLU applied by its readers, q written
   straight into the chunk's operand: −9 % of their bytes, bit-identical) then took it to $0.00575 at 42, and charging
   the chunk's per-row factors over a tile's engines (they divide by batch, as npu-llm splits them) to $0.0056 at 44,
-  and the k / q norms in one pass, both v-heads of a k-head from one descriptor, to $0.0055 at 44
+  and the k / q norms in one pass, both v-heads of a k-head from one descriptor, to $0.0055 at 44.  Agents of one
+  application share their system prompt and tools: with a 6k-token prefix read once for all 32 (`npu-llm
+  --shared-prefix`, equal to fp32 rounding) the same SoC models $0.0051 at 47 tok/s per agent
   (`docs/results/dn_chunk_gemm.log`, `vxu_ldoff.log`, `dn_lazy.log`, `gemm_gskip.log`, `vxu_engines.log`, `docs/cost_model.md` §6).  The FPGA board with this DeltaNet path measures batched-MTP steps of Qwen3.5-9B within
   5–7 % of the model at 4, 16 and 32 agents (`docs/fpga.md`, socperf_v14).
   The multi-agent step is bound by the Gated-DeltaNet state work as much as by the weights: every (sequence, head)

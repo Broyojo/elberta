@@ -173,11 +173,13 @@ class Op:
     heads: int = 0
     kv_heads: int = 0
     seqs: int = 1
+    prefix: int = 0      # attention: KV positions every sequence shares (read once for all; npu-llm --shared-prefix)
     v_bpe: float = 0.0     # attention: bytes per V-cache element (its K x N rows may be narrower than a line, hw.py)
 
 
 def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", kvfmt="q8",
-                    head_wfmt="q8", lm_rows: Optional[int] = None, draft_vocab: Optional[int] = None) -> List[Op]:
+                    head_wfmt="q8", lm_rows: Optional[int] = None, draft_vocab: Optional[int] = None,
+                    prefix: int = 0) -> List[Op]:
     """Ops for one forward step processing T tokens for each of B sequences
     with context length `ctx` (tokens already in the cache).
 
@@ -217,7 +219,8 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
             L = ctx + T if t == "full" else min(ctx + T, m.sliding_window)
             shared = m.kv_shared_layers and li >= m.layers - m.kv_shared_layers
             kv_planes = 1 if (t == "full" and m.k_eq_v) else 2
-            kv_read = B * L * nkv * hd * kv_planes * kvb
+            S = min(prefix, L) if B > 1 else 0  # a prefix shared by the B sequences: its K / V read once
+            kv_read = (B * (L - S) + S) * nkv * hd * kv_planes * kvb
             # QK^T and PV on the MXU int8 path; per score: two-pass decode softmax with P quantisation, 27.8 lane-ops
             # with the EXP2 uop (45.6 before; sw/npu_llm traces, ratio measured at 1.1k scores applied to the 8k value)
             # MXU rows per attention GEMM as sw/npu_llm issues them (one sequence at a time): decode groups the G
@@ -230,6 +233,7 @@ def decode_step_ops(m: ModelArch, ctx: int, T: int = 1, B: int = 1, wfmt="q4", k
                     ops.append(Op("fgemm", f"L{li}.rot_{nm}", M=MT * rr, N=hd, K=hd, w_bytes=hd * hd * 4,
                                   fmacs=MT * rr * hd * hd, io_bytes=MT * rr * hd * 8))
             ops.append(Op("attn", f"L{li}.attn", M=rows, N=L, K=hd, T=T, grouped=m.attn_grouped, heads=nh, kv_heads=nkv, seqs=B,
+                          prefix=S,
                           v_bpe=0.5 if kvfmt.startswith("q4") else (1.0 if kvfmt == "q8" else 2.0),
                           w_bytes=kv_read, macs=B * T * nh * L * hd * 2,
                           vec_elems=B * T * nh * L * 27.8 + B * T * nh * hd * 60,

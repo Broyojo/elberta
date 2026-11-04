@@ -465,6 +465,12 @@ class HWConfig:
             restream = G * math.ceil(op.T / MR)
         scores = op.seqs * op.heads * op.T * op.N * per_score
         kv = op.dram_bytes + op.w_bytes * (restream - 1)
+        if op.prefix and op.T > 1 and op.grouped:
+            # shared prefix (npu-llm --shared-prefix): one QK / P.V GEMM per KV head over the prefix for all sequences,
+            # whose B x G x T rows stream the prefix K / V once per block of MR rows
+            per_tok = op.w_bytes / (op.seqs * (op.N - op.prefix) + op.prefix)
+            pref = op.prefix * per_tok
+            kv += pref * (math.ceil(op.seqs * G * op.T / MR) - restream)
         # a K x N V row of one n-group (NG columns) narrower than a 64-byte line still costs the line. CAL (socperf_v12
         # board, Qwen3.5-0.8B at 21k tokens, 32-column n-groups): INT8 V N x K 17.75 M cycles per token (model
         # 17.22 M), INT4 V K x N 19.25 M (model with this term 18.38 M; it reads more than INT8 N x K). INT8 V may be

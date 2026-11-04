@@ -54,6 +54,9 @@ struct EngineOpts {
   bool gdn_f16 = false;      // Gated-DeltaNet state stored in fp16 between steps (GEMM operand / accumulate in fp32)
   int64_t draft_vocab = 0;   // MTP draft head over token ids [0, draft_vocab) only (0 = full vocabulary)
   int mtp_window = 0;        // batched MTP drafting attends to the last W positions of each MTP KV cache (0 = all)
+  bool quiet_shp = false;
+  int shared_prefix = 0;     // batched verify: the first N tokens (rounded down to 32) are the same in every sequence (an
+                             // agent application's system prompt and tools): their K / V are read once for the batch
   bool dn_lazy = false;      // deferred verify: the DeltaNet state updates of R - 1 steps kept pending and folded with
                              // the R-th step's (K = R T); a step with updates pending corrects its state product
   int dn_lazy_r = 2;         // R
@@ -284,6 +287,10 @@ class Qwen35 : public Engine {
   // (V' of the pending step at row 0, of the next at row T): uPS_ floats per (sequence, head) pair
   float *pkdL_ = nullptr, *peL_ = nullptr, *kB2_ = nullptr, *ccB_ = nullptr, *foldA_ = nullptr, *fxe2_ = nullptr;
   int64_t uPS_ = 0, lazyR_ = 1, PQ_ = 0;  // --dn-lazy: uL_ floats per pair, R, pqB_ row stride
+  int shp_emit_ = 0;   // step_graph mode bit 8: the batch shares this many leading KV positions (emit_attn)
+  int8_t *p8sh_ = nullptr;   // --shared-prefix: the batch's scores, P' and P' scales, [KV head][sequence][G T][Lmax]
+  float *Ssh_ = nullptr, *pssh_ = nullptr;
+  int shared_prefix_ok(const std::vector<int> &sids, int T) const;
   int lazy_emit_ = 0;  // step_graph mode bits 6-7: the verify corrects its state product with this many pending updates
   int32_t *fxidx_ = nullptr;  // fix-up: per (sequence, head) the row (sequence, head, n - 1) of the layer's blocks
   void emit_dn_defer(Graph &g, const LayerW &w, int di, int T, const std::vector<Seq *> &ss);

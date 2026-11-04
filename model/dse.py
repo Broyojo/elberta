@@ -98,7 +98,7 @@ def tokens_per_step(m, k, alpha, truncated_head=True):
     return 1 + (e - 1) * TRUNC_HEAD_GAIN if (truncated_head and k > 0 and m.mtp_layers) else e
 
 
-def decode_point(hw, m, ctx, B, k, alpha, draft_vocab=32768):
+def decode_point(hw, m, ctx, B, k, alpha, draft_vocab=32768, prefix=0):
     """One speculative step: k MTP drafts (truncated-vocab head) + verify k+1."""
     t = e = 0.0
     if k > 0 and m.mtp_layers:
@@ -115,7 +115,7 @@ def decode_point(hw, m, ctx, B, k, alpha, draft_vocab=32768):
             e += de
     elif k > 0:
         return None
-    vt, ve = run_ops(hw, decode_step_ops(m, ctx, T=k + 1, B=B, kvfmt=kvfmt(m), head_wfmt=headfmt(m)))
+    vt, ve = run_ops(hw, decode_step_ops(m, ctx, T=k + 1, B=B, kvfmt=kvfmt(m), head_wfmt=headfmt(m), prefix=prefix))
     t += vt + CPU_STEP_S
     e += ve
     toks = B * tokens_per_step(m, k, alpha)
