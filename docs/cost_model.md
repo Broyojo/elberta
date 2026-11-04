@@ -280,7 +280,13 @@ routed with v16's flow: 8.97 mm² of cells against v16's 4.48, +0.54 mm² of sta
 engine, ~0.32 its five DMA clients: ~300 k µm² DC-equivalent, not the 120 k assumed) and +0.96 mm² of macros (its
 register file and staging FIFOs as dual-port SRAM clusters; the headline's 64-lane engines keep that state in flops).
 Charged at the measured DMA cost, three engines per tile tie four ($0.00553: 68.9 against 68.6 ms, 47.7 against 49.7
-mm²); `study.py` keeps four.  Timing: see `docs/results/pnr/soc_linux_v17.json`.
+mm²); `study.py` keeps four.  Timing at 1 GHz after hold ECOs and one that removed hold-fix delay cells: −0.17 ns
+reg→reg on 588 endpoints (~855 MHz; v16: −0.02), all of them short logic followed by FC's hold-fix delay chains into
+clock-gated flop FIFOs (the four VXU store drains, the new DMA clients' skid queues), the same drain RTL that closed in
+v16.  A size-only setup ECO (57,555 changes) wrecked routing (−2.16 ns) and was discarded
+(`docs/results/pnr/soc_linux_v17.json`).  The step is bound by memory: at 1.48 GHz (the same 13 % shortfall at N4) the
+model needs four tiles for the bandwidth and gives $0.0054, so the miss does not threaten the headline; the fix is the
+flow's handling of those gated FIFOs (or a register after the drain shift), not more ECOs.
 
 **Per-row factors over the engines (November 2).**  The chunk's T × T factor programs (decay recurrence, TRI_NEG, the
 sweep's RANK1s) cost per row, and the model divided them over the tiles only; they never read the batch index, so
