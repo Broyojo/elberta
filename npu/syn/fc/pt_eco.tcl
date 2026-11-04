@@ -26,7 +26,9 @@ fix_eco_timing -type hold -methods {size_cell insert_buffer} -buffer_list $env(P
 # setup sizing only with PT_ECO_SETUP=1: on P&R v9 its 22.5k unplaced size changes made route_eco start from 39k DRCs
 # and its detours took reg->reg WNS from -0.16 to -1.06 ns (the 234 hold buffers alone are harmless)
 if {[info exists env(PT_ECO_SETUP)]} {
-  fix_eco_timing -type setup -methods {size_cell} -physical_mode none -verbose > $out/pt_eco_setup.log
+  # PT_ECO_SETUP_METHODS: e.g. {size_cell remove_buffer} where hold-fix delay cells made a path setup-critical (v17)
+  set smeth [expr {[info exists env(PT_ECO_SETUP_METHODS)] ? $env(PT_ECO_SETUP_METHODS) : {size_cell}}]
+  fix_eco_timing -type setup -methods $smeth -physical_mode $pm -verbose > $out/pt_eco_setup.log
 }
 report_global_timing > $out/pt_eco_after.rpt
 report_timing -max_paths 5 -nosplit > $out/pt_eco_after_paths.rpt

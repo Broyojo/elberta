@@ -5,7 +5,7 @@
 set top $env(FC_TOP); set out $env(FC_OUT)
 set lab [expr {[info exists env(FC_ECO_LABEL)] ? $env(FC_ECO_LABEL) : "eco"}]
 set src [expr {[info exists env(FC_ECO_FROM)] ? $env(FC_ECO_FROM) : "done"}]  ;# block the changes apply to (iterate: eco2)
-set_host_options -max_cores 16
+set_host_options -max_cores [expr {[info exists env(FC_CORES)] ? $env(FC_CORES) : 16}]  ;# FC_CORES: v17's route_eco crashed at 16
 open_lib $out/$top.dlib
 catch {remove_blocks -force $out/$top.dlib:$lab}
 copy_block -from $out/$top.dlib:$src -to $out/$top.dlib:$lab
