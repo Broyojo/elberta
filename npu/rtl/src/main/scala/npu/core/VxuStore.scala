@@ -45,7 +45,9 @@ class VxuStoreDrain(VL: Int) extends Module {
     dt === Isa.NPU_DT_I64.U)
   val nszL = Mux1H(cls, Seq(0.U(3.W), 1.U, 2.U, 3.U, 4.U))  // log2 nibbles per element
 
-  val oq = Seq.fill(2)(Module(new Queue(UInt(512.W), 2)))
+  // 3 entries: a full beat reaches its queue a cycle after it is assembled (fb below), so a beat is assembled only while
+  // its queue has room for it beside one still in flight
+  val oq = Seq.fill(2)(Module(new Queue(UInt(512.W), 3)))
   for (p <- 0 until 2) io.out(p) <> oq(p).io.deq
 
   val e = RegInit(0.U(9.W))
@@ -101,13 +103,24 @@ class VxuStoreDrain(VL: Int) extends Module {
   }
   val g2 = pq.io.deq.bits
   val newBeat = beat | (g2.grp << Cat(g2.nibOff, 0.U(2.W)))(511, 0)
-  val qReady = Mux(g2.o === 0.U, oq(0).io.enq.ready, oq(1).io.enq.ready)
+  // a full beat goes through fb, a register with no enable (and so no clock gate), into its queue a cycle later: the
+  // 512-bit shift's path ends at an ungated flop instead of the queue's clock-gated entries, whose hold fixes made it
+  // setup-critical in the four-engine SoC (P&R v17: -0.35 ns, chains of delay cells after the shift)
+  val fv = RegInit(false.B)
+  val fo = Reg(UInt(1.W))
+  val fb = Reg(UInt(512.W))
+  val held = VecInit((0 until 2).map(p => (fv && fo === p.U).asUInt))
+  val qRoom = VecInit((0 until 2).map(p => oq(p).io.count +& held(p) < 3.U))
+  val qReady = Mux(g2.o === 0.U, qRoom(0), qRoom(1))
   val step2 = pq.io.deq.valid && (!g2.full || qReady)
   pq.io.deq.ready := step2
+  fv := step2 && g2.full
+  fo := g2.o
+  fb := newBeat
   for (p <- 0 until 2) {
-    oq(p).io.enq.valid := step2 && g2.full && g2.o === p.U
-    oq(p).io.enq.bits := newBeat
+    oq(p).io.enq.valid := fv && fo === p.U
+    oq(p).io.enq.bits := fb
   }
   when(step2) { beat := Mux(g2.full, 0.U, newBeat) }
-  io.idle := !io.rec.valid && !pq.io.deq.valid && !oq(0).io.deq.valid && !oq(1).io.deq.valid
+  io.idle := !io.rec.valid && !pq.io.deq.valid && !fv && !oq(0).io.deq.valid && !oq(1).io.deq.valid
 }
