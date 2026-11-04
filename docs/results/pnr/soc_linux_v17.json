@@ -44,9 +44,23 @@
    "reg2reg_violators": 590,
    "hold_wns_ns": -0.16,
    "hold_violators": 15
+  },
+  "eco5_hold_and_remove_buffer": {
+   "reg2reg_wns_ns": -0.17,
+   "reg2reg_tns_ns": -12.04,
+   "reg2reg_violators": 588,
+   "hold_wns_ns": -0.1,
+   "hold_violators": 14
+  },
+  "eco6_hold_and_size_cell": {
+   "reg2reg_wns_ns": -2.16,
+   "reg2reg_violators": 12886,
+   "note": "57,555 size changes: routing detours (the v9 warning in pt_eco.tcl); discarded"
   }
  },
  "worst_paths": "the VXU store drains of all four engines (pq -> oq_1) and the new DMA clients' skid queues: short logic followed by chains of hold-fix delay cells (FC route_opt) on clock-gated FIFO memories; the same drain RTL closed in v16 (-0.02 ns)",
  "power_w_vectorless_primetime": 0.3764,
- "tool_issue": "FC route_eco crashed (fatal, in detail route) applying the first 1,951-line hold ECO at 16 cores; at 8 cores it completed"
+ "tool_issue": "FC route_eco crashed (fatal, in detail route) applying the first 1,951-line hold ECO at 16 cores; at 8 cores it completed",
+ "signoff_state": "eco5: reg->reg -0.17 ns (588 endpoints, ~855 MHz), hold -0.10 ns (14), in->reg -0.85 / reg->out -0.80 at 0.85 ns partner latency (v16: 0 / -0.12), 0.376 W vectorless",
+ "next": "P&R v17b with MEM_CLOCK_GATE=0: the violators are hold-fix delay chains on clock-gated flop memories (VXU drain FIFOs, DMA skid queues)"
 }
