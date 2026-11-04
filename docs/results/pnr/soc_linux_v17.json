@@ -1,0 +1,52 @@
+{
+ "label": "Whole SoC, P&R v17: v16's SoC (NpuLinuxConfig) with four 8-lane VXU engines (NpuLinuxV4Config, NPU_VF_ASYNC), v16's flow (FC_CCD=0)",
+ "_note": "Fusion Compiler + PrimeTime, TSMC 28HPC+, 1 GHz, 0.85 ns partner latency on the ports for the PrimeTime runs (as v16). npu/syn/fc, ~/work/v17pnr.sh, v17signoff2.sh, v17eco4.sh, v17eco56.sh on eic.",
+ "cell_area_um2": {
+  "total": 8973090,
+  "combinational": 1562358,
+  "noncombinational": 1931054,
+  "macro": 5479678,
+  "macros": 732
+ },
+ "against_v16": {
+  "total_cell_area_um2": 4477792,
+  "std_cell_um2": 1865676,
+  "macro_um2": 2612116,
+  "per_added_engine_mm2": {
+   "std_cells": 0.54,
+   "macros": 0.96
+  },
+  "finding": "each added 8-lane engine with its 3 + 2 DMA clients: +0.54 mm2 of standard cells (0.22 the engine, ~0.32 the clients) and +0.96 mm2 of macros (the engine's register file and staging FIFOs as dual-port SRAM clusters)"
+ },
+ "timing_1ghz_primetime": {
+  "route": {
+   "reg2reg_wns_ns": -0.35,
+   "reg2reg_violators": 692,
+   "in2reg_wns_ns": -0.85,
+   "reg2out_wns_ns": -0.8,
+   "hold_wns_ns": -0.21,
+   "hold_violators": 690
+  },
+  "eco2_hold": {
+   "reg2reg_wns_ns": -0.35,
+   "hold_wns_ns": -0.07,
+   "hold_violators": 240
+  },
+  "eco3_hold": {
+   "reg2reg_wns_ns": -0.35,
+   "reg2reg_violators": 727,
+   "hold_wns_ns": -0.04,
+   "hold_violators": 78
+  },
+  "eco4_hold_and_remove_buffer": {
+   "reg2reg_wns_ns": -0.17,
+   "reg2reg_tns_ns": -12.0,
+   "reg2reg_violators": 590,
+   "hold_wns_ns": -0.16,
+   "hold_violators": 15
+  }
+ },
+ "worst_paths": "the VXU store drains of all four engines (pq -> oq_1) and the new DMA clients' skid queues: short logic followed by chains of hold-fix delay cells (FC route_opt) on clock-gated FIFO memories; the same drain RTL closed in v16 (-0.02 ns)",
+ "power_w_vectorless_primetime": 0.3764,
+ "tool_issue": "FC route_eco crashed (fatal, in detail route) applying the first 1,951-line hold ECO at 16 cores; at 8 cores it completed"
+}
