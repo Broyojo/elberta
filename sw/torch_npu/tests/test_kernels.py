@@ -34,9 +34,10 @@ def run_both(fn, *args, **kw):
 
 def check(fn, *args, native=(), tol=None, **kw):
     ref, out, st, fb, cargs, nargs = run_both(fn, *args, **kw)
-    for op in native:
-        assert op in st and st[op]["calls"] > 0, f"{op} not run natively; native={list(st)} fallback={fb}"
-        assert op not in fb, f"{op} fell back: {fb}"
+    for op in native:  # an op, or a tuple of ops of which one must have run natively (a lowering may use another op)
+        alts = op if isinstance(op, tuple) else (op,)
+        assert any(o in st and st[o]["calls"] > 0 for o in alts), f"{op} not run natively; native={list(st)} fallback={fb}"
+        assert not any(o in fb for o in alts), f"{op} fell back: {fb}"
     dt = next((a.dtype for a in args if isinstance(a, torch.Tensor) and a.is_floating_point()), torch.float32)
     t = tol or TOL.get(dt, F32_TOL)
     if isinstance(ref, torch.Tensor):
@@ -171,8 +172,9 @@ RED = [((6, 7, 8), -1), ((6, 7, 8), 0), ((6, 7, 8), 1), ((6, 7, 8), (0, 2)), ((6
 @pytest.mark.parametrize("keepdim", [False, True])
 def test_sum_mean_amax(shape, dim, keepdim):
     x = torch.randn(shape)
-    check(lambda t: t.sum(dim, keepdim=keepdim), x, native=["aten::sum"])
-    check(lambda t: t.mean(dim, keepdim=keepdim), x, native=["aten::mean"])
+    # a sum or mean over a non-innermost dim runs as a GEMM with a ones vector (aten::bmm)
+    check(lambda t: t.sum(dim, keepdim=keepdim), x, native=[("aten::sum", "aten::bmm")])
+    check(lambda t: t.mean(dim, keepdim=keepdim), x, native=[("aten::mean", "aten::bmm")])
     check(lambda t: t.amax(dim, keepdim=keepdim), x, native=["aten::amax"], tol=F32_ARITH)
     check(lambda t: t.amin(dim, keepdim=keepdim), x, native=["aten::amin"], tol=F32_ARITH)
 

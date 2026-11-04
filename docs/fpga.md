@@ -821,6 +821,19 @@ and `fpga/host/torch/run_tests.sh` runs the tests. The kernel adds what CPython 
 | torch_npu kernel unit tests (`tests/test_kernels.py`, on the NPU; `torch_fpga_v3_e2e2.log`) | **131/133 pass** (1,008 s); the two failures were host-only checks (the MAC counter counts the MXU's padded slots on hardware; descriptor records come from the functional model), both now hardware-aware |
 | **Qwen3.5-0.8B W4A8 greedy generation, transformers 5.19 on device `npu`** | **8/8 tokens identical to host emulation and to the CPU W4A8 reference** (" of its ability to run on a single"); load 120 s, prefill + 8 tokens 1,831 s at 50 MHz; in the last step every op runs natively except 18 depthwise convolutions and 4 copies (CPU fallback); 24,445 descriptors, 14.3 GB read by the NPU |
 
+Re-run on the current SoC (`socperf_v17`: two VXU engines, NPU_VF_ASYNC, the GEMM / VXU / DMA changes since v3; Linux 8 GB
+with the polling `npurt::fence()`; `docs/results/fpga/v17/torch_fpga_v17.log`, 2026-11-04), against a fresh host-emulation
+run of the same sources:
+
+| Test | Result (`socperf_v17`) |
+|---|---|
+| NPU matmul 128×256×96 (fp32) vs CPU | max \|err\| = 0, PASS |
+| `bitexact.py`: 27 native kernels | **27/27 digests and descriptor counts identical to host emulation** (and to the October arm64 host run) |
+| `opdiff.py`: 24 single ops | **24/24 identical** |
+| `tests/test_kernels.py` | 130 pass, 1 skipped; the two failures (`test_sum_mean_amax`, dim 0) were the test's op-name check: a sum / mean over a non-innermost dim now runs as a GEMM (`aten::bmm`); the test accepts either, 133/133 on the host |
+| **Qwen3.5-0.8B W4A8 greedy generation, transformers 5.19 on device `npu`** | **8/8 tokens identical to host emulation and to the CPU W4A8 reference** (" of its ability to run on a single"); 4 small `copy_` fallbacks per step |
+| kernel RCU stall warnings during long NPU jobs | none (the 9B board run on the blocking fence showed two) |
+
 Getting there found three bugs that neither host emulation, QEMU, Spike nor bare-metal RTL simulation could show:
 
 1. **`npu.fence` did not wait** (software). A RoCC instruction does not stall Rocket: the hart waits for `rd` only
