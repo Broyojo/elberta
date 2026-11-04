@@ -375,6 +375,16 @@ v26 ran four SiLUs per q / k element (two norm passes, two v-heads per k-head) a
 compute-bound 16-lane VXU paid for; v27 runs one and is 0.4–0.7 % faster than v25.  On the headline the saving is in
 the bytes (−9 % of the DeltaNet VXU traffic, `docs/cost_model.md` §6).
 
+`npu-llm --shared-prefix` on the same board (linux-v28, `fpga/host/runs/batch_v28.sh`, `docs/results/fpga/v17/v17_batch9_v28.log`):
+Qwen3.5-9B, 16 sequences sharing a 450-word context (1,191 prompt tokens each), batched MTP k = 3, the first 512
+positions read once against not: texts identical in 13 of 16 (three part at near-ties, the P.V sum's two parts);
+1495.3 against 1492.3 M cycles per step (+0.2 %, 6,985 descriptors per step against 4,921), 53.82 against 53.81 GB read.
+The board shows no saving, as the model predicts for it: its tile keeps 8 query rows resident (mres x mt = 2 x 4), so the
+shared GEMM's 16 x 4 x 4 = 256 rows stream the prefix 32 times, as 16 per-sequence GEMMs of 16 rows do.  The headline's
+128 resident rows stream it 4 times instead of 32 (`docs/cost_model.md` §6).  This run also showed the kernel's RCU
+stall warnings during the 530-token prompts' prefill (a blocking `npu.fence` holds the hart); `npurt::fence()` now polls
+`npu.status` first on Linux.
+
 ### GEMM column-group skipping on the board (`socperf_v16`: v15 + NPU_CAPS_GSKIP; 50 MHz, met; `linux-v22.elf`, `fpga/host/runs/batch_v22.sh`)
 
 On-board regression PASS (`docs/results/fpga/v16/`).  Qwen3.5-9B batched MTP k = 2: the chunk's dot products over 4
