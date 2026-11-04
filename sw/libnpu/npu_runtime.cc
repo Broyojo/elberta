@@ -9,6 +9,9 @@
 #include <mutex>
 #endif
 #include <unordered_map>
+#if defined(__riscv) && defined(__linux__)
+#include <sched.h>
+#endif
 
 #include "npu_rocc.h"
 #include "npu_ucode_lib.h"
@@ -124,6 +127,19 @@ Perf perf_read() {
   return p;
 }
 
+uint64_t fence() {
+#if defined(__riscv) && defined(__linux__)
+  static const bool block = getenv("NPU_FENCE_BLOCK") && atoi(getenv("NPU_FENCE_BLOCK"));
+  if (!block)
+    for (int i = 0;; i++) {
+      const uint64_t st = npu_status();
+      if (!((st >> 32) & 1) && !(st & 0xffffffffull)) break;  // sequencer idle, nothing queued
+      if (i >= 64) sched_yield();                             // short jobs: spin; long ones: let the kernel run
+    }
+#endif
+  return npu_fence();
+}
+
 uint64_t caps() {
   const uint64_t c = npu_perf(NPU_PERF_CAPS);
   return (c >> 48) == NPU_CAPS_MAGIC ? c : 0;
@@ -236,7 +252,7 @@ void Cmd::submit() {
     static const bool dbg_refence = getenv("NPU_DBG_REFENCE") != nullptr, dbg_status = getenv("NPU_DBG_STATUS") != nullptr;
     for (volatile long i = 0; i < dbg_pre; i = i + 1) {}
     npu_exec(descs_, n_);
-    err = npu_fence();
+    err = fence();
     if (dbg_status) {
       uint64_t st = npu_status();
       if (st & 0xffffffffffffull) fprintf(stderr, "npu: status 0x%llx after fence (%zu descriptors)\n", (unsigned long long)st, n_);

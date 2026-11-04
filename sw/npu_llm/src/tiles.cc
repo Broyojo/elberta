@@ -338,7 +338,7 @@ void worker_loop(Team &tm, int h) {
     uint64_t e = 0;
     if (tm.n[h]) {
       npu_exec(tm.buf[h], tm.n[h]);
-      e = npu_fence();
+      e = npurt::fence();
     }
     if (e) tm.err.fetch_or(e);
     tm.done.fetch_add(1, std::memory_order_acq_rel);
@@ -393,7 +393,7 @@ uint64_t tiles_run(const npu_desc_t *const *buf, const size_t *n) {
   uint64_t e = 0;
   if (n[0]) {
     npu_exec(buf[0], n[0]);
-    e = npu_fence();
+    e = npurt::fence();
   }
   while (tm.done.load(std::memory_order_acquire) != tm.T - 1) relax();
   return e | tm.err.load();

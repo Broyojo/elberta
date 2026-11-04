@@ -332,7 +332,7 @@ void Graph::run() {
     npurt::Perf a = npurt::perf_read();
     for (size_t i = 0; i < d_.size(); i++) {
       npu_exec(buf_ + i, 1);
-      uint64_t e = npu_fence();
+      uint64_t e = npurt::fence();
       if (e) throw std::runtime_error("NPU error status " + std::to_string(e) + " in graph " + name_ + " (profiled)");
       npurt::Perf b = npurt::perf_read();
       ProfRow &r = hp->rows[{name_, i}];
@@ -350,7 +350,7 @@ void Graph::run() {
     return;
   }
   npu_exec(buf_, bufn_);
-  uint64_t e = npu_fence();
+  uint64_t e = npurt::fence();
   if (e) throw std::runtime_error("NPU error status " + std::to_string(e) + " in graph " + name_);
 }
 
