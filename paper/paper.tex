@@ -30,7 +30,7 @@
 
 \begin{document}
 
-\title{An Open RISC-V SoC for Low-Cost Edge LLM Agents\\[2pt]
+\title{An Open RISC-V SoC for Low-Cost Local AI Agents\\[2pt]
 \large Technical Report}
 
 \author{\IEEEauthorblockN{David Andrews}
@@ -54,7 +54,7 @@ ylin715@gatech.edu}}
 \maketitle
 
 \begin{abstract}
-Most of the time and energy a consumer device spends on a language-model token goes to
+Most of the time and energy a local device spends on a language-model token goes to
 reading weights from DRAM. We present an open RISC-V system-on-chip (SoC) designed to
 minimize the cost and energy of each generated token for agentic workloads on models of 2
 to 12 billion parameters. Its neural processing unit (NPU) shares one coherent virtual
@@ -68,8 +68,13 @@ measurements calibrate a cost and performance model that guides a search over 20
 design points. For Qwen3.5-9B, the selected 4\,nm design is projected to give one agent 139
 tokens per second, or 32 agents 44 tokens per second each at \$0.0055 per million tokens
 and 0.0099\,J per token, 58 times cheaper per token than the cheapest commercial
-edge device.
+device for local inference.
 \end{abstract}
+
+\begin{IEEEkeywords}
+local AI, LLM agents, edge inference, RISC-V, neural processing unit, unified memory,
+speculative decoding
+\end{IEEEkeywords}
 
 \section{Introduction}
 LLM agents plan, call tools and read the results in a loop, often generating thousands of
@@ -367,7 +372,7 @@ and the fastest single agents come from wider buses and longer speculation.
 \includegraphics[width=\columnwidth]{fig_pareto.pdf}
 \caption{Projected cost per million tokens against decode speed per agent for Qwen3.5-9B.
 Light points are design and operating points within 25\,W, lines trace each node's Pareto
-frontier, and diamonds mark commercial edge devices at retail price and batch size one. Stars mark
+frontier, and diamonds mark commercial local-inference devices at retail price and batch size one. Stars mark
 the selected chip serving 32 agents and one agent. Batched designs give each agent the same speed
 more cheaply than the single-agent point.}
 \label{fig:pareto}
@@ -495,11 +500,11 @@ and product clocks are extrapolated from it. Acceptance is measured with greedy 
 prompts under 3k tokens, and commercial devices are compared without speculative decoding.
 
 \section{Conclusion}
-For edge LLM agents, memory sets the cost of a token. Sharing coherent memory between the CPU
+For local AI agents, memory sets the cost of a token. Sharing coherent memory between the CPU
 and the NPU removes copies and gives full PyTorch coverage, and spending cheap compute on
 speculation and batching turns that memory into more tokens per byte. Calibrated against an
 FPGA running the RTL, our open RISC-V SoC is projected to serve 32 agents at
-\$0.0055 per million tokens, 58 times below the cheapest commercial edge device.
+\$0.0055 per million tokens, 58 times below the cheapest commercial device for local inference.
 
 \section*{Acknowledgment}
 We thank the EIC Lab at Georgia Tech for access to the synthesis, HLS and place-and-route

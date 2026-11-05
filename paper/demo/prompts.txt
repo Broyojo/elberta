@@ -1,0 +1,32 @@
+Write a Python function that parses an ISO 8601 date string and returns a datetime, with error handling.
+Plan the steps to migrate a small web app from SQLite to PostgreSQL.
+Explain why my React component re-renders on every keystroke and how to fix it.
+Write a bash one-liner that finds the 10 largest files under the current directory.
+Summarize the trade-offs between REST and GraphQL for a mobile app backend.
+I get "permission denied (publickey)" when pushing to GitHub. What should I check?
+Draft a short, friendly email asking a colleague to review my pull request today.
+Write a SQL query that returns the top 5 customers by total order value in 2025.
+What is the difference between a process and a thread? Answer briefly.
+Create a JSON schema for a to-do item with a title, due date, priority and tags.
+Explain how a hash map handles collisions.
+Write a regular expression that matches US phone numbers like (555) 123-4567.
+List three ways to reduce the memory use of a pandas DataFrame.
+Outline a test plan for a login form with email and password.
+Write a Python script that downloads a web page and counts the words on it.
+Explain what a race condition is with a short example.
+Suggest a folder structure for a small FastAPI project.
+Convert this Celsius-to-Fahrenheit formula into a reusable JavaScript function.
+Write a git command sequence to undo my last commit but keep the changes.
+Explain Big-O notation to a beginner in three sentences.
+Write a Dockerfile for a Node.js app that listens on port 3000.
+What should I consider when choosing between an SSD and an HDD for a home server?
+Write a function in Go that reverses a string with Unicode characters.
+Give me a checklist for reviewing a pull request.
+Explain how HTTPS keeps a connection private.
+Write a Python class for a simple LRU cache.
+Plan a three-step approach to debug a slow SQL query.
+Write a YAML GitHub Actions workflow that runs pytest on every push.
+Explain what an API rate limit is and how a client should handle it.
+Write a short README introduction for a command-line weather tool.
+What are the main causes of a memory leak in a long-running Python service?
+Describe how you would design a URL shortener in a few sentences.

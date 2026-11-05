@@ -1,8 +1,8 @@
-# Edge LLM SoC
+# Local AI SoC
 
 A Linux-capable RISC-V SoC with a unified-memory AI accelerator (the NPU), designed to minimise
 **cost and energy per generated token** for 1–12 B-parameter language models, especially
-agentic ones, on consumer edge devices.
+agentic ones, running locally on consumer devices.
 
 **[Project page](https://broyojo.com/edge-llm-soc/) · [Technical report (PDF)](docs/static/edge-llm-soc.pdf)**
 · David Andrews, Cheng-Jhih Shih, Yingyan (Celine) Lin, Georgia Institute of Technology

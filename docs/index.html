@@ -3,361 +3,468 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Edge LLM SoC</title>
+<title>Local AI SoC</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="An open RISC-V SoC whose NPU shares coherent virtual memory with a Linux CPU, built to make edge LLM agent tokens cheap: 32 agents at 44 tokens/s each for $0.0055 per million tokens (projected, Qwen3.5-9B).">
+<meta name="description" content="An open RISC-V SoC whose NPU shares coherent virtual memory with a Linux CPU, designed so local AI agents cost less per token: 32 agents at 44 tokens/s each for $0.0055 per million tokens (projected, Qwen3.5-9B).">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Edge LLM SoC: an open RISC-V chip for cheap edge LLM agents">
-<meta property="og:description" content="RTL that boots Linux, runs Qwen3.5-9B on an FPGA with exactly the reference tokens, and a PyTorch device. Projected: 32 agents at 44 tok/s each for $0.0055 per million tokens, 58x below the cheapest edge device.">
+<meta property="og:title" content="Local AI SoC: an open RISC-V chip for low-cost local AI agents">
+<meta property="og:description" content="RTL that boots Linux, runs Qwen3.5-9B on an FPGA with exactly the reference tokens, and a PyTorch device. Projected: 32 agents at 44 tok/s each for $0.0055 per million tokens, 58x below the cheapest local AI device.">
 <meta property="og:image" content="https://broyojo.com/edge-llm-soc/static/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:url" content="https://broyojo.com/edge-llm-soc/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Edge LLM SoC: an open RISC-V chip for cheap edge LLM agents">
+<meta name="twitter:title" content="Local AI SoC: an open RISC-V chip for low-cost local AI agents">
 <meta name="twitter:description" content="32 agents at 44 tok/s each for $0.0055 per million tokens (projected). Boots Linux, runs Qwen3.5-9B on an FPGA token-exact, PyTorch on device.">
 <meta name="twitter:image" content="https://broyojo.com/edge-llm-soc/static/img/og.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,500..800&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: a single 1080px datasheet column; the hero pairs the title with a to-scale die floorplan */
+/* One light look, chosen on purpose: warm white paper, near-black ink, one teal accent; copper marks the comparison device.
+   Layout: a single 1040px report column; the live demo opens the page, each section after it explains one part of the chip. */
 :root {
-  --paper: #f5f3ee; --panel: #fbfaf7; --ink: #1d1c19; --ink2: #5d5a53; --rule: #dcd8cf; --faint: #ebe8e1;
-  --teal: #2e6b66; --teal2: #5e918c; --copper: #b97a2e; --slate: #6f80a0; --sand: #d9d3c7; --sel: #1d1c19;
+  --paper: #fbfbf8; --panel: #ffffff; --ink: #16171a; --ink2: #5a5e66; --ink3: #8a8e95; --rule: #e4e3dd; --faint: #f1f0eb;
+  --teal: #1f6f68; --teal-soft: #dcebe8; --teal2: #5c9a93; --copper: #b2702a; --copper-soft: #f4e6d4; --slate: #6b7a99; --sand: #d6d1c5;
+  --code-bg: #f6f5f0; --c-key: #7a3e9d; --c-str: #2f7a3b; --c-num: #b2702a; --c-com: #8a8e95; --c-fn: #1f5f9a;
   --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --paper: #121413; --panel: #191c1b; --ink: #ebe8e1; --ink2: #a39f96; --rule: #2e3331; --faint: #222624;
-    --teal: #5fb3a8; --teal2: #3f8a82; --copper: #d9a35a; --slate: #94a5c4; --sand: #4a4f4c; --sel: #ebe8e1;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --paper: #121413; --panel: #191c1b; --ink: #ebe8e1; --ink2: #a39f96; --rule: #2e3331; --faint: #222624;
-  --teal: #5fb3a8; --teal2: #3f8a82; --copper: #d9a35a; --slate: #94a5c4; --sand: #4a4f4c; --sel: #ebe8e1;
-  color-scheme: dark;
-}
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
-body {
-  margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.6 var(--body);
-  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 0;
-}
-.wrap { max-width: 1080px; margin: 0 auto; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.65 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0; }
+.wrap { max-width: 1040px; margin: 0 auto; }
 a { color: var(--teal); text-underline-offset: 2px; }
-a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
-h1, h2, h3 { font-family: var(--display); text-wrap: balance; letter-spacing: -0.01em; }
-h2 { font-size: 1.6rem; font-weight: 700; font-stretch: 112%; margin: 0 0 0.4rem; }
-h3 { font-size: 1.05rem; font-weight: 650; margin: 0 0 0.35rem; }
+a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible, g.blk:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; letter-spacing: -0.015em; margin: 0; }
+h2 { font-size: 1.75rem; font-weight: 700; line-height: 1.15; margin-bottom: 0.6rem; }
+h3 { font-size: 1.08rem; font-weight: 650; margin-bottom: 0.3rem; letter-spacing: -0.005em; }
 p { margin: 0 0 0.9rem; max-width: 68ch; }
-.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.eyebrow { font: 500 0.72rem/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink2); }
-section { padding-block: 3.2rem 0.4rem; }
-section > .lede { color: var(--ink2); max-width: 70ch; }
+.mono, .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.kicker { font: 600 0.78rem/1 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--teal); margin-bottom: 0.7rem; }
+.lede { color: var(--ink2); font-size: 1.04rem; }
+section { padding-block: 4.2rem 0; }
+.muted { color: var(--ink2); }
+.small { font-size: 0.86rem; }
 
-/* header */
-header.top { display: flex; justify-content: space-between; align-items: center; padding-block: 1.1rem; border-bottom: 1px solid var(--rule); }
-.mark { font: 700 0.95rem/1 var(--display); font-stretch: 118%; letter-spacing: 0.02em; display: flex; gap: 0.55rem; align-items: center; color: var(--ink); text-decoration: none; }
-.mark svg { width: 22px; height: 22px; }
-nav.links { display: flex; gap: 1.1rem; flex-wrap: wrap; font-size: 0.9rem; }
-nav.links a { color: var(--ink2); text-decoration: none; }
+/* top bar */
+header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter: saturate(1.2) blur(8px); -webkit-backdrop-filter: saturate(1.2) blur(8px); border-bottom: 1px solid var(--rule);
+  margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.bar { max-width: 1040px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; height: 54px; gap: 1rem; }
+.mark { font: 700 0.92rem/1 var(--display); letter-spacing: 0.01em; display: flex; gap: 0.5rem; align-items: center; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.mark svg { width: 20px; height: 20px; }
+nav.links { display: flex; gap: 1.2rem; font-size: 0.88rem; overflow-x: auto; scrollbar-width: none; }
+nav.links a { color: var(--ink2); text-decoration: none; white-space: nowrap; }
 nav.links a:hover { color: var(--ink); }
 
-/* hero */
-.hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 2.6rem; padding-block: 3rem 1.2rem; align-items: center; }
-.hero h1 { font-size: clamp(2.1rem, 4.6vw, 3.35rem); line-height: 1.04; font-weight: 760; font-stretch: 108%; margin: 0.6rem 0 1.1rem; }
-.hero h1 em { font-style: normal; color: var(--teal); }
-.authors { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; font-size: 1rem; font-weight: 500; }
-.affil { color: var(--ink2); font-size: 0.92rem; margin-top: 0.15rem; }
-.buttons { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 1.5rem; }
-.btn { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.6rem 1rem; border-radius: 999px; border: 1px solid var(--ink);
-  font: 500 0.92rem/1 var(--body); color: var(--ink); text-decoration: none; background: transparent; cursor: pointer; }
-.btn.primary { background: var(--ink); color: var(--paper); }
-.btn:hover { border-color: var(--teal); color: var(--teal); }
-.btn.primary:hover { background: var(--teal); color: var(--paper); }
+/* title */
+.title { padding-block: 3.6rem 0; max-width: 860px; }
+.title h1 { font-size: clamp(2.2rem, 5vw, 3.5rem); line-height: 1.05; font-weight: 750; letter-spacing: -0.025em; }
+.title .sub { font-size: 1.15rem; color: var(--ink2); margin-top: 1rem; max-width: 60ch; }
+.authors { display: flex; flex-wrap: wrap; gap: 0.15rem 1.3rem; margin-top: 1.5rem; font-weight: 500; }
+.affil { color: var(--ink2); font-size: 0.92rem; margin-top: 0.1rem; }
+.buttons { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 1.4rem; }
+.btn { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.55rem 1rem; border-radius: 8px; border: 1px solid var(--rule);
+  font: 500 0.9rem/1 var(--body); color: var(--ink); text-decoration: none; background: var(--panel); cursor: pointer; }
+.btn:hover { border-color: var(--ink3); }
+.btn.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.btn.primary:hover { background: var(--teal); border-color: var(--teal); }
 .btn svg { width: 16px; height: 16px; }
 
-/* die */
-.die-card { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 1rem 1rem 0.8rem; }
-.die-card figcaption { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.8rem; color: var(--ink2); margin-top: 0.6rem; flex-wrap: wrap; }
-#die { width: 100%; height: auto; display: block; }
-#die .blk { cursor: default; transition: opacity 0.15s; }
-#die text { font-family: var(--mono); pointer-events: none; }
-.die-readout { font-family: var(--mono); font-size: 0.8rem; color: var(--ink); min-height: 1.2em; }
+/* demo */
+.demo { margin-top: 2.4rem; background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; box-shadow: 0 1px 2px rgba(20,20,20,0.04), 0 8px 28px rgba(20,20,20,0.05); overflow: hidden; }
+.demo-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 0.9rem 1.1rem; border-bottom: 1px solid var(--rule); }
+.tabs { display: inline-flex; background: var(--faint); border-radius: 9px; padding: 3px; }
+.tabs button { font: 500 0.86rem/1 var(--body); padding: 0.5rem 0.9rem; border: 0; border-radius: 7px; background: transparent; color: var(--ink2); cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+.replay { font: 500 0.86rem/1 var(--body); display: inline-flex; gap: 0.4rem; align-items: center; border: 1px solid var(--rule); background: var(--panel); border-radius: 8px; padding: 0.5rem 0.8rem; cursor: pointer; color: var(--ink); }
+.replay svg { width: 14px; height: 14px; }
+.demo-body { padding: 1.1rem; }
+.prompt { font-size: 0.9rem; color: var(--ink2); margin-bottom: 0.9rem; }
+.prompt b { color: var(--ink); font-weight: 600; }
+.race { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
+.lane { border: 1px solid var(--rule); border-radius: 10px; display: flex; flex-direction: column; min-width: 0; }
+.lane-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--rule); }
+.lane-head .who { font-weight: 600; font-size: 0.92rem; }
+.lane-head .who small { display: block; font-weight: 400; color: var(--ink2); font-size: 0.78rem; }
+.rate { font: 600 1.35rem/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rate small { font: 500 0.75rem var(--body); color: var(--ink2); margin-left: 0.2rem; }
+.lane.chip .rate { color: var(--teal); }
+.lane.other .rate { color: var(--copper); }
+.out { font: 0.84rem/1.6 var(--mono); padding: 0.8rem 0.9rem; height: 300px; overflow: hidden; white-space: pre-wrap; word-break: break-word; color: var(--ink); }
+.out .cur { display: inline-block; width: 0.5em; height: 1em; background: var(--teal); vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+.lane.other .out .cur { background: var(--copper); }
+@keyframes blink { 50% { opacity: 0; } }
+.lane-foot { display: flex; justify-content: space-between; padding: 0.55rem 0.9rem; border-top: 1px solid var(--rule); font: 0.78rem var(--mono); color: var(--ink2); }
+.prog { height: 3px; background: var(--faint); }
+.prog span { display: block; height: 100%; width: 0; background: var(--teal); }
+.lane.other .prog span { background: var(--copper); }
+.grid32 { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.agent { border: 1px solid var(--rule); border-radius: 7px; height: 96px; overflow: hidden; padding: 6px 7px; font: 0.6rem/1.38 var(--mono); color: var(--ink2); }
+.agent.live { border-color: var(--teal2); }
+.agent .q { color: var(--ink); font-weight: 500; display: block; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--body); font-size: 0.64rem; }
+.agent .t { display: block; white-space: pre-wrap; word-break: break-word; }
+.agg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.8rem; margin-bottom: 0.9rem; }
+.agg div { background: var(--faint); border-radius: 9px; padding: 0.65rem 0.8rem; }
+.agg .v { font: 650 1.4rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.agg .k { font-size: 0.78rem; color: var(--ink2); }
+.demo-note { padding: 0.75rem 1.1rem; border-top: 1px solid var(--rule); font-size: 0.8rem; color: var(--ink2); background: var(--faint); }
 
-/* spec strip */
-.spec { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--rule); margin-top: 1.6rem; }
-.spec > div { padding: 1rem 1rem 1.1rem 0; border-right: 1px solid var(--rule); }
-.spec > div:last-child { border-right: none; }
-.spec > div + div { padding-left: 1rem; }
-.spec .v { font: 700 clamp(1.5rem, 3vw, 2.15rem)/1.05 var(--display); font-stretch: 100%; font-variant-numeric: tabular-nums; }
-.spec .k { font-size: 0.82rem; color: var(--ink2); margin-top: 0.35rem; line-height: 1.35; }
-.note { font-size: 0.8rem; color: var(--ink2); margin-top: 0.6rem; }
+/* numbers */
+.figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 2.6rem; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.figures > div { padding: 1.1rem 1rem 1.2rem 0; }
+.figures > div + div { padding-left: 1.1rem; border-left: 1px solid var(--rule); }
+.figures .v { font: 700 clamp(1.5rem, 3vw, 2.05rem)/1.05 var(--display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.figures .k { font-size: 0.84rem; color: var(--ink2); margin-top: 0.35rem; line-height: 1.4; }
+.foot { font-size: 0.8rem; color: var(--ink3); margin-top: 0.7rem; }
 
-/* abstract */
-.abstract { font-size: 1.05rem; line-height: 1.7; max-width: 72ch; }
+/* idea */
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.6rem; margin-top: 1.4rem; }
+.three .n { font: 700 0.85rem/1 var(--mono); color: var(--teal); margin-bottom: 0.6rem; }
+.three p { font-size: 0.95rem; }
+.three .x { font-size: 0.82rem; color: var(--ink2); border-left: 2px solid var(--teal-soft); padding-left: 0.7rem; }
 
-/* charts */
-.panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 1rem; margin-top: 1rem; }
+/* panels and charts */
+.panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 1.1rem; margin-top: 1.2rem; }
 .chart-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
-.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 999px; overflow: hidden; }
-.seg button { font: 500 0.82rem/1 var(--body); padding: 0.45rem 0.8rem; border: 0; background: transparent; color: var(--ink2); cursor: pointer; }
-.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-.legend { display: flex; gap: 0.9rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--ink2); }
+.legend { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.82rem; color: var(--ink2); }
 .legend label { display: inline-flex; gap: 0.35rem; align-items: center; cursor: pointer; }
 .legend .sw { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
 .chart-box { position: relative; overflow-x: auto; }
 svg.chart { width: 100%; height: auto; display: block; min-width: 560px; }
-svg.chart text { font-family: var(--mono); font-size: 11px; fill: var(--ink2); }
-.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--paper); font: 400 0.76rem/1.45 var(--mono);
-  padding: 0.5rem 0.65rem; border-radius: 6px; white-space: nowrap; transform: translate(12px, -50%); z-index: 2; }
-.tip[hidden] { display: none !important; }
+svg.chart text { font-family: var(--body); font-size: 11.5px; fill: var(--ink2); }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--panel); font: 400 0.76rem/1.5 var(--mono); padding: 0.5rem 0.65rem; border-radius: 7px; white-space: nowrap; z-index: 2; }
 
 /* calculator */
-.calc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.4rem; align-items: start; }
-.ctrl { display: grid; gap: 1.05rem; }
-.ctrl label { display: flex; justify-content: space-between; font-size: 0.88rem; }
-.ctrl output { font-family: var(--mono); color: var(--ink); }
+.calc { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 1.8rem; align-items: start; }
+.ctrl { display: grid; gap: 1.1rem; }
+.ctrl label { display: flex; justify-content: space-between; font-size: 0.9rem; }
+.ctrl output { font-family: var(--mono); }
 input[type=range] { width: 100%; accent-color: var(--teal); }
-.result { border-left: 3px solid var(--teal); padding-left: 1rem; }
-.result .big { font: 760 clamp(2rem, 5vw, 3rem)/1 var(--display); font-variant-numeric: tabular-nums; }
-.result .sub { color: var(--ink2); font-size: 0.88rem; margin-top: 0.3rem; }
-.vs { margin-top: 1.1rem; display: grid; gap: 0.5rem; }
-.bar { height: 10px; border-radius: 5px; background: var(--faint); position: relative; overflow: hidden; }
-.bar > span { position: absolute; inset: 0 auto 0 0; border-radius: 5px; }
-.vsrow { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) 6.2rem; gap: 0.6rem; align-items: center; font-size: 0.84rem; }
-.vsrow .mono { text-align: right; }
+.result .big { font: 750 clamp(2rem, 5vw, 2.9rem)/1 var(--display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.result .sub { color: var(--ink2); font-size: 0.86rem; margin-top: 0.35rem; }
+.vs { margin-top: 1.1rem; display: grid; gap: 0.55rem; }
+.vsrow { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) 5.4rem; gap: 0.7rem; align-items: center; font-size: 0.86rem; }
+.vsrow .num { text-align: right; }
+.bar2 { height: 10px; border-radius: 5px; background: var(--faint); position: relative; overflow: hidden; }
+.bar2 span { position: absolute; inset: 0 auto 0 0; border-radius: 5px; }
 
-/* step */
-.stepbar { display: flex; height: 46px; border-radius: 6px; overflow: hidden; margin-top: 0.4rem; }
-.stepbar div { height: 100%; position: relative; cursor: default; transition: filter 0.15s; display: flex; align-items: center; justify-content: center;
-  font: 500 0.78rem/1 var(--mono); color: #fff; min-width: 0; overflow: hidden; }
-.stepbar div:hover { filter: brightness(1.12); }
-.steplegend { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0.35rem 1rem; margin-top: 0.8rem; font-size: 0.84rem; }
-.steplegend span.sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 0.45rem; vertical-align: -1px; }
+/* two-column text + figure */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; align-items: start; margin-top: 1rem; }
+.split svg { width: 100%; height: auto; display: block; }
+figure { margin: 0; min-width: 0; }
+figcaption { font-size: 0.82rem; color: var(--ink2); margin-top: 0.6rem; }
+#die .blk { cursor: default; transition: opacity 0.15s; }
+#die text { font-family: var(--mono); pointer-events: none; }
+.readout { font: 0.82rem var(--mono); color: var(--ink); min-height: 1.3em; margin-top: 0.5rem; }
 
-/* architecture */
-.arch { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.6rem; align-items: start; }
-.arch svg { width: 100%; height: auto; }
-.arch svg text { font-family: var(--body); }
-table { border-collapse: collapse; width: 100%; font-size: 0.87rem; }
-th, td { text-align: left; padding: 0.45rem 0.6rem 0.45rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
-th { font: 500 0.72rem/1.2 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink2); }
-td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+/* tables */
 .table-box { overflow-x: auto; }
-code { font-family: var(--mono); font-size: 0.86em; }
-
-/* evidence */
-.evid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
-.evid article { border-top: 2px solid var(--ink); padding-top: 0.8rem; }
-.evid .stat { font: 700 1.5rem/1.1 var(--display); font-variant-numeric: tabular-nums; margin: 0.15rem 0 0.35rem; }
-.evid p { font-size: 0.9rem; color: var(--ink2); margin: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+th, td { text-align: left; padding: 0.5rem 0.7rem 0.5rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font: 600 0.74rem/1.3 var(--body); letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink2); white-space: nowrap; }
+td.num, th.num { text-align: right; }
 
 /* code */
-pre { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 0.9rem 1rem; overflow-x: auto; font: 0.84rem/1.6 var(--mono); margin: 0.6rem 0 0; }
-.cols2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.2rem; }
-.bib { position: relative; }
-.bib button { position: absolute; top: 0.6rem; right: 0.6rem; }
-footer { border-top: 1px solid var(--rule); margin-top: 3.4rem; padding-block: 1.4rem 2.4rem; color: var(--ink2); font-size: 0.85rem; }
+.codetabs { display: flex; gap: 0.3rem; flex-wrap: wrap; border-bottom: 1px solid var(--rule); margin-top: 1.2rem; }
+.codetabs button { font: 500 0.86rem/1 var(--body); padding: 0.65rem 0.85rem; border: 0; background: transparent; color: var(--ink2); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.codetabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--teal); }
+.codepane { display: grid; gap: 0.2rem; margin-top: 1.1rem; }
+.codepane > p { max-width: 80ch; }
+pre { background: var(--code-bg); border: 1px solid var(--rule); border-radius: 10px; padding: 1rem 1.1rem; overflow-x: auto; font: 0.8rem/1.62 var(--mono); margin: 0; color: var(--ink); min-width: 0; }
+code { font-family: var(--mono); font-size: 0.9em; }
+pre code { font-size: 1em; }
+p code, li code, td code { background: var(--faint); padding: 0.1em 0.35em; border-radius: 4px; }
+.tk { color: var(--c-key); } .ts { color: var(--c-str); } .tn { color: var(--c-num); } .tc { color: var(--c-com); font-style: italic; } .tf { color: var(--c-fn); }
 
-@media (max-width: 860px) {
-  .hero, .calc, .arch, .cols2 { grid-template-columns: minmax(0, 1fr); }
-  .spec { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .spec > div:nth-child(2) { border-right: none; }
-  .spec > div:nth-child(3) { padding-left: 0; }
-  .spec > div:nth-child(n+3) { border-top: 1px solid var(--rule); }
-  .evid { grid-template-columns: minmax(0, 1fr); }
+/* results, building, lessons */
+.measured { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4rem 1.8rem; margin-top: 1.4rem; }
+.measured .stat { font: 700 1.35rem/1.15 var(--display); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; margin-bottom: 0.25rem; }
+.measured .lab { font: 600 0.74rem/1 var(--body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink3); margin-bottom: 0.5rem; }
+.measured p { font-size: 0.9rem; color: var(--ink2); margin: 0; }
+details { border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); margin-top: 0.8rem; }
+details:first-of-type { margin-top: 1.8rem; }
+summary { cursor: pointer; padding: 0.8rem 1rem; font-weight: 600; font-size: 0.95rem; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; font: 400 1.2rem/1 var(--mono); color: var(--ink3); }
+details[open] summary::after { content: "−"; }
+details > div { padding: 0 1rem 1rem; }
+.stepbar { display: flex; height: 40px; border-radius: 7px; overflow: hidden; gap: 2px; }
+.stepbar div { height: 100%; display: flex; align-items: center; justify-content: center; font: 500 0.76rem/1 var(--mono); color: var(--panel); overflow: hidden; }
+.steplegend { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.35rem 1rem; margin-top: 0.8rem; font-size: 0.85rem; }
+.steplegend .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 0.45rem; vertical-align: -1px; }
+ol.timeline { list-style: none; padding: 0; margin: 1.2rem 0 0; counter-reset: st; }
+ol.timeline li { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); gap: 0.6rem; padding: 0.75rem 0; border-top: 1px solid var(--rule); counter-increment: st; }
+ol.timeline li::before { content: counter(st, decimal-leading-zero); font: 600 0.85rem/1.65 var(--mono); color: var(--teal); }
+ol.timeline li b { font-weight: 600; }
+ol.timeline .tools { display: block; font: 0.78rem var(--mono); color: var(--ink3); margin-top: 0.2rem; }
+.lessons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem 2rem; margin-top: 1.3rem; }
+.lessons div { border-top: 2px solid var(--ink); padding-top: 0.7rem; }
+.lessons p { font-size: 0.92rem; color: var(--ink2); margin: 0.25rem 0 0; }
+.bib { position: relative; margin-top: 1rem; }
+.bib .btn { position: absolute; top: 0.7rem; right: 0.7rem; }
+footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1.6rem 3rem; color: var(--ink2); font-size: 0.86rem; }
+
+@media (max-width: 880px) {
+  .race, .split, .calc, .lessons { grid-template-columns: minmax(0, 1fr); }
+  .grid32 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .figures > div:nth-child(3) { padding-left: 0; border-left: 0; }
+  .figures > div:nth-child(n+3) { border-top: 1px solid var(--rule); }
+  .three, .measured { grid-template-columns: minmax(0, 1fr); }
+  .agg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .out { height: 220px; }
 }
-@media (max-width: 480px) {
+@media (max-width: 520px) {
   nav.links { display: none; }
-  .vsrow { grid-template-columns: 6.5rem minmax(0, 1fr) 5.4rem; }
+  .grid32 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vsrow { grid-template-columns: 6.6rem minmax(0, 1fr) 4.8rem; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .out .cur { animation: none; } }
 </style>
 </head>
 <body>
-<div class="wrap">
-<header class="top">
-  <a class="mark" href="#top" aria-label="Edge LLM SoC">
-    <svg viewBox="0 0 22 22" aria-hidden="true"><rect x="4" y="4" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="8" y="8" width="6" height="6" rx="1" fill="#2e6b66"/><path d="M8 1v3M14 1v3M8 18v3M14 18v3M1 8h3M1 14h3M18 8h3M18 14h3" stroke="currentColor" stroke-width="1.4"/></svg>
-    EDGE LLM SOC
+<header class="top"><div class="bar">
+  <a class="mark" href="#top" aria-label="Local AI SoC">
+    <svg viewBox="0 0 22 22" aria-hidden="true"><rect x="4" y="4" width="14" height="14" rx="2.5" fill="none" stroke="#16171a" stroke-width="1.6"/><rect x="8" y="8" width="6" height="6" rx="1" fill="#1f6f68"/><path d="M8 1v3M14 1v3M8 18v3M14 18v3M1 8h3M1 14h3M18 8h3M18 14h3" stroke="#16171a" stroke-width="1.4"/></svg>
+    Local AI SoC
   </a>
   <nav class="links" aria-label="Sections">
-    <a href="#cost">Cost</a><a href="#calc">Calculator</a><a href="#arch">Architecture</a><a href="#evidence">Evidence</a><a href="#cite">Cite</a>
+    <a href="#demo">Demo</a><a href="#idea">Idea</a><a href="#cost">Cost</a><a href="#memory">Unified memory</a><a href="#arch">Architecture</a><a href="#code">Programming</a><a href="#evidence">Results</a><a href="#built">How we built it</a><a href="#cite">Cite</a>
   </nav>
-</header>
+</div></header>
 
-<main id="top">
-<div class="hero">
-  <div>
-    <div class="eyebrow">Technical report · November 2026</div>
-    <h1>An open RISC-V SoC for <em>low-cost</em> edge LLM agents</h1>
-    <div class="authors"><span>David Andrews</span><span>Cheng-Jhih Shih</span><span>Yingyan (Celine) Lin</span></div>
-    <div class="affil">School of Computer Science, Georgia Institute of Technology</div>
-    <div class="buttons">
-      <a class="btn primary" href="static/edge-llm-soc.pdf"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5l3 3v10H4z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M9 1.5v3h3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>Report (PDF)</a>
-      <a class="btn" href="https://github.com/Broyojo/edge-llm-soc"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Code</a>
-      <a class="btn" href="#cite">BibTeX</a>
+<div class="wrap" id="top">
+<div class="title">
+  <div class="kicker">Technical report · November 2026</div>
+  <h1>An open RISC-V SoC for low-cost local AI agents</h1>
+  <p class="sub">A Linux-capable chip whose AI accelerator shares memory with the CPU, designed around one number: what each token an AI agent generates costs on a local device.</p>
+  <div class="authors"><span>David Andrews</span><span>Cheng-Jhih Shih</span><span>Yingyan (Celine) Lin</span></div>
+  <div class="affil">School of Computer Science, Georgia Institute of Technology</div>
+  <div class="buttons">
+    <a class="btn primary" href="static/edge-llm-soc.pdf"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5l3 3v10H4z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M9 1.5v3h3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>Read the report</a>
+    <a class="btn" href="https://github.com/Broyojo/edge-llm-soc"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Code</a>
+    <a class="btn" href="#cite">Cite</a>
+  </div>
+</div>
+
+<div class="demo" id="demo">
+  <div class="demo-head">
+    <div class="tabs" role="tablist" aria-label="Demo">
+      <button type="button" role="tab" id="tabOne" aria-selected="true">One agent</button>
+      <button type="button" role="tab" id="tabMany" aria-selected="false">32 agents at once</button>
+    </div>
+    <button type="button" class="replay" id="replay"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.6h-2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Replay</button>
+  </div>
+  <div class="demo-body" id="demoOne">
+    <div class="prompt"><b>Prompt:</b> <span id="onePrompt"></span></div>
+    <div class="race">
+      <div class="lane chip">
+        <div class="lane-head"><div class="who">This chip<small>Qwen3.5-9B, 4-bit, speculative decoding</small></div><div class="rate"><span id="rateChip">0</span><small>tok/s</small></div></div>
+        <div class="prog"><span id="progChip"></span></div>
+        <div class="out" id="outChip"></div>
+        <div class="lane-foot"><span id="cntChip">0 tokens</span><span id="timeChip">0.00 s</span></div>
+      </div>
+      <div class="lane other">
+        <div class="lane-head"><div class="who"><span id="otherName">Jetson Orin Nano Super</span><small>Cheapest local AI device per token today</small></div><div class="rate"><span id="rateOther">0</span><small>tok/s</small></div></div>
+        <div class="prog"><span id="progOther"></span></div>
+        <div class="out" id="outOther"></div>
+        <div class="lane-foot"><span id="cntOther">0 tokens</span><span id="timeOther">0.00 s</span></div>
+      </div>
     </div>
   </div>
-  <figure class="die-card" style="margin:0">
-    <svg id="die" viewBox="0 0 420 420" role="img" aria-label="Floorplan sketch of the selected 50 square millimetre die with block areas to scale"></svg>
-    <div class="die-readout" id="dieReadout" aria-live="polite">Hover a block: areas to scale, 4&nbsp;nm.</div>
-    <figcaption><span>Selected chip, 49.7 mm² at 4 nm</span><span>Sketch: block areas to scale, placement illustrative</span></figcaption>
-  </figure>
+  <div class="demo-body" id="demoMany" hidden>
+    <div class="agg">
+      <div><div class="v" id="aggRate">0</div><div class="k">tokens/s, all agents</div></div>
+      <div><div class="v" id="aggPer">0</div><div class="k">tokens/s per active agent</div></div>
+      <div><div class="v" id="aggTok">0</div><div class="k">tokens in <span id="aggTime">0.0 s</span></div></div>
+      <div><div class="v" id="aggCost">$0.000000</div><div class="k">cost of these tokens</div></div>
+    </div>
+    <div class="grid32" id="grid32"></div>
+  </div>
+  <div class="demo-note" id="demoNote">Real Qwen3.5-9B output from our inference engine with the chip's 4-bit weights and numerics, replayed at the step time our calibrated model projects for the selected chip. Tokens arrive in bursts: each step checks several drafted tokens at once and keeps the ones the model agrees with, exactly as many as the engine accepted for these prompts. The comparison device runs at its measured rate for this model size.</div>
 </div>
 
-<div class="spec" role="list">
-  <div role="listitem"><div class="v mono">$0.0055</div><div class="k">per million tokens, 32 agents on Qwen3.5-9B</div></div>
-  <div role="listitem"><div class="v mono">32 × 44</div><div class="k">tokens/s: 32 agents, 44 each (one agent alone: 139)</div></div>
-  <div role="listitem"><div class="v mono">0.0099 J</div><div class="k">per token, whole SoC and DRAM</div></div>
-  <div role="listitem"><div class="v mono">58×</div><div class="k">cheaper per token than the cheapest commercial edge device</div></div>
+<div class="figures">
+  <div><div class="v">139 tok/s</div><div class="k">for one agent on Qwen3.5-9B</div></div>
+  <div><div class="v">32 × 44 tok/s</div><div class="k">for 32 agents sharing the chip</div></div>
+  <div><div class="v">$0.0055</div><div class="k">per million tokens, 0.0099&nbsp;J each</div></div>
+  <div><div class="v">58×</div><div class="k">cheaper per token than the cheapest local AI device</div></div>
 </div>
-<p class="note">Projected for the selected 4&nbsp;nm design by a model calibrated against the RTL running on an FPGA; the RTL, Linux, PyTorch and FPGA results below are measured.</p>
+<p class="foot">Chip results are projections for the selected 4&nbsp;nm design from a model calibrated against our RTL running on an FPGA. The RTL, Linux, PyTorch and FPGA results further down are measured.</p>
 
-<section id="abstract">
-  <div class="eyebrow">Abstract</div>
-  <p class="abstract">Most of the time and energy a consumer device spends on a language-model token goes to reading weights from DRAM. We present an open RISC-V system-on-chip whose neural processing unit shares one coherent virtual address space with a Linux-capable CPU and is programmed through Xnpu, a small custom instruction-set extension whose work items are descriptors in ordinary memory. The RTL boots Linux, passes place-and-route at 28&nbsp;nm, and runs Qwen3.5 and Gemma models of up to 12B parameters on an FPGA with exactly the tokens of a bit-accurate reference. A PyTorch device runs on the same board, and a native engine serves batches of agents with speculative decoding. Board measurements calibrate a cost and performance model that guides a search over 200,000 design points. For Qwen3.5-9B, the selected 4&nbsp;nm design is projected to give one agent 139 tokens per second, or 32 agents 44 tokens per second each at $0.0055 per million tokens.</p>
+<section id="idea">
+  <div class="kicker">The idea</div>
+  <h2>A token's cost is set by memory, not arithmetic</h2>
+  <p class="lede">To write each word, a language model reads all of its weights from DRAM: 4.5&nbsp;GB per token for a 9B model at 4 bits. Moving a byte costs far more energy than multiplying it, so most of the time, energy and price of a token go to the memory system. The chip is built to get more tokens out of every byte it reads.</p>
+  <div class="three">
+    <div><div class="n">01</div><h3>Many agents, one weight read</h3><p>The matrix unit keeps 128 rows of activations on chip, so one pass over the weights advances 32 agents at once.</p><p class="x">Three tiles, each a 16×32×32 INT8×INT4 matrix unit with a 2&nbsp;MB scratchpad, one per LPDDR5X port.</p></div>
+    <div><div class="n">02</div><h3>Several tokens per step</h3><p>A small drafting head guesses the next few tokens; the full model checks them all in one step and keeps the ones it agrees with, about 3 per agent per step.</p><p class="x">Qwen3.5's multi-token-prediction head, verified for every agent in one batched graph. Accepted text is identical to greedy decoding.</p></div>
+    <div><div class="n">03</div><h3>One memory for CPU and NPU</h3><p>The accelerator reads the same virtual memory as the CPU, so data is never copied and any PyTorch operation it lacks simply runs on the CPU.</p><p class="x">The NPU's TLB walks the calling process's page tables, and its traffic is coherent through the shared L2.</p></div>
+  </div>
 </section>
 
 <section id="cost">
-  <div class="eyebrow">Design space</div>
-  <h2>The cost of a token, against the speed each agent sees</h2>
-  <p class="lede">Each light point is one chip design and operating point within a 25&nbsp;W fanless budget, priced by <span class="mono">$/token = (C/(L·u)·t + E·p)/n</span>. Lines trace each process node's Pareto frontier. Hover any point for its configuration.</p>
+  <div class="kicker">Design space</div>
+  <h2>Cost per token against the speed each agent sees</h2>
+  <p class="lede">We searched 200,000 chip designs and operating points within a 25&nbsp;W fanless budget: process node, matrix and vector units, scratchpad, memory bus, number of agents and draft length. Every commercial device sits more than ten times above the best designs. Hover a point for its configuration.</p>
   <div class="panel">
     <div class="chart-head">
-      <div class="seg" role="group" aria-label="Y axis">
-        <button type="button" id="yCost" aria-pressed="true">$ per million tokens</button>
-        <button type="button" id="yEnergy" aria-pressed="false">Joules per token</button>
+      <div class="tabs" role="group" aria-label="Y axis">
+        <button type="button" id="yCost" aria-selected="true">Cost per token</button>
+        <button type="button" id="yEnergy" aria-selected="false">Energy per token</button>
       </div>
       <div class="legend" id="nodeLegend"></div>
     </div>
     <div class="chart-box" id="paretoBox">
-      <svg class="chart" id="pareto" viewBox="0 0 900 470" role="img" aria-label="Scatter of design points with Pareto frontiers per process node"></svg>
+      <svg class="chart" id="pareto" viewBox="0 0 900 460" role="img" aria-label="Scatter of design points with Pareto frontiers per process node"></svg>
       <div class="tip" id="paretoTip" hidden></div>
     </div>
   </div>
-</section>
-
-<section id="calc">
-  <div class="eyebrow">Calculator</div>
-  <h2>Price a token yourself</h2>
-  <p class="lede">The capital term dominates, so utilization, DRAM price and production volume move the cost most. Commercial devices are priced the same way, at retail and the same utilization.</p>
-  <div class="panel calc">
+  <div class="panel calc" id="calc">
     <div class="ctrl">
-      <div class="seg" role="group" aria-label="Operating point">
-        <button type="button" id="op32" aria-pressed="true">32 agents</button>
-        <button type="button" id="op1" aria-pressed="false">One agent</button>
+      <h3>Price a token yourself</h3>
+      <p class="small muted" style="margin:0">Cost per token = device cost ÷ (lifetime × utilization) × seconds per token, plus electricity. Three-year life, $0.18 per kWh.</p>
+      <div class="tabs" role="group" aria-label="Operating point">
+        <button type="button" id="op32" aria-selected="true">32 agents</button>
+        <button type="button" id="op1" aria-selected="false">One agent</button>
       </div>
       <div><label for="util">Utilization <output id="utilOut"></output></label><input id="util" type="range" min="5" max="100" step="1" value="50"></div>
-      <div><label for="dram">LPDDR5X price, $/GB <output id="dramOut"></output></label><input id="dram" type="range" min="6" max="30" step="0.5" value="15"></div>
-      <div><label for="vol">Production volume <output id="volOut"></output></label><input id="vol" type="range" min="5" max="7.3" step="0.01" value="6"></div>
-      <div><label for="life">Device lifetime, years <output id="lifeOut"></output></label><input id="life" type="range" min="1" max="6" step="0.5" value="3"></div>
+      <div><label for="dram">Memory price, $/GB <output id="dramOut"></output></label><input id="dram" type="range" min="6" max="30" step="0.5" value="15"></div>
+      <div><label for="vol">Chips produced <output id="volOut"></output></label><input id="vol" type="range" min="5" max="7.3" step="0.01" value="6"></div>
     </div>
     <div class="result" aria-live="polite">
-      <div class="eyebrow" id="resLabel">Selected chip, 32 agents</div>
-      <div class="big mono" id="resUsd">$0.0055</div>
-      <div class="sub" id="resSub">per million tokens</div>
+      <div class="small muted" id="resLabel"></div>
+      <div class="big" id="resUsd">$0.0055</div>
+      <div class="sub" id="resSub"></div>
       <div class="vs" id="vsRows"></div>
     </div>
   </div>
 </section>
 
-<section id="step">
-  <div class="eyebrow">Inside one step</div>
-  <h2>Where 68.5&nbsp;ms go</h2>
-  <p class="lede">One speculative step of Qwen3.5-9B for 32 agents with 3 drafts each at 8k tokens of context yields 3.0 tokens per agent. The Gated DeltaNet layers keep a recurrent state per sequence and head that every step reads and updates; the weight GEMMs read each weight once for all 128 verify rows.</p>
-  <div class="panel">
-    <div class="stepbar" id="stepbar" role="img" aria-label="Breakdown of the step time by operation"></div>
-    <div class="steplegend" id="steplegend"></div>
+<section id="memory">
+  <div class="kicker">Unified memory</div>
+  <h2>The CPU and the accelerator share one address space</h2>
+  <div class="split">
+    <div>
+      <p>Most accelerators compute out of a private memory that software must fill and drain. Ours has none. The NPU sends its memory traffic through the same coherent L2 cache as the CPU, and its address translation walks the page tables of whichever process issued the work.</p>
+      <p>Three things follow. A pointer to a PyTorch tensor is a valid NPU operand, so nothing is copied. Any operation the NPU lacks runs on the CPU against the same storage, which is how the PyTorch device covers every operator. And a decode step can be recorded once as a list of descriptors in ordinary memory and replayed with a single instruction.</p>
+      <p class="small muted">Linux needs only a small patch: user code may issue the custom instructions, and every address-space switch or kernel TLB flush also drains the NPU and flushes its TLB.</p>
+    </div>
+    <figure>
+      <svg id="memsvg" viewBox="0 0 470 336" role="img" aria-label="Diagram: a user process's page table is walked by both the CPU MMU and the NPU TLB; both reach the same tensor in DRAM through the coherent L2"></svg>
+      <figcaption>The same virtual address, translated by the same page table, reaches the same bytes from the CPU and from the NPU.</figcaption>
+    </figure>
   </div>
 </section>
 
 <section id="arch">
-  <div class="eyebrow">Architecture</div>
-  <h2>One address space for the CPU and the NPU</h2>
-  <div class="arch">
-    <div class="panel" style="margin-top:0.6rem">
-      <svg id="archsvg" viewBox="0 0 520 300" role="img" aria-label="Block diagram: RISC-V CPU issues Xnpu instructions to three NPU tiles that share the coherent L2 and LPDDR5X with the CPU"></svg>
-    </div>
-    <div>
-      <p>The NPU attaches to a Rocket RV64GC core over RoCC but masters the system bus itself, so its traffic passes through the coherent L2. Its TLB walks the page tables of the calling process: a PyTorch tensor pointer is an NPU operand, and nothing is copied.</p>
-      <p>Each LPDDR5X port feeds one tile with a 16×32×32 matrix unit (exact INT8×INT4 block dot products, FP32 accumulation), a 2&nbsp;MB scratchpad holding 128 activation rows, and four 64-lane microprogrammed vector engines.</p>
-      <div class="table-box">
-      <table aria-label="Xnpu instructions">
-        <thead><tr><th>Xnpu instruction</th><th>Effect</th></tr></thead>
-        <tbody>
-          <tr><td><code>npu.exec</code></td><td>enqueue <i>n</i> 128-byte descriptors at a virtual address</td></tr>
-          <tr><td><code>npu.setr</code> / <code>getr</code></td><td>write or read one of 64 parameter registers</td></tr>
-          <tr><td><code>npu.fence</code></td><td>wait for completion, return the error status</td></tr>
-          <tr><td><code>npu.status</code></td><td>non-blocking busy flag and queue depth</td></tr>
-          <tr><td><code>npu.cfg</code> / <code>perf</code></td><td>flush the NPU TLB, read counters and capabilities</td></tr>
-        </tbody>
-      </table>
-      </div>
-    </div>
+  <div class="kicker">Architecture</div>
+  <h2>Inside the chip</h2>
+  <div class="split">
+    <figure>
+      <svg id="archsvg" viewBox="0 0 470 336" role="img" aria-label="Block diagram of the SoC"></svg>
+      <figcaption>The CPU issues Xnpu instructions; three identical NPU tiles, one per DRAM port, run a step in parallel.</figcaption>
+    </figure>
+    <figure>
+      <svg id="die" viewBox="0 0 420 420" role="img" aria-label="Floorplan sketch of the 50 square millimetre die with block areas to scale"></svg>
+      <div class="readout" id="dieReadout" aria-live="polite">Hover a block. Areas to scale, placement illustrative.</div>
+      <figcaption>The 50&nbsp;mm² die at 4&nbsp;nm. More than half of it is the DRAM interface.</figcaption>
+    </figure>
   </div>
+  <div class="table-box" style="margin-top:1.4rem">
+    <table aria-label="Selected chip">
+      <tbody>
+        <tr><th scope="row">CPU</th><td>RISC-V RV64GC running Linux 6.12 (Rocket in the RTL; an out-of-order core in the product)</td></tr>
+        <tr><th scope="row">Matrix unit</th><td>16×32×32 per tile: exact INT8×INT4 dot products over blocks of 32 with FP32 accumulation, plus an FP32 mode; 167 TOPS for three tiles at 1.7&nbsp;GHz</td></tr>
+        <tr><th scope="row">Vector unit</th><td>four 64-lane FP32 engines per tile running microprograms from memory: softmax, norms, rotary embeddings, quantizers, transcendentals</td></tr>
+        <tr><th scope="row">Memory</th><td>12&nbsp;GB LPDDR5X-9600 on a 256-bit bus, 307&nbsp;GB/s, shared coherently by CPU and NPU</td></tr>
+        <tr><th scope="row">Cost, power</th><td>$334 bill of materials ($180 of it DRAM), 22.9&nbsp;W peak</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="code">
+  <div class="kicker">Programming</div>
+  <h2>From PyTorch down to a micro-operation</h2>
+  <p class="lede">Every layer of the software stack is in the repository. Pick one.</p>
+  <div class="codetabs" role="tablist" aria-label="Code examples" id="codetabs"></div>
+  <div id="codepanes"></div>
 </section>
 
 <section id="evidence">
-  <div class="eyebrow">Built and measured</div>
-  <h2>From RTL to a board running real models</h2>
-  <p class="lede">A bit-accurate functional model is the single reference. Every level below runs the same instruction set and is checked against it.</p>
-  <div class="evid">
-    <article><div class="eyebrow">RTL</div><div class="stat mono">219 + 28</div><p>vector and matrix engine cases, bit-exact under random memory latency and stalls at 8, 16 and 64 lanes; 1, 2 and 4 synchronized tiles in the SoC.</p></article>
-    <article><div class="eyebrow">Operating system</div><div class="stat mono">Linux 6.12</div><p>boots on the RTL SoC (single core and SMP) and on the FPGA; user programs drive the NPU through virtual memory.</p></article>
-    <article><div class="eyebrow">FPGA, VCU128 at 50&nbsp;MHz</div><div class="stat mono">token-exact</div><p>Qwen3.5-0.8B and 9B and Gemma-4-12B match the reference with speculation, an INT4 KV cache, 21k-token contexts and batches of 32.</p></article>
-    <article><div class="eyebrow">PyTorch on the board</div><div class="stat mono">27/27 · 24/24</div><p>kernels and operators bit-identical to emulation; Qwen3.5-0.8B through Hugging Face transformers on device <code>npu</code> generates the CPU's tokens. 678 FP32 and 552 BF16 OpInfo cases pass.</p></article>
-    <article><div class="eyebrow">Place and route, 28&nbsp;nm</div><div class="stat mono">4.48 mm² · 0.19 W</div><p>Linux-capable test chip signed off in PrimeTime within 0.02&nbsp;ns of 1&nbsp;GHz; the routed netlist passes gate-level simulation.</p></article>
-    <article><div class="eyebrow">Model against board</div><div class="stat mono">4–7%</div><p>Batched speculative steps of Qwen3.5-9B run 4 to 7% slower on the board than the model predicts, from 4 to 32 agents and 1 to 4 drafts.</p></article>
+  <div class="kicker">Results</div>
+  <h2>What is built and measured</h2>
+  <p class="lede">A bit-accurate functional model of the instruction set is the single reference. Every level below runs the same instructions and is checked against it.</p>
+  <div class="measured">
+    <div><div class="lab">Engines in RTL</div><div class="stat">Bit-exact</div><p>219 vector and 28 matrix test cases match the reference under random memory delays and stalls, at 8 to 64 lanes and five matrix shapes.</p></div>
+    <div><div class="lab">Linux</div><div class="stat">Boots on the RTL</div><p>Single core and SMP, in simulation and on the FPGA. User programs drive the NPU through virtual memory.</p></div>
+    <div><div class="lab">FPGA prototype</div><div class="stat">Token-exact</div><p>Qwen3.5-0.8B and 9B and Gemma-4-12B on an AMD VCU128 match the reference with speculation, a 4-bit KV cache, 21k-token contexts and 32 agents.</p></div>
+    <div><div class="lab">PyTorch on the board</div><div class="stat">27/27 · 24/24</div><p>Kernels and operators bit-identical to emulation; Qwen3.5-0.8B through Hugging Face transformers reproduces the CPU's tokens. 678 FP32 and 552 BF16 OpInfo cases pass.</p></div>
+    <div><div class="lab">Silicon flow, 28&nbsp;nm</div><div class="stat">Placed and routed</div><p>A Linux-capable test chip: 4.48&nbsp;mm² of cells, 0.19&nbsp;W, within 0.02&nbsp;ns of 1&nbsp;GHz. The routed netlist passes gate-level simulation.</p></div>
+    <div><div class="lab">Model against board</div><div class="stat">Within 4–7%</div><p>The board runs the RTL, so it checks the cost model directly: batched speculative steps of Qwen3.5-9B run 4 to 7% slower than predicted.</p></div>
   </div>
+  <details>
+    <summary>Where the 68.5 ms of a 32-agent step go</summary>
+    <div>
+      <p class="small muted">One speculative step of Qwen3.5-9B for 32 agents with 3 drafts each at 8k tokens of context. It yields about 3 tokens per agent.</p>
+      <div class="stepbar" id="stepbar" role="img" aria-label="Breakdown of the step time by operation"></div>
+      <div class="steplegend" id="steplegend"></div>
+    </div>
+  </details>
+  <details>
+    <summary>The same chip on five models</summary>
+    <div class="table-box">
+      <table id="modelTable" aria-label="Projected performance per model">
+        <thead><tr><th>Model</th><th class="num">Prefill tok/s</th><th class="num">One agent tok/s</th><th class="num">$/Mtok</th><th class="num">Many agents</th><th class="num">$/Mtok</th><th class="num">Advantage</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="small muted" style="margin-top:0.6rem">Prefill for a 4,096-token prompt. Many agents: agents × tok/s each at the cheapest batch giving at least 30&nbsp;tok/s each. Advantage: cheapest commercial cost per token over ours at 1.5× our bill of materials, for one agent with speculation (without it in parentheses).</p>
+    </div>
+  </details>
+  <details>
+    <summary>The model against the FPGA board</summary>
+    <div><img src="static/img/fig_board.png" alt="Model error against the FPGA board for batched speculative decoding of Qwen3.5-9B, between minus 4 and minus 7 percent" style="width:100%;max-width:720px;border-radius:8px"><p class="small muted">Each point is a measured step of batched speculative decoding on the board, 4 to 32 agents and 1 to 4 drafts.</p></div>
+  </details>
 </section>
 
-<section id="models">
-  <div class="eyebrow">Across models</div>
-  <h2>The selected chip on five models</h2>
-  <div class="table-box">
-  <table id="modelTable" aria-label="Projected performance per model">
-    <thead><tr><th>Model</th><th class="num">Prefill tok/s</th><th class="num">One agent tok/s</th><th class="num">$/Mtok</th><th class="num">Many agents</th><th class="num">$/Mtok</th><th class="num">vs cheapest device</th></tr></thead>
-    <tbody></tbody>
-  </table>
+<section id="built">
+  <div class="kicker">How we built it</div>
+  <h2>A loop between a cost model and real hardware</h2>
+  <p class="lede">The project ran as one feedback loop: a cost model proposed a design, the design was built in RTL and run on an FPGA, and the measurements corrected the model.</p>
+  <ol class="timeline">
+    <li><div><b>Specify the instruction set and a bit-accurate functional model first.</b> The C++ model is the reference for every later step, and all software runs on it unchanged through host emulation.<span class="tools">C++ · host emulation of every Xnpu instruction</span></div></li>
+    <li><div><b>Write the engines in Chisel and test them alone.</b> Verilator testbenches drive each engine with random memory latency, bandwidth limits and stalls, and compare every output bit with the model.<span class="tools">Chisel · Verilator</span></div></li>
+    <li><div><b>Integrate with a real SoC and boot Linux.</b> The NPU joins a Rocket SoC; bare-metal tests, then Linux, run real programs against the RTL.<span class="tools">Chipyard · Rocket · Linux 6.12 · OpenSBI</span></div></li>
+    <li><div><b>Synthesize, place and route.</b> Area, energy and timing in TSMC 28HPC+; gate-level simulation re-runs the tests on the routed netlist.<span class="tools">Design Compiler · Fusion Compiler · PrimeTime · VCS</span></div></li>
+    <li><div><b>Run real models on an FPGA.</b> The same RTL runs at 50&nbsp;MHz on a VCU128 with 12&nbsp;GB of memory; Linux, the native engine and PyTorch run on it.<span class="tools">Vivado · AMD VCU128</span></div></li>
+    <li><div><b>Calibrate the model, then search.</b> Per-operation profiles from the board correct the cost model, which then searches 200,000 designs for the cheapest tokens.<span class="tools">Python cost model · design-space search</span></div></li>
+  </ol>
+  <h3 style="margin-top:2.6rem">Lessons for future chip projects</h3>
+  <div class="lessons">
+    <div><b>Price the whole system, not the die.</b><p>DRAM is over half of the bill of materials and the DRAM interface over half of the die. Extra compute is nearly free; extra bandwidth is not.</p></div>
+    <div><b>Build hardware early to check the model.</b><p>The board found four costs the model had missed, each moving the projected cost by up to a quarter. A spreadsheet would not have found them.</p></div>
+    <div><b>Keep one bit-accurate reference.</b><p>Every engine, the SoC, the board and PyTorch are compared bit for bit with the same functional model, so a mismatch always points to one layer.</p></div>
+    <div><b>Shared memory pays off in software.</b><p>Virtual, coherent memory made full PyTorch coverage a fallback instead of a porting project, and removed every copy from the inference engine.</p></div>
+    <div><b>Some bugs only appear on real hardware.</b><p>A fence that did not wait, translations that outlived <code>munmap</code>, and cached programs that crossed address spaces all passed simulation and failed on the FPGA.</p></div>
+    <div><b>Wide units need engines, not lanes.</b><p>Vector programs are short loops, so one engine stops gaining at 64 lanes. Several engines per tile, fed by software, gave throughput that could actually be built.</p></div>
   </div>
-  <p class="note">Prefill for a 4,096-token prompt. Many agents: agents × tok/s each at the cheapest batch giving at least 30&nbsp;tok/s each. Advantage: cheapest commercial cost per token over ours at 1.5× our bill of materials, for one agent with speculation (without in parentheses).</p>
-</section>
-
-<section id="software">
-  <div class="eyebrow">Software</div>
-  <h2>PyTorch device and a native engine</h2>
-  <div class="cols2">
-    <div>
-      <p>About 70 native kernels and a W4A8 linear operator run on the NPU; every other operator falls back to the CPU without copying, because both see the same memory.</p>
-<pre><code>import torch, torch_npu
-x = torch.randn(128, 256, device="npu")
-w = torch.randn(256, 96, device="npu")
-y = x @ w          # NPU GEMM, operands in place
-z = y.softmax(-1)  # NPU vector program</code></pre>
-    </div>
-    <div>
-      <p><code>npu-llm</code> serves batches of agents with MTP speculation in three NPU executions per round, an INT4 Hadamard-rotated KV cache, and a shared-prefix mode that reads a common system prompt once.</p>
-<pre><code>npu-llm qwen3.5-9b-q4.npullm --chat \
-  --batch 32 --spec mtp --k 3 --kv int4 \
-  --gdn-state f16 --shared-prefix 6144</code></pre>
-    </div>
-  </div>
+  <p class="small muted" style="margin-top:1.8rem">Limits: chip results are projections calibrated on a 50&nbsp;MHz FPGA with one reduced tile. The three-tile chip has not been built, and the four-engine tile does not yet close timing at 1&nbsp;GHz in 28&nbsp;nm. The report lists all assumptions.</p>
 </section>
 
 <section id="cite">
-  <div class="eyebrow">Citation</div>
-  <h2>BibTeX</h2>
+  <div class="kicker">Citation</div>
+  <h2>Cite this work</h2>
   <div class="bib">
-<pre id="bibtex"><code>@techreport{andrews2026edgellmsoc,
-  title       = {An Open {RISC-V} {SoC} for Low-Cost Edge {LLM} Agents},
+<pre id="bibtex"><code>@techreport{andrews2026localaisoc,
+  title       = {An Open {RISC-V} {SoC} for Low-Cost Local {AI} Agents},
   author      = {Andrews, David and Shih, Cheng-Jhih and Lin, Yingyan (Celine)},
   institution = {Georgia Institute of Technology},
   year        = {2026},
@@ -366,146 +473,189 @@ z = y.softmax(-1)  # NPU vector program</code></pre>
     <button class="btn" type="button" id="copyBib">Copy</button>
   </div>
 </section>
-</main>
 
 <footer>
   <p>We thank the EIC Lab at Georgia Tech for the synthesis, place-and-route and FPGA tools. Much of the implementation was carried out with an AI coding agent (Claude Code) working from our specification; all results come from the tools and tests described in the report.</p>
-  <p>Figures on this page are generated from <code>model/</code> and <code>docs/results/</code> by <code>paper/site_data.py</code>.</p>
+  <p>Charts on this page are generated from <code>model/</code> and <code>docs/results/</code> by <code>paper/site_data.py</code>, and the demo text by <code>paper/demo_data.py</code>.</p>
 </footer>
 </div>
 
 <script src="static/site-data.js"></script>
+<script src="static/demo-data.js"></script>
 <script>
 (function () {
-  const D = window.SITE_DATA;
+  "use strict";
+  const D = window.SITE_DATA, DEMO = window.DEMO_DATA;
   const NS = "http://www.w3.org/2000/svg";
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  const $ = (id) => document.getElementById(id);
   const fmtUsd = (v) => v >= 0.1 ? "$" + v.toFixed(2) : v >= 0.01 ? "$" + v.toFixed(3) : "$" + v.toFixed(4);
-  const NODE_COL = { N4: "--teal", N6: "--copper", N12: "--slate", N28: "--ink2" };
-  const NODE_NM = { N4: "4 nm", N6: "6 nm", N12: "12 nm", N28: "28 nm" };
+  const shortName = (n) => n.replace("NVIDIA ", "").replace("Apple ", "").replace(" (Framework 128GB)", "").replace(" SBC", "");
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const sel = (tabs, on) => tabs.forEach((t) => t.setAttribute("aria-selected", t === on ? "true" : "false"));
 
-  /* ---------------- die floorplan (areas to scale) ---------------- */
-  function drawDie() {
-    const svg = document.getElementById("die"); svg.innerHTML = "";
-    const A = D.area, die = D.chip.die_mm2, S = Math.sqrt(die), px = 400 / S, o = 10;
-    el("rect", { x: o, y: o, width: 400, height: 400, rx: 6, fill: css("--faint"), stroke: css("--ink"), "stroke-width": 1.4 }, svg);
-    const readout = document.getElementById("dieReadout");
-    const blocks = [];
-    const add = (x, y, w, h, name, mm2, col, text) => blocks.push({ x, y, w, h, name, mm2, col, text });
-    // DRAM PHYs: four 64-bit channels along the bottom edge
-    const phyH = (A.dram_phy / S); const phyW = S / 4;
-    for (let i = 0; i < 4; i++) add(i * phyW, S - phyH, phyW, phyH, `LPDDR5X PHY and controller, 64 bits`, A.dram_phy / 4, "--sand", i === 0 ? "PHY" : "");
-    // I/O and misc along the top edge
-    const ioH = A.misc_io / S;
-    add(0, 0, S, ioH, "I/O, PLLs and miscellaneous", A.misc_io, "--faint", "I/O");
-    // three NPU tiles side by side, then the CPU and L2 column
-    const midY = ioH, midH = S - phyH - ioH;
-    const cpuL2 = A.cpu + A.l2 + A.npu_ctrl;
-    const colW = cpuL2 / midH;
-    const tileW = (S - colW) / 3;
-    for (let t = 0; t < 3; t++) {
-      const x0 = t * tileW;
-      const mxuH = (A.mxu / 3) / tileW, spmH = (A.spm / 3) / tileW, vxuH = (A.vxu / 3) / tileW;
-      let y = midY;
-      add(x0, y, tileW, mxuH, `Tile ${t + 1}: matrix unit 16×32×32`, A.mxu / 3, "--teal", "MXU"); y += mxuH;
-      add(x0, y, tileW, spmH, `Tile ${t + 1}: 2 MB scratchpad (128 rows)`, A.spm / 3, "--copper", "SPM"); y += spmH;
-      for (let e = 0; e < 4; e++) add(x0 + e * tileW / 4, y, tileW / 4, vxuH, `Tile ${t + 1}: vector engine ${e + 1}, 64 lanes`, A.vxu / 12, "--teal2", e === 0 ? "VXU" : "");
-      y += vxuH;
-      const rest = midY + midH - y;
-      if (rest > 0.02) add(x0, y, tileW, rest, `Tile ${t + 1}: routing, buffers and spacing`, rest * tileW, "--faint", "");
+  /* ---------------- streaming demo ---------------- */
+  let raf = 0, mode = "one";
+  const stop = () => cancelAnimationFrame(raf);
+  function runOne() {
+    stop();
+    const d = DEMO.one, otherRate = DEMO.other.tps;
+    $("onePrompt").textContent = d.prompt; $("otherName").textContent = DEMO.other.name;
+    const pieces = d.pieces, total = pieces.length;
+    // the chip: tokens arrive once per verify step, in the burst sizes the engine logged
+    const first = Math.min(d.first || 0, total);  // the token from prompt processing, shown at time 0
+    const arrivals = [[0, first]]; let t = 0, n = first;
+    for (const g of d.steps) { t += d.step_ms; n += g; arrivals.push([t, Math.min(n, total)]); if (n >= total) break; }
+    const tEnd = arrivals[arrivals.length - 1][0];
+    const outC = $("outChip"), outO = $("outOther");
+    let shownC = -1, shownO = -1; const t0 = performance.now();
+    const render = (out, k) => { out.textContent = pieces.slice(0, k).join(""); if (k < total) { const c = document.createElement("span"); c.className = "cur"; out.appendChild(c); } out.scrollTop = out.scrollHeight; };
+    function frame(now) {
+      const ms = reduced ? 1e9 : now - t0;
+      let kC = first; for (const [ta, na] of arrivals) { if (ta <= ms) kC = na; else break; }
+      const kO = Math.min(total, first + Math.floor(ms / 1000 * otherRate));
+      if (kC !== shownC) { render(outC, kC); shownC = kC; }
+      if (kO !== shownO) { render(outO, kO); shownO = kO; }
+      const tC = Math.min(ms, tEnd) / 1000, tO = Math.min(ms / 1000, (total - first) / otherRate);
+      $("cntChip").textContent = kC + (kC === 1 ? " token" : " tokens"); $("timeChip").textContent = tC.toFixed(2) + " s";
+      $("cntOther").textContent = kO + (kO === 1 ? " token" : " tokens"); $("timeOther").textContent = tO.toFixed(2) + " s";
+      $("rateChip").textContent = tC > 0.15 ? Math.round((kC - first) / tC) : "–";
+      $("rateOther").textContent = tO > 0.15 ? Math.round((kO - first) / tO) : "–";
+      $("progChip").style.width = (kC / total * 100) + "%"; $("progOther").style.width = (kO / total * 100) + "%";
+      if (kO < total || kC < total) raf = requestAnimationFrame(frame);
     }
-    const cx = 3 * tileW; let y = midY;
-    const cpuH = A.cpu / colW, l2H = A.l2 / colW, ctlH = A.npu_ctrl / colW;
-    add(cx, y, colW, cpuH, "RISC-V CPU cluster (4 cores)", A.cpu, "--slate", "CPU"); y += cpuH;
-    add(cx, y, colW, l2H, "Shared coherent L2, 2 MB", A.l2, "--slate", "L2"); y += l2H;
-    add(cx, y, colW, ctlH, "NPU frontends, DMA and TLBs", A.npu_ctrl, "--slate", ""); y += ctlH;
-    for (const b of blocks) {
-      const g = el("g", { class: "blk", tabindex: 0 }, svg);
-      const r = el("rect", { x: o + b.x * px + 1, y: o + b.y * px + 1, width: Math.max(0, b.w * px - 2), height: Math.max(0, b.h * px - 2), rx: 2, fill: css(b.col), stroke: css("--paper"), "stroke-width": 0.8 }, g);
-      if (b.text) el("text", { x: o + b.x * px + 6, y: o + b.y * px + 15, "font-size": 11, fill: (b.col === "--teal" || b.col === "--teal2" || b.col === "--slate") ? "#fff" : css("--ink") }, g).textContent = b.text;
-      const show = () => { svg.querySelectorAll(".blk").forEach((n) => n.style.opacity = n === g ? 1 : 0.45); readout.textContent = `${b.name}: ${b.mm2.toFixed(2)} mm²`; };
-      const hide = () => { svg.querySelectorAll(".blk").forEach((n) => n.style.opacity = 1); readout.textContent = "Hover a block: areas to scale, 4 nm."; };
-      g.addEventListener("mouseenter", show); g.addEventListener("focus", show); g.addEventListener("mouseleave", hide); g.addEventListener("blur", hide);
-    }
+    raf = requestAnimationFrame(frame);
   }
+  function runMany() {
+    stop();
+    const d = DEMO.many, B = d.agents.length, grid = $("grid32");
+    grid.innerHTML = "";
+    const cells = d.agents.map((a) => {
+      const c = document.createElement("div"); c.className = "agent live";
+      const q = document.createElement("span"); q.className = "q"; q.textContent = a.prompt; q.title = a.prompt;
+      const tt = document.createElement("span"); tt.className = "t";
+      c.append(q, tt); grid.appendChild(c); return { c, tt };
+    });
+    const cum = d.agents.map((a) => Math.min(d.first || 0, a.pieces.length)), nsteps = d.steps.length, W = 10;
+    const base = cum.reduce((a, c) => a + c, 0);  // rates over the last W steps
+    const hist = [];  // per step: [total tokens after it, agents still writing during it]
+    const t0 = performance.now(); let lastStep = -1; const usdPerTok = D.agents32.usd_mtok / 1e6;
+    function frame(now) {
+      const ms = reduced ? 1e9 : now - t0;
+      const si = Math.min(nsteps - 1, Math.floor(ms / d.step_ms) - 1);
+      if (si > lastStep) {
+        for (let s = lastStep + 1; s <= si; s++) {
+          let act = 0;
+          for (let b = 0; b < B; b++) { const L = d.agents[b].pieces.length; if (cum[b] < L) act++; cum[b] = Math.min(L, cum[b] + (d.steps[s][b] || 0)); }
+          hist.push([cum.reduce((a, c) => a + c, 0), act]);
+        }
+        lastStep = si;
+        let tot = 0;
+        for (let b = 0; b < B; b++) {
+          const a = d.agents[b], { c, tt } = cells[b]; tot += cum[b];
+          tt.textContent = a.pieces.slice(0, cum[b]).join("");
+          c.className = "agent " + (cum[b] >= a.pieces.length ? "done" : "live");
+          c.scrollTop = c.scrollHeight;
+        }
+        const sec = (si + 1) * d.step_ms / 1000, w = Math.min(W, hist.length), h0 = hist.length - w;
+        const dTok = hist[hist.length - 1][0] - (h0 ? hist[h0 - 1][0] : base), wSec = w * d.step_ms / 1000;
+        const act = hist.slice(h0).reduce((a, h) => a + h[1], 0) / w;
+        $("aggTok").textContent = tot.toLocaleString();
+        $("aggTime").textContent = sec.toFixed(1) + " s";
+        $("aggRate").textContent = Math.round(dTok / wSec).toLocaleString();
+        $("aggPer").textContent = act > 0 ? Math.round(dTok / wSec / act) : "–";
+        $("aggCost").textContent = "$" + (tot * usdPerTok).toFixed(6);
+      }
+      if (si < nsteps - 1) raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  function startDemo() {
+    if (!DEMO) { $("demoNote").textContent = "Demo data is missing (static/demo-data.js)."; return; }
+    if (DEMO.placeholder) $("demoNote").textContent = "Placeholder text while the real Qwen3.5-9B output is generated. Speeds are the projected ones: one verify step every " + DEMO.one.step_ms.toFixed(1) + " ms for one agent and " + DEMO.many.step_ms.toFixed(1) + " ms for 32, with bursts drawn from the measured draft acceptance rates.";
+    mode === "one" ? runOne() : runMany();
+  }
+  $("tabOne").addEventListener("click", () => { mode = "one"; sel([$("tabOne"), $("tabMany")], $("tabOne")); $("demoOne").hidden = false; $("demoMany").hidden = true; startDemo(); });
+  $("tabMany").addEventListener("click", () => { mode = "many"; sel([$("tabOne"), $("tabMany")], $("tabMany")); $("demoOne").hidden = true; $("demoMany").hidden = false; startDemo(); });
+  $("replay").addEventListener("click", startDemo);
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { startDemo(); io.disconnect(); } }, { threshold: 0.25 });
+    io.observe($("demo"));
+  } else startDemo();
 
-  /* ---------------- Pareto chart ---------------- */
+  /* ---------------- design-space chart ---------------- */
+  const NODE_COL = { N4: "--teal", N6: "--copper", N12: "--slate", N28: "--ink3" };
+  const NODE_NM = { N4: "4 nm", N6: "6 nm", N12: "12 nm", N28: "28 nm" };
   const P = { y: "usd", hidden: new Set(["N28"]) };
   function drawPareto() {
-    const svg = document.getElementById("pareto"); svg.innerHTML = "";
-    const W = 900, H = 470, m = { l: 64, r: 18, t: 14, b: 46 };
+    const svg = $("pareto"); svg.innerHTML = "";
+    const W = 900, H = 460, m = { l: 66, r: 18, t: 14, b: 48 };
     const yk = P.y === "usd" ? 1 : 2;
     const ylo = P.y === "usd" ? 2e-3 : 3e-3, yhi = P.y === "usd" ? 5 : 3;
     const X = (v) => m.l + (v / 215) * (W - m.l - m.r);
     const Y = (v) => m.t + (1 - (Math.log10(v) - Math.log10(ylo)) / (Math.log10(yhi) - Math.log10(ylo))) * (H - m.t - m.b);
-    const ink2 = css("--ink2"), rule = css("--rule");
+    const rule = css("--rule"), ink = css("--ink");
     for (let e = Math.ceil(Math.log10(ylo)); e <= Math.floor(Math.log10(yhi)); e++) {
       const v = Math.pow(10, e); el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: rule, "stroke-width": 1 }, svg);
-      const t = el("text", { x: m.l - 8, y: Y(v) + 4, "text-anchor": "end" }, svg); t.textContent = P.y === "usd" ? (v >= 1 ? "$" + v : "$" + v.toPrecision(1)) : v + " J";
+      el("text", { x: m.l - 10, y: Y(v) + 4, "text-anchor": "end" }, svg).textContent = P.y === "usd" ? "$" + v : v + " J";
     }
-    for (let x = 0; x <= 200; x += 25) { el("line", { x1: X(x), x2: X(x), y1: m.t, y2: H - m.b, stroke: rule, "stroke-width": x ? 0.5 : 1 }, svg); el("text", { x: X(x), y: H - m.b + 18, "text-anchor": "middle" }, svg).textContent = x; }
-    el("text", { x: (m.l + W - m.r) / 2, y: H - 8, "text-anchor": "middle" }, svg).textContent = "Decode speed seen by one agent (tokens/s)";
-    const yl = el("text", { x: 14, y: (m.t + H - m.b) / 2, "text-anchor": "middle", transform: `rotate(-90 14 ${(m.t + H - m.b) / 2})` }, svg);
-    yl.textContent = P.y === "usd" ? "$ per million tokens (log)" : "Joules per token (log)";
-    const pts = [];
-    const cloud = el("g", {}, svg); const sand = css("--sand");
+    for (let x = 0; x <= 200; x += 25) { el("line", { x1: X(x), x2: X(x), y1: m.t, y2: H - m.b, stroke: rule, "stroke-width": x ? 0.6 : 1 }, svg); el("text", { x: X(x), y: H - m.b + 19, "text-anchor": "middle" }, svg).textContent = x; }
+    el("text", { x: (m.l + W - m.r) / 2, y: H - 8, "text-anchor": "middle" }, svg).textContent = "Generation speed seen by one agent (tokens/s)";
+    el("text", { x: 15, y: (m.t + H - m.b) / 2, "text-anchor": "middle", transform: `rotate(-90 15 ${(m.t + H - m.b) / 2})` }, svg).textContent = P.y === "usd" ? "$ per million tokens (log)" : "Joules per token (log)";
+    const pts = []; const cloud = el("g", {}, svg); const sand = css("--sand");
     for (const r of D.cloud) {
       if (P.hidden.has(r[3])) continue;
       const v = r[yk]; if (v < ylo || v > yhi || r[0] > 215) continue;
-      el("circle", { cx: X(r[0]), cy: Y(v), r: 1.6, fill: sand, opacity: 0.6 }, cloud); pts.push({ r, x: X(r[0]), y: Y(v), kind: "design" });
+      el("circle", { cx: X(r[0]), cy: Y(v), r: 1.7, fill: sand, opacity: 0.7 }, cloud); pts.push({ r, x: X(r[0]), y: Y(v), kind: "design" });
     }
-    // the cost frontier from the full sweep; the energy frontier from the plotted points (the sample plus the cost frontiers)
-    const energyFront = (n) => {
-      const cand = D.cloud.filter((r) => r[3] === n).concat(D.fronts[n] || []).sort((a, b) => b[0] - a[0]);
-      const out = []; let best = Infinity;
-      for (const r of cand) if (r[2] < best) { best = r[2]; out.push(r); }
-      return out.reverse();
-    };
+    const energyFront = (n) => { const cand = D.cloud.filter((r) => r[3] === n).concat(D.fronts[n] || []).sort((a, b) => b[0] - a[0]); const out = []; let best = Infinity; for (const r of cand) if (r[2] < best) { best = r[2]; out.push(r); } return out.reverse(); };
     for (const n of ["N28", "N12", "N6", "N4"]) {
       if (P.hidden.has(n) || !D.fronts[n]) continue;
       const fr = (P.y === "usd" ? D.fronts[n] : energyFront(n)).filter((r) => r[yk] >= ylo && r[yk] <= yhi && r[0] <= 215);
       const col = css(NODE_COL[n]);
-      el("polyline", { points: fr.map((r) => `${X(r[0])},${Y(r[yk])}`).join(" "), fill: "none", stroke: col, "stroke-width": 2.2, "stroke-linejoin": "round" }, svg);
-      for (const r of fr) { el("circle", { cx: X(r[0]), cy: Y(r[yk]), r: 3, fill: col }, svg); pts.push({ r, x: X(r[0]), y: Y(r[yk]), kind: NODE_NM[n] + " frontier" }); }
+      el("polyline", { points: fr.map((r) => `${X(r[0])},${Y(r[yk])}`).join(" "), fill: "none", stroke: col, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+      for (const r of fr) { el("circle", { cx: X(r[0]), cy: Y(r[yk]), r: 2.6, fill: col }, svg); pts.push({ r, x: X(r[0]), y: Y(r[yk]), kind: NODE_NM[n] + " frontier" }); }
     }
     for (const c of D.commercial) {
       const v = P.y === "usd" ? c.usd : c.j; if (v < ylo || v > yhi) continue;
       const x = X(c.tps), y = Y(v);
-      el("rect", { x: x - 4.5, y: y - 4.5, width: 9, height: 9, transform: `rotate(45 ${x} ${y})`, fill: ink2 }, svg);
-      el("text", { x: x + 9, y: y + 4, "font-size": 10.5 }, svg).textContent = c.name.replace("NVIDIA ", "").replace("Apple ", "").replace(" (Framework 128GB)", "").replace(" SBC", "");
+      el("rect", { x: x - 4.5, y: y - 4.5, width: 9, height: 9, transform: `rotate(45 ${x} ${y})`, fill: css("--copper"), stroke: css("--panel"), "stroke-width": 1.5 }, svg);
       pts.push({ c, x, y, kind: "commercial" });
     }
     const star = (x, y) => { const s = []; for (let i = 0; i < 10; i++) { const a = Math.PI / 5 * i - Math.PI / 2, rr = i % 2 ? 3.6 : 8.5; s.push(`${x + rr * Math.cos(a)},${y + rr * Math.sin(a)}`); } return s.join(" "); };
-    for (const [p, lab] of [[D.agents32, "selected chip, 32 agents"], [D.one_agent, "same chip, one agent"]]) {
+    for (const [p, lab] of [[D.agents32, "this chip, 32 agents"], [D.one_agent, "this chip, one agent"]]) {
       const v = P.y === "usd" ? p.usd_mtok : p.j_tok; const x = X(p.tps_stream), y = Y(v);
-      el("polygon", { points: star(x, y), fill: css("--sel"), stroke: css("--paper"), "stroke-width": 1 }, svg);
-      const t = el("text", { x: x + 11, y: y + 15, "font-size": 11.5, fill: css("--ink") }, svg); t.textContent = lab;
+      el("polygon", { points: star(x, y), fill: ink, stroke: css("--panel"), "stroke-width": 1.5 }, svg);
+      el("text", { x: x + 11, y: y + 16, "font-size": 12, fill: ink, "font-weight": 600 }, svg).textContent = lab;
       pts.push({ sel: p, lab, x, y, kind: "selected" });
     }
-    // hover
-    const box = document.getElementById("paretoBox"), tip = document.getElementById("paretoTip");
+    // one label for the commercial cluster instead of overlapping device names
+    const cc = D.commercial.map((c) => [X(c.tps), Y(P.y === "usd" ? c.usd : c.j)]);
+    const cx = Math.max(...cc.map((p) => p[0])) + 14, cy = Math.min(...cc.map((p) => p[1])) + 4;
+    el("text", { x: cx, y: cy, "font-size": 12, fill: css("--copper"), "font-weight": 600 }, svg).textContent = "commercial local AI devices";
+    const box = $("paretoBox"), tip = $("paretoTip");
     const ov = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }, svg);
-    const hl = el("circle", { r: 6, fill: "none", stroke: css("--ink"), "stroke-width": 1.5, visibility: "hidden" }, svg);
+    const hl = el("circle", { r: 6, fill: "none", stroke: ink, "stroke-width": 1.5, visibility: "hidden", "pointer-events": "none" }, svg);
     ov.addEventListener("mousemove", (ev) => {
       const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse());
-      let best = null, bd = 1e9; for (const p of pts) { const d = (p.x - q.x) ** 2 + (p.y - q.y) ** 2 * 1.2 - (p.kind === "design" ? 0 : 60); if (d < bd) { bd = d; best = p; } }
+      let best = null, bd = 1e9; for (const p of pts) { const dd = (p.x - q.x) ** 2 + (p.y - q.y) ** 2 - (p.kind === "design" ? 0 : 60); if (dd < bd) { bd = dd; best = p; } }
       if (!best || bd > 900) { tip.hidden = true; hl.setAttribute("visibility", "hidden"); return; }
       hl.setAttribute("cx", best.x); hl.setAttribute("cy", best.y); hl.setAttribute("visibility", "visible");
       let html;
-      if (best.c) { const c = best.c; html = `<b>${c.name}</b><br>$${c.price} retail, ${c.power} W<br>${c.tps} tok/s · ${fmtUsd(c.usd)}/Mtok · ${c.j} J/tok`; }
-      else if (best.sel) { const s = best.sel; html = `<b>${best.lab}</b><br>N4 1.7 GHz · 3 tiles · 768 lanes · 256-bit<br>${s.B} × ${s.tps_stream.toFixed(1)} tok/s · k=${s.k}<br>${fmtUsd(s.usd_mtok)}/Mtok · ${s.j_tok.toFixed(4)} J/tok`; }
-      else { const r = best.r; html = `<b>${NODE_NM[r[3]]} · ${best.kind === "design" ? "design point" : "frontier"}</b><br>MXU ${r[6]} · ${r[7]} lanes · ${r[8]} MB SPM<br>${r[9]}-bit @ ${r[10]} MT/s · ${r[11]} mm² · $${r[12]}<br>${r[4]} agents × ${r[0]} tok/s · k=${r[5]}<br>${fmtUsd(r[1])}/Mtok · ${r[2]} J/tok`; }
+      if (best.c) { const c = best.c; html = `<b>${c.name}</b><br>$${c.price} retail · ${c.power} W<br>${c.tps} tok/s · ${fmtUsd(c.usd)}/Mtok`; }
+      else if (best.sel) { const s = best.sel; html = `<b>${best.lab}</b><br>4 nm · 3 tiles · 768 vector lanes · 256-bit LPDDR5X<br>${s.B} × ${s.tps_stream.toFixed(1)} tok/s · ${s.k} drafts<br>${fmtUsd(s.usd_mtok)}/Mtok · ${s.j_tok.toFixed(4)} J/token`; }
+      else { const r = best.r; html = `<b>${NODE_NM[r[3]]} ${best.kind === "design" ? "design" : "frontier design"}</b><br>matrix ${r[6]} · ${r[7]} lanes · ${r[8]} MB · ${r[9]}-bit<br>${r[4]} agents × ${r[0]} tok/s · ${r[5]} drafts<br>${fmtUsd(r[1])}/Mtok · ${r[11]} mm² · $${r[12]} BOM`; }
       tip.innerHTML = html; tip.hidden = false;
       const bb = box.getBoundingClientRect(), sb = svg.getBoundingClientRect(), sx = sb.width / W;
-      let lx = best.x * sx + (sb.left - bb.left) + box.scrollLeft, ly = best.y * sx + (sb.top - bb.top);
+      const lx = best.x * sx + (sb.left - bb.left) + box.scrollLeft, ly = best.y * sx + (sb.top - bb.top);
       tip.style.left = lx + "px"; tip.style.top = ly + "px";
-      tip.style.transform = lx > bb.width * 0.62 ? "translate(calc(-100% - 12px), -50%)" : "translate(12px, -50%)";
+      tip.style.transform = lx > bb.width * 0.6 ? "translate(calc(-100% - 14px), -50%)" : "translate(14px, -50%)";
     });
     ov.addEventListener("mouseleave", () => { tip.hidden = true; hl.setAttribute("visibility", "hidden"); });
   }
   function legend() {
-    const lg = document.getElementById("nodeLegend"); lg.innerHTML = "";
+    const lg = $("nodeLegend"); lg.innerHTML = "";
     for (const n of ["N4", "N6", "N12", "N28"]) {
       const id = "nd" + n; const lab = document.createElement("label"); lab.htmlFor = id;
       lab.innerHTML = `<input type="checkbox" id="${id}" ${P.hidden.has(n) ? "" : "checked"}><span class="sw" style="background:${css(NODE_COL[n])}"></span>${NODE_NM[n]}`;
@@ -513,84 +663,137 @@ z = y.softmax(-1)  # NPU vector program</code></pre>
       lg.appendChild(lab);
     }
   }
-  document.getElementById("yCost").addEventListener("click", () => { P.y = "usd"; document.getElementById("yCost").setAttribute("aria-pressed", "true"); document.getElementById("yEnergy").setAttribute("aria-pressed", "false"); drawPareto(); });
-  document.getElementById("yEnergy").addEventListener("click", () => { P.y = "j"; document.getElementById("yEnergy").setAttribute("aria-pressed", "true"); document.getElementById("yCost").setAttribute("aria-pressed", "false"); drawPareto(); });
+  $("yCost").addEventListener("click", () => { P.y = "usd"; sel([$("yCost"), $("yEnergy")], $("yCost")); drawPareto(); });
+  $("yEnergy").addEventListener("click", () => { P.y = "j"; sel([$("yCost"), $("yEnergy")], $("yEnergy")); drawPareto(); });
 
   /* ---------------- calculator ---------------- */
   const C = { op: 32 };
   function calc() {
-    const c = D.calc, bom = D.bom;
-    const u = +document.getElementById("util").value / 100;
-    const dram = +document.getElementById("dram").value;
-    const vol = Math.pow(10, +document.getElementById("vol").value);
-    const life = +document.getElementById("life").value * 365 * 24 * 3600;
+    const c = D.calc, bom = D.bom, life = c.lifetime_s;
+    const u = +$("util").value / 100, dram = +$("dram").value, vol = Math.pow(10, +$("vol").value);
     const capex = bom.soc_die + bom.package_test + bom.board + c.dram_gb * dram + c.nre_usd / vol;
     const spt = C.op === 32 ? c.s_per_tok_32 : c.s_per_tok_1, jpt = C.op === 32 ? c.j_per_tok_32 : c.j_per_tok_1;
     const ours = (capex / (life * u) * spt + jpt / 3.6e6 * c.usd_per_kwh) * 1e6;
-    document.getElementById("utilOut").textContent = Math.round(u * 100) + "%";
-    document.getElementById("dramOut").textContent = "$" + dram.toFixed(1);
-    document.getElementById("volOut").textContent = vol >= 1e6 ? (vol / 1e6).toFixed(vol < 1e7 ? 1 : 0) + "M units" : Math.round(vol / 1e3) + "k units";
-    document.getElementById("lifeOut").textContent = (+document.getElementById("life").value).toFixed(1);
-    document.getElementById("resLabel").textContent = C.op === 32 ? "Selected chip, 32 agents × 44 tok/s" : "Selected chip, one agent at 139 tok/s";
-    document.getElementById("resUsd").textContent = fmtUsd(ours);
-    document.getElementById("resSub").textContent = `per million tokens · device cost $${capex.toFixed(0)} (DRAM $${(c.dram_gb * dram).toFixed(0)}, NRE share $${(c.nre_usd / vol).toFixed(0)})`;
-    const comm = D.commercial.map((p) => ({ name: p.name, usd: (p.price / (life * u) / p.tps + p.power / p.tps / 3.6e6 * c.usd_per_kwh) * 1e6, mk: (p.price * 1.0) }));
+    $("utilOut").textContent = Math.round(u * 100) + "%";
+    $("dramOut").textContent = "$" + dram.toFixed(1);
+    $("volOut").textContent = vol >= 1e6 ? (vol / 1e6).toFixed(vol < 1e7 ? 1 : 0) + " million" : Math.round(vol / 1e3) + " thousand";
+    $("resLabel").textContent = C.op === 32 ? "This chip, 32 agents at 44 tok/s each" : "This chip, one agent at 139 tok/s";
+    $("resUsd").textContent = fmtUsd(ours);
+    $("resSub").textContent = `per million tokens · device $${capex.toFixed(0)}, of which memory $${(c.dram_gb * dram).toFixed(0)} and design-cost share $${(c.nre_usd / vol).toFixed(0)}`;
+    const comm = D.commercial.map((p) => ({ name: shortName(p.name), usd: (p.price / (life * u) / p.tps + p.power / p.tps / 3.6e6 * c.usd_per_kwh) * 1e6 }));
     comm.sort((a, b) => a.usd - b.usd);
-    const ours15 = ours * 1.5;  // as the report: our whole cost per token at 1.5x
-    const rows = [{ name: "This chip, at cost", usd: ours, col: "--teal" }, { name: "This chip, 1.5× retail", usd: ours15, col: "--teal2" }].concat(comm.slice(0, 3).map((p) => ({ name: p.name.replace("NVIDIA ", "").replace("Apple ", ""), usd: p.usd, col: "--ink2" })));
+    const rows = [{ name: "This chip, at cost", usd: ours, col: "--teal" }, { name: "This chip, 1.5× cost", usd: ours * 1.5, col: "--teal2" }].concat(comm.slice(0, 3).map((p) => ({ name: p.name, usd: p.usd, col: "--copper" })));
     const mx = Math.log10(Math.max(...rows.map((r) => r.usd)) * 1.3), mn = Math.log10(Math.min(...rows.map((r) => r.usd)) / 3);
-    const box = document.getElementById("vsRows"); box.innerHTML = "";
+    const box = $("vsRows"); box.innerHTML = "";
     for (const r of rows) {
       const w = Math.max(3, (Math.log10(r.usd) - mn) / (mx - mn) * 100);
       const d = document.createElement("div"); d.className = "vsrow";
-      d.innerHTML = `<span>${r.name}</span><div class="bar"><span style="width:${w}%;background:${css(r.col)}"></span></div><span class="mono">${fmtUsd(r.usd)}</span>`;
+      d.innerHTML = `<span>${r.name}</span><div class="bar2"><span style="width:${w}%;background:${css(r.col)}"></span></div><span class="num">${fmtUsd(r.usd)}</span>`;
       box.appendChild(d);
     }
-    const adv = document.createElement("div"); adv.className = "sub"; adv.style.marginTop = "0.4rem";
-    adv.textContent = `At 1.5× its cost, ${(comm[0].usd / ours15).toFixed(0)}× cheaper per token than the ${comm[0].name.replace("NVIDIA ", "")}. Log scale.`;
+    const adv = document.createElement("div"); adv.className = "small muted"; adv.style.marginTop = "0.3rem";
+    adv.textContent = `Even at 1.5× its cost, ${Math.round(comm[0].usd / (ours * 1.5))}× cheaper per token than the ${comm[0].name}. Bars on a log scale.`;
     box.appendChild(adv);
   }
-  for (const id of ["util", "dram", "vol", "life"]) document.getElementById(id).addEventListener("input", calc);
-  document.getElementById("op32").addEventListener("click", () => { C.op = 32; document.getElementById("op32").setAttribute("aria-pressed", "true"); document.getElementById("op1").setAttribute("aria-pressed", "false"); calc(); });
-  document.getElementById("op1").addEventListener("click", () => { C.op = 1; document.getElementById("op1").setAttribute("aria-pressed", "true"); document.getElementById("op32").setAttribute("aria-pressed", "false"); calc(); });
+  for (const id of ["util", "dram", "vol"]) $(id).addEventListener("input", calc);
+  $("op32").addEventListener("click", () => { C.op = 32; sel([$("op32"), $("op1")], $("op32")); calc(); });
+  $("op1").addEventListener("click", () => { C.op = 1; sel([$("op32"), $("op1")], $("op1")); calc(); });
 
-  /* ---------------- step breakdown ---------------- */
-  function step() {
-    const order = [["Gated DeltaNet", "--teal"], ["weight GEMMs", "--teal2"], ["attention", "--copper"], ["MTP drafts and CPU", "--slate"], ["other vector ops", "--ink2"], ["LM head", "--sand"], ["KV rotations", "--rule"]];
-    const tot = Object.values(D.step).reduce((a, b) => a + b, 0);
-    const bar = document.getElementById("stepbar"), lg = document.getElementById("steplegend"); bar.innerHTML = ""; lg.innerHTML = "";
-    for (const [k, col] of order) {
-      const v = D.step[k]; const d = document.createElement("div");
-      d.style.width = (v / tot * 100) + "%"; d.style.background = css(col); d.title = `${k}: ${v.toFixed(1)} ms (${(v / tot * 100).toFixed(0)}%)`;
-      if (v / tot > 0.07) d.textContent = v.toFixed(1);
-      bar.appendChild(d);
-      const l = document.createElement("div"); l.innerHTML = `<span class="sw" style="background:${css(col)}"></span>${k} <span class="mono" style="color:var(--ink2)">${v.toFixed(1)} ms · ${(v / tot * 100).toFixed(0)}%</span>`; lg.appendChild(l);
+  /* ---------------- diagrams (labels sit in gutters, never on boxes) ---------------- */
+  const FONT = "IBM Plex Sans, Helvetica Neue, Arial, sans-serif";
+  const box = (svg, x, y, w, h, title, sub, o) => {
+    o = o || {};
+    el("rect", { x, y, width: w, height: h, rx: 7, fill: o.fill || css("--panel"), stroke: o.stroke || css("--ink3"), "stroke-width": o.sw || 1 }, svg);
+    el("text", { x: x + w / 2, y: y + h / 2 + (sub ? -3 : 4.5), "text-anchor": "middle", "font-size": o.fs || 12.5, "font-weight": 600, fill: css("--ink"), "font-family": FONT }, svg).textContent = title;
+    if (sub) el("text", { x: x + w / 2, y: y + h / 2 + 13, "text-anchor": "middle", "font-size": 10.5, fill: css("--ink2"), "font-family": FONT }, svg).textContent = sub;
+  };
+  const arrow = (svg, pts, both) => {
+    let defs = svg.querySelector("defs");
+    if (!defs) { defs = el("defs", {}, svg); const mk = el("marker", { id: svg.id + "ah", viewBox: "0 0 10 10", refX: 8.5, refY: 5, markerWidth: 6.5, markerHeight: 6.5, orient: "auto-start-reverse" }, defs); el("path", { d: "M0,1 L9,5 L0,9 z", fill: css("--ink2") }, mk); }
+    const a = { points: pts.map((p) => p.join(",")).join(" "), fill: "none", stroke: css("--ink2"), "stroke-width": 1.3, "marker-end": `url(#${svg.id}ah)` };
+    if (both) a["marker-start"] = `url(#${svg.id}ah)`;
+    el("polyline", a, svg);
+  };
+  const label = (svg, x, y, t, anchor) => { el("text", { x, y, "text-anchor": anchor || "middle", "font-size": 10.5, fill: css("--ink2"), "font-family": "IBM Plex Mono, monospace" }, svg).textContent = t; };
+  function archSvg() {
+    const svg = $("archsvg"); svg.innerHTML = "";
+    // NPU tile (two shadow copies behind it say "three of these")
+    for (let i = 2; i >= 1; i--) el("rect", { x: 196 + i * 5, y: 24 - i * 5, width: 256, height: 196, rx: 10, fill: css("--faint"), stroke: css("--rule") }, svg);
+    el("rect", { x: 196, y: 24, width: 256, height: 196, rx: 10, fill: css("--teal-soft"), stroke: css("--teal"), "stroke-width": 1.2 }, svg);
+    el("text", { x: 208, y: 44, "font-size": 12.5, "font-weight": 700, fill: css("--teal"), "font-family": FONT }, svg).textContent = "NPU tile × 3";
+    box(svg, 208, 54, 112, 50, "Frontend", "descriptor sequencer", { fs: 12 });
+    box(svg, 328, 54, 112, 50, "Matrix unit", "16×32×32 INT8×INT4", { fs: 12 });
+    box(svg, 208, 114, 112, 50, "DMA + TLB", "virtual byte streams", { fs: 12 });
+    box(svg, 328, 114, 112, 50, "Vector unit", "4 engines × 64 lanes", { fs: 12 });
+    box(svg, 208, 174, 232, 34, "2 MB scratchpad", "128 activation rows", { fs: 11.5 });
+    // CPU
+    box(svg, 14, 24, 96, 196, "RISC-V CPU", "Linux 6.12", { fill: css("--panel") });
+    // instruction path and page-walk path: labels sit above the wire, in the gutter between the boxes
+    arrow(svg, [[110, 79], [206, 79]]); label(svg, 155, 71, "Xnpu");
+    arrow(svg, [[206, 139], [110, 139]]); label(svg, 155, 131, "page walk");
+    // memory
+    box(svg, 14, 244, 442, 34, "Shared coherent L2 cache", null, { fill: css("--faint") });
+    box(svg, 14, 292, 442, 34, "12 GB LPDDR5X-9600 · 256-bit · 307 GB/s", null, { fill: css("--faint") });
+    arrow(svg, [[62, 220], [62, 242]], true); arrow(svg, [[324, 220], [324, 242]], true); arrow(svg, [[235, 278], [235, 290]], true);
+  }
+  function memSvg() {
+    const svg = $("memsvg"); svg.innerHTML = "";
+    box(svg, 135, 10, 200, 46, "User process", "a torch.Tensor at 0x7f3a…", { fill: css("--faint") });
+    box(svg, 14, 100, 170, 50, "CPU core", "MMU walks the page table");
+    box(svg, 286, 100, 170, 50, "NPU tile", "TLB walks the same table", { fill: css("--teal-soft"), stroke: css("--teal") });
+    box(svg, 160, 172, 150, 40, "Page table (Sv39)", null);
+    box(svg, 14, 244, 442, 34, "Coherent L2 cache", null, { fill: css("--faint") });
+    box(svg, 14, 292, 442, 34, "DRAM: the tensor's bytes, stored once", null, { fill: css("--faint") });
+    arrow(svg, [[175, 56], [175, 78], [99, 78], [99, 98]]); arrow(svg, [[295, 56], [295, 78], [371, 78], [371, 98]]);
+    label(svg, 235, 74, "same pointer");
+    arrow(svg, [[150, 150], [150, 192], [158, 192]]); arrow(svg, [[320, 150], [320, 192], [312, 192]]);
+    arrow(svg, [[60, 150], [60, 242]], true); arrow(svg, [[410, 150], [410, 242]], true); arrow(svg, [[235, 278], [235, 290]], true);
+    label(svg, 66, 226, "load/store", "start"); label(svg, 404, 226, "DMA", "end");
+  }
+  function drawDie() {
+    const svg = $("die"); svg.innerHTML = "";
+    const A = D.area, S = Math.sqrt(D.chip.die_mm2), px = 400 / S, o = 10;
+    el("rect", { x: o, y: o, width: 400, height: 400, rx: 6, fill: css("--faint"), stroke: css("--ink"), "stroke-width": 1.3 }, svg);
+    const blocks = []; const add = (x, y, w, h, name, mm2, col, text, light) => blocks.push({ x, y, w, h, name, mm2, col, text, light });
+    const phyH = A.dram_phy / S, phyW = S / 4;
+    for (let i = 0; i < 4; i++) add(i * phyW, S - phyH, phyW, phyH, "LPDDR5X interface (PHY and controller), 64 bits", A.dram_phy / 4, "--sand", i === 0 ? "DRAM PHY" : "");
+    const ioH = A.misc_io / S; add(0, 0, S, ioH, "I/O, PLLs and miscellaneous", A.misc_io, "--panel", "I/O");
+    const midY = ioH, midH = S - phyH - ioH, colW = (A.cpu + A.l2 + A.npu_ctrl) / midH, tileW = (S - colW) / 3;
+    for (let t = 0; t < 3; t++) {
+      const x0 = t * tileW; let y = midY;
+      const mxuH = (A.mxu / 3) / tileW, spmH = (A.spm / 3) / tileW, vxuH = (A.vxu / 3) / tileW;
+      add(x0, y, tileW, mxuH, `Tile ${t + 1}: matrix unit, 16×32×32`, A.mxu / 3, "--teal", "MXU", true); y += mxuH;
+      add(x0, y, tileW, spmH, `Tile ${t + 1}: 2 MB scratchpad`, A.spm / 3, "--copper", "SPM", true); y += spmH;
+      for (let e = 0; e < 4; e++) add(x0 + e * tileW / 4, y, tileW / 4, vxuH, `Tile ${t + 1}: vector engine ${e + 1}, 64 lanes`, A.vxu / 12, "--teal2", e === 0 ? "VXU" : "", true);
+      y += vxuH; const rest = midY + midH - y; if (rest > 0.02) add(x0, y, tileW, rest, `Tile ${t + 1}: buffers, wiring and spacing`, rest * tileW, "--panel", "");
+    }
+    const cx = 3 * tileW; let y = midY;
+    add(cx, y, colW, A.cpu / colW, "RISC-V CPU cluster", A.cpu, "--slate", "CPU", true); y += A.cpu / colW;
+    add(cx, y, colW, A.l2 / colW, "Shared coherent L2 cache, 2 MB", A.l2, "--slate", "L2", true); y += A.l2 / colW;
+    add(cx, y, colW, A.npu_ctrl / colW, "NPU frontends, DMA and TLBs", A.npu_ctrl, "--slate", "", true);
+    const rd = $("dieReadout"), base = rd.textContent;
+    for (const b of blocks) {
+      const g = el("g", { class: "blk", tabindex: 0 }, svg);
+      el("rect", { x: o + b.x * px + 1, y: o + b.y * px + 1, width: Math.max(0, b.w * px - 2), height: Math.max(0, b.h * px - 2), rx: 2, fill: css(b.col), stroke: css("--panel"), "stroke-width": 0.8 }, g);
+      if (b.text) el("text", { x: o + b.x * px + 6, y: o + b.y * px + 15, "font-size": 11, fill: b.light ? css("--panel") : css("--ink") }, g).textContent = b.text;
+      const show = () => { svg.querySelectorAll(".blk").forEach((n) => n.style.opacity = n === g ? 1 : 0.4); rd.textContent = `${b.name}: ${b.mm2.toFixed(2)} mm²`; };
+      const hide = () => { svg.querySelectorAll(".blk").forEach((n) => n.style.opacity = 1); rd.textContent = base; };
+      g.addEventListener("mouseenter", show); g.addEventListener("focus", show); g.addEventListener("mouseleave", hide); g.addEventListener("blur", hide);
     }
   }
 
-  /* ---------------- architecture ---------------- */
-  function arch() {
-    const svg = document.getElementById("archsvg"); svg.innerHTML = "";
-    const ink = css("--ink"), ink2 = css("--ink2"), paper = css("--panel"), teal = css("--teal"), rule = css("--rule"), faint = css("--faint");
-    const box = (x, y, w, h, t, fill, col, sub) => { el("rect", { x, y, width: w, height: h, rx: 6, fill, stroke: col || rule }, svg); const tt = el("text", { x: x + w / 2, y: y + h / 2 + (sub ? -2 : 4), "text-anchor": "middle", "font-size": 12, fill: ink, "font-weight": 600 }, svg); tt.textContent = t; if (sub) { const s = el("text", { x: x + w / 2, y: y + h / 2 + 13, "text-anchor": "middle", "font-size": 10.5, fill: ink2 }, svg); s.textContent = sub; } };
-    for (let i = 2; i >= 0; i--) el("rect", { x: 150 + i * 7, y: 14 - i * 7, width: 352, height: 170, rx: 8, fill: i ? faint : paper, stroke: i ? rule : teal, "stroke-width": i ? 1 : 1.4 }, svg);
-    el("text", { x: 164, y: 34, "font-size": 12, fill: teal, "font-weight": 700 }, svg).textContent = "NPU tile ×3";
-    box(10, 14, 118, 170, "RISC-V CPU", faint, null, "Linux 6.12");
-    box(164, 44, 104, 52, "Frontend", paper, null, "descriptors");
-    box(276, 44, 104, 52, "Matrix unit", paper, null, "16×32×32");
-    box(388, 44, 104, 52, "Vector unit", paper, null, "4 × 64 lanes");
-    box(164, 108, 216, 52, "DMA and TLB", paper, null, "virtual byte streams");
-    box(388, 108, 104, 52, "Scratchpad", paper, null, "2 MB");
-    box(10, 206, 492, 34, "Shared coherent L2 cache", faint);
-    box(10, 252, 492, 34, "12 GB LPDDR5X-9600 · 256 bits · 307 GB/s", faint);
-    const line = (x1, y1, x2, y2, lab) => { el("line", { x1, y1, x2, y2, stroke: ink2, "stroke-width": 1.2, "marker-end": "url(#ah)" }, svg); if (lab) el("text", { x: (x1 + x2) / 2, y: y1 - 6, "text-anchor": "middle", "font-size": 10.5, fill: ink2 }, svg).textContent = lab; };
-    const defs = el("defs", {}, svg); const mk = el("marker", { id: "ah", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse" }, defs); el("path", { d: "M0,0 L10,5 L0,10 z", fill: ink2 }, mk);
-    line(128, 70, 162, 70, "Xnpu");
-    line(128, 134, 162, 134, "page walk");
-    line(272, 160, 272, 204); line(69, 184, 69, 204); line(256, 240, 256, 250);
+  /* ---------------- results ---------------- */
+  function step() {
+    const order = [["Gated DeltaNet", "--teal"], ["weight GEMMs", "--teal2"], ["attention", "--copper"], ["MTP drafts and CPU", "--slate"], ["other vector ops", "--ink3"], ["LM head", "--sand"], ["KV rotations", "--ink2"]];
+    const tot = Object.values(D.step).reduce((a, b) => a + b, 0);
+    const bar = $("stepbar"), lg = $("steplegend"); bar.innerHTML = ""; lg.innerHTML = "";
+    for (const [k, col] of order) {
+      const v = D.step[k], d = document.createElement("div");
+      d.style.width = (v / tot * 100) + "%"; d.style.background = css(col); d.title = `${k}: ${v.toFixed(1)} ms`;
+      if (v / tot > 0.07) d.textContent = v.toFixed(1); bar.appendChild(d);
+      const l = document.createElement("div"); l.innerHTML = `<span class="sw" style="background:${css(col)}"></span>${k} <span class="mono muted">${v.toFixed(1)} ms</span>`; lg.appendChild(l);
+    }
   }
-
-  /* ---------------- per-model table ---------------- */
   function models() {
     const tb = document.querySelector("#modelTable tbody"); tb.innerHTML = "";
     for (const [name, v] of Object.entries(D.per_model)) {
@@ -600,17 +803,129 @@ z = y.softmax(-1)  # NPU vector program</code></pre>
     }
   }
 
-  document.getElementById("copyBib").addEventListener("click", (e) => {
-    const t = document.getElementById("bibtex").innerText;
-    navigator.clipboard.writeText(t).then(() => { e.target.textContent = "Copied"; setTimeout(() => e.target.textContent = "Copy", 1600); })
-      .catch(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById("bibtex")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); e.target.textContent = "Selected"; });
+  /* ---------------- code, with a small highlighter ---------------- */
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const LANG = {
+    python: { com: "#.*", kw: "\\b(?:import|from|as|def|return|for|in|if|with|class|None|True|False)\\b" },
+    c: { com: "\\/\\/.*|\\/\\*[\\s\\S]*?\\*\\/", kw: "\\b(?:static|inline|void|const|unsigned|uint64_t|int|float|return|asm|volatile|npu_desc_t|npu_gemm_args_t)\\b" },
+    sh: { com: "#.*", kw: "^npu-llm\\b" },
+    asm: { com: ";.*", kw: "^\\s*[a-z]+\\b" },
+  };
+  function hl(src, lang) {
+    const L = LANG[lang];
+    const re = new RegExp(`(${L.com})|("(?:[^"\\\\]|\\\\.)*")|(${L.kw})|(\\b0x[0-9a-fA-F]+\\b|#?-?\\b\\d+(?:\\.\\d+)?f?\\b)|\\b([A-Za-z_]\\w*)(?=\\()`, "gm");
+    let out = "", last = 0, mm;
+    while ((mm = re.exec(src))) {
+      if (mm[0].length === 0) { re.lastIndex++; continue; }
+      out += esc(src.slice(last, mm.index));
+      const cls = mm[1] ? "tc" : mm[2] ? "ts" : mm[3] ? "tk" : mm[4] ? "tn" : "tf";
+      out += `<span class="${cls}">${esc(mm[0])}</span>`;
+      last = mm.index + mm[0].length;
+    }
+    return out + esc(src.slice(last));
+  }
+  const CODE = [
+    { tab: "PyTorch", lang: "python", text: "The PyTorch device. About 70 ATen operators run natively on the NPU. Every other operator runs on the CPU against the same memory, with no copy, so an unmodified Hugging Face model runs end to end.", code:
+`import torch, torch_npu
+from transformers import AutoModelForCausalLM
+
+m = AutoModelForCausalLM.from_pretrained("Qwen/Qwen3.5-0.8B").to("npu")
+torch_npu.quantize_model_(m)        # nn.Linear -> 4-bit weights on the matrix unit
+
+out = m.generate(ids.to("npu"), max_new_tokens=32)
+
+torch_npu.stats()            # per native op: calls, descriptors, DMA bytes, MACs
+torch_npu.fallback_stats()   # ops that ran on the CPU, in place` },
+    { tab: "Xnpu instructions", lang: "c", text: "The whole instruction set is seven RISC-V custom-0 instructions. npu.exec hands the NPU a list of descriptors in ordinary virtual memory; npu.fence waits for them. These are the actual wrappers in libnpu.", code:
+`// RISC-V custom-0, R-type:  .insn r opcode, funct3, funct7, rd, rs1, rs2
+static inline void npu_exec(const void *descs, uint64_t n) {
+  asm volatile(".insn r CUSTOM_0, 3, 0, x0, %0, %1"    // queue n descriptors
+               :: "r"(descs), "r"(n) : "memory");
+}
+
+static inline void npu_setr(unsigned idx, uint64_t v) {
+  asm volatile(".insn r CUSTOM_0, 3, 1, x0, %0, %1"    // parameter register
+               :: "r"(v), "r"((uint64_t)idx) : "memory");
+}
+
+static inline uint64_t npu_fence(void) {
+  uint64_t r;
+  // a RoCC instruction does not stall the core by itself: the mv consumes
+  // the result, so the core waits for the NPU before the memory fence
+  asm volatile(".insn r CUSTOM_0, 4, 3, %0, x0, x0\\n\\t"
+               "mv %0, %0\\n\\tfence rw, rw" : "=r"(r) :: "memory");
+  return r;
+}` },
+    { tab: "Descriptor", lang: "c", text: "Work is described by 128-byte descriptors. This is the engine's 4-bit linear layer: INT8 activations times INT4 weights in blocks of 32, each block scaled in FP16 and accumulated in FP32. Any field can instead come from a parameter register, so a whole decode step is recorded once and replayed.", code:
+`npu_desc_t d;
+npu_gemm_args_t g = {
+  .M = 32 * 4, .N = 12288, .K = 4096,   // 32 agents x (1 + 3 drafted) rows
+  .A = x_i8,  .SA = x_scales,           // INT8 activations, a scale per 32
+  .B = w_i4,  .SB = w_scales,           // INT4 weights,     a scale per 32
+  .C = y_f32,
+  .dtA = NPU_DT_I8, .dtB = NPU_DT_I4, .dtC = NPU_DT_F32, .dtS = NPU_DT_F16,
+  .lda = 4096, .ldsa = 4096 / 32 * 2,   // row strides in bytes
+  .ldb = 4096 / 2, .ldsb = 4096 / 32 * 2,
+  .ldc = 12288 * 4,
+  .alpha = 1.0f,
+};
+npu_d_gemm(&d, &g);
+npu_exec(&d, 1);     // the NPU reads x, w and y in place, by virtual address
+npu_fence();` },
+    { tab: "Vector microcode", lang: "asm", text: "The vector unit runs small programs stored in memory, from a library of 100. This is RMSNorm as the assembler emits it: one pass sums the squares of a row in chunks, Newton steps refine a table seed for 1/√x, and a second pass scales and stores.", code:
+`; y = x * rsqrt(mean(x^2) + eps) * (1 + w)
+pass                         ; loop over the row in chunks
+  ld      v0, in0
+  mul     v0, v0, v0
+  rsum    s0, v0             ; s0 += sum of the chunk
+endpass
+mov     v0, s0
+fma     v0, v0, imm3, imm0   ; mean of squares + eps
+tblrsq  v1, v0               ; table seed for 1/sqrt
+mul     v2, v0, #0.5         ; Newton step, three times:
+mov     v3, v1               ;   y = y * (1.5 - 0.5 x y^2)
+mul     v4, v3, v3
+fnma    v4, v2, v4, #1.5
+mul     v3, v3, v4
+; ... two more Newton steps
+isnan   v4, v3
+sel     v3, v4, v1, v3       ; keep the seed for inf and nan
+pass
+  ld      v4, in0
+  mul     v2, v4, v3
+  ld      v1, in1            ; weight
+  add     v1, v1, imm1       ; 1 + w
+  mul     v2, v2, v1
+  st      out0, v2
+endpass
+end` },
+    { tab: "Native engine", lang: "sh", text: "npu-llm serves a batch of agents. Each round is three NPU executions: verify every agent's drafted tokens, update the recurrent state after acceptance, and draft again. The KV cache is 4-bit with a Hadamard rotation, and a prefix shared by all agents is read once.", code:
+`# 32 agents, 3 drafted tokens each per step, 4-bit KV cache
+npu-llm qwen3.5-9b-gptq-lm4.npullm --chat \\
+    --prompts-file agents.txt --batch 32 \\
+    --spec mtp --k 3 --kv int4 --gdn-state f16 \\
+    --shared-prefix 6144 -n 256` },
+  ];
+  function code() {
+    const tabs = $("codetabs"), panes = $("codepanes");
+    CODE.forEach((c, i) => {
+      const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.textContent = c.tab; b.setAttribute("aria-selected", i ? "false" : "true");
+      const p = document.createElement("div"); p.className = "codepane"; p.hidden = !!i;
+      const txt = esc(c.text).replace(/npu\.(exec|fence)|npu-llm|libnpu/g, (m) => "<code>" + m + "</code>");
+      p.innerHTML = `<p class="muted" style="font-size:0.95rem">${txt}</p><pre><code>${hl(c.code, c.lang)}</code></pre>`;
+      b.addEventListener("click", () => { tabs.querySelectorAll("button").forEach((x) => x.setAttribute("aria-selected", x === b ? "true" : "false")); panes.querySelectorAll(".codepane").forEach((x) => x.hidden = x !== p); });
+      tabs.appendChild(b); panes.appendChild(p);
+    });
+  }
+
+  $("copyBib").addEventListener("click", (e) => {
+    const t = $("bibtex").innerText, btn = e.currentTarget;
+    const done = (s) => { btn.textContent = s; setTimeout(() => btn.textContent = "Copy", 1600); };
+    const fallback = () => { const r = document.createRange(); r.selectNodeContents($("bibtex")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); done("Selected"); };
+    try { navigator.clipboard.writeText(t).then(() => done("Copied"), fallback); } catch (_) { fallback(); }
   });
 
-  function all() { drawDie(); legend(); drawPareto(); calc(); step(); arch(); models(); }
-  all();
-  // redraw with the new palette when the theme changes
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", all);
-  new MutationObserver(all).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  legend(); drawPareto(); calc(); archSvg(); memSvg(); drawDie(); step(); models(); code();
 })();
 </script>
 </body>

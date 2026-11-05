@@ -56,6 +56,29 @@ std::vector<int32_t> gen_greedy(Engine &e, int si, const std::vector<int32_t> &p
 //          DeltaNet state = slot n, conv window shifted by n+1, KV length p+n+1;
 //          MTP batch over the k+1 verified rows (row n selected) + k-1 chained
 //          drafts -> next d_1..d_k (one graph execution).
+// NL_STEP_LOG=<file>: per verify step, the tokens each sequence gained, and every sequence's token ids (JSON)
+static void write_step_log(int k, const std::vector<std::vector<int>> &step_log,
+                           const std::vector<std::vector<int32_t>> &out) {
+  const char *lp = getenv("NL_STEP_LOG");
+  FILE *f = lp ? fopen(lp, "w") : nullptr;
+  if (!f) return;
+  const size_t B = out.size();
+  fprintf(f, "{\"B\": %zu, \"k\": %d, \"steps\": [", B, k);
+  for (size_t i = 0; i < step_log.size(); i++) {
+    fprintf(f, "%s[", i ? ", " : "");
+    for (size_t b = 0; b < B; b++) fprintf(f, "%s%d", b ? "," : "", step_log[i][b]);
+    fprintf(f, "]");
+  }
+  fprintf(f, "], \"ids\": [");
+  for (size_t b = 0; b < B; b++) {
+    fprintf(f, "%s[", b ? ", " : "");
+    for (size_t j = 0; j < out[b].size(); j++) fprintf(f, "%s%d", j ? "," : "", out[b][j]);
+    fprintf(f, "]");
+  }
+  fprintf(f, "]}\n");
+  fclose(f);
+}
+
 std::vector<int32_t> gen_spec_mtp(Qwen35 &e, int si, const std::vector<int32_t> &prompt, int n, int k, GenStats &st,
                                   const TokenCb &cb) {
   if (k < 1 || k > e.opts().max_draft) throw std::runtime_error("bad draft length");
@@ -81,6 +104,7 @@ std::vector<int32_t> gen_spec_mtp(Qwen35 &e, int si, const std::vector<int32_t> 
   const uint64_t e0 = e.exec_count, d0 = e.desc_count;
   out.push_back(y);
   if (cb) cb(y);
+  std::vector<std::vector<int>> step_log;  // tokens gained per verify step (NL_STEP_LOG)
   while ((int)out.size() < n && !is_eos(e, y)) {
     const int p = s.pos;
     vt[0] = y;
@@ -102,6 +126,7 @@ std::vector<int32_t> gen_spec_mtp(Qwen35 &e, int si, const std::vector<int32_t> 
     e.commit(si, na + 1, k + 1);
     s.hist.insert(s.hist.end(), toks.begin(), toks.begin() + na + 1);
     // emitted: d_1..d_na then bonus g[na]
+    const size_t before = out.size();
     bool stop = false;
     for (int j = 0; j <= na && !stop; j++) {
       int32_t t = j < na ? toks[(size_t)j + 1] : g[(size_t)na];
@@ -109,6 +134,7 @@ std::vector<int32_t> gen_spec_mtp(Qwen35 &e, int si, const std::vector<int32_t> 
       if (cb) cb(t);
       if (is_eos(e, t) || (int)out.size() >= n) stop = true;
     }
+    step_log.push_back({(int)(out.size() - before)});
     y = g[(size_t)na];
     if (stop) break;
     // next drafts: MTP batch over the k+1 verified rows (hf, amax), then the chain
@@ -127,6 +153,7 @@ std::vector<int32_t> gen_spec_mtp(Qwen35 &e, int si, const std::vector<int32_t> 
   st.descs += e.desc_count - d0;
   if ((int)out.size() > n) out.resize((size_t)n);
   st.gen_tokens += (int)out.size();
+  write_step_log(k, step_log, {out});
   return out;
 }
 
@@ -237,6 +264,7 @@ std::vector<std::vector<int32_t>> gen_batch_mtp(Qwen35 &e, const std::vector<std
     out[(size_t)b].push_back(y[(size_t)b]);
     if (is_eos(e, y[(size_t)b]) || (int)out[(size_t)b].size() >= n) done[(size_t)b] = true;
   }
+  std::vector<std::vector<int>> step_log;  // NL_STEP_LOG
   std::vector<int32_t> toks((size_t)B * T);
   const char *sd = getenv("NL_MTP_SEQ_DRAFT");
   const bool seq_draft = sd && atoi(sd) != 0;
@@ -261,12 +289,14 @@ std::vector<std::vector<int32_t>> gen_batch_mtp(Qwen35 &e, const std::vector<std
       nc[(size_t)b] = a + 1;
     }
     e.commit_seqs(sids, nc, T);  // deferred DeltaNet verify: one fix-up graph for all sequences
+    std::vector<int> got((size_t)B, 0);  // tokens each sequence gained this step (NL_STEP_LOG)
     for (int b = 0; b < B; b++) {
       const int a = na[(size_t)b];
       Seq &s = e.seq(b);
       s.hist.insert(s.hist.end(), toks.begin() + (int64_t)b * T, toks.begin() + (int64_t)b * T + a + 1);
       y[(size_t)b] = g[(size_t)b * T + a];
       if (done[(size_t)b]) continue;
+      const size_t before = out[(size_t)b].size();
       st.draft_tokens += k;
       st.accepted += a;
       st.accept_hist[(size_t)a]++;
@@ -275,7 +305,9 @@ std::vector<std::vector<int32_t>> gen_batch_mtp(Qwen35 &e, const std::vector<std
         out[(size_t)b].push_back(t);
         if (is_eos(e, t) || (int)out[(size_t)b].size() >= n) done[(size_t)b] = true;
       }
+      got[(size_t)b] = (int)(out[(size_t)b].size() - before);
     }
+    step_log.push_back(got);
     // next drafts: one graph for all sequences (MTP pass over the B x (k+1) verified rows, row na[b] of each
     // selected, k-1 chained passes of B rows) or, with NL_MTP_SEQ_DRAFT=1, one graph per sequence
     if (!seq_draft) {
@@ -315,6 +347,7 @@ std::vector<std::vector<int32_t>> gen_batch_mtp(Qwen35 &e, const std::vector<std
     if ((int)o.size() > n) o.resize((size_t)n);
     st.gen_tokens += (int)o.size();
   }
+  write_step_log(k, step_log, out);
   return out;
 }
 
