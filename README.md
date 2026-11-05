@@ -4,6 +4,9 @@ A Linux-capable RISC-V SoC with a unified-memory AI accelerator (the NPU), desig
 **cost and energy per generated token** for 1–12 B-parameter language models, especially
 agentic ones, on consumer edge devices.
 
+**[Project page](https://broyojo.com/edge-llm-soc/) · [Technical report (PDF)](docs/static/edge-llm-soc.pdf)**
+· David Andrews, Cheng-Jhih Shih, Yingyan (Celine) Lin, Georgia Institute of Technology
+
 * **CPU:** RISC-V RV64GC (Rocket in the RTL prototype), Sv39, running Linux 6.12.
 * **NPU:** attached through **Xnpu**, a custom-0 instruction set extension. It executes 128-byte
   operator descriptors that live in ordinary virtual memory.

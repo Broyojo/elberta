@@ -1,0 +1,6 @@
+extends: existence
+message: "Avoid slashes in running text ('%s')."
+level: warning
+nonword: true
+tokens:
+  - '[A-Za-z]/(?!s\b|kWh|Mtok|GB|token|tok\b)[A-Za-z]+'

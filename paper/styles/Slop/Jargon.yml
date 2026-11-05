@@ -1,0 +1,27 @@
+extends: existence
+message: "Jargon a reader outside the subfield may not know ('%s'). Explain it or remove it."
+level: warning
+ignorecase: true
+tokens:
+  - TileLink
+  - source-ID
+  - slack
+  - hold
+  - placement-aware
+  - netlist
+  - OpInfo
+  - RoCC
+  - Sv39
+  - PTW
+  - P-regs?
+  - descriptor
+  - descriptors
+  - microprogrammed
+  - command buffer
+  - gate-level
+  - back-pressure
+  - bit-exact
+  - verify step
+  - epilogue
+  - re-stream
+  - roofline

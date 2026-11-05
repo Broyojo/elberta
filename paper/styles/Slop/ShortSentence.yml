@@ -1,0 +1,6 @@
+extends: occurrence
+message: "Very short sentence. Merge it unless it is needed."
+level: suggestion
+scope: sentence
+min: 6
+token: '\b\w+\b'

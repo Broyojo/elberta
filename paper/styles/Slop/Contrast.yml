@@ -1,0 +1,15 @@
+extends: existence
+message: "Contrast construction ('%s'). State the fact directly unless the contrast carries information."
+level: warning
+ignorecase: true
+tokens:
+  - ', not '
+  - 'rather than'
+  - 'instead of'
+  - 'not only'
+  - 'not just'
+  - 'less by'
+  - "isn't"
+  - "it's not"
+  - 'whereas'
+  - 'instead'

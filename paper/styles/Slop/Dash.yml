@@ -1,0 +1,9 @@
+extends: existence
+message: "Avoid dashes as punctuation ('%s')."
+level: error
+nonword: true
+tokens:
+  - '—'
+  - '–'
+  - '\s---?\s'
+  - '\w---\w'

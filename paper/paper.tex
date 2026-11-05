@@ -1,0 +1,552 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage{fontspec}
+\newfontfamily\figsans{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold]
+\definecolor{ink}{HTML}{2B2925}
+\definecolor{subink}{HTML}{6F6A62}
+\definecolor{wire}{HTML}{8C867C}
+\definecolor{accent}{HTML}{2E6B66}
+\definecolor{region}{HTML}{E2ECE9}
+\definecolor{stack1}{HTML}{CFDFDB}
+\definecolor{stack2}{HTML}{BDD3CE}
+\definecolor{warm1}{HTML}{EFECE6}
+\definecolor{warm2}{HTML}{E3DFD7}
+\usepackage[hidelinks]{hyperref}
+\sisetup{group-separator={,},group-minimum-digits=4}
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\floatsep}{7pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{0pt}
+
+\begin{document}
+
+\title{An Open RISC-V SoC for Low-Cost Edge LLM Agents\\[2pt]
+\large Technical Report}
+
+\author{\IEEEauthorblockN{David Andrews}
+\IEEEauthorblockA{\textit{School of Computer Science} \\
+\textit{Georgia Institute of Technology}\\
+Atlanta, GA, USA \\
+dandrews47@gatech.edu}
+\and
+\IEEEauthorblockN{Cheng-Jhih Shih}
+\IEEEauthorblockA{\textit{School of Computer Science} \\
+\textit{Georgia Institute of Technology}\\
+Atlanta, GA, USA \\
+cshih63@gatech.edu}
+\and
+\IEEEauthorblockN{Yingyan (Celine) Lin}
+\IEEEauthorblockA{\textit{School of Computer Science} \\
+\textit{Georgia Institute of Technology}\\
+Atlanta, GA, USA \\
+ylin715@gatech.edu}}
+
+\maketitle
+
+\begin{abstract}
+Most of the time and energy a consumer device spends on a language-model token goes to
+reading weights from DRAM. We present an open RISC-V system-on-chip (SoC) designed to
+minimize the cost and energy of each generated token for agentic workloads on models of 2
+to 12 billion parameters. Its neural processing unit (NPU) shares one coherent virtual
+address space with a Linux-capable CPU and is programmed through Xnpu, a small custom
+instruction-set extension whose work items are descriptors in ordinary memory. The
+register-transfer-level (RTL) design boots Linux, passes place-and-route at 28\,nm, and runs
+Qwen3.5 and Gemma models of up to 12B parameters on a field-programmable gate array (FPGA)
+with exactly the tokens of a bit-accurate reference. A PyTorch device runs on the same
+board, and a native engine serves batches of agents with speculative decoding. Board
+measurements calibrate a cost and performance model that guides a search over 200,000
+design points. For Qwen3.5-9B, the selected 4\,nm design is projected to give one agent 139
+tokens per second, or 32 agents 44 tokens per second each at \$0.0055 per million tokens
+and 0.0099\,J per token, 58 times cheaper per token than the cheapest commercial
+edge device.
+\end{abstract}
+
+\section{Introduction}
+LLM agents plan, call tools and read the results in a loop, often generating thousands of
+tokens for one task. Privacy and latency move more of this work onto local devices
+\cite{llamacpp}. Open models such as Qwen3.5 \cite{qwen3} and Gemma \cite{gemma3} with 2 to
+12 billion parameters make this practical, yet they still read gigabytes of weights per
+generated token.
+
+We ask what an SoC built only for this workload should look like when it is judged by the
+cost of the tokens it produces:
+\begin{equation}
+\frac{\$}{\text{token}} = \frac{1}{n}\Big(\frac{C}{L\,u}\,t + E\,p\Big),
+\label{eq:cost}
+\end{equation}
+where $C$ is the capital cost of the device, $L$ its lifetime (3 years), $u$ its utilization
+(50\%), $t$ and $E$ the time and energy of one decoding step that yields $n$ tokens, and $p$
+the electricity price (\$0.182/kWh). A chip can be cheap per token and still too slow to
+use, so we report the Pareto frontier of this cost against the decoding speed each agent
+sees, and we also price whole agentic tasks.
+
+This report describes the design and its evidence. Our contributions are:
+\begin{enumerate}
+\item an open SoC whose NPU shares coherent virtual memory with a RISC-V CPU running Linux,
+with an instruction-set extension, a bit-accurate functional model and Chisel RTL,
+\item a software stack from bare-metal tests to a PyTorch device and a native inference
+engine for hybrid recurrent-attention models with batched speculative decoding,
+\item measurements from RTL simulation, synthesis, place-and-route and an FPGA prototype
+that runs real models from Linux, and
+\item a cost and performance model calibrated on the RTL and the board, and a design-space
+study showing where the cost of a token goes.
+\end{enumerate}
+The repository contains the RTL, software, model and every result cited here.
+
+\section{Background}
+\textbf{Decoding is limited by memory.} A language model generates one token at a time in
+the decode phase. Each step multiplies the current activations by every weight matrix and
+reads the keys and values of earlier tokens from the KV cache. At 4.5 bits per weight
+\cite{gptq}, Qwen3.5-9B reads 4.46\,GB per token. A DRAM byte costs about two hundred times
+the energy of a multiply-accumulate \cite{horowitz}, so decode is bandwidth-bound
+\cite{roofline}. Prefill, which processes the prompt, is compute-bound because many prompt
+tokens share each weight read \cite{splitwise}.
+
+\textbf{More tokens per weight read.} Batching advances several agents in one step
+\cite{vllm}. Speculative decoding \cite{specdec} drafts $k$ tokens cheaply and verifies them
+together. Qwen3.5 ships a multi-token-prediction (MTP) head for drafting \cite{mtp}. Both
+trade cheap arithmetic for scarce bandwidth.
+
+\textbf{Hybrid models.} Three of every four Qwen3.5 layers are Gated DeltaNet layers
+\cite{gdn}, which keep a fixed-size recurrent state per head instead of a growing KV cache.
+Their cost per token does not grow with context, but every sequence and head owns a
+$128\times128$ state that a step must read and update. In a batched speculative step this
+state work rivals the weight stream.
+
+\textbf{RISC-V accelerators.} RISC-V \cite{riscv} reserves opcode space for custom
+extensions. Rocket Chip \cite{rocket} passes such instructions to an accelerator through its
+RoCC interface, and Chipyard \cite{chipyard} assembles complete SoCs from these parts.
+Gemmini \cite{gemmini}, the closest prior accelerator of this kind, computes out of a private
+scratchpad that software fills. Our NPU reads its operands from virtual memory shared with
+the CPU, so tensors are never copied.
+
+\section{Architecture}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, font=\figsans\fontsize{6.3}{7.3}\selectfont,
+  >={Stealth[length=2.4pt, width=2.4pt]},
+  box/.style={rounded corners=2pt, inner sep=0pt, align=center, text=ink, anchor=north west},
+  wire/.style={draw=wire, line width=0.5pt},
+  lbl/.style={font=\figsans\fontsize{5.4}{6.0}\selectfont, text=subink, inner sep=1.5pt, align=center}]
+\fill[stack2, rounded corners=3pt] (2.46,0.48) rectangle (8.21,-1.26);
+\fill[stack1, rounded corners=3pt] (2.38,0.40) rectangle (8.13,-1.34);
+\fill[region, rounded corners=3pt] (2.3,0.32) rectangle (8.05,-1.42);
+\draw[accent, line width=0.5pt] (8.27,0.48) -- (8.33,0.48) -- (8.33,-1.42) -- (8.27,-1.42);
+\node[anchor=west, inner sep=0pt, font=\figsans\fontsize{6.3}{7.3}\selectfont, text=accent] at (8.39,-0.47) {3×};
+\node[anchor=north west, inner sep=0pt, font=\figsans\bfseries\fontsize{6.3}{7.3}\selectfont, text=accent] at (2.4,0.22) {NPU tile};
+\node[box, fill=warm1, minimum width=1.5cm, minimum height=1.74cm] at (0,0.32) {RISC-V CPU\\(Linux)};
+\node[box, fill=white, minimum width=1.77cm, minimum height=0.56cm] at (2.4,-0.06) {Frontend};
+\node[box, fill=white, minimum width=1.77cm, minimum height=0.56cm] at (4.29,-0.06) {Matrix unit\\16×32×32};
+\node[box, fill=white, minimum width=1.77cm, minimum height=0.56cm] at (6.18,-0.06) {Vector unit\\4 engines};
+\node[box, fill=white, minimum width=3.66cm, minimum height=0.56cm] at (2.4,-0.74) {Memory access and TLB};
+\node[box, fill=white, minimum width=1.77cm, minimum height=0.56cm] at (6.18,-0.74) {Copy and gather};
+\node[box, fill=warm1, minimum width=8.05cm, minimum height=0.42cm] at (0,-1.66) {Shared coherent L2 cache};
+\node[box, fill=warm2, minimum width=8.05cm, minimum height=0.42cm] at (0,-2.28) {12\,GB LPDDR5X-9600, 256 bits};
+\draw[wire, ->] (1.5,-0.34) -- node[lbl, above] {Xnpu} (2.4,-0.34);
+\draw[wire, <->] (1.5,-1.02) -- node[lbl, above] {page\\walk} (2.4,-1.02);
+\draw[wire, <->] (0.75,-1.42) -- (0.75,-1.66);
+\draw[wire, <->] (4.23,-1.3) -- (4.23,-1.66);
+\draw[wire, <->] (4.03,-2.08) -- (4.03,-2.28);
+\end{tikzpicture}
+\caption{The SoC. The CPU issues Xnpu instructions over RoCC. Each NPU tile reads its
+descriptors and tensors through the page tables of the calling process and the coherent L2,
+so nothing is copied. The selected design has three tiles, one per DRAM port.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{SoC and unified memory}
+The host CPU (Fig.~\ref{fig:arch}) is a Rocket RV64GC core \cite{rocket} running Linux 6.12
+in the RTL prototype. The product would use an out-of-order core such as SonicBOOM
+\cite{boom}, since the CPU only tokenizes, samples and runs tools. The NPU attaches as a RoCC
+co-processor but masters the system bus through its own port, so all of its traffic passes
+through the inclusive second-level (L2) cache that it shares coherently with the CPU. Its
+translation lookaside buffer (TLB) walks the page tables of the issuing process. A pointer to a PyTorch \cite{pytorch} tensor is therefore a
+valid NPU operand. A small kernel patch makes the custom instructions legal in user mode
+and drains the NPU and flushes its TLB on every address-space switch and kernel TLB flush.
+
+\subsection{The Xnpu instruction set}
+Xnpu adds seven custom-0 instructions (Table~\ref{tab:isa}). Work is described by 128-byte
+descriptors in ordinary memory. Each specifies a matrix multiply (GEMM), a vector program
+(VEC), a gather, a 2-D copy, or a control operation on 64 parameter registers. Any field can
+be marked indirect and read from a parameter register at execution time. A whole decode step
+is therefore recorded once as a command buffer and replayed with one \texttt{npu.exec},
+changing only a few registers such as the KV length. Two control descriptors, a store of a
+register to memory and a wait for a memory word, let several NPU tiles synchronize among
+themselves without the CPU.
+
+\begin{table}[t]
+\centering
+\caption{Xnpu instructions (RISC-V custom-0, RoCC R-type)}
+\label{tab:isa}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Instruction & Effect \\
+\midrule
+\texttt{npu.exec} & enqueue $n$ descriptors at a virtual address \\
+\texttt{npu.setr} / \texttt{npu.getr} & write or read a parameter register, in order \\
+\texttt{npu.fence} & wait for completion, return the error status \\
+\texttt{npu.status} & non-blocking busy and queue depth \\
+\texttt{npu.cfg} & reset counters, flush the NPU TLB \\
+\texttt{npu.perf} & read a counter or the capability word \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{NPU tile}
+\textbf{Memory access.} Engines see virtual byte streams packed into 64-byte beats whatever
+the alignment. The direct memory access (DMA) unit splits them into cache-line transactions, translates each line, keeps
+reads in order through a reorder buffer, and realigns data with 1024-bit shifters. Each read
+client stages its next request and reads four lines ahead, so one client streams about a line
+per cycle. On the product tile at an LPDDR5X-like latency, a cold INT4 weight stream sustains
+61.4\,B per cycle of a 64-byte port.
+
+\textbf{Matrix unit.} Each lane of the matrix unit (MXU) computes an exact INT8$\times$INT4 (or INT8) dot
+product over a 32-element block per cycle and adds it to an FP32 accumulator with one fused
+multiply-add per block scale, matching block-scaled quantized checkpoints \cite{mx}. Accumulator
+updates interleave over the depth of the fused multiply-add pipeline, so the RTL reproduces the sequential
+accumulation order of the reference bit for bit. An FP32 mode handles the recurrent state
+products of Gated DeltaNet. The GEMM engine keeps $m_{res}$ tiles of activation rows resident
+in its scratchpad, so one pass over the weights serves a whole speculative batch: the selected
+design keeps 128 rows, enough for 32 agents verifying 4 tokens each. Its epilogue streams
+accumulating updates at the step rate and prefetches the next block's old rows. It skips empty
+column groups of narrow products and reads its activation operand either row-major or transposed.
+
+\textbf{Vector unit.} The vector unit (VXU) runs microprograms of up to 128 micro-operations over strided
+views with three input and two output streams, in seven number formats. A library of 58
+general programs (softmax, normalizations, rotary embeddings, quantizers, transcendentals at
+0.5 to 6 ulp) and 42 fused programs for the LLM engine lives in memory. A hardware
+\texttt{EXP2} operation is accurate to 1.04 ulp. Programs are short loops over 256-element
+chunks, so one engine gains nothing from more than 64 lanes. A tile therefore holds several
+engines: a VEC descriptor flagged asynchronous goes to the first free engine and the
+sequencer moves on, and software divides row-local programs across engines.
+
+\textbf{Tiles.} Each LPDDR5X port feeds one tile with its own MXU, scratchpad and engines.
+A step runs tensor-parallel across tiles: weight GEMMs split by output columns, recurrent
+state work by (sequence, head) pairs. On the RTL, two and four tiles run synchronized decode
+steps bit-exactly, at about 240 and 436 cycles per barrier.
+
+\section{Software}
+\textbf{Runtime and Linux.} \texttt{libnpu} wraps the instructions, builds descriptors, caches
+microprograms and provides a host-emulation backend over the functional model, so all
+software runs unchanged on a workstation, on instruction-set simulators (Spike, QEMU) and on
+the hardware. On Linux it waits for long jobs by polling \texttt{npu.status} before the final
+fence, which keeps the hart interruptible.
+
+\textbf{PyTorch.} A PrivateUse1 device named \texttt{npu} implements about 70 native ATen
+kernels and a W4A8 linear operator. Every other operator falls back to the CPU without
+copying, because the storages alias the same memory. All 678 FP32 and 552 BF16 cases tested
+from PyTorch's OpInfo database pass, including sparse layouts.
+
+\textbf{Native engine.} \texttt{npu-llm} runs Qwen3.5 and Gemma 4 from 4-bit GPTQ weights
+\cite{gptq} with 8-bit activations. It records each step shape once as a command buffer.
+A batch of any size decodes with MTP speculation in three NPU executions per round: one
+verify graph for every sequence's $k+1$ rows, one fix-up after acceptance, and one draft
+graph. The main techniques are:
+\begin{itemize}
+\item \emph{Grouped attention.} The query heads that share a KV head form the rows of one
+GEMM, so each K and V block is read once. The KV cache is INT4 with a per-head Hadamard
+rotation. K has one scale per 32 elements and V one per token.
+\item \emph{Deferred Gated DeltaNet verify.} The verify step computes outputs for all $T$
+draft rows from the old state with a chunked delta rule expressed as two batched GEMMs per
+layer, and updates the state once after acceptance. A lazy variant folds every other step's
+update into the next. Small $T\times T$ factors use a decay recurrence and a forward sweep.
+\item \emph{Fewer vector passes.} The short convolution reads its window once; its SiLU is
+applied by the two programs that read its output. The key and query norms run in one pass
+and write both value heads that share a key head.
+\item \emph{Shared prefix.} When all sequences in a batch share a prompt prefix, such as the
+system prompt and tool definitions of one agent application, the prefix's keys and values
+are read once for the batch.
+\end{itemize}
+
+\section{Verification}
+A C++ functional model, written against the instruction set and checked against NumPy and
+PyTorch references, is the single golden reference. Table~\ref{tab:verif} lists the
+verification steps from the model to the board.
+
+\begin{table}[t]
+\centering
+\caption{Verification, from the reference to the board}
+\label{tab:verif}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}p{2.55cm}p{5.6cm}@{}}
+\toprule
+Level & Result \\
+\midrule
+Engine RTL & bit-exact against the model under random memory latency, bandwidth and stalls: VXU 219 cases at 8, 16 and 64 lanes; GEMM 28 cases on up to 5 MXU shapes \\
+SoC RTL & Rocket, L2 and NPU in Verilator: bare-metal tests, an MLP block as one command buffer, 1, 2 and 4 synchronized tiles, 2 and 4 VXU engines \\
+Linux on RTL & boots at 453M cycles, single core and SMP; user programs drive the NPU through virtual memory \\
+Gate level & the routed 28\,nm netlist passes the SoC tests and generates the RTL's tokens \\
+FPGA & Qwen3.5-0.8B and 9B, Gemma-4-12B: tokens identical to the reference with speculation, INT4 KV, 21k-token contexts and batches of 32 \\
+PyTorch on FPGA & 27 of 27 kernels and 24 of 24 operators bit-identical to emulation; Qwen3.5-0.8B through Hugging Face transformers generates the CPU reference's tokens \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Testing at each step found bugs the earlier ones could not. The FPGA found a fence that did not
+wait (a RoCC response does not stall the hart until its register is read), NPU translations
+that survived \texttt{munmap}, and vector programs cached across address spaces. RTL
+simulation found a reused bus transaction identifier.
+
+\section{Physical design and prototype}
+\textbf{Synthesis.} We synthesize the engines with Synopsys Design Compiler in TSMC 28HPC+
+at 1\,GHz with switching activity from simulation. One MXU lane takes \SI{14342}{\micro\metre\squared}
+at 0.27\,pJ per MAC. A 64-lane VXU engine takes 1.32\,mm$^2$ of cells. The same RTL with
+7\,nm cells takes 0.14 times the area and 0.39 times the energy.
+
+\textbf{Place and route.} A Linux-capable test chip with one Rocket core and a small NPU is
+placed and routed in Fusion Compiler and signed off in PrimeTime: 4.48\,mm$^2$ of cells
+of which 2.6 are SRAM macros, 0.19\,W, setup within 0.02\,ns of a 1\,GHz clock and no hold
+violations after a placement-aware repair. Gate-level simulation of the routed netlist passes.
+The same SoC with four VXU engines per tile doubles to 8.97\,mm$^2$: each added 8-lane engine
+costs 0.54\,mm$^2$ of standard cells, 0.32 of it for its five memory clients, and 0.96\,mm$^2$
+of SRAM macros. It closes at about 855\,MHz. The failing paths are the vector store drains and
+memory-client queues, where hold repairs on clock-gated flip-flops consume the setup margin.
+A pipeline register added after the drain's shift is in place-and-route.
+
+\textbf{FPGA.} The SoC RTL runs at 50\,MHz on an AMD VCU128 board with one reduced NPU tile
+(4$\times$8-lane MXU, two 16-lane VXU engines) and 12\,GB of memory, which the CPU and NPU
+share. Linux runs from the board, with models stored in a persistent-memory region mapped with
+2\,MB pages.
+
+\section{Cost and performance model}
+The model counts every operation of a decode, verify or prefill step from each model's
+configuration, follows the RTL's tiling exactly, uses the real vector programs, and applies
+draft acceptance rates measured under the NPU's number formats. Time per operation is the
+larger of its compute and its memory traffic, plus fixed costs per descriptor. Costs include
+wafer prices with yield, LPDDR5X at \$15/GB, packaging, the board, and the one-time engineering
+cost spread over one million units. Energy combines DRAM at 5\,pJ/bit with synthesized logic
+and SRAM energies scaled by node.
+
+\textbf{Calibration.} Because the board runs the RTL, it tests the model directly. Per-descriptor
+profiles of real models on the board compare every category of work, and whole steps of
+batched speculative decoding of Qwen3.5-9B take 4 to 7\% longer than the model predicts (Fig.~\ref{fig:board}).
+The largest remaining gaps are the LM head, which suffers TLB misses on the board, and the
+weight GEMMs.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_board.pdf}
+\caption{Model error against the FPGA board for batched speculative decoding of Qwen3.5-9B,
+4 to 32 agents and 1 to 4 drafts. Negative values mean the board is slower than the model.}
+\label{fig:board}
+\end{figure}
+
+\textbf{What the board taught the model.} Profiling on the board and in emulation repeatedly
+found costs the model had missed, and each changed the selected design or its projection.
+The recurrent layers' vector operations requested 18\,GB per verify step when written as
+per-pair chains. Rewriting them as two batched GEMMs cut that to under 4\,GB. Small
+$T\times T$ factors cost per row rather than per lane. A design point with 1,024 vector lanes
+could not be built, because one engine holds at most 64, which led to several engines per tile.
+The recurrent state product pads its rows to a power of two. Each correction moved the
+projected cost of the selected chip by up to a quarter. The figures in this report include all of
+them.
+
+\section{Results}
+\subsection{Design space and the selected chip}
+We sweep the process node (28 to 4\,nm), clock, MXU shape, scratchpad, vector lanes, memory
+bus width and speed, batch size and draft length, keeping each design within a 25\,W fanless
+budget. Fig.~\ref{fig:pareto} shows that all commercial devices lie more than an order of
+magnitude above the frontier for Qwen3.5-9B. The cheapest tokens come from batching agents,
+and the fastest single agents come from wider buses and longer speculation.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_pareto.pdf}
+\caption{Projected cost per million tokens against decode speed per agent for Qwen3.5-9B.
+Light points are design and operating points within 25\,W, lines trace each node's Pareto
+frontier, and diamonds mark commercial edge devices at retail price and batch size one. Stars mark
+the selected chip serving 32 agents and one agent. Batched designs give each agent the same speed
+more cheaply than the single-agent point.}
+\label{fig:pareto}
+\end{figure}
+
+We select the cheapest design that still gives every agent 30 tokens per second
+(Table~\ref{tab:chip}). Its die is set by the DRAM interface, and DRAM dominates its bill of
+materials, so extra compute barely changes the total cost.
+
+\begin{table}[t]
+\centering
+\caption{The selected chip and its projected results on Qwen3.5-9B}
+\label{tab:chip}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Process and clock & 4\,nm, 1.7\,GHz \\
+NPU & 3 tiles, each a 16$\times$32$\times$32 MXU, \\
+ & 2\,MB scratchpad and 4$\times$64-lane VXU \\
+Compute & 167 INT8$\times$INT4 TOPS, 768 vector lanes \\
+Memory & 12\,GB LPDDR5X-9600, 256 bits, 307\,GB/s \\
+Die area & 50\,mm$^2$ (DRAM interface 26, VXU 6.9, MXU 4.8) \\
+Bill of materials & \$334 (DRAM 180, NRE 90, board 40, die 16) \\
+Peak power & 22.9\,W \\
+\midrule
+1 agent, 5 drafts & 139 tok/s, \$0.056/Mtok, 0.095\,J \\
+32 agents, 3 drafts & 32$\times$44 tok/s, \$0.0055/Mtok, 0.0099\,J \\
+Agent task & 35\,s, \$0.00027, 453\,J \\
+6k shared prefix & 32$\times$47 tok/s, \$0.0051/Mtok \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\parbox{\columnwidth}{\scriptsize Agent task: a cached 6k-token prompt, then 15 turns of 800
+tokens of tool output in and 250 tokens out. Context 8k tokens. Energy is per token.}
+\end{table}
+
+\subsection{Where the time goes}
+Fig.~\ref{fig:step} divides a 32-agent verify step. The Gated DeltaNet layers take the largest
+share: every (sequence, head) pair owns a state that the step reads and updates, and its vector
+operations are bound by the bytes they request. The weight GEMMs read each weight once for all
+128 verify rows. Attention reads an INT4 KV cache at 8k tokens and round-trips its scores through
+memory.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_step.pdf}
+\caption{Projected time of one speculative step of Qwen3.5-9B on the selected chip, 32 agents
+with 3 drafts each at 8k tokens of context.}
+\label{fig:step}
+\end{figure}
+
+\subsection{Per model, per task, and sensitivity}
+Table~\ref{tab:models} evaluates the selected chip on five models. Against the cheapest
+commercial device, the Jetson Orin Nano Super at about 20 tokens per second and \$0.48 per
+million tokens on Qwen3.5-9B, our design marked up 1.5 times is 2.2 times cheaper per token for
+one agent without speculation, 5.8 times with it, and 58 times when 32 agents share the chip.
+
+\begin{table}[t]
+\centering
+\caption{The selected chip on each model}
+\label{tab:models}
+\setlength{\tabcolsep}{1.9pt}
+\footnotesize
+\begin{tabular}{@{}lrrrrrc@{}}
+\toprule
+ & & \multicolumn{2}{c}{One agent} & \multicolumn{2}{c}{Many agents} & \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Model & Prefill & tok/s & \$/Mtok & tok/s & \$/Mtok & Adv.$\times$ \\
+\midrule
+Qwen3.5-2B & \num{11056} & 332 & 0.023 & 48$\times$64 & 0.0025 & 3.3 (1.6) \\
+Qwen3.5-4B   & \num{4408} & 208 & 0.037 & 32$\times$50 & 0.0048 & 4.6 (1.8) \\
+Qwen3-8B & \num{3787} & 48 & 0.163 & 4$\times$34 & 0.0566 & 1.9 (1.9) \\
+Qwen3.5-9B   & \num{3386} & 139 & 0.056 & 32$\times$44 & 0.0055 & 5.8 (2.2) \\
+Gemma-4-12B  & \num{3347} & 121 & 0.064 & 8$\times$87  & 0.0113 & 7.5 (2.1) \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\parbox{\columnwidth}{\scriptsize Prefill in tokens/s for a 4,096-token prompt. Many agents:
+agents $\times$ tok/s each at the cheapest batch giving at least 30\,tok/s each. Adv.: the
+cheapest commercial cost per token over ours (bill of materials $\times1.5$) for one agent,
+with and without speculation.}
+\end{table}
+
+The capital term of \eqref{eq:cost} dominates, so utilization and production volume move the
+32-agent cost most (Table~\ref{tab:sens}). Utilization shifts commercial devices by the same
+factor, while low volume raises only ours, since the engineering cost then spreads over fewer
+chips. Numerics matter less: an INT8 KV cache fits only 24 agents and costs 18\% more. If the
+four-engine tile closes timing 13\% below its target clock, the model adds a fourth tile for
+bandwidth and the cost per token does not rise.
+
+\begin{table}[t]
+\centering
+\caption{Sensitivity of the 32-agent cost on Qwen3.5-9B}
+\label{tab:sens}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Case & \$ per Mtok \\
+\midrule
+Base & 0.0055 \\
+Utilization 10\% and 100\% & 0.026 and 0.0030 \\
+Volume 100k and 10M units & 0.018 and 0.0043 \\
+DRAM at \$10 and \$22 per GB & 0.0046 and 0.0068 \\
+INT8 KV cache (24 agents) & 0.0065 \\
+FP32 recurrent state & 0.0059 \\
+Draft acceptance 0.6 at every position & 0.0081 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Quality.} Quantization costs little accuracy. With GPTQ 4-bit weights and LM head,
+8-bit activations and an INT4 KV cache, Qwen3.5-9B scores 94 of the first 100 GSM8K problems
+\cite{gsm8k}, as with an INT8 cache, and its WikiText perplexity \cite{wikitext} at 2k tokens is
+8.190 against 8.198 with INT8. Over 2.2k long-context decode positions it keeps 87.6\% top-1
+agreement with FP32 (86.0\% with the INT4 cache). Its MTP head yields 3.0 tokens per agent per step with three drafts.
+
+\section{Limitations}
+The product numbers are projections from a model calibrated on the RTL and on a 50\,MHz FPGA
+whose single reduced tile has 8 resident rows instead of 128, so batch-level effects such as
+the shared prefix cannot be measured there. The three-tile chip has not been built. The routed
+chip is a 28\,nm test chip, the four-engine configuration does not yet close timing at 1\,GHz,
+and product clocks are extrapolated from it. Acceptance is measured with greedy decoding on
+prompts under 3k tokens, and commercial devices are compared without speculative decoding.
+
+\section{Conclusion}
+For edge LLM agents, memory sets the cost of a token. Sharing coherent memory between the CPU
+and the NPU removes copies and gives full PyTorch coverage, and spending cheap compute on
+speculation and batching turns that memory into more tokens per byte. Calibrated against an
+FPGA running the RTL, our open RISC-V SoC is projected to serve 32 agents at
+\$0.0055 per million tokens, 58 times below the cheapest commercial edge device.
+
+\section*{Acknowledgment}
+We thank the EIC Lab at Georgia Tech for access to the synthesis, HLS and place-and-route
+tools and the FPGA platform. Much of the implementation was carried out with an AI coding
+agent (Claude Code) working from our specification, and all results were produced by the
+tools and tests described above.
+
+\begin{thebibliography}{99}
+\footnotesize
+\setlength{\itemsep}{0pt}
+\bibitem{llamacpp} G.~Gerganov \emph{et al.}, ``llama.cpp: LLM inference in C/C++,'' GitHub, 2023.
+\bibitem{qwen3} A.~Yang \emph{et al.}, ``Qwen3 technical report,'' arXiv:2505.09388, 2025.
+\bibitem{gemma3} Gemma Team, ``Gemma 3 technical report,'' arXiv:2503.19786, 2025.
+\bibitem{gptq} E.~Frantar, S.~Ashkboos, T.~Hoefler, and D.~Alistarh, ``GPTQ: Accurate
+post-training quantization for generative pre-trained transformers,'' in \emph{Proc. ICLR}, 2023.
+\bibitem{horowitz} M.~Horowitz, ``Computing's energy problem (and what we can do about it),''
+in \emph{Proc. ISSCC}, 2014, pp.~10--14.
+\bibitem{roofline} S.~Williams, A.~Waterman, and D.~Patterson, ``Roofline: An insightful visual
+performance model for multicore architectures,'' \emph{Commun. ACM}, vol.~52, no.~4, pp.~65--76, 2009.
+\bibitem{splitwise} P.~Patel \emph{et al.}, ``Splitwise: Efficient generative LLM inference using
+phase splitting,'' in \emph{Proc. ISCA}, 2024.
+\bibitem{vllm} W.~Kwon \emph{et al.}, ``Efficient memory management for large language model
+serving with PagedAttention,'' in \emph{Proc. SOSP}, 2023.
+\bibitem{specdec} Y.~Leviathan, M.~Kalman, and Y.~Matias, ``Fast inference from transformers via
+speculative decoding,'' in \emph{Proc. ICML}, 2023.
+\bibitem{mtp} F.~Gloeckle \emph{et al.}, ``Better \& faster large language models via multi-token
+prediction,'' in \emph{Proc. ICML}, 2024.
+\bibitem{gdn} S.~Yang, J.~Kautz, and A.~Hatamizadeh, ``Gated delta networks: Improving Mamba2
+with delta rule,'' in \emph{Proc. ICLR}, 2025.
+\bibitem{riscv} A.~Waterman and K.~Asanovi\'c, Eds., \emph{The RISC-V Instruction Set Manual,
+Volume I: Unprivileged ISA}. RISC-V International, 2019.
+\bibitem{rocket} K.~Asanovi\'c \emph{et al.}, ``The Rocket Chip generator,'' UC Berkeley, Tech.
+Rep. UCB/EECS-2016-17, 2016.
+\bibitem{chipyard} A.~Amid \emph{et al.}, ``Chipyard: Integrated design, simulation, and
+implementation framework for custom SoCs,'' \emph{IEEE Micro}, vol.~40, no.~4, 2020.
+\bibitem{gemmini} H.~Genc \emph{et al.}, ``Gemmini: Enabling systematic deep-learning architecture
+evaluation via full-stack integration,'' in \emph{Proc. DAC}, 2021.
+\bibitem{boom} J.~Zhao, B.~Korpan, A.~Gonzalez, and K.~Asanovi\'c, ``SonicBOOM: The 3rd generation
+Berkeley out-of-order machine,'' in \emph{Proc. CARRV}, 2020.
+\bibitem{mx} B.~D.~Rouhani \emph{et al.}, ``Microscaling data formats for deep learning,''
+arXiv:2310.10537, 2023.
+\bibitem{pytorch} A.~Paszke \emph{et al.}, ``PyTorch: An imperative style, high-performance deep
+learning library,'' in \emph{Proc. NeurIPS}, 2019.
+\bibitem{wikitext} S.~Merity, C.~Xiong, J.~Bradbury, and R.~Socher, ``Pointer sentinel mixture
+models,'' in \emph{Proc. ICLR}, 2017.
+\bibitem{gsm8k} K.~Cobbe \emph{et al.}, ``Training verifiers to solve math word problems,''
+arXiv:2110.14168, 2021.
+\end{thebibliography}
+
+\end{document}

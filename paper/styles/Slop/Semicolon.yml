@@ -1,0 +1,6 @@
+extends: existence
+message: "Avoid semicolons. Split the sentence."
+level: error
+nonword: true
+tokens:
+  - ';'

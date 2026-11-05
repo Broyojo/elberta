@@ -1,0 +1,46 @@
+extends: conditional
+message: "'%s' has no definition before its first use."
+level: warning
+ignorecase: false
+first: '\b([A-Z][A-Z0-9]{1,6}s?)\b'
+second: '\(([A-Z][A-Z0-9]{1,6})\)'
+exceptions:
+  - CPU
+  - CPUs
+  - DRAM
+  - GB
+  - MB
+  - GHz
+  - MHz
+  - RISC
+  - LLM
+  - PDF
+  - FP32
+  - BF16
+  - INT8
+  - INT4
+  - II
+  - IEEE
+  - USA
+  - GA
+  - EIC
+  - AI
+  - SIMD
+  - TOPS
+  - RTL
+  - LPDDR5X
+  - PHY
+  - GSM8K
+  - GPTQ
+  - MAC
+  - SRAM
+  - KV
+  - MTP
+  - SoC
+  - NPU
+  - FPGA
+  - HLS
+  - AMD
+  - SoCs
+  - ISA
+  - SSO

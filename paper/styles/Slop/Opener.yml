@@ -1,0 +1,13 @@
+extends: existence
+message: "Formulaic phrasing ('%s')."
+level: warning
+ignorecase: true
+tokens:
+  - 'that is'
+  - 'this is'
+  - 'so the'
+  - 'in other words'
+  - 'the answer is'
+  - 'the result is'
+  - 'what matters'
+  - 'the key'

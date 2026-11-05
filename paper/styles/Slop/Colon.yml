@@ -1,0 +1,6 @@
+extends: existence
+message: "Avoid colons in running text ('%s')."
+level: warning
+nonword: true
+tokens:
+  - '[A-Za-z)]:\s'

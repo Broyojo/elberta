@@ -1,0 +1,152 @@
+"""Figures of the tech report (run from the repo root with matplotlib: .venv/bin/python paper/make_figs.py ROWS.json).
+
+ROWS.json: the design points of `model/dse.py --model qwen3.5-9b --alpha 0.875 --out ROWS.json`.  Also reads
+paper/report_numbers.json (paper/report_numbers.py) and the board comparisons docs/results/fpga/model_vs_fpga_*.json.  Writes
+paper/fig_pareto.pdf, fig_step.pdf, fig_board.pdf and PNG copies for the project page (docs/static/img/)."""
+import glob
+import json
+import os
+import sys
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib import font_manager  # noqa: E402
+from matplotlib.ticker import NullLocator  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "model"))
+from compare import PLATFORMS, scaled_tps, usd_per_mtok  # noqa: E402
+from dse import pareto  # noqa: E402
+
+for f in glob.glob(os.path.expanduser("~/Library/Caches/TectonicProject.Tectonic/bundles/data/*/texgyreheros-*.otf")):
+    font_manager.fontManager.addfont(f)
+INK, SUB, EDGE, GRID, CLOUD = "#2B2925", "#6F6A62", "#B9B3A8", "#ECE8E1", "#D9D3C7"
+ACCENT = "#2E6B66"
+SER = {"N4": "#2E6B66", "N6": "#C2873A", "N12": "#7A8AA6"}
+NM = {"N4": "4 nm", "N6": "6 nm", "N12": "12 nm"}
+plt.rcParams.update({"font.family": "TeX Gyre Heros", "mathtext.fontset": "custom", "mathtext.rm": "TeX Gyre Heros",
+                     "font.size": 6.5, "pdf.fonttype": 42, "text.color": INK, "axes.labelcolor": INK,
+                     "axes.edgecolor": EDGE, "axes.linewidth": 0.5, "xtick.color": SUB, "ytick.color": SUB,
+                     "xtick.major.width": 0.5, "ytick.major.width": 0.5, "ytick.minor.width": 0.4})
+OUT = os.path.join(ROOT, "paper")
+IMG = os.path.join(ROOT, "docs/static/img")
+os.makedirs(IMG, exist_ok=True)
+NUM = json.load(open(os.path.join(OUT, "report_numbers.json")))
+
+
+def save(fig, name):
+    fig.savefig(os.path.join(OUT, f"{name}.pdf"), dpi=300)
+    fig.savefig(os.path.join(IMG, f"{name}.png"), dpi=300)
+    plt.close(fig)
+    print("wrote", name)
+
+
+def clean(ax):
+    ax.grid(True, color=GRID, lw=0.4)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+
+
+def fig_pareto(rows_path):
+    rows = [r for r in json.load(open(rows_path)) if r["peak_w"] <= 25.0]  # the 25 W budget of model/study.py
+    fig, ax = plt.subplots(figsize=(3.45, 1.75))
+    ax.scatter([r["tps_stream"] for r in rows], [r["usd_mtok"] for r in rows], s=1.2, color=CLOUD, alpha=0.3,
+               linewidths=0, rasterized=True, label="design points")
+    for n, c in SER.items():
+        fr = pareto([r for r in rows if r["node"] == n], "tps_stream", "usd_mtok")
+        ax.plot([p["tps_stream"] for p in fr], [p["usd_mtok"] for p in fr], "-o", color=c, lw=1.0, ms=1.6,
+                label=f"{NM[n]} frontier")
+    offs = {"Rockchip RK3588 SBC": (-3, -9), "NVIDIA Jetson Orin Nano Super": (5, -2), "Apple Mac mini M4 (16GB)": (-6, 4),
+            "Apple Mac mini M4 Pro (24GB)": (4, -2), "NVIDIA Jetson AGX Thor": (4, -2), "AMD Strix Halo (Framework 128GB)": (4, -2)}
+    short = {"Rockchip RK3588 SBC": "RK3588", "NVIDIA Jetson Orin Nano Super": "Orin Nano Super",
+             "Apple Mac mini M4 (16GB)": "M4", "Apple Mac mini M4 Pro (24GB)": "M4 Pro", "NVIDIA Jetson AGX Thor": "AGX Thor",
+             "AMD Strix Halo (Framework 128GB)": "Strix Halo"}
+    for p in PLATFORMS:
+        t = scaled_tps(p, 4.46)
+        y = usd_per_mtok(p.price_usd, t, p.power_w)
+        ax.plot([t], [y], "D", color="#4A4640", ms=2.4)
+        ax.annotate(short[p.name], (t, y), textcoords="offset points", xytext=offs[p.name], fontsize=5.4, color=SUB)
+    ax.plot([], [], "D", color="#4A4640", ms=2.4, ls="none", label="commercial devices")
+    a = NUM["q9"]["agents32"]
+    ax.plot([a["tps_stream"]], [a["usd_mtok"]], "*", color=INK, ms=6, zorder=5)
+    ax.annotate("selected chip, 32 agents", (a["tps_stream"], a["usd_mtok"]), textcoords="offset points", xytext=(5, -6),
+                fontsize=5.5)
+    o = NUM["q9"]["one_agent"]
+    ax.plot([o["tps_stream"]], [o["usd_mtok"]], "*", color=INK, ms=6, zorder=5)
+    ax.annotate("one agent", (o["tps_stream"], o["usd_mtok"]), textcoords="offset points", xytext=(5, -6), fontsize=5.5)
+    ax.set_yscale("log")
+    ax.set_xlim(0, 215)
+    ax.set_ylim(2e-3, 5)
+    ax.set_xlabel("Decode speed per agent (tokens/s)")
+    ax.set_ylabel("\\$ per million tokens")
+    clean(ax)
+    ax.yaxis.set_minor_locator(NullLocator())
+    leg = ax.legend(frameon=False, fontsize=5.5, loc="upper right")
+    leg.legend_handles[0].set_sizes([10])
+    leg.legend_handles[0].set_alpha(1)
+    fig.tight_layout(pad=0.2)
+    save(fig, "fig_pareto")
+
+
+def fig_step():
+    b = NUM["q9"]["step_breakdown_ms"]
+    order = ["Gated DeltaNet", "weight GEMMs", "attention", "MTP drafts and CPU", "other vector ops", "LM head", "KV rotations"]
+    cols = [ACCENT, "#5E918C", "#C2873A", "#7A8AA6", "#A9A396", "#D2B98E", "#CFC9BD"]
+    fig, ax = plt.subplots(figsize=(3.45, 1.2))
+    x = 0.0
+    for name, c in zip(order, cols):
+        w = b[name]
+        ax.barh([0], [w], left=x, color=c, height=0.5, edgecolor="white", linewidth=0.6)
+        if w > 4.5:
+            ax.text(x + w / 2, 0, f"{w:.1f}", ha="center", va="center", fontsize=5.5,
+                    color="white" if c in (ACCENT, "#5E918C", "#7A8AA6") else INK)
+        x += w
+    handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in cols]
+    ax.legend(handles, [f"{n} ({b[n]:.1f})" for n in order], frameon=False, fontsize=5.2, ncol=3,
+              loc="upper center", bbox_to_anchor=(0.5, -0.32), handlelength=0.9, columnspacing=0.9)
+    ax.set_xlim(0, x)
+    ax.set_yticks([])
+    ax.tick_params(labelsize=5.8, length=2)
+    ax.set_title(f"Milliseconds of one {x:.1f} ms step: 32 agents, 3 drafts, 8k context", fontsize=6.2, loc="left",
+                 pad=3, color=INK)
+    for s in ("top", "right", "left"):
+        ax.spines[s].set_visible(False)
+    fig.tight_layout(pad=0.2)
+    save(fig, "fig_step")
+
+
+def fig_board():
+    runs = []
+    labels = {"v16b23": "k = 2", "v16b24": "k = 1, 4", "v17b25": "k = 3, one and two VXU engines"}
+    for tag, lab in labels.items():
+        for r in json.load(open(os.path.join(ROOT, f"docs/results/fpga/model_vs_fpga_{tag}.json"))):
+            runs.append((lab, r["B"], r["measured_mcycles_per_step"], r["model_mcycles_per_step"]))
+    fig, ax = plt.subplots(figsize=(3.45, 1.5))
+    mk = {"k = 2": ("o", "#7A8AA6"), "k = 1, 4": ("s", "#C2873A"), "k = 3, one and two VXU engines": ("D", ACCENT)}
+    for lab, (m, c) in mk.items():
+        pts = [r for r in runs if r[0] == lab]
+        ax.scatter([p[2] for p in pts], [100 * (p[3] / p[2] - 1) for p in pts], marker=m, s=9, color=c, label=lab,
+                   linewidths=0, zorder=3)
+    ax.axhline(0, color=EDGE, lw=0.5)
+    ax.set_xscale("log")
+    from matplotlib.ticker import FixedLocator, FixedFormatter
+    ticks = [400, 600, 1000, 2000, 4000]
+    ax.xaxis.set_major_locator(FixedLocator(ticks))
+    ax.xaxis.set_major_formatter(FixedFormatter([f"{t:,}" for t in ticks]))
+    ax.xaxis.set_minor_locator(NullLocator())
+    ax.set_ylim(-9, 2)
+    ax.set_xlabel("Measured NPU cycles per decode step (millions), FPGA board")
+    ax.set_ylabel("Model error (%)")
+    clean(ax)
+    ax.legend(frameon=False, fontsize=5.4, loc="upper center", ncol=3, handletextpad=0.2, columnspacing=1.0)
+    fig.tight_layout(pad=0.2)
+    save(fig, "fig_board")
+
+
+if __name__ == "__main__":
+    fig_step()
+    fig_board()
+    if len(sys.argv) > 1:
+        fig_pareto(sys.argv[1])

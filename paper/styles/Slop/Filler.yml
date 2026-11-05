@@ -1,0 +1,30 @@
+extends: existence
+message: "Filler or emphasis word ('%s')."
+level: warning
+ignorecase: true
+tokens:
+  - crucially
+  - notably
+  - importantly
+  - essentially
+  - fundamentally
+  - simply
+  - just
+  - truly
+  - deep
+  - deeply
+  - nearly free
+  - key
+  - landscape
+  - leverage
+  - seamless
+  - seamlessly
+  - robust
+  - delve
+  - entire
+  - entirely
+  - very
+  - only
+  - in fact
+  - indeed
+  - novel
