@@ -1,0 +1,64 @@
+Write a Python function that retries an HTTP request with exponential backoff.
+Explain the difference between git merge and git rebase, and when to use each.
+Write a TypeScript type for a paginated API response with a generic item type.
+My Docker container exits immediately after starting. How do I find out why?
+Write a SQL query that finds duplicate email addresses in a users table.
+Explain what a Python virtual environment is and how to create one.
+Write a bash script that backs up a directory to a dated tar.gz file.
+Summarize the CAP theorem in plain language.
+Write a React hook that debounces a value.
+How do I find which process is listening on port 8080 on Linux?
+Write a Rust function that counts word frequencies in a string.
+Explain how JSON Web Tokens work and one common security mistake with them.
+Write unit tests in pytest for a function that validates email addresses.
+Suggest a naming convention for branches in a small team's Git repository.
+Write a cron expression that runs a job at 2:30 AM every weekday, and explain it.
+Explain the event loop in JavaScript with a short example.
+Write a Python script that renames all .jpeg files in a folder to .jpg.
+What is the difference between TCP and UDP? Give one use case for each.
+Write a Makefile with build, test and clean targets for a C project.
+Explain what database indexing is and when an index can make things slower.
+Write a function in JavaScript that deep-clones an object without using libraries.
+How should I structure environment variables and secrets for a web app?
+Write a regex that extracts all URLs from a block of text.
+Explain the difference between authentication and authorization.
+Write a Python generator that reads a large file in fixed-size chunks.
+Give a step-by-step plan to add dark mode to an existing website.
+Write a SQL query that computes a 7-day rolling average of daily sales.
+Explain what Kubernetes pods, deployments and services are, briefly.
+Write a shell command that counts lines of code by file extension in a repo.
+What are good practices for writing commit messages?
+Write a Python dataclass for a bank account with deposit and withdraw methods.
+Explain how garbage collection works in Java at a high level.
+Write a Go HTTP handler that returns the current time as JSON.
+Draft a polite message declining a meeting and proposing another time.
+Write a function that checks whether a string is a valid palindrome, ignoring punctuation.
+Explain what CORS is and why my fetch request is being blocked.
+Write a YAML docker-compose file for a web app with PostgreSQL and Redis.
+Explain the difference between a list and a tuple in Python.
+Write a binary search function in C and explain its edge cases.
+How can I speed up a slow pip install in CI?
+Write a Python script that sends a Slack message through an incoming webhook.
+Explain what a deadlock is and two ways to prevent it.
+Write a CSS snippet that centers a div horizontally and vertically.
+Suggest a schema for a simple blog with posts, authors, tags and comments.
+Write a bash function that prints the git branch in the shell prompt.
+Explain the trade-offs between monoliths and microservices for a startup.
+Write a Python function that flattens a nested list of arbitrary depth.
+How do I safely store user passwords in a database?
+Write a SQL query that lists employees who earn more than their manager.
+Explain what memoization is with a Fibonacci example.
+Write an nginx config that proxies /api to a backend on port 5000.
+Give me a checklist for preparing a Python package for release on PyPI.
+Write a JavaScript function that formats a number of bytes as KB, MB or GB.
+Explain how a load balancer decides where to send requests.
+Write a Python script that watches a folder and prints new files as they appear.
+What is the difference between unit, integration and end-to-end tests?
+Write a function that merges two sorted arrays into one sorted array.
+Explain what a webhook is and how it differs from polling.
+Write a short incident report template for a production outage.
+Explain Big-endian versus little-endian with an example.
+Write a Python function that validates and normalizes US ZIP codes.
+How do I profile a slow Python function?
+Write a SQL migration that adds a non-null column with a default to a large table safely.
+Explain how a bloom filter works and where it is useful.

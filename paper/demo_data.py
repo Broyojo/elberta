@@ -1,6 +1,8 @@
 """Data for the project page's streaming demo: writes docs/static/demo-data.js.
 
-Run from the repo root after paper/report_numbers.py:  python3 paper/demo_data.py paper/demo/pieces.json
+Run from the repo root after paper/report_numbers.py:
+  python3 paper/demo_data.py paper/demo/pieces.json [paper/demo/pieces_more.json ...]
+Answers of the 32-agent runs in the extra files join the pool the page's 32 agents draw their next requests from.
 pieces.json holds Qwen3.5-9B answers with the tokens each sequence gains at every verify step: from a GPU
 (paper/demo/gpu_generate.py: greedy answers to end of turn, steps drawn from npu-llm's measured acceptance) or from
 npu-llm itself with NL_STEP_LOG (paper/demo/decode.py: exact steps, host emulation of the NPU, slow). The page replays those steps at the step time the
@@ -11,6 +13,9 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NUM = json.load(open(os.path.join(ROOT, "paper/report_numbers.json")))
+# npu-llm, Qwen3.5-9B, chat prompts, k = 3: verify steps that accepted 0..3 drafts (as in paper/demo/gpu_generate.py);
+# the page draws the bursts of its continuously served 32 agents from it
+ACCEPT_HIST_K3 = [312, 332, 299, 609]
 
 
 def run(r, step_ms):
@@ -19,10 +24,16 @@ def run(r, step_ms):
     return dict(k=r["k"], step_ms=round(step_ms, 3), first=1, steps=steps, agents=agents)
 
 
-def main(path):
+def main(path, *more):
     runs = {r["B"]: r for r in json.load(open(path))}
     q9 = NUM["q9"]
     many = run(runs[32], q9["agents32"]["step_ms"])
+    for m in more:  # more answers for the continuously served 32 agents
+        for r in json.load(open(m)):
+            if r["B"] > 1:
+                many["agents"] += [dict(prompt=p, pieces=pc) for p, pc in zip(r["prompts"], r["pieces"])]
+    many["accept_hist"] = ACCEPT_HIST_K3
+    del many["steps"]  # the page serves the 32 agents continuously and draws their steps itself
     one_r = run(runs[1], q9["one_agent"]["step_ms"])
     one = dict(prompt=one_r["agents"][0]["prompt"], pieces=one_r["agents"][0]["pieces"], k=one_r["k"],
                step_ms=one_r["step_ms"], first=1, steps=[s[0] for s in one_r["steps"]])
@@ -34,9 +45,8 @@ def main(path):
         f.write("window.DEMO_DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n")
     n1 = len(one["pieces"])
     print("wrote", out, os.path.getsize(out) // 1024, "KB; one agent", n1, "tokens in", len(one["steps"]), "steps;",
-          sum(len(a["pieces"]) for a in many["agents"]), "tokens for", len(many["agents"]), "agents in",
-          len(many["steps"]), "steps")
+          sum(len(a["pieces"]) for a in many["agents"]), "tokens in", len(many["agents"]), "answers for the 32 agents")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:])

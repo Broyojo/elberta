@@ -64,7 +64,20 @@ nav.links a { color: var(--ink2); text-decoration: none; white-space: nowrap; }
 nav.links a:hover { color: var(--ink); }
 
 /* title */
-.title { padding-block: 3.6rem 0; max-width: 860px; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 3rem; align-items: center; padding-block: 3.6rem 0; }
+.title { max-width: 860px; min-width: 0; }
+.chipfig { margin: 0; }
+.chipfig .stage { position: relative; aspect-ratio: 1; width: 100%; max-width: 100%; border-radius: 4px; background: var(--paper); }
+.chipfig .stage img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; display: block; image-rendering: auto; }
+.chipfig .blocks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.chipfig .blocks text { font-family: var(--body); font-weight: 600; }
+.chipfig .scan { position: absolute; top: -2%; bottom: -2%; width: 2px; left: 0; background: var(--teal); box-shadow: 0 0 12px 2px color-mix(in srgb, var(--teal) 55%, transparent); opacity: 0; pointer-events: none; }
+.chiplegend { display: flex; flex-wrap: wrap; gap: 0.25rem 0.8rem; margin-top: 0.8rem; font-size: 0.74rem; color: var(--ink2); }
+.chiplegend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.chiplegend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.chipfig figcaption { margin-top: 0.45rem; font-size: 0.78rem; }
+#chipStage { font-weight: 600; color: var(--ink); }
+@media (max-width: 1000px) { .hero { grid-template-columns: minmax(0, 1fr); } .chipfig { display: none; } }
 .title h1 { font-size: clamp(2.2rem, 5vw, 3.5rem); line-height: 1.05; font-weight: 750; letter-spacing: -0.025em; }
 .title .sub { font-size: 1.15rem; color: var(--ink2); margin-top: 1rem; max-width: 60ch; }
 .authors { display: flex; flex-wrap: wrap; gap: 0.15rem 1.3rem; margin-top: 1.5rem; font-weight: 500; }
@@ -106,10 +119,10 @@ nav.links a:hover { color: var(--ink); }
 .prog span { display: block; height: 100%; width: 0; background: var(--teal); }
 .lane.other .prog span { background: var(--copper); }
 .grid32 { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
-.agent { border: 1px solid var(--rule); border-radius: 7px; height: 96px; overflow: hidden; padding: 6px 7px; font: 0.6rem/1.38 var(--mono); color: var(--ink2); }
+.agent { border: 1px solid var(--rule); border-radius: 7px; height: 96px; overflow: hidden; padding: 6px 7px; font: 0.6rem/1.38 var(--mono); color: var(--ink2); display: flex; flex-direction: column; }
 .agent.live { border-color: var(--teal2); }
 .agent .q { color: var(--ink); font-weight: 500; display: block; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--body); font-size: 0.64rem; }
-.agent .t { display: block; white-space: pre-wrap; word-break: break-word; }
+.agent .t { display: block; flex: 1; min-height: 0; overflow: hidden; white-space: pre-wrap; word-break: break-word; }
 .agg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.8rem; margin-bottom: 0.9rem; }
 .agg div { background: var(--faint); border-radius: 9px; padding: 0.65rem 0.8rem; }
 .agg .v { font: 650 1.4rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
@@ -241,6 +254,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
 </div></header>
 
 <div class="wrap" id="top">
+<div class="hero">
 <div class="title">
   <div class="kicker">Technical report · November 2026</div>
   <h1>An open RISC-V SoC for low-cost local AI agents</h1>
@@ -252,6 +266,17 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
     <a class="btn" href="https://github.com/Broyojo/edge-llm-soc"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Code</a>
     <a class="btn" href="#cite">Cite</a>
   </div>
+</div>
+<figure class="chipfig" id="chipfig" aria-label="Our 28 nm test chip as a block diagram, then its real placement, then its real routing">
+  <div class="stage">
+    <img class="lp" src="static/img/layout_place.webp" alt="" width="1100" height="1100">
+    <img class="lr" src="static/img/layout_route.webp" alt="" width="1100" height="1100">
+    <div class="scan" aria-hidden="true"></div>
+    <svg class="blocks" viewBox="0 0 1000 1000" aria-hidden="true"></svg>
+  </div>
+  <div class="chiplegend" id="chiplegend"></div>
+  <figcaption><span id="chipStage">Block diagram</span><span class="muted"> · 28&nbsp;nm test chip, 2.8 × 2.8&nbsp;mm, placed and routed</span></figcaption>
+</figure>
 </div>
 
 <div class="demo" id="demo">
@@ -282,13 +307,13 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
   <div class="demo-body" id="demoMany" hidden>
     <div class="agg">
       <div><div class="v" id="aggRate">0</div><div class="k">tokens/s, all agents</div></div>
-      <div><div class="v" id="aggPer">0</div><div class="k">tokens/s per active agent</div></div>
-      <div><div class="v" id="aggTok">0</div><div class="k">tokens in <span id="aggTime">0.0 s</span></div></div>
+      <div><div class="v" id="aggPer">0</div><div class="k">tokens/s per agent</div></div>
+      <div><div class="v" id="aggTok">0</div><div class="k">tokens in <span id="aggTime">0.0 s</span>, <span id="aggDone">0</span> answers done</div></div>
       <div><div class="v" id="aggCost">$0.000000</div><div class="k">cost of these tokens</div></div>
     </div>
     <div class="grid32" id="grid32"></div>
   </div>
-  <div class="demo-note" id="demoNote">Real Qwen3.5-9B answers (greedy decoding, each to the end of its turn), replayed at the step time our calibrated model projects for the selected chip. Tokens arrive in bursts: each step checks several drafted tokens at once and keeps the ones the model agrees with, in the proportions our inference engine measured with the chip's numerics. The comparison device runs at its measured rate for this model size.</div>
+  <div class="demo-note" id="demoNote">Real Qwen3.5-9B answers (greedy decoding, each to the end of its turn), replayed at the step time our calibrated model projects for the selected chip. Tokens arrive in bursts: each step checks several drafted tokens at once and keeps the ones the model agrees with, in the proportions our inference engine measured with the chip's numerics. With 32 agents, an agent that finishes starts its next request, so the chip always serves 32. The comparison device runs at its measured rate for this model size.</div>
 </div>
 
 <div class="figures">
@@ -482,6 +507,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
 
 <script src="static/site-data.js"></script>
 <script src="static/demo-data.js"></script>
+<script src="static/layout-data.js"></script>
 <script>
 (function () {
   "use strict";
@@ -530,48 +556,66 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
     }
     raf = requestAnimationFrame(frame);
   }
+  // 32 agents served continuously: when an agent's answer ends, its slot starts that agent's next request, so the
+  // chip always has 32 sequences in flight. The next answer is the one off screen the longest, so no answer shows in
+  // two tiles at once. Every verify step gives 1 + accepted drafts, drawn from the acceptance counts npu-llm measured
+  // with the chip's numerics.
   function runMany() {
     stop();
-    const d = DEMO.many, B = d.agents.length, grid = $("grid32");
+    const d = DEMO.many, A = d.agents, N = A.length, B = 32, grid = $("grid32");
+    const hw = d.accept_hist, hsum = hw.reduce((a, c) => a + c, 0);
+    let seed = 12345;
+    const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const burst = () => { let r = rnd() * hsum, a = 0; while (a < hw.length - 1 && r >= hw[a]) { r -= hw[a]; a++; } return 1 + a; };
     grid.innerHTML = "";
-    const cells = d.agents.map((a) => {
+    const slots = [];
+    for (let b = 0; b < B; b++) {
       const c = document.createElement("div"); c.className = "agent live";
-      const q = document.createElement("span"); q.className = "q"; q.textContent = a.prompt; q.title = a.prompt;
+      const q = document.createElement("span"); q.className = "q";
       const tt = document.createElement("span"); tt.className = "t";
-      c.append(q, tt); grid.appendChild(c); return { c, tt };
-    });
-    const cum = d.agents.map((a) => Math.min(d.first || 0, a.pieces.length)), nsteps = d.steps.length, W = 10;
-    const base = cum.reduce((a, c) => a + c, 0);  // rates over the last W steps
-    const hist = [];  // per step: [total tokens after it, agents still writing during it]
+      c.append(q, tt); grid.appendChild(c);
+      slots.push({ c, q, tt, ans: b % N, pos: 0, shown: -1 });
+    }
+    const lastSeen = new Array(N).fill(-1), onScreen = new Set(slots.map((sl) => sl.ans));
+    const next = (sl, s) => {  // the answer off screen the longest (never-shown ones first)
+      onScreen.delete(sl.ans); lastSeen[sl.ans] = s;
+      let best = -1;
+      for (let i = 0; i < N; i++) if (!onScreen.has(i) && (best < 0 || lastSeen[i] < lastSeen[best])) best = i;
+      sl.ans = best; onScreen.add(best); done++; start(sl); tot += sl.pos;
+    };
+    const start = (sl) => { const a = A[sl.ans]; sl.pos = Math.min(d.first || 0, a.pieces.length); sl.q.textContent = a.prompt; sl.q.title = a.prompt; sl.shown = -1; };
+    slots.forEach(start);
+    let tot = slots.reduce((a, sl) => a + sl.pos, 0), done = 0;
+    const W = 10, ring = [];  // total tokens after each of the last W steps
     const t0 = performance.now(); let lastStep = -1; const usdPerTok = D.agents32.usd_mtok / 1e6;
     function frame(now) {
-      const ms = reduced ? 1e9 : now - t0;
-      const si = Math.min(nsteps - 1, Math.floor(ms / d.step_ms) - 1);
+      const ms = reduced ? 30000 : now - t0;
+      const si = Math.floor(ms / d.step_ms) - 1;
       if (si > lastStep) {
         for (let s = lastStep + 1; s <= si; s++) {
-          let act = 0;
-          for (let b = 0; b < B; b++) { const L = d.agents[b].pieces.length; if (cum[b] < L) act++; cum[b] = Math.min(L, cum[b] + (d.steps[s][b] || 0)); }
-          hist.push([cum.reduce((a, c) => a + c, 0), act]);
+          ring.push(tot); if (ring.length > W) ring.shift();
+          for (const sl of slots) {
+            const L = A[sl.ans].pieces.length, g = Math.min(burst(), L - sl.pos);
+            sl.pos += g; tot += g;
+            if (sl.pos >= L && s < si) next(sl, s);
+          }
         }
         lastStep = si;
-        let tot = 0;
-        for (let b = 0; b < B; b++) {
-          const a = d.agents[b], { c, tt } = cells[b]; tot += cum[b];
-          tt.textContent = a.pieces.slice(0, cum[b]).join("");
-          c.className = "agent " + (cum[b] >= a.pieces.length ? "done" : "live");
-          c.scrollTop = c.scrollHeight;
+        for (const sl of slots) {
+          const a = A[sl.ans];
+          if (sl.shown !== sl.pos) { sl.tt.textContent = a.pieces.slice(0, sl.pos).join(""); sl.tt.scrollTop = sl.tt.scrollHeight; sl.shown = sl.pos; }
+          if (sl.pos >= a.pieces.length) next(sl, si);
         }
-        const sec = (si + 1) * d.step_ms / 1000, w = Math.min(W, hist.length), h0 = hist.length - w;
-        const dTok = hist[hist.length - 1][0] - (h0 ? hist[h0 - 1][0] : base), wSec = w * d.step_ms / 1000;
-        const act = hist.slice(h0).reduce((a, h) => a + h[1], 0) / w;
+        const sec = (si + 1) * d.step_ms / 1000, w = ring.length, wSec = w * d.step_ms / 1000;
+        const rate = w ? (tot - ring[0]) / wSec : 0;
         $("aggTok").textContent = tot.toLocaleString();
         $("aggTime").textContent = sec.toFixed(1) + " s";
-        $("aggRate").textContent = Math.round(dTok / wSec).toLocaleString();
-        $("aggPer").textContent = act > 0 ? Math.round(dTok / wSec / act) : "–";
+        $("aggRate").textContent = Math.round(rate).toLocaleString();
+        $("aggPer").textContent = Math.round(rate / B);
         $("aggCost").textContent = "$" + (tot * usdPerTok).toFixed(6);
+        $("aggDone").textContent = done.toLocaleString();
       }
-      if (si < nsteps - 1) raf = requestAnimationFrame(frame);
-      else restartLater();
+      if (!reduced) raf = requestAnimationFrame(frame);
     }
     raf = requestAnimationFrame(frame);
   }
@@ -929,7 +973,68 @@ npu-llm qwen3.5-9b-gptq-lm4.npullm --chat \\
     try { navigator.clipboard.writeText(t).then(() => done("Copied"), fallback); } catch (_) { fallback(); }
   });
 
-  legend(); drawPareto(); calc(); archSvg(); memSvg(); drawDie(); step(); models(); code();
+  /* ---------------- title figure: block diagram -> real placement -> real routing ---------------- */
+  function chipFigure() {
+    const L = window.LAYOUT_DATA, fig = $("chipfig");
+    if (!L || !fig || getComputedStyle(fig).display === "none") return;
+    const svg = fig.querySelector(".blocks"), lp = fig.querySelector(".lp"), lr = fig.querySelector(".lr"), scan = fig.querySelector(".scan");
+    // block-diagram boxes (fractions of the square) and the real block regions from the placement
+    const DIAG = { npu: [0.36, 0.05, 0.59, 0.13], dma: [0.36, 0.22, 0.285, 0.24], mxu: [0.665, 0.22, 0.285, 0.24],
+      vxu: [0.36, 0.50, 0.59, 0.24], cpu: [0.05, 0.05, 0.26, 0.41], other: [0.05, 0.50, 0.26, 0.24], l2: [0.05, 0.79, 0.90, 0.16] };
+    const NAMES = { npu: "NPU control", dma: "DMA + TLB", mxu: "Matrix unit", vxu: "Vector unit", cpu: "RISC-V CPU", other: "Bus, clocks, I/O", l2: "L2 cache" };
+    const keys = ["other", "l2", "cpu", "npu", "dma", "vxu", "mxu"].filter((k) => L.regions[k]);
+    const leg = $("chiplegend");
+    leg.innerHTML = keys.slice().reverse().map((k) => `<span><i style="background:${L.regions[k].color}"></i>${NAMES[k]}</span>`).join("");
+    const G = {};
+    for (const k of keys) {
+      const g = el("g", {}, svg), col = L.regions[k].color;
+      const r = el("rect", { rx: 10, fill: col, "fill-opacity": 0.14, stroke: col, "stroke-width": 3 }, g);
+      const t = el("text", { "text-anchor": "middle", "font-size": 34, fill: css("--ink") }, g); t.textContent = NAMES[k];
+      G[k] = { g, r, t, a: DIAG[k], b: L.regions[k].box };
+    }
+    const ease = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    const seg = (t, t0, t1) => ease((t - t0) / (t1 - t0));
+    const T = 14000;  // one cycle, ms
+    function draw(t) {
+      // 0-2.6 s diagram; 2.6-4 morph to the real regions; 3.8-5 placement fades in; 7-9.2 routing sweeps in;
+      // 11.4-12.2 everything fades back to the regions; 12.2-13.6 regions morph back into the diagram
+      const m = t < 8000 ? seg(t, 2600, 4000) : 1 - seg(t, 12200, 13600);
+      const place = t < 8000 ? seg(t, 3800, 5000) : 1 - seg(t, 11400, 12200);
+      const boxes = t < 8000 ? 1 - seg(t, 4200, 5200) : seg(t, 11400, 12200);
+      const wipe = t < 10000 ? seg(t, 7000, 9200) : 1 - seg(t, 11400, 12200);
+      const label = 1 - (t < 8000 ? seg(t, 2400, 3200) : 1 - seg(t, 12800, 13600));
+      for (const k of keys) {
+        const o = G[k], x = o.a[0] + (o.b[0] - o.a[0]) * m, y = o.a[1] + (o.b[1] - o.a[1]) * m;
+        const w = o.a[2] + (o.b[2] - o.a[2]) * m, h = o.a[3] + (o.b[3] - o.a[3]) * m;
+        o.r.setAttribute("x", x * 1000); o.r.setAttribute("y", y * 1000); o.r.setAttribute("width", w * 1000); o.r.setAttribute("height", h * 1000);
+        const fade = k === "other" ? Math.max(0, 1 - m * 1.6) : 1;  // "other" spans most of the die: let it go
+        o.g.setAttribute("opacity", (boxes * fade).toFixed(3));
+        o.r.setAttribute("fill-opacity", (0.14 * (1 - m) + 0.05 * m).toFixed(3));
+        o.t.setAttribute("x", (x + w / 2) * 1000); o.t.setAttribute("y", (y + h / 2) * 1000 + 12);
+        o.t.setAttribute("opacity", label.toFixed(3));
+      }
+      lp.style.opacity = place.toFixed(3);
+      lr.style.opacity = wipe > 0 ? 1 : 0;
+      const edge = t < 10000 ? wipe : 1;
+      lr.style.clipPath = `inset(0 ${(100 - edge * 100).toFixed(2)}% 0 0)`;
+      lr.style.opacity = (t < 10000 ? (wipe > 0 ? 1 : 0) : wipe).toFixed(3);
+      scan.style.left = (edge * 100).toFixed(2) + "%";
+      scan.style.opacity = t > 7000 && t < 9300 ? 1 : 0;
+      $("chipStage").textContent = place < 0.5 ? "Block diagram" : (t >= 7000 && t < 11800) ? "Routing: 4.2 M wire segments, metal 4–8" : "Placement: 1.66 M cells";
+    }
+    if (reduced) { draw(5600); return; }
+    let start = performance.now(), visible = true, pausedAt = 0, rafId = 0;
+    const loop = (now) => { draw((now - start) % T); rafId = requestAnimationFrame(loop); };
+    new IntersectionObserver((es) => {
+      const v = es.some((e) => e.isIntersecting);
+      if (v && !visible) { start += performance.now() - pausedAt; rafId = requestAnimationFrame(loop); }
+      if (!v && visible) { pausedAt = performance.now(); cancelAnimationFrame(rafId); }
+      visible = v;
+    }).observe(fig);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  legend(); drawPareto(); calc(); archSvg(); memSvg(); drawDie(); step(); models(); code(); chipFigure();
 })();
 </script>
 </body>
