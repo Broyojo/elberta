@@ -9,7 +9,8 @@
 \usepackage{siunitx}
 \usepackage{xcolor}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{listings}
 \usepackage{fontspec}
 \newfontfamily\figsans{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold]
 \definecolor{ink}{HTML}{2B2925}
@@ -21,12 +22,18 @@
 \definecolor{stack2}{HTML}{BDD3CE}
 \definecolor{warm1}{HTML}{EFECE6}
 \definecolor{warm2}{HTML}{E3DFD7}
+\definecolor{codebg}{HTML}{F6F5F0}
+\definecolor{codecom}{HTML}{8A8E95}
+\definecolor{codekw}{HTML}{7A3E9D}
 \usepackage[hidelinks]{hyperref}
 \sisetup{group-separator={,},group-minimum-digits=4}
 \setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
 \setlength{\floatsep}{7pt plus 2pt minus 2pt}
 \setlength{\abovecaptionskip}{3pt}
 \setlength{\belowcaptionskip}{0pt}
+\lstset{basicstyle=\ttfamily\fontsize{6.6}{7.9}\selectfont, columns=fullflexible, keepspaces=true,
+  backgroundcolor=\color{codebg}, frame=none, xleftmargin=0pt, xrightmargin=0pt, aboveskip=4pt, belowskip=4pt,
+  commentstyle=\color{codecom}\itshape, keywordstyle=\color{codekw}, showstringspaces=false, breaklines=true}
 
 \begin{document}
 
@@ -60,20 +67,22 @@ minimize the cost and energy of each generated token for agentic workloads on mo
 to 12 billion parameters. Its neural processing unit (NPU) shares one coherent virtual
 address space with a Linux-capable CPU and is programmed through Xnpu, a small custom
 instruction-set extension whose work items are descriptors in ordinary memory. The
-register-transfer-level (RTL) design boots Linux, passes place-and-route at 28\,nm, and runs
-Qwen3.5 and Gemma models of up to 12B parameters on a field-programmable gate array (FPGA)
-with exactly the tokens of a bit-accurate reference. A PyTorch device runs on the same
-board, and a native engine serves batches of agents with speculative decoding. Board
-measurements calibrate a cost and performance model that guides a search over 200,000
+register-transfer-level (RTL) design boots Linux, passes place-and-route and sign-off at
+28\,nm, and runs Qwen3.5 and Gemma models of up to 12B parameters on a field-programmable gate
+array (FPGA) with exactly the tokens of a bit-accurate reference. A PyTorch device runs on
+the same board, and a native engine serves batches of agents with speculative decoding.
+Board measurements calibrate a cost and performance model that guides a search over 200,000
 design points. For Qwen3.5-9B, the selected 4\,nm design is projected to give one agent 139
 tokens per second, or 32 agents 44 tokens per second each at \$0.0055 per million tokens
 and 0.0099\,J per token, 58 times cheaper per token than the cheapest commercial
-device for local inference.
+device for local inference. The project took three weeks, with an AI coding agent writing
+most of the implementation. We describe how it was built and what it taught us, for future
+chip projects.
 \end{abstract}
 
 \begin{IEEEkeywords}
 local AI, LLM agents, edge inference, RISC-V, neural processing unit, unified memory,
-speculative decoding
+speculative decoding, AI-assisted hardware design
 \end{IEEEkeywords}
 
 \section{Introduction}
@@ -95,18 +104,27 @@ the electricity price (\$0.182/kWh). A chip can be cheap per token and still too
 use, so we report the Pareto frontier of this cost against the decoding speed each agent
 sees, and we also price whole agentic tasks.
 
-This report describes the design and its evidence. Our contributions are:
+This report describes the design, its evidence and the way it was built. Our contributions are:
 \begin{enumerate}
 \item an open SoC whose NPU shares coherent virtual memory with a RISC-V CPU running Linux,
-with an instruction-set extension, a bit-accurate functional model and Chisel RTL,
+with an instruction-set extension, a bit-accurate functional model and Chisel RTL
+(Sections~\ref{sec:arch} and~\ref{sec:tile}),
 \item a software stack from bare-metal tests to a PyTorch device and a native inference
-engine for hybrid recurrent-attention models with batched speculative decoding,
-\item measurements from RTL simulation, synthesis, place-and-route and an FPGA prototype
-that runs real models from Linux, and
+engine for hybrid recurrent-attention models with batched speculative decoding
+(Section~\ref{sec:sw}),
+\item measurements from RTL simulation, synthesis, place-and-route, gate-level simulation
+and an FPGA prototype that runs real models from Linux (Sections~\ref{sec:verif}
+and~\ref{sec:pd}),
 \item a cost and performance model calibrated on the RTL and the board, and a design-space
-study showing where the cost of a token goes.
+study showing where the cost of a token goes (Sections~\ref{sec:model}
+and~\ref{sec:results}), and
+\item an account of the method, a three-week loop between the model and real hardware
+carried out with an AI coding agent, and the lessons it holds for other chip projects
+(Sections~\ref{sec:built} and~\ref{sec:lessons}).
 \end{enumerate}
-The repository contains the RTL, software, model and every result cited here.
+Chip-level figures are projections. Everything measured comes from the RTL, the 28\,nm
+layout or the FPGA board, and we mark which is which. The repository contains the RTL,
+software, model, scripts and every result cited here.
 
 \section{Background}
 \textbf{Decoding is limited by memory.} A language model generates one token at a time in
@@ -119,8 +137,8 @@ tokens share each weight read \cite{splitwise}.
 
 \textbf{More tokens per weight read.} Batching advances several agents in one step
 \cite{vllm}. Speculative decoding \cite{specdec} drafts $k$ tokens cheaply and verifies them
-together. Qwen3.5 ships a multi-token-prediction (MTP) head for drafting \cite{mtp}. Both
-trade cheap arithmetic for scarce bandwidth.
+together. Qwen3.5 ships a multi-token-prediction (MTP) head for drafting \cite{mtp,deepseekv3}.
+Both trade cheap arithmetic for scarce bandwidth.
 
 \textbf{Hybrid models.} Three of every four Qwen3.5 layers are Gated DeltaNet layers
 \cite{gdn}, which keep a fixed-size recurrent state per head instead of a growing KV cache.
@@ -130,12 +148,45 @@ state work rivals the weight stream.
 
 \textbf{RISC-V accelerators.} RISC-V \cite{riscv} reserves opcode space for custom
 extensions. Rocket Chip \cite{rocket} passes such instructions to an accelerator through its
-RoCC interface, and Chipyard \cite{chipyard} assembles complete SoCs from these parts.
-Gemmini \cite{gemmini}, the closest prior accelerator of this kind, computes out of a private
-scratchpad that software fills. Our NPU reads its operands from virtual memory shared with
-the CPU, so tensors are never copied.
+RoCC interface, and Chipyard \cite{chipyard} assembles complete SoCs from these parts, written
+in the Chisel hardware construction language \cite{chisel}.
+
+\section{Related work}
+\textbf{Deep-learning accelerators.} Systolic and spatial accelerators such as the TPU
+\cite{tpu} and Eyeriss \cite{eyeriss} were built for compute-bound convolution and training
+workloads. Gemmini \cite{gemmini}, the closest prior accelerator generator in the RISC-V
+ecosystem, attaches to Rocket through RoCC and computes out of a private scratchpad that
+software fills with explicit moves. Ara \cite{ara} is a RISC-V vector processor. Our NPU
+instead reads its operands from virtual memory shared with the CPU, describes work with
+descriptors in memory, and is sized for a bandwidth-bound decode workload.
+
+\textbf{LLM inference hardware.} FlightLLM \cite{flightllm} maps LLM inference onto FPGAs,
+Cambricon-LLM \cite{cambriconllm} splits on-device inference across chiplets with flash
+storage, and LLM.npu \cite{llmnpu} offloads prefill to existing mobile NPUs. Commercial devices
+used for local inference, such as NVIDIA's Jetson, Apple's M-series Mac mini and AMD's Strix
+Halo, pair a graphics processing unit (GPU) or NPU with unified LPDDR memory. We compare against them by cost per token,
+the metric this work optimizes, rather than by peak throughput.
+
+\textbf{Software for local LLMs.} llama.cpp \cite{llamacpp} runs quantized models on CPUs and
+GPUs. PowerInfer \cite{powerinfer} and LLM in a Flash \cite{llmflash} reduce what must be read
+per token on consumer devices. Speculative decoding has many drafters, among them Medusa
+\cite{medusa}, EAGLE \cite{eagle} and the MTP heads we use. Weight quantization \cite{gptq,awq},
+rotation \cite{quarot} and KV-cache quantization \cite{kivi} reduce the bytes per token. Our
+engine combines several of these, and the hardware was shaped around them.
+
+\textbf{Shared virtual memory for accelerators.} GPUs translate addresses with their own
+memory-management units \cite{gputlb}, and shared virtual memory for accelerators raises
+isolation questions that our kernel patch addresses by draining the NPU on every address-space
+switch \cite{bordercontrol}.
+
+\textbf{AI-assisted hardware design.} Language models have written Verilog in conversation
+\cite{chipchat} and are evaluated on generation benchmarks \cite{verilogeval}, and
+domain-adapted models assist chip design teams \cite{chipnemo}. Here a general coding agent
+operated the whole flow, from the instruction set to sign-off and the FPGA, under human
+direction. Section~\ref{sec:built} reports what that took.
 
 \section{Architecture}
+\label{sec:arch}
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}[x=1cm, y=1cm, font=\figsans\fontsize{6.3}{7.3}\selectfont,
@@ -175,19 +226,28 @@ in the RTL prototype. The product would use an out-of-order core such as SonicBO
 \cite{boom}, since the CPU only tokenizes, samples and runs tools. The NPU attaches as a RoCC
 co-processor but masters the system bus through its own port, so all of its traffic passes
 through the inclusive second-level (L2) cache that it shares coherently with the CPU. Its
-translation lookaside buffer (TLB) walks the page tables of the issuing process. A pointer to a PyTorch \cite{pytorch} tensor is therefore a
-valid NPU operand. A small kernel patch makes the custom instructions legal in user mode
-and drains the NPU and flushes its TLB on every address-space switch and kernel TLB flush.
+translation lookaside buffer (TLB) walks the page tables of the issuing process through the
+core's page-table walker. A pointer to a PyTorch \cite{pytorch} tensor is therefore a valid
+NPU operand, and no cache flushes are needed. Rocket stalls an ordinary \texttt{fence} while
+the NPU is busy, so standard RISC-V fences order CPU and NPU memory accesses.
+
+A small kernel patch makes this safe under Linux. User tasks run with the extension-state
+field of \texttt{sstatus} set, so the custom instructions are legal in user mode. Every
+address-space switch and every kernel TLB flush drains the NPU and flushes its TLB, so queued
+work never runs under another process's mappings and no stale translation survives an
+\texttt{munmap}. Page faults in NPU traffic set a sticky error bit and return zeros, which
+software reads at the next fence.
 
 \subsection{The Xnpu instruction set}
 Xnpu adds seven custom-0 instructions (Table~\ref{tab:isa}). Work is described by 128-byte
-descriptors in ordinary memory. Each specifies a matrix multiply (GEMM), a vector program
-(VEC), a gather, a 2-D copy, or a control operation on 64 parameter registers. Any field can
-be marked indirect and read from a parameter register at execution time. A whole decode step
-is therefore recorded once as a command buffer and replayed with one \texttt{npu.exec},
-changing only a few registers such as the KV length. Two control descriptors, a store of a
-register to memory and a wait for a memory word, let several NPU tiles synchronize among
-themselves without the CPU.
+descriptors in ordinary memory, each 32 slots of 32 bits (Appendix~\ref{app:desc}). A
+descriptor specifies a matrix multiply (GEMM), a vector program (VEC), a gather, a 2-D copy,
+or a control operation on 64 parameter registers. Any slot can be marked indirect in a bit
+mask, and its value is then read from a parameter register at execution time. A whole decode
+step is therefore recorded once as a command buffer and replayed with one \texttt{npu.exec},
+changing only a few registers such as the KV length and the cache addresses. Two control
+descriptors, a store of a register to memory and a wait for a memory word, let several NPU
+tiles synchronize among themselves without the CPU.
 
 \begin{table}[t]
 \centering
@@ -209,33 +269,153 @@ Instruction & Effect \\
 \end{tabular}
 \end{table}
 
-\subsection{NPU tile}
+\textbf{Numerics.} Floating-point operations follow the RISC-V rules: round to nearest even,
+canonical NaN and fused multiply-add (FMA). Integer GEMMs are exact by construction. The order of
+every floating-point accumulation is part of the specification, so the RTL, the functional
+model and every software backend produce identical bits, which is what makes token-exact
+comparison possible at every level of Section~\ref{sec:verif}.
+
+\section{NPU tile}
+\label{sec:tile}
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, font=\figsans\fontsize{6.2}{7.2}\selectfont,
+  >={Stealth[length=2.4pt, width=2.4pt]},
+  grp/.style={rounded corners=3pt, fill=region, draw=none},
+  box/.style={rounded corners=2pt, fill=white, draw=wire, line width=0.35pt, align=center, text=ink, inner sep=2pt},
+  hd/.style={font=\figsans\bfseries\fontsize{6.4}{7.4}\selectfont, text=accent, anchor=north west, inner sep=0pt},
+  wire/.style={draw=wire, line width=0.5pt},
+  lbl/.style={font=\figsans\fontsize{5.4}{6.0}\selectfont, text=subink, inner sep=1.2pt, align=center}]
+% frontend
+\fill[grp] (0,0) rectangle (3.2,-4.1);
+\node[hd] at (0.12,-0.12) {Frontend};
+\node[box, minimum width=2.95cm] (cq) at (1.6,-0.7) {RoCC command queue (8)};
+\node[box, minimum width=2.95cm] (seq) at (1.6,-1.35) {Sequencer: fetch descriptor,\\resolve indirect slots};
+\node[box, minimum width=2.95cm] (pr) at (1.6,-2.05) {64 parameter registers};
+\node[box, minimum width=2.95cm] (ctl) at (1.6,-2.65) {Control ops: SETR, STORER,\\WAITR, BARRIER};
+\node[box, minimum width=2.95cm] (ks) at (1.6,-3.4) {K split of long reductions,\\retire after writes acked};
+% engines
+\fill[grp] (3.55,0) rectangle (11.75,-4.1);
+\node[hd] at (3.67,-0.12) {Engines};
+\node[box, minimum width=3.95cm, minimum height=0.5cm] (abank) at (5.65,-0.75) {A, SA banks: $m_{res}\,m_t$ rows resident};
+\node[box, minimum width=3.95cm, minimum height=0.5cm] (bbank) at (5.65,-1.35) {B, SB chunks, double-buffered,\\independent prefetcher};
+\node[box, minimum width=3.95cm, minimum height=0.5cm, fill=stack1] (lanes) at (5.65,-2.05) {MXU: $m_t\times n_t$ lanes, 32-wide dot\\and FP32 FMA, $f$-deep interleave};
+\node[box, minimum width=3.95cm, minimum height=0.5cm] (epi) at (5.65,-2.85) {Epilogue: $\alpha$, $\beta C$, bias, BF16/F16,\\old-C ring, write packer};
+\node[lbl] at (5.65,-3.55) {GEMM engine};
+\node[box, minimum width=3.75cm, minimum height=0.5cm] (us) at (9.72,-0.75) {1\,KB program, 128 micro-ops};
+\node[box, minimum width=3.75cm, minimum height=0.5cm] (pw) at (9.72,-1.35) {Prefetch walker, 3 input\\stream converters};
+\node[box, minimum width=3.75cm, minimum height=0.5cm, fill=stack1] (vp) at (9.72,-2.05) {16 vector registers, 7-stage\\pipeline, FMA, EXP2, reductions};
+\node[box, minimum width=3.75cm, minimum height=0.5cm] (sc) at (9.72,-2.85) {Store converter: RNE,\\saturation, INT4 packing};
+\node[lbl] at (9.72,-3.55) {Vector engine (4 per tile)};
+% DMA
+\fill[grp] (12.1,0) rectangle (17.6,-4.1);
+\node[hd] at (12.22,-0.12) {Memory access (DMA)};
+\node[box, minimum width=5.2cm] (cl) at (14.85,-0.7) {5 read and 2 write clients per engine:\\virtual byte streams in 64-byte beats};
+\node[box, minimum width=5.2cm] (tl) at (14.85,-1.45) {Per-client page cache, shared TLB,\\walks the issuing process's page tables};
+\node[box, minimum width=5.2cm] (rob) at (14.85,-2.2) {Reorder buffer per read client,\\4-line read-ahead, staged requests};
+\node[box, minimum width=5.2cm] (ra) at (14.85,-2.95) {1024-bit realigners, PutPartial byte masks};
+\node[box, minimum width=5.2cm, fill=warm1] (l2) at (14.85,-3.6) {to the coherent L2 (cache-line Get / Put)};
+\draw[wire, ->] (3.2,-1.35) -- (3.55,-1.35);
+\draw[wire, ->] (3.2,-2.05) -- (3.55,-2.05);
+\draw[wire, <->] (11.75,-1.45) -- (12.1,-1.45);
+\end{tikzpicture}
+\caption{One NPU tile. The frontend fetches 128-byte descriptors from memory and hands compute
+descriptors to the GEMM engine, a vector engine, or the copy and gather engine (not shown).
+Every engine sees memory as virtual byte streams. The selected tile has $m_t=16$, $n_t=32$,
+$f=4$, $m_{res}=8$ and four 64-lane vector engines.}
+\label{fig:tile}
+\end{figure*}
+
+Figure~\ref{fig:tile} shows one tile. All of it is parameterized Chisel, and the same source
+builds the 28\,nm test chip, the FPGA prototype and every point of the design-space study.
+
+\textbf{Frontend.} An eight-deep queue receives RoCC commands. \texttt{npu.exec} starts the
+sequencer, which fetches each descriptor over a dedicated DMA read client, replaces indirect
+slots with parameter registers using an opcode-specific table of address slots, executes
+control descriptors itself and hands compute descriptors to an engine. A descriptor retires
+only after all of its writes are acknowledged, so later descriptors and the CPU always see its
+results. A GEMM whose reduction is longer than the A buffer (16\,KB per row in the product
+tile) runs as K chunks that accumulate onto C, so attention over long contexts needs no
+software splitting. A capability word read through \texttt{npu.perf} tells software the
+buffer size, tile shape and supported features.
+
 \textbf{Memory access.} Engines see virtual byte streams packed into 64-byte beats whatever
-the alignment. The direct memory access (DMA) unit splits them into cache-line transactions, translates each line, keeps
-reads in order through a reorder buffer, and realigns data with 1024-bit shifters. Each read
-client stages its next request and reads four lines ahead, so one client streams about a line
-per cycle. On the product tile at an LPDDR5X-like latency, a cold INT4 weight stream sustains
-61.4\,B per cycle of a 64-byte port.
+the alignment. The DMA splits them into cache-line transactions, translates each line through
+a small per-client page cache in front of a shared TLB, keeps reads in order through a reorder
+buffer, and realigns data with 1024-bit shifters on both the read and write paths. Each read
+client stages its next request while the current one issues and reads four lines ahead, so
+one client streams about a line per cycle. On the product tile at an LPDDR5X-like latency of
+about 112 cycles, a cold INT4 weight stream sustains 61.4\,B per cycle of a 64-byte port
+(96\%).
 
-\textbf{Matrix unit.} Each lane of the matrix unit (MXU) computes an exact INT8$\times$INT4 (or INT8) dot
-product over a 32-element block per cycle and adds it to an FP32 accumulator with one fused
-multiply-add per block scale, matching block-scaled quantized checkpoints \cite{mx}. Accumulator
-updates interleave over the depth of the fused multiply-add pipeline, so the RTL reproduces the sequential
-accumulation order of the reference bit for bit. An FP32 mode handles the recurrent state
-products of Gated DeltaNet. The GEMM engine keeps $m_{res}$ tiles of activation rows resident
-in its scratchpad, so one pass over the weights serves a whole speculative batch: the selected
-design keeps 128 rows, enough for 32 agents verifying 4 tokens each. Its epilogue streams
-accumulating updates at the step rate and prefetches the next block's old rows. It skips empty
-column groups of narrow products and reads its activation operand either row-major or transposed.
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, font=\figsans\fontsize{6.2}{7.2}\selectfont,
+  >={Stealth[length=2.4pt, width=2.4pt]},
+  box/.style={rounded corners=2pt, fill=white, draw=wire, line width=0.35pt, align=center, text=ink, inner sep=2pt, minimum height=0.55cm},
+  wire/.style={draw=wire, line width=0.5pt},
+  lbl/.style={font=\figsans\fontsize{5.4}{6.0}\selectfont, text=subink, inner sep=1.2pt, align=center}]
+\node[box] (a) at (0,0.45) {$a_{0..31}$\\INT8};
+\node[box] (b) at (0,-0.45) {$b_{0..31}$\\INT4};
+\node[box, fill=stack1] (dot) at (1.55,0) {exact\\32-term dot};
+\node[box] (cv) at (3.0,0) {INT32\\$\to$ FP32};
+\node[box] (sab) at (3.0,-0.95) {$s_a\cdot s_b$\\FP32 mul};
+\node[box, fill=stack1] (fma) at (4.6,0) {fused FMA\\$f$-stage pipe};
+\node[box] (acc) at (6.15,0) {accumulator\\(FP32)};
+\draw[wire, ->] (a) -- (dot); \draw[wire, ->] (b) -- (dot);
+\draw[wire, ->] (dot) -- (cv); \draw[wire, ->] (cv) -- (fma);
+\draw[wire, ->] (sab) -| (fma);
+\draw[wire, ->] (fma) -- (acc);
+\draw[wire, ->] (acc.north) -- ++(0,0.32) -| node[lbl, pos=0.25, above] {next block of the same output, $f$ cycles later} (fma.north);
+\end{tikzpicture}
+\caption{One MXU lane per cycle: $\mathit{acc} \leftarrow \mathrm{fma}(\sum_{32} a\,b,\,
+s_a s_b,\, \mathit{acc})$. Interleaving outputs over the FMA depth $f$ keeps the accumulation
+order sequential, so the RTL matches the reference bit for bit.}
+\label{fig:lane}
+\end{figure}
 
-\textbf{Vector unit.} The vector unit (VXU) runs microprograms of up to 128 micro-operations over strided
-views with three input and two output streams, in seven number formats. A library of 58
-general programs (softmax, normalizations, rotary embeddings, quantizers, transcendentals at
-0.5 to 6 ulp) and 42 fused programs for the LLM engine lives in memory. A hardware
-\texttt{EXP2} operation is accurate to 1.04 ulp. Programs are short loops over 256-element
-chunks, so one engine gains nothing from more than 64 lanes. A tile therefore holds several
-engines: a VEC descriptor flagged asynchronous goes to the first free engine and the
-sequencer moves on, and software divides row-local programs across engines.
+\textbf{Matrix unit.} Each lane of the matrix unit (MXU) computes an exact INT8$\times$INT4 (or
+INT8) dot product over a 32-element block per cycle and adds it to an FP32 accumulator with one
+fused multiply-add per block scale (Fig.~\ref{fig:lane}), which matches block-scaled quantized
+checkpoints \cite{mx}. The pipeline registers of the FMA sit at the floating-point unit's
+internal boundaries, so the design meets timing without register retiming. The GEMM loop nest
+runs batch, then a resident block of A rows, then a group of output columns, then K chunks of
+512 bytes of every B row, double-buffered and filled by a prefetcher that runs ahead
+independently. Interleaving m-tiles and n-subtiles updates each accumulator at most once per
+FMA latency, which reproduces the sequential accumulation order of the reference. An FP32
+mode at one element per cycle handles the recurrent state products of Gated DeltaNet. The
+engine keeps $m_{res}$ tiles of activation rows resident, so one pass over the weights serves
+a whole speculative batch: the selected design keeps 128 rows, enough for 32 agents verifying
+4 tokens each.
+
+The epilogue applies $\alpha$, $\beta C$ and a bias, converts to BF16 or FP16 with exact
+rounding and packs rows into write beats at the step rate. For accumulating updates such as
+the recurrent state update $S \leftarrow gS + k\,d^\top$, it reads the old C rows into a ring
+during the block's compute and prefetches the next block's old rows and A rows during the
+current one, across batches when their regions cannot overlap. In the RTL testbench this made
+an 8-head rank-4 state update 2.55 times faster at a 150-cycle memory latency. The engine also
+reads A transposed, for the rank-$K$ state update $S \mathrel{+}= X^\top Y$ with tokens as
+rows, and skips empty column groups of narrow products.
+
+\textbf{Vector unit.} A vector engine runs microprograms of up to 128 micro-operations over
+strided $[\text{rows}\times\text{cols}]$ views with three input and two output streams in
+seven number formats (Appendix~\ref{app:ucode}). Its 42 micro-operations include arithmetic,
+comparisons and selects, table seeds for reciprocal and inverse square root, an \texttt{EXP2}
+unit accurate to 1.04 units in the last place (ulp), exact pairwise reductions, scans and
+32-element segment maxima. Transcendentals are microcode built from 9-bit seed tables and
+Newton or polynomial steps, accurate to 0.5 to 6 ulp against float64. A prefetch walker
+interprets the data-independent loop structure ahead of execution and issues merged stream
+reads of up to 4\,KB into per-stream converters. A \texttt{WFENCE} micro-operation stops it
+when a program reads what it wrote earlier. Execution uses 16 vector registers, a seven-stage
+pipeline with a four-stage FMA, single-beat scalar registers and a memo for loop-invariant
+scalar chains. A library of 58 general programs (softmax, normalizations, rotary embeddings,
+quantizers, transcendentals) and 42 fused programs for the LLM engine lives in memory.
+
+Programs are short loops over 256-element chunks, so one engine gains nothing from more than
+64 lanes. A tile therefore holds several engines. A VEC descriptor flagged asynchronous goes to
+the first free engine and the sequencer moves on, and software divides row-local programs
+across engines. Four engines ran a split program 3.31 times faster in SoC RTL with identical
+results.
 
 \textbf{Tiles.} Each LPDDR5X port feeds one tile with its own MXU, scratchpad and engines.
 A step runs tensor-parallel across tiles: weight GEMMs split by output columns, recurrent
@@ -243,16 +423,36 @@ state work by (sequence, head) pairs. On the RTL, two and four tiles run synchro
 steps bit-exactly, at about 240 and 436 cycles per barrier.
 
 \section{Software}
+\label{sec:sw}
 \textbf{Runtime and Linux.} \texttt{libnpu} wraps the instructions, builds descriptors, caches
 microprograms and provides a host-emulation backend over the functional model, so all
 software runs unchanged on a workstation, on instruction-set simulators (Spike, QEMU) and on
 the hardware. On Linux it waits for long jobs by polling \texttt{npu.status} before the final
-fence, which keeps the hart interruptible.
+fence, which keeps the hart interruptible. Listing~\ref{lst:gemm} builds and runs one 4-bit
+linear layer.
+
+\begin{lstlisting}[language=C, caption={One W4A8 linear layer for 32 agents verifying 4 tokens each. Strides are in bytes. The NPU reads \texttt{x}, \texttt{w} and \texttt{y} in place by virtual address.}, label={lst:gemm}, captionpos=b, float=t, abovecaptionskip=2pt]
+npu_desc_t d;
+npu_gemm_args_t g = {
+  .M = 32 * 4, .N = 12288, .K = 4096,
+  .A = x_i8, .SA = x_scales,     // INT8 activations, FP16 scale per 32
+  .B = w_i4, .SB = w_scales,     // INT4 weights, FP16 scale per 32
+  .C = y_f32, .dtA = NPU_DT_I8, .dtB = NPU_DT_I4,
+  .dtC = NPU_DT_F32, .dtS = NPU_DT_F16,
+  .lda = 4096, .ldsa = 4096 / 32 * 2,
+  .ldb = 4096 / 2, .ldsb = 4096 / 32 * 2,
+  .ldc = 12288 * 4, .alpha = 1.0f };
+npu_d_gemm(&d, &g);
+npu_exec(&d, 1);   // .insn r CUSTOM_0, 3, 0, x0, rs1, rs2
+npu_fence();       // .insn r CUSTOM_0, 4, 3, rd, x0, x0
+\end{lstlisting}
 
 \textbf{PyTorch.} A PrivateUse1 device named \texttt{npu} implements about 70 native ATen
 kernels and a W4A8 linear operator. Every other operator falls back to the CPU without
 copying, because the storages alias the same memory. All 678 FP32 and 552 BF16 cases tested
-from PyTorch's OpInfo database pass, including sparse layouts.
+from PyTorch's OpInfo database pass, including sparse layouts. An unmodified Hugging Face
+model runs end to end on the device, and per-operator statistics come from the NPU's
+performance counters.
 
 \textbf{Native engine.} \texttt{npu-llm} runs Qwen3.5 and Gemma 4 from 4-bit GPTQ weights
 \cite{gptq} with 8-bit activations. It records each step shape once as a command buffer.
@@ -262,23 +462,145 @@ graph. The main techniques are:
 \begin{itemize}
 \item \emph{Grouped attention.} The query heads that share a KV head form the rows of one
 GEMM, so each K and V block is read once. The KV cache is INT4 with a per-head Hadamard
-rotation. K has one scale per 32 elements and V one per token.
+rotation \cite{quarot}. K has one scale per 32 elements and V one per token.
 \item \emph{Deferred Gated DeltaNet verify.} The verify step computes outputs for all $T$
 draft rows from the old state with a chunked delta rule expressed as two batched GEMMs per
 layer, and updates the state once after acceptance. A lazy variant folds every other step's
 update into the next. Small $T\times T$ factors use a decay recurrence and a forward sweep.
-\item \emph{Fewer vector passes.} The short convolution reads its window once; its SiLU is
+\item \emph{Fewer vector passes.} The short convolution reads its window once, and its SiLU is
 applied by the two programs that read its output. The key and query norms run in one pass
 and write both value heads that share a key head.
 \item \emph{Shared prefix.} When all sequences in a batch share a prompt prefix, such as the
 system prompt and tool definitions of one agent application, the prefix's keys and values
 are read once for the batch.
+\item \emph{Engines and tiles.} Row-local vector work is split across a tile's engines when its
+program never reads the row index, and across batches when it never reads the batch index.
 \end{itemize}
 
+\section{How we built it}
+\label{sec:built}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, font=\figsans\fontsize{6.2}{7.2}\selectfont,
+  >={Stealth[length=2.4pt, width=2.4pt]},
+  st/.style={rounded corners=2pt, fill=white, draw=wire, line width=0.35pt, align=center, text=ink, inner sep=2.5pt, minimum width=2.45cm, minimum height=0.62cm},
+  wire/.style={draw=wire, line width=0.5pt}]
+\node[st, fill=region] (m) at (0,0) {Cost model and\\design-space search};
+\node[st] (f) at (3.0,0) {Instruction set and\\bit-exact model};
+\node[st] (e) at (6.0,0) {Chisel engines,\\unit testbenches};
+\node[st] (s) at (6.0,-1.15) {SoC RTL, Linux\\in simulation};
+\node[st] (p) at (3.0,-1.15) {Synthesis, P\&R,\\gate-level sim};
+\node[st, fill=warm1] (b) at (0,-1.15) {FPGA board:\\real models};
+\draw[wire, ->] (m) -- (f); \draw[wire, ->] (f) -- (e); \draw[wire, ->] (e) -- (s);
+\draw[wire, ->] (s) -- (p); \draw[wire, ->] (p) -- (b);
+\draw[wire, ->] (b) -- node[font=\figsans\fontsize{5.4}{6.0}\selectfont, text=subink, left, align=right] {profiles\\calibrate} (m);
+\end{tikzpicture}
+\caption{The loop that produced the design. Each turn changed the RTL, the software or the
+model, and every stage checked its results against the bit-exact model.}
+\label{fig:loop}
+\end{figure}
+
+The project ran from 14 October to 5 November 2026: 526 commits in about three weeks, by a
+small team working with an AI coding agent (Claude Code). This
+section describes the method because, more than any single design choice, it determined what
+could be built in that time.
+
+\textbf{One loop, many turns.} Figure~\ref{fig:loop} shows the loop. The analytic cost model
+existed from the first day and proposed what to build. The instruction set and its C++
+functional model came next and became the reference for everything after. Each engine was
+written in Chisel and tested alone against the model, then integrated into a Chipyard SoC that
+booted Linux in simulation. Synthesis and place-and-route gave area, energy and timing, and the
+FPGA board ran real models. Board profiles then corrected the model, which sometimes moved the
+selected design and so restarted the loop. The FPGA prototype went through more than twenty
+builds and the whole SoC through 17 place-and-route versions, each tied to a commit and a log.
+
+\begin{table}[t]
+\centering
+\caption{Repository by component (lines of source)}
+\label{tab:loc}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Component & Lines \\
+\midrule
+NPU RTL (Chisel) and SoC configurations & \num{6150} \\
+Instruction set header and functional model (C++) & \num{2595} \\
+Runtime \texttt{libnpu} and vector microcode & \num{3359} \\
+Native inference engine \texttt{npu-llm} & \num{7425} \\
+PyTorch device & \num{3848} \\
+Linux patch and boot flow & 439 \\
+Cost model and design-space search (Python) & \num{2464} \\
+Synthesis, P\&R and FPGA flows & \num{3139} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Working with a coding agent.} The authors set the goals and the figure of merit, chose
+among design alternatives, and reviewed results. The agent wrote most of the code in
+Table~\ref{tab:loc}, ran the tools on the lab's shared server (Verilator, Design Compiler,
+Fusion Compiler, PrimeTime, Vivado), read their reports, proposed and made the fixes, and
+recorded each result with the command that produced it. Three rules kept this reliable. Every
+claim needed a log in the repository, so a number in this report can be traced to a run. Every
+level was checked bit for bit against the same functional model, so a wrong answer could not
+hide behind an approximate one. And each result was committed when it was produced, so the
+history shows how each number changed.
+
+What limited the pace was not writing code but waiting for tools. A place-and-route run of the
+SoC took 13 to 18 hours, synthesis with the flow's default retiming over 20 hours, Linux took
+about 11 hours to boot in RTL simulation, and full SoC simulations ran at a few hundred cycles
+per second. The work therefore ran as many concurrent jobs, with fast reproductions (a
+bare-metal NPU test instead of Linux) used to check a fix in minutes before a long run
+confirmed it. The server was shared with other users, so jobs had capped thread counts and
+were scheduled to avoid redundant runs. Several mistakes recurred and became rules: a slow
+simulation is not a hung one until each of its logs is checked, a synchronized copy can delete
+results that exist only on the server, and foundry files and license details must never enter
+the repository.
+
+\textbf{An example: closing timing.} Table~\ref{tab:closure} follows the Linux-capable SoC to
+timing closure at 1\,GHz in 28\,nm. Each version's worst paths were traced to an RTL structure
+and fixed there rather than in the flow. The first run failed by 0.67\,ns on paths from the
+DMA's reorder buffer through the 1024-bit realigner into GEMM buffers. Registering the
+response made it worse (version 2) because the path moved into the reorder buffer's flop-array
+read multiplexer. Making the reorder buffer a synchronous-read SRAM, read one line ahead into
+a skid queue, fixed it (version 3). The next paths were in the vector unit (store drain,
+prefetch walker, load staging, segment maxima) and each became a pipeline stage with a
+measured cost of 0.35 to 0.63\% in cycles. The last step was in the flow: Fusion Compiler's
+concurrent clock and data optimization skewed gated clocks so that hold repair needed about
+4,500 changes and gave back setup margin. Turning it off left a 13-line hold fix and
+$-0.02$\,ns of setup slack (version 16).
+
+\begin{table}[t]
+\centering
+\caption{Timing closure of the Linux SoC at 1\,GHz (TSMC 28HPC+)}
+\label{tab:closure}
+\footnotesize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lrp{5.0cm}@{}}
+\toprule
+Ver. & Slack & Worst paths and the change that followed \\
+\midrule
+1 & $-0.67$ & DMA reorder buffer to GEMM buffers through the realigner: register the response \\
+2 & $-0.94$ & the reorder buffer's own read multiplexer: make it an SRAM read one line ahead \\
+3 & $-0.21$ & vector store drain, prefetch walker, load staging, segment max: one stage each \\
+4 & $-0.10$ & DMA realigner registers on the read and write paths \\
+5 & $-0.05$ & register-file address, a few epilogue registers \\
+14 & $-0.10$ & hold repair on clock-gated flops after clock skewing (about 4,500 changes) \\
+16 & $-0.02$ & clock skewing off: a 13-line hold fix, sign-off \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\parbox{\columnwidth}{\scriptsize Slack is PrimeTime register-to-register setup slack in ns
+after routing. Versions 6 to 15 added features with the timing held.}
+\end{table}
+
 \section{Verification}
+\label{sec:verif}
 A C++ functional model, written against the instruction set and checked against NumPy and
 PyTorch references, is the single golden reference. Table~\ref{tab:verif} lists the
-verification steps from the model to the board.
+verification steps from the model to the board. Engine testbenches drive each engine through
+a DMA model with random latency, bandwidth limits and stalls, with vectors generated by the
+functional model, and compare every output bit.
 
 \begin{table}[t]
 \centering
@@ -300,40 +622,92 @@ PyTorch on FPGA & 27 of 27 kernels and 24 of 24 operators bit-identical to emula
 \end{tabular}
 \end{table}
 
-Testing at each step found bugs the earlier ones could not. The FPGA found a fence that did not
-wait (a RoCC response does not stall the hart until its register is read), NPU translations
-that survived \texttt{munmap}, and vector programs cached across address spaces. RTL
-simulation found a reused bus transaction identifier.
+Testing at each step found bugs the earlier ones could not. RTL simulation found a reused bus
+transaction identifier. Gate-level simulation found that a memory read and written in the same
+cycle had been mapped onto single-port SRAM macros that served only the write, which the RTL
+memory model never showed. Such memories now use dual-port macros with a forwarding register,
+each wrapper checked for equivalence with the memory it replaces. The FPGA found a fence that
+did not wait (a RoCC response does not stall the hart until its register is read), NPU
+translations that survived \texttt{munmap}, and vector programs cached across address spaces.
+Each of these passed every simulation before it.
 
 \section{Physical design and prototype}
+\label{sec:pd}
 \textbf{Synthesis.} We synthesize the engines with Synopsys Design Compiler in TSMC 28HPC+
 at 1\,GHz with switching activity from simulation. One MXU lane takes \SI{14342}{\micro\metre\squared}
 at 0.27\,pJ per MAC. A 64-lane VXU engine takes 1.32\,mm$^2$ of cells. The same RTL with
-7\,nm cells takes 0.14 times the area and 0.39 times the energy.
+7\,nm cells takes 0.14 times the area and 0.39 times the energy. Memories are black boxes in
+synthesis and are costed from SRAM-compiler data, which hid one critical path: in place-and-route
+the GEMM engine first failed by 0.33\,ns on a path from an SRAM read through byte selection into
+the 32-term adder tree, which needed one more pipeline stage.
+
+\begin{table}[t]
+\centering
+\caption{The 28\,nm test chip after sign-off (version 16)}
+\label{tab:chip28}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lp{5.2cm}@{}}
+\toprule
+Contents & Rocket RV64GC with L1 caches, L2 cache, NPU (1$\times$4 MXU lanes, one 8-lane vector engine, DMA and TLB), 256-bit buses, debug and serial I/O \\
+Die & 2.81$\times$2.81\,mm, 36\% utilization \\
+Cells & 4.48\,mm$^2$: 1.87 standard cells (1.66\,M cells, 0.45\,M sequential) and 2.61 in 252 SRAM macros \\
+Standard cells by block & GEMM engine 42\%, vector unit 15\%, DMA 15\%, other logic and clock tree 16\%, NPU control 4\%, CPU 4\%, L2 4\% \\
+Macros by block & L2 40\%, vector unit 37\%, CPU caches 18\%, other 5\% \\
+Timing at 1\,GHz & register-to-register $-0.02$\,ns (156 endpoints), no hold violations after a 13-line fix \\
+Power & 0.19\,W (vectorless) \\
+Run time & 17 hours from RTL to routed design \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\parbox{\columnwidth}{\scriptsize Block shares are by cell footprint, from the placed design.}
+\end{table}
 
 \textbf{Place and route.} A Linux-capable test chip with one Rocket core and a small NPU is
-placed and routed in Fusion Compiler and signed off in PrimeTime: 4.48\,mm$^2$ of cells
-of which 2.6 are SRAM macros, 0.19\,W, setup within 0.02\,ns of a 1\,GHz clock and no hold
-violations after a placement-aware repair. Gate-level simulation of the routed netlist passes.
-The same SoC with four VXU engines per tile doubles to 8.97\,mm$^2$: each added 8-lane engine
-costs 0.54\,mm$^2$ of standard cells, 0.32 of it for its five memory clients, and 0.96\,mm$^2$
-of SRAM macros. It closes at about 855\,MHz. The failing paths are the vector store drains and
-memory-client queues, where hold repairs on clock-gated flip-flops consume the setup margin.
-A pipeline register added after the drain's shift is in place-and-route.
+placed and routed in Fusion Compiler and signed off in PrimeTime (Table~\ref{tab:chip28}).
+Gate-level simulation of the routed netlist passes. SRAM macros are built from the foundry's
+precompiled views, and every memory is mapped onto the smallest tiling of one macro type, or
+onto flops for arrays of at most 16 words. The same SoC with four VXU engines per tile doubles
+to 8.97\,mm$^2$: each added 8-lane engine costs 0.54\,mm$^2$ of standard cells, 0.32 of it for
+its five memory clients, and 0.96\,mm$^2$ of SRAM macros. It closes at about 855\,MHz. The
+failing paths are the vector store drains and memory-client queues, where hold repairs on
+clock-gated flip-flops consume the setup margin. A pipeline register after the drain's shift
+was in place-and-route at the time of writing.
 
-\textbf{FPGA.} The SoC RTL runs at 50\,MHz on an AMD VCU128 board with one reduced NPU tile
-(4$\times$8-lane MXU, two 16-lane VXU engines) and 12\,GB of memory, which the CPU and NPU
-share. Linux runs from the board, with models stored in a persistent-memory region mapped with
-2\,MB pages.
+\textbf{FPGA.} The SoC RTL runs at 50\,MHz on an AMD VCU128 board (Virtex UltraScale+ VU37P),
+with 12\,GB of memory (8\,GB HBM and 4\,GB DDR4) that the CPU and NPU share
+(Table~\ref{tab:fpga}). Linux runs from the board, with models stored in a persistent-memory
+region mapped with 2\,MB pages. The board's tile is reduced from the product's: a 4$\times$8
+MXU with 8 resident rows, 16-lane vector engines and one 64-byte memory port. Every build
+passed an on-board regression that compares tokens with host emulation before any profile was
+taken. A 32-agent speculative step of Qwen3.5-9B takes 2.36\,G cycles on one vector engine,
+and a second engine removes 5.6 to 5.9\% of it.
+
+\begin{table}[t]
+\centering
+\caption{FPGA builds (AMD VCU128, 50\,MHz)}
+\label{tab:fpga}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}p{2.7cm}p{5.4cm}@{}}
+\toprule
+First SoC & MXU 1$\times$4, one 8-lane engine, 2\,GB DDR4: 353k LUTs (27\%), 174k flip-flops, 202 DSPs. Linux boots, NPU programs pass from user space \\
+Product-size tile & MXU 4$\times$8, 16-lane engine, 512-bit system bus, 4 L2 banks, 12\,GB: 767k LUTs (59\%), 306k flip-flops, 252 BRAM and 128 URAM tiles \\
+Two vector engines & the same with a second 16-lane engine: 969k LUTs, 392k flip-flops \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Cost and performance model}
+\label{sec:model}
 The model counts every operation of a decode, verify or prefill step from each model's
 configuration, follows the RTL's tiling exactly, uses the real vector programs, and applies
 draft acceptance rates measured under the NPU's number formats. Time per operation is the
 larger of its compute and its memory traffic, plus fixed costs per descriptor. Costs include
 wafer prices with yield, LPDDR5X at \$15/GB, packaging, the board, and the one-time engineering
 cost spread over one million units. Energy combines DRAM at 5\,pJ/bit with synthesized logic
-and SRAM energies scaled by node.
+and SRAM energies scaled by node, using the 7\,nm synthesis for the 6\,nm factors and published
+ratios below that.
 
 \textbf{Calibration.} Because the board runs the RTL, it tests the model directly. Per-descriptor
 profiles of real models on the board compare every category of work, and whole steps of
@@ -360,6 +734,7 @@ projected cost of the selected chip by up to a quarter. The figures in this repo
 them.
 
 \section{Results}
+\label{sec:results}
 \subsection{Design space and the selected chip}
 We sweep the process node (28 to 4\,nm), clock, MXU shape, scratchpad, vector lanes, memory
 bus width and speed, batch size and draft length, keeping each design within a 25\,W fanless
@@ -407,7 +782,8 @@ Agent task & 35\,s, \$0.00027, 453\,J \\
 \end{tabular}
 \par\smallskip
 \parbox{\columnwidth}{\scriptsize Agent task: a cached 6k-token prompt, then 15 turns of 800
-tokens of tool output in and 250 tokens out. Context 8k tokens. Energy is per token.}
+tokens of tool output in and 250 tokens out. Context 8k tokens. Energy is per token. NRE: the
+one-time engineering cost per unit.}
 \end{table}
 
 \subsection{Where the time goes}
@@ -485,19 +861,70 @@ Draft acceptance 0.6 at every position & 0.0081 \\
 \end{tabular}
 \end{table}
 
+\textbf{Draft acceptance.} The projections assume 3.0 tokens per agent per step with three
+drafts and 3.7 with five. These come from acceptance measured with the chip's numerics on four
+domains (mathematics, function calling, summarization and software engineering), with the
+drafting head truncated to 32k vocabulary rows. On 32 short chat prompts outside those
+domains, \texttt{npu-llm} accepted 2.78 tokens per step with three drafts, 8\% fewer, and 3.65
+with five drafts on one answer. At 2.78 the 32-agent cost would rise by about 8\%, to
+\$0.0060 per million tokens. Acceptance depends on the workload, and agent traffic should be
+measured before a product is sized.
+
 \textbf{Quality.} Quantization costs little accuracy. With GPTQ 4-bit weights and LM head,
 8-bit activations and an INT4 KV cache, Qwen3.5-9B scores 94 of the first 100 GSM8K problems
 \cite{gsm8k}, as with an INT8 cache, and its WikiText perplexity \cite{wikitext} at 2k tokens is
 8.190 against 8.198 with INT8. Over 2.2k long-context decode positions it keeps 87.6\% top-1
-agreement with FP32 (86.0\% with the INT4 cache). Its MTP head yields 3.0 tokens per agent per step with three drafts.
+agreement with FP32 (86.0\% with the INT4 cache).
+
+\section{Lessons for chip projects}
+\label{sec:lessons}
+\textbf{Price the whole system, not the die.} DRAM is over half of the bill of materials and the
+DRAM interface over half of the die. Extra compute is nearly free and extra bandwidth is not, so
+the useful question is how many tokens each byte read from memory produces.
+
+\textbf{Build hardware early to check the model.} The board found four costs the model had
+missed, each moving the projected cost by up to a quarter. None of them was visible in a
+spreadsheet, and all of them were visible in a profile of a real step.
+
+\textbf{Keep one bit-exact reference.} Every engine, the SoC, the board, PyTorch and the routed
+netlist are compared bit for bit with the same functional model. A mismatch then points to
+one layer, and a performance change can be accepted only if the tokens stay identical.
+
+\textbf{Synthesis hides what it black-boxes.} Paths through SRAM macros and the read-during-write
+behaviour of memories appeared only after place-and-route and gate-level simulation. Running
+the full physical flow early on a small configuration found them while the RTL was still easy
+to change.
+
+\textbf{Fix timing in the RTL, and question tool defaults.} Each critical path of
+Table~\ref{tab:closure} was traced to a structure and fixed there. The two largest losses were
+flow settings: default retiming made synthesis take over 20 hours, and clock skewing turned a
+13-line hold fix into thousands of changes.
+
+\textbf{Some bugs only appear on real hardware.} A fence that did not wait, stale translations
+after \texttt{munmap} and programs cached across address spaces passed every simulation. Running
+Linux and real applications on the FPGA found them in days.
+
+\textbf{Shared memory pays off in software.} Coherent virtual memory made full PyTorch coverage a
+fallback rather than a porting project and removed every copy from the inference engine.
+
+\textbf{Wide units need engines, not lanes.} Vector programs are short loops, so one engine stops
+gaining at 64 lanes. Several engines per tile, fed by software, gave throughput that could
+actually be built.
+
+\textbf{An agent changes what is expensive.} With an AI agent writing and running most of the
+flow, code became cheap and tool time, verification and judgment became the limits. The
+practices that made this work, a log for every claim, a bit-exact reference and a commit per
+result, are useful with or without an agent.
 
 \section{Limitations}
 The product numbers are projections from a model calibrated on the RTL and on a 50\,MHz FPGA
 whose single reduced tile has 8 resident rows instead of 128, so batch-level effects such as
 the shared prefix cannot be measured there. The three-tile chip has not been built. The routed
 chip is a 28\,nm test chip, the four-engine configuration does not yet close timing at 1\,GHz,
-and product clocks are extrapolated from it. Acceptance is measured with greedy decoding on
-prompts under 3k tokens, and commercial devices are compared without speculative decoding.
+and product clocks are extrapolated from it. Acceptance depends on the workload, as shown
+above. Commercial devices are compared at one agent without speculative decoding, while ours
+batches agents. Batched or speculative inference on those devices, for example with llama.cpp,
+would narrow the 32-agent advantage, which we have not measured.
 
 \section{Conclusion}
 For local AI agents, memory sets the cost of a token. Sharing coherent memory between the CPU
@@ -505,12 +932,101 @@ and the NPU removes copies and gives full PyTorch coverage, and spending cheap c
 speculation and batching turns that memory into more tokens per byte. Calibrated against an
 FPGA running the RTL, our open RISC-V SoC is projected to serve 32 agents at
 \$0.0055 per million tokens, 58 times below the cheapest commercial device for local inference.
+The design went from an empty repository to a signed-off 28\,nm layout and real models on an
+FPGA in three weeks, and the method that allowed it is as reusable as the design.
 
 \section*{Acknowledgment}
 We thank the EIC Lab at Georgia Tech for access to the synthesis, HLS and place-and-route
 tools and the FPGA platform. Much of the implementation was carried out with an AI coding
 agent (Claude Code) working from our specification, and all results were produced by the
 tools and tests described above.
+
+\appendices
+\section{Descriptor format}
+\label{app:desc}
+Every descriptor is 32 slots of 32 bits. Slot 0 holds the opcode, flags and four 4-bit number
+formats, and slot 1 the indirect mask: if bit $i$ is set, slot $i$ holds a parameter-register
+number whose value replaces it at execution time. Addresses take two slots. Table~\ref{tab:slots}
+gives the two compute layouts.
+
+\begin{table}[h]
+\centering
+\caption{GEMM and VEC descriptor slots}
+\label{tab:slots}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lp{3.45cm}p{3.45cm}@{}}
+\toprule
+Slots & GEMM & VEC \\
+\midrule
+0, 1 & opcode, flags, formats, indirect mask & same \\
+2--5 & M, N, K, batch & rows, cols, library id, batch \\
+6--15 & A, SA, B, SB, C (addresses) & src0, src1, dst, src2 (addresses), row strides \\
+16--25 & row strides, batch strides (bytes) & column strides, immediates, batch strides \\
+26--31 & bias or scale vector, $\alpha$, $\beta$, batch divisor, scale stride & batch stride, immediate, program address \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+GEMM flags select a K$\times$N weight layout (for the V cache), accumulation, per-row instead of
+per-block scales, per-batch $\alpha$ or $\beta$ from a strided vector (a per-head decay), and an
+A operand stored K$\times$M. A batch divisor maps batch $b$ of B to $b/d$, which gives grouped-query
+attention without copies.
+
+\section{Vector microcode}
+\label{app:ucode}
+The 42 micro-operations are: \texttt{END}, \texttt{PASS}, \texttt{ENDPASS}, \texttt{WFENCE},
+\texttt{LD}, \texttt{ST}, \texttt{ADD}, \texttt{SUB}, \texttt{MUL}, \texttt{FMA}, \texttt{FNMA},
+\texttt{MAX}, \texttt{MIN}, \texttt{CMPGT}, \texttt{CMPEQ}, \texttt{SEL}, \texttt{ABS},
+\texttt{NEG}, \texttt{FLOOR}, \texttt{TRUNC}, \texttt{RNE}, \texttt{LDEXP}, \texttt{GETEXP},
+\texttt{GETMANT}, \texttt{TBLRCP}, \texttt{TBLRSQ}, \texttt{IOTA}, \texttt{MOV}, \texttt{ISNAN},
+\texttt{COPYSIGN}, \texttt{RNDDT}, \texttt{EXP2}, \texttt{RSUM}, \texttt{RMAX}, \texttt{RMIN},
+\texttt{RARGMAX}, \texttt{RARGMIN}, \texttt{SEG32MAX}, \texttt{EXPAND32}, \texttt{SCAN},
+\texttt{SET} and \texttt{RMUL}. Listing~\ref{lst:rms} is the library's RMSNorm as the
+assembler prints it.
+
+\begin{lstlisting}[caption={RMSNorm, $y = x\cdot\mathrm{rsqrt}(\overline{x^2}+\epsilon)\cdot(1+w)$. Two passes over the row in 256-element chunks.}, label={lst:rms}, captionpos=b, morecomment={[l]{;}}]
+pass                       ; sum of squares
+  ld     v0, in0
+  mul    v0, v0, v0
+  rsum   s0, v0
+endpass
+mov    v0, s0
+fma    v0, v0, imm3, imm0  ; mean + eps
+tblrsq v1, v0              ; 9-bit seed for 1/sqrt
+mul    v2, v0, #0.5        ; Newton step (x3):
+mov    v3, v1              ;  y = y (1.5 - 0.5 x y^2)
+mul    v4, v3, v3
+fnma   v4, v2, v4, #1.5
+mul    v3, v3, v4
+isnan  v4, v3              ; keep the seed for inf, nan
+sel    v3, v4, v1, v3
+pass                       ; scale and store
+  ld     v4, in0
+  mul    v2, v4, v3
+  ld     v1, in1           ; weight
+  add    v1, v1, imm1      ; 1 + w
+  mul    v2, v2, v1
+  st     out0, v2
+endpass
+end
+\end{lstlisting}
+
+\section{Reproducing the results}
+\label{app:repro}
+Builds run on a Linux server with Chipyard 1.14, Verilator, the Synopsys tools and the TSMC
+28HPC+ libraries for the proprietary steps. The repository's \texttt{README} lists the helper
+scripts. The main entry points are:
+\begin{itemize}\raggedright
+\item functional model and instruction-set tests: \texttt{make -C npu/func}, then \texttt{pytest}
+in \texttt{sw/pynpu},
+\item engine unit tests: \texttt{make ENGINE=gemm|vxu|copy test} in \texttt{npu/rtl/unit},
+\item SoC simulation: \texttt{scripts/npu\_build CONFIG} and \texttt{scripts/npu\_run CONFIG test},
+\item synthesis and place-and-route: \texttt{npu/syn/fc/run\_soc.sh} with the configuration name,
+\item the FPGA bitstream and board runs: \texttt{fpga/} and \texttt{docs/fpga.md},
+\item the model, design-space search and this report's numbers and figures:
+\texttt{model/dse.py}, \texttt{paper/report\_numbers.py} and \texttt{paper/make\_figs.py}.
+\end{itemize}
 
 \begin{thebibliography}{99}
 \footnotesize
@@ -532,6 +1048,7 @@ serving with PagedAttention,'' in \emph{Proc. SOSP}, 2023.
 speculative decoding,'' in \emph{Proc. ICML}, 2023.
 \bibitem{mtp} F.~Gloeckle \emph{et al.}, ``Better \& faster large language models via multi-token
 prediction,'' in \emph{Proc. ICML}, 2024.
+\bibitem{deepseekv3} DeepSeek-AI, ``DeepSeek-V3 technical report,'' arXiv:2412.19437, 2024.
 \bibitem{gdn} S.~Yang, J.~Kautz, and A.~Hatamizadeh, ``Gated delta networks: Improving Mamba2
 with delta rule,'' in \emph{Proc. ICLR}, 2025.
 \bibitem{riscv} A.~Waterman and K.~Asanovi\'c, Eds., \emph{The RISC-V Instruction Set Manual,
@@ -540,8 +1057,48 @@ Volume I: Unprivileged ISA}. RISC-V International, 2019.
 Rep. UCB/EECS-2016-17, 2016.
 \bibitem{chipyard} A.~Amid \emph{et al.}, ``Chipyard: Integrated design, simulation, and
 implementation framework for custom SoCs,'' \emph{IEEE Micro}, vol.~40, no.~4, 2020.
+\bibitem{chisel} J.~Bachrach \emph{et al.}, ``Chisel: Constructing hardware in a Scala embedded
+language,'' in \emph{Proc. DAC}, 2012.
+\bibitem{tpu} N.~P.~Jouppi \emph{et al.}, ``In-datacenter performance analysis of a tensor
+processing unit,'' in \emph{Proc. ISCA}, 2017.
+\bibitem{eyeriss} Y.-H.~Chen, T.~Krishna, J.~S.~Emer, and V.~Sze, ``Eyeriss: An energy-efficient
+reconfigurable accelerator for deep convolutional neural networks,'' \emph{IEEE J. Solid-State
+Circuits}, vol.~52, no.~1, 2017.
 \bibitem{gemmini} H.~Genc \emph{et al.}, ``Gemmini: Enabling systematic deep-learning architecture
 evaluation via full-stack integration,'' in \emph{Proc. DAC}, 2021.
+\bibitem{ara} M.~Cavalcante, F.~Schuiki, F.~Zaruba, M.~Schaffner, and L.~Benini, ``Ara: A 1-GHz+
+scalable and energy-efficient RISC-V vector processor with multiprecision floating-point
+support in 22-nm FD-SOI,'' \emph{IEEE Trans. VLSI Syst.}, vol.~28, no.~2, 2020.
+\bibitem{flightllm} S.~Zeng \emph{et al.}, ``FlightLLM: Efficient large language model inference
+with a complete mapping flow on FPGAs,'' in \emph{Proc. FPGA}, 2024.
+\bibitem{cambriconllm} Z.~Yu \emph{et al.}, ``Cambricon-LLM: A chiplet-based hybrid architecture
+for on-device inference of 70B LLM,'' in \emph{Proc. MICRO}, 2024.
+\bibitem{llmnpu} D.~Xu \emph{et al.}, ``Fast on-device LLM inference with NPUs,'' in
+\emph{Proc. ASPLOS}, 2025.
+\bibitem{powerinfer} Y.~Song, Z.~Mi, H.~Xie, and H.~Chen, ``PowerInfer: Fast large language model
+serving with a consumer-grade GPU,'' in \emph{Proc. SOSP}, 2024.
+\bibitem{llmflash} K.~Alizadeh \emph{et al.}, ``LLM in a flash: Efficient large language model
+inference with limited memory,'' in \emph{Proc. ACL}, 2024.
+\bibitem{medusa} T.~Cai \emph{et al.}, ``Medusa: Simple LLM inference acceleration framework with
+multiple decoding heads,'' in \emph{Proc. ICML}, 2024.
+\bibitem{eagle} Y.~Li, F.~Wei, C.~Zhang, and H.~Zhang, ``EAGLE: Speculative sampling requires
+rethinking feature uncertainty,'' in \emph{Proc. ICML}, 2024.
+\bibitem{awq} J.~Lin \emph{et al.}, ``AWQ: Activation-aware weight quantization for on-device LLM
+compression and acceleration,'' in \emph{Proc. MLSys}, 2024.
+\bibitem{quarot} S.~Ashkboos \emph{et al.}, ``QuaRot: Outlier-free 4-bit inference in rotated
+LLMs,'' in \emph{Proc. NeurIPS}, 2024.
+\bibitem{kivi} Z.~Liu \emph{et al.}, ``KIVI: A tuning-free asymmetric 2bit quantization for KV
+cache,'' in \emph{Proc. ICML}, 2024.
+\bibitem{gputlb} J.~Power, M.~D.~Hill, and D.~A.~Wood, ``Supporting x86-64 address translation for
+100s of GPU lanes,'' in \emph{Proc. HPCA}, 2014.
+\bibitem{bordercontrol} L.~E.~Olson, J.~Power, M.~D.~Hill, and D.~A.~Wood, ``Border control:
+Sandboxing accelerators,'' in \emph{Proc. MICRO}, 2015.
+\bibitem{chipchat} J.~Blocklove, S.~Garg, R.~Karri, and H.~Pearce, ``Chip-Chat: Challenges and
+opportunities in conversational hardware design,'' in \emph{Proc. MLCAD}, 2023.
+\bibitem{verilogeval} M.~Liu, N.~Pinckney, B.~Khailany, and H.~Ren, ``VerilogEval: Evaluating large
+language models for Verilog code generation,'' in \emph{Proc. ICCAD}, 2023.
+\bibitem{chipnemo} M.~Liu \emph{et al.}, ``ChipNeMo: Domain-adapted LLMs for chip design,''
+arXiv:2311.00176, 2023.
 \bibitem{boom} J.~Zhao, B.~Korpan, A.~Gonzalez, and K.~Asanovi\'c, ``SonicBOOM: The 3rd generation
 Berkeley out-of-order machine,'' in \emph{Proc. CARRV}, 2020.
 \bibitem{mx} B.~D.~Rouhani \emph{et al.}, ``Microscaling data formats for deep learning,''
