@@ -534,7 +534,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
     let shownC = -1, shownO = -1; const t0 = performance.now();
     const render = (out, k) => { out.textContent = pieces.slice(0, k).join(""); if (k < total) { const c = document.createElement("span"); c.className = "cur"; out.appendChild(c); } out.scrollTop = out.scrollHeight; };
     function frame(now) {
-      const ms = reduced ? 1e9 : now - t0;
+      const ms = reduced ? 1e9 : Math.max(0, now - t0);  // a frame can be stamped before t0
       let kC = first; for (const [ta, na] of arrivals) { if (ta <= ms) kC = na; else break; }
       const kO = Math.min(total, first + Math.floor(ms / 1000 * otherRate));
       if (kC !== shownC) { render(outC, kC); shownC = kC; }
@@ -583,7 +583,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
     const W = 10, ring = [];  // total tokens after each of the last W steps
     const t0 = performance.now(); let lastStep = -1; const usdPerTok = D.agents32.usd_mtok / 1e6;
     function frame(now) {
-      const ms = reduced ? 30000 : now - t0;
+      const ms = reduced ? 30000 : Math.max(0, now - t0);
       const si = Math.floor(ms / d.step_ms) - 1;
       if (si > lastStep) {
         for (let s = lastStep + 1; s <= si; s++) {
@@ -621,9 +621,17 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
   $("tabOne").addEventListener("click", () => { mode = "one"; sel([$("tabOne"), $("tabMany")], $("tabOne")); $("demoOne").hidden = false; $("demoMany").hidden = true; startDemo(); });
   $("tabMany").addEventListener("click", () => { mode = "many"; sel([$("tabOne"), $("tabMany")], $("tabMany")); $("demoOne").hidden = true; $("demoMany").hidden = false; startDemo(); });
   $("replay").addEventListener("click", startDemo);
+  // Start when the demo is properly in view, not on page load, so visitors see the race from the beginning; stop when it
+  // leaves the screen and start over when it comes back. "In view": over half of it, or (taller than the screen, as on
+  // phones) filling most of the screen.
   if ("IntersectionObserver" in window) {
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { startDemo(); io.disconnect(); } }, { threshold: 0.25 });
-    io.observe($("demo"));
+    let inView = false, pending = 0;
+    new IntersectionObserver((es) => {
+      const e = es[es.length - 1];
+      const seen = e.intersectionRatio >= 0.55 || e.intersectionRect.height >= 0.6 * window.innerHeight;
+      if (seen && !inView) { inView = true; clearTimeout(pending); pending = setTimeout(startDemo, 500); }
+      else if (!e.isIntersecting && inView) { inView = false; clearTimeout(pending); stop(); }
+    }, { threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.55, 0.6, 0.7, 0.8, 0.9, 1] }).observe($("demo"));
   } else startDemo();
 
   /* ---------------- design-space chart ---------------- */
@@ -1011,7 +1019,7 @@ npu-llm qwen3.5-9b-gptq-lm4.npullm --chat \\
       }
       if (reduced) { draw(10000); return; }
       let start = performance.now(), visible = true, pausedAt = 0, rafId = 0;
-      const loop = (now) => { draw((now - start) % T); rafId = requestAnimationFrame(loop); };
+      const loop = (now) => { draw(Math.max(0, now - start) % T); rafId = requestAnimationFrame(loop); };
       new IntersectionObserver((es) => {
         const v = es.some((e) => e.isIntersecting);
         if (v && !visible) { start += performance.now() - pausedAt; rafId = requestAnimationFrame(loop); }
