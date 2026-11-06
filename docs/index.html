@@ -67,11 +67,8 @@ nav.links a:hover { color: var(--ink); }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 3rem; align-items: center; padding-block: 3.6rem 0; }
 .title { max-width: 860px; min-width: 0; }
 .chipfig { margin: 0; }
-.chipfig .stage { position: relative; aspect-ratio: 1; width: 100%; max-width: 100%; border-radius: 4px; background: var(--paper); }
-.chipfig .stage img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; display: block; image-rendering: auto; }
-.chipfig .blocks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.chipfig .blocks text { font-family: var(--body); font-weight: 600; }
-.chipfig .scan { position: absolute; top: -2%; bottom: -2%; width: 2px; left: 0; background: var(--teal); box-shadow: 0 0 12px 2px color-mix(in srgb, var(--teal) 55%, transparent); opacity: 0; pointer-events: none; }
+.chipfig .stage { position: relative; aspect-ratio: 1; width: 100%; max-width: 100%; background: var(--paper); box-shadow: 0 0 0 1.5px var(--ink); }
+.chipfig canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .chiplegend { display: flex; flex-wrap: wrap; gap: 0.25rem 0.8rem; margin-top: 0.8rem; font-size: 0.74rem; color: var(--ink2); }
 .chiplegend span { display: inline-flex; align-items: center; gap: 0.35rem; }
 .chiplegend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
@@ -267,15 +264,12 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
     <a class="btn" href="#cite">Cite</a>
   </div>
 </div>
-<figure class="chipfig" id="chipfig" aria-label="Our 28 nm test chip as a block diagram, then its real placement, then its real routing">
+<figure class="chipfig" id="chipfig" aria-label="Our 28 nm test chip being placed and then routed, drawn from the real layout">
   <div class="stage">
-    <img class="lp" src="static/img/layout_place.webp" alt="" width="1100" height="1100">
-    <img class="lr" src="static/img/layout_route.webp" alt="" width="1100" height="1100">
-    <div class="scan" aria-hidden="true"></div>
-    <svg class="blocks" viewBox="0 0 1000 1000" aria-hidden="true"></svg>
+    <canvas width="720" height="720"></canvas>
   </div>
   <div class="chiplegend" id="chiplegend"></div>
-  <figcaption><span id="chipStage">Block diagram</span><span class="muted"> · 28&nbsp;nm test chip, 2.8 × 2.8&nbsp;mm, placed and routed</span></figcaption>
+  <figcaption><span id="chipStage">Placing 1.66 M cells</span><span class="muted"> · 28&nbsp;nm test chip, 2.8 × 2.8&nbsp;mm, placed and routed</span></figcaption>
 </figure>
 </div>
 
@@ -973,65 +967,59 @@ npu-llm qwen3.5-9b-gptq-lm4.npullm --chat \\
     try { navigator.clipboard.writeText(t).then(() => done("Copied"), fallback); } catch (_) { fallback(); }
   });
 
-  /* ---------------- title figure: block diagram -> real placement -> real routing ---------------- */
+  /* ---------------- title figure: the real 28 nm test chip being placed, then routed ---------------- */
+  // Every pixel of the placement and routing images has a time at which it appears (static/img/layout_time.png,
+  // red = placement, green = routing; paper/layout_render.py): SRAM macros pop in, each block's cells spread out
+  // from the block's centre, then the routing grows out from the middle of the die, each wire along its length.
   function chipFigure() {
     const L = window.LAYOUT_DATA, fig = $("chipfig");
     if (!L || !fig || getComputedStyle(fig).display === "none") return;
-    const svg = fig.querySelector(".blocks"), lp = fig.querySelector(".lp"), lr = fig.querySelector(".lr"), scan = fig.querySelector(".scan");
-    // block-diagram boxes (fractions of the square) and the real block regions from the placement
-    const DIAG = { npu: [0.36, 0.05, 0.59, 0.13], dma: [0.36, 0.22, 0.285, 0.24], mxu: [0.665, 0.22, 0.285, 0.24],
-      vxu: [0.36, 0.50, 0.59, 0.24], cpu: [0.05, 0.05, 0.26, 0.41], other: [0.05, 0.50, 0.26, 0.24], l2: [0.05, 0.79, 0.90, 0.16] };
-    const NAMES = { npu: "NPU control", dma: "DMA + TLB", mxu: "Matrix unit", vxu: "Vector unit", cpu: "RISC-V CPU", other: "Bus, clocks, I/O", l2: "L2 cache" };
-    const keys = ["other", "l2", "cpu", "npu", "dma", "vxu", "mxu"].filter((k) => L.regions[k]);
-    const leg = $("chiplegend");
-    leg.innerHTML = keys.slice().reverse().map((k) => `<span><i style="background:${L.regions[k].color}"></i>${NAMES[k]}</span>`).join("");
-    const G = {};
-    for (const k of keys) {
-      const g = el("g", {}, svg), col = L.regions[k].color;
-      const r = el("rect", { rx: 10, fill: col, "fill-opacity": 0.14, stroke: col, "stroke-width": 3 }, g);
-      const t = el("text", { "text-anchor": "middle", "font-size": 34, fill: css("--ink") }, g); t.textContent = NAMES[k];
-      G[k] = { g, r, t, a: DIAG[k], b: L.regions[k].box };
-    }
-    const ease = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-    const seg = (t, t0, t1) => ease((t - t0) / (t1 - t0));
-    const T = 14000;  // one cycle, ms
-    function draw(t) {
-      // 0-2.6 s diagram; 2.6-4 morph to the real regions; 3.8-5 placement fades in; 7-9.2 routing sweeps in;
-      // 11.4-12.2 everything fades back to the regions; 12.2-13.6 regions morph back into the diagram
-      const m = t < 8000 ? seg(t, 2600, 4000) : 1 - seg(t, 12200, 13600);
-      const place = t < 8000 ? seg(t, 3800, 5000) : 1 - seg(t, 11400, 12200);
-      const boxes = t < 8000 ? 1 - seg(t, 4200, 5200) : seg(t, 11400, 12200);
-      const wipe = t < 10000 ? seg(t, 7000, 9200) : 1 - seg(t, 11400, 12200);
-      const label = 1 - (t < 8000 ? seg(t, 2400, 3200) : 1 - seg(t, 12800, 13600));
-      for (const k of keys) {
-        const o = G[k], x = o.a[0] + (o.b[0] - o.a[0]) * m, y = o.a[1] + (o.b[1] - o.a[1]) * m;
-        const w = o.a[2] + (o.b[2] - o.a[2]) * m, h = o.a[3] + (o.b[3] - o.a[3]) * m;
-        o.r.setAttribute("x", x * 1000); o.r.setAttribute("y", y * 1000); o.r.setAttribute("width", w * 1000); o.r.setAttribute("height", h * 1000);
-        const fade = k === "other" ? Math.max(0, 1 - m * 1.6) : 1;  // "other" spans most of the die: let it go
-        o.g.setAttribute("opacity", (boxes * fade).toFixed(3));
-        o.r.setAttribute("fill-opacity", (0.14 * (1 - m) + 0.05 * m).toFixed(3));
-        o.t.setAttribute("x", (x + w / 2) * 1000); o.t.setAttribute("y", (y + h / 2) * 1000 + 12);
-        o.t.setAttribute("opacity", label.toFixed(3));
+    const NAMES = { mxu: "Matrix unit", vxu: "Vector unit", dma: "DMA + TLB", npu: "NPU control", cpu: "RISC-V CPU", l2: "L2 cache", other: "Bus, clocks, I/O" };
+    $("chiplegend").innerHTML = ["mxu", "vxu", "dma", "npu", "cpu", "l2", "other"].filter((k) => L.regions[k])
+      .map((k) => `<span><i style="background:${L.regions[k].color}"></i>${NAMES[k]}</span>`).join("");
+    const cv = fig.querySelector("canvas"), ctx = cv.getContext("2d"), W = cv.width, N = W * W;
+    const load = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; });
+    const pixels = (im) => { const c = document.createElement("canvas"); c.width = c.height = W; const x = c.getContext("2d"); x.drawImage(im, 0, 0, W, W); return x.getImageData(0, 0, W, W).data; };
+    Promise.all(["static/img/layout_place.webp", "static/img/layout_route.webp", "static/img/layout_time.png"].map(load)).then(([pi, ri, ti]) => {
+      let P, R, Tm;
+      try { P = pixels(pi); R = pixels(ri); Tm = pixels(ti); }
+      catch (e) { ctx.drawImage(pi, 0, 0, W, W); ctx.drawImage(ri, 0, 0, W, W); $("chipStage").textContent = "Placed and routed"; return; }
+      const out = ctx.createImageData(W, W), O = out.data;
+      const pr = parseInt(css("--paper").slice(1, 3), 16), pg = parseInt(css("--paper").slice(3, 5), 16), pb = parseInt(css("--paper").slice(5, 7), 16);
+      let lastP = -1, lastR = -1;
+      function render(pp, rr) {
+        if (pp === lastP && rr === lastR) return;
+        lastP = pp; lastR = rr;
+        const tp = pp * 264, tr = rr * 262;  // a pixel fades in over 10 (8) steps after its time
+        for (let i = 0, j = 0; i < N; i++, j += 4) {
+          let r = pr, g = pg, b = pb;
+          const t1 = Tm[j];
+          if (t1 < 255) { let a = (tp - t1) / 10; if (a > 0) { if (a > 1) a = 1; r += (P[j] - r) * a; g += (P[j + 1] - g) * a; b += (P[j + 2] - b) * a; } }
+          const t2 = Tm[j + 1];
+          if (rr > 0 && t2 < 255) { let a = (tr - t2) / 8; if (a > 0) { if (a > 1) a = 1; a *= R[j + 3] / 255; r += (R[j] - r) * a; g += (R[j + 1] - g) * a; b += (R[j + 2] - b) * a; } }
+          O[j] = r; O[j + 1] = g; O[j + 2] = b; O[j + 3] = 255;
+        }
+        ctx.putImageData(out, 0, 0);
       }
-      lp.style.opacity = place.toFixed(3);
-      lr.style.opacity = wipe > 0 ? 1 : 0;
-      const edge = t < 10000 ? wipe : 1;
-      lr.style.clipPath = `inset(0 ${(100 - edge * 100).toFixed(2)}% 0 0)`;
-      lr.style.opacity = (t < 10000 ? (wipe > 0 ? 1 : 0) : wipe).toFixed(3);
-      scan.style.left = (edge * 100).toFixed(2) + "%";
-      scan.style.opacity = t > 7000 && t < 9300 ? 1 : 0;
-      $("chipStage").textContent = place < 0.5 ? "Block diagram" : (t >= 7000 && t < 11800) ? "Routing: 4.2 M wire segments, metal 4–8" : "Placement: 1.66 M cells";
-    }
-    if (reduced) { draw(5600); return; }
-    let start = performance.now(), visible = true, pausedAt = 0, rafId = 0;
-    const loop = (now) => { draw((now - start) % T); rafId = requestAnimationFrame(loop); };
-    new IntersectionObserver((es) => {
-      const v = es.some((e) => e.isIntersecting);
-      if (v && !visible) { start += performance.now() - pausedAt; rafId = requestAnimationFrame(loop); }
-      if (!v && visible) { pausedAt = performance.now(); cancelAnimationFrame(rafId); }
-      visible = v;
-    }).observe(fig);
-    rafId = requestAnimationFrame(loop);
+      const T = 13000, ramp = (t, a, b) => t <= a ? 0 : t >= b ? 1 : (t - a) / (b - a);
+      function draw(t) {
+        // 0-0.5 s empty die; 0.5-4.5 placement grows; 5-9 routing grows; hold; 11.5-12.3 fade; then again
+        const pp = Math.round(ramp(t, 500, 4500) * 400) / 400, rr = Math.round(ramp(t, 5000, 9000) * 400) / 400;
+        render(t < 12300 ? pp : 0, t < 12300 ? rr : 0);
+        cv.style.opacity = (t < 11500 ? 1 : t < 12300 ? 1 - ramp(t, 11500, 12300) : ramp(t, 12300, 12700)).toFixed(3);
+        $("chipStage").textContent = t < 4700 || t >= 12300 ? "Placing 1.66 M cells" : t < 9200 ? "Routing 4.2 M wire segments" : "Placed and routed";
+      }
+      if (reduced) { draw(10000); return; }
+      let start = performance.now(), visible = true, pausedAt = 0, rafId = 0;
+      const loop = (now) => { draw((now - start) % T); rafId = requestAnimationFrame(loop); };
+      new IntersectionObserver((es) => {
+        const v = es.some((e) => e.isIntersecting);
+        if (v && !visible) { start += performance.now() - pausedAt; rafId = requestAnimationFrame(loop); }
+        if (!v && visible) { pausedAt = performance.now(); cancelAnimationFrame(rafId); }
+        visible = v;
+      }).observe(fig);
+      rafId = requestAnimationFrame(loop);
+    }).catch(() => {});
   }
 
   legend(); drawPareto(); calc(); archSvg(); memSvg(); drawDie(); step(); models(); code(); chipFigure();
