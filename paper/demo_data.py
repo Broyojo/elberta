@@ -1,8 +1,9 @@
 """Data for the project page's streaming demo: writes docs/static/demo-data.js.
 
 Run from the repo root after paper/report_numbers.py:  python3 paper/demo_data.py paper/demo/pieces.json
-pieces.json (paper/demo/decode.py) holds real Qwen3.5-9B output of npu-llm with the chip's numerics (host emulation of
-the NPU), with the tokens each sequence gained at every verify step. The page replays those steps at the step time the
+pieces.json holds Qwen3.5-9B answers with the tokens each sequence gains at every verify step: from a GPU
+(paper/demo/gpu_generate.py: greedy answers to end of turn, steps drawn from npu-llm's measured acceptance) or from
+npu-llm itself with NL_STEP_LOG (paper/demo/decode.py: exact steps, host emulation of the NPU, slow). The page replays those steps at the step time the
 calibrated model projects for the selected chip, and the cheapest commercial device at its projected rate."""
 import json
 import os

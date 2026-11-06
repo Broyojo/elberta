@@ -288,7 +288,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
     </div>
     <div class="grid32" id="grid32"></div>
   </div>
-  <div class="demo-note" id="demoNote">Real Qwen3.5-9B output from our inference engine with the chip's 4-bit weights and numerics, replayed at the step time our calibrated model projects for the selected chip. Tokens arrive in bursts: each step checks several drafted tokens at once and keeps the ones the model agrees with, exactly as many as the engine accepted for these prompts. The comparison device runs at its measured rate for this model size.</div>
+  <div class="demo-note" id="demoNote">Real Qwen3.5-9B answers (greedy decoding, each to the end of its turn), replayed at the step time our calibrated model projects for the selected chip. Tokens arrive in bursts: each step checks several drafted tokens at once and keeps the ones the model agrees with, in the proportions our inference engine measured with the chip's numerics. The comparison device runs at its measured rate for this model size.</div>
 </div>
 
 <div class="figures">
@@ -496,8 +496,10 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
   const sel = (tabs, on) => tabs.forEach((t) => t.setAttribute("aria-selected", t === on ? "true" : "false"));
 
   /* ---------------- streaming demo ---------------- */
-  let raf = 0, mode = "one";
-  const stop = () => cancelAnimationFrame(raf);
+  let raf = 0, mode = "one", again = 0;
+  const RESTART_MS = 2500;  // pause after everything has finished, then play again
+  const stop = () => { cancelAnimationFrame(raf); clearTimeout(again); };
+  const restartLater = () => { if (!reduced) again = setTimeout(startDemo, RESTART_MS); };
   function runOne() {
     stop();
     const d = DEMO.one, otherRate = DEMO.other.tps;
@@ -524,6 +526,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
       $("rateOther").textContent = tO > 0.15 ? Math.round((kO - first) / tO) : "–";
       $("progChip").style.width = (kC / total * 100) + "%"; $("progOther").style.width = (kO / total * 100) + "%";
       if (kO < total || kC < total) raf = requestAnimationFrame(frame);
+      else restartLater();
     }
     raf = requestAnimationFrame(frame);
   }
@@ -568,6 +571,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
         $("aggCost").textContent = "$" + (tot * usdPerTok).toFixed(6);
       }
       if (si < nsteps - 1) raf = requestAnimationFrame(frame);
+      else restartLater();
     }
     raf = requestAnimationFrame(frame);
   }
