@@ -75,9 +75,8 @@ Board measurements calibrate a cost and performance model that guides a search o
 design points. For Qwen3.5-9B, the selected 4\,nm design is projected to give one agent 139
 tokens per second, or 32 agents 44 tokens per second each at \$0.0055 per million tokens
 and 0.0099\,J per token, 58 times cheaper per token than the cheapest commercial
-device for local inference. The project took three weeks, with an AI coding agent writing
-most of the implementation. We describe how it was built and what it taught us, for future
-chip projects.
+device for local inference. The project took three weeks, and an AI coding agent wrote most
+of the implementation. We also describe the development process and what we learned from it.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -89,22 +88,22 @@ speculative decoding, AI-assisted hardware design
 LLM agents plan, call tools and read the results in a loop, often generating thousands of
 tokens for one task. Privacy and latency move more of this work onto local devices
 \cite{llamacpp}. Open models such as Qwen3.5 \cite{qwen3} and Gemma \cite{gemma3} with 2 to
-12 billion parameters make this practical, yet they still read gigabytes of weights per
-generated token.
+12 billion parameters make this practical, but every generated token still requires reading
+gigabytes of weights.
 
-We ask what an SoC built only for this workload should look like when it is judged by the
-cost of the tokens it produces:
+We design an SoC for this workload and evaluate it by the cost of the tokens it produces,
 \begin{equation}
 \frac{\$}{\text{token}} = \frac{1}{n}\Big(\frac{C}{L\,u}\,t + E\,p\Big),
 \label{eq:cost}
 \end{equation}
 where $C$ is the capital cost of the device, $L$ its lifetime (3 years), $u$ its utilization
 (50\%), $t$ and $E$ the time and energy of one decoding step that yields $n$ tokens, and $p$
-the electricity price (\$0.182/kWh). A chip can be cheap per token and still too slow to
-use, so we report the Pareto frontier of this cost against the decoding speed each agent
-sees, and we also price whole agentic tasks.
+the electricity price (\$0.182/kWh). A design that is cheap per token can still be too slow
+for interactive use, so we report the Pareto frontier of this cost against the decoding speed
+of each agent. We also report the cost of complete agent tasks.
 
-This report describes the design, its evidence and the way it was built. Our contributions are:
+This report describes the design, the evidence for it and how it was built. Its contributions
+are as follows.
 \begin{enumerate}
 \item an open SoC whose NPU shares coherent virtual memory with a RISC-V CPU running Linux,
 with an instruction-set extension, a bit-accurate functional model and Chisel RTL
@@ -118,16 +117,16 @@ and~\ref{sec:pd}),
 \item a cost and performance model calibrated on the RTL and the board, and a design-space
 study showing where the cost of a token goes (Sections~\ref{sec:model}
 and~\ref{sec:results}), and
-\item an account of the method, a three-week loop between the model and real hardware
-carried out with an AI coding agent, and the lessons it holds for other chip projects
+\item a description of the development process, which iterated between the model and the
+hardware over three weeks with an AI coding agent, and the lessons from it
 (Sections~\ref{sec:built} and~\ref{sec:lessons}).
 \end{enumerate}
 Chip-level figures are projections. Everything measured comes from the RTL, the 28\,nm
-layout or the FPGA board, and we mark which is which. The repository contains the RTL,
+layout or the FPGA board, and the text states which results are measured. The repository contains the RTL,
 software, model, scripts and every result cited here.
 
 \section{Background}
-\textbf{Decoding is limited by memory.} A language model generates one token at a time in
+\textbf{Memory-bound decoding.} A language model generates one token at a time in
 the decode phase. Each step multiplies the current activations by every weight matrix and
 reads the keys and values of earlier tokens from the KV cache. At 4.5 bits per weight
 \cite{gptq}, Qwen3.5-9B reads 4.46\,GB per token. A DRAM byte costs about two hundred times
@@ -135,16 +134,16 @@ the energy of a multiply-accumulate \cite{horowitz}, so decode is bandwidth-boun
 \cite{roofline}. Prefill, which processes the prompt, is compute-bound because many prompt
 tokens share each weight read \cite{splitwise}.
 
-\textbf{More tokens per weight read.} Batching advances several agents in one step
+\textbf{Batching and speculative decoding.} Batching advances several agents in one step
 \cite{vllm}. Speculative decoding \cite{specdec} drafts $k$ tokens cheaply and verifies them
 together. Qwen3.5 ships a multi-token-prediction (MTP) head for drafting \cite{mtp,deepseekv3}.
-Both trade cheap arithmetic for scarce bandwidth.
+Both use extra computation to reduce the memory traffic per token.
 
 \textbf{Hybrid models.} Three of every four Qwen3.5 layers are Gated DeltaNet layers
 \cite{gdn}, which keep a fixed-size recurrent state per head instead of a growing KV cache.
 Their cost per token does not grow with context, but every sequence and head owns a
-$128\times128$ state that a step must read and update. In a batched speculative step this
-state work rivals the weight stream.
+$128\times128$ state that a step must read and update. In a batched speculative step, this
+state traffic is comparable to the weight traffic.
 
 \textbf{RISC-V accelerators.} RISC-V \cite{riscv} reserves opcode space for custom
 extensions. Rocket Chip \cite{rocket} passes such instructions to an accelerator through its
@@ -157,22 +156,22 @@ in the Chisel hardware construction language \cite{chisel}.
 workloads. Gemmini \cite{gemmini}, the closest prior accelerator generator in the RISC-V
 ecosystem, attaches to Rocket through RoCC and computes out of a private scratchpad that
 software fills with explicit moves. Ara \cite{ara} is a RISC-V vector processor. Our NPU
-instead reads its operands from virtual memory shared with the CPU, describes work with
-descriptors in memory, and is sized for a bandwidth-bound decode workload.
+reads its operands from virtual memory shared with the CPU, describes work with descriptors in
+memory, and is sized for bandwidth-bound decoding.
 
 \textbf{LLM inference hardware.} FlightLLM \cite{flightllm} maps LLM inference onto FPGAs,
 Cambricon-LLM \cite{cambriconllm} splits on-device inference across chiplets with flash
 storage, and LLM.npu \cite{llmnpu} offloads prefill to existing mobile NPUs. Commercial devices
 used for local inference, such as NVIDIA's Jetson, DGX Spark and RTX Spark, Apple's M-series Mac mini and AMD's Strix
 Halo, pair a graphics processing unit (GPU) or NPU with unified LPDDR memory. We compare against them by cost per token,
-the metric this work optimizes, rather than by peak throughput.
+the metric this work optimizes.
 
 \textbf{Software for local LLMs.} llama.cpp \cite{llamacpp} runs quantized models on CPUs and
 GPUs. PowerInfer \cite{powerinfer} and LLM in a Flash \cite{llmflash} reduce what must be read
 per token on consumer devices. Speculative decoding has many drafters, among them Medusa
 \cite{medusa}, EAGLE \cite{eagle} and the MTP heads we use. Weight quantization \cite{gptq,awq},
 rotation \cite{quarot} and KV-cache quantization \cite{kivi} reduce the bytes per token. Our
-engine combines several of these, and the hardware was shaped around them.
+engine uses several of these techniques, and the hardware supports them directly.
 
 \textbf{Shared virtual memory for accelerators.} GPUs translate addresses with their own
 memory-management units \cite{gputlb}, and shared virtual memory for accelerators raises
@@ -181,9 +180,9 @@ switch \cite{bordercontrol}.
 
 \textbf{AI-assisted hardware design.} Language models have written Verilog in conversation
 \cite{chipchat} and are evaluated on generation benchmarks \cite{verilogeval}, and
-domain-adapted models assist chip design teams \cite{chipnemo}. Here a general coding agent
-operated the whole flow, from the instruction set to sign-off and the FPGA, under human
-direction. Section~\ref{sec:built} reports what that took.
+domain-adapted models assist chip design teams \cite{chipnemo}. In this project, a general-purpose
+coding agent ran the whole flow under human direction, from the instruction set to sign-off
+and the FPGA (Section~\ref{sec:built}).
 
 \section{Architecture}
 \label{sec:arch}
@@ -272,8 +271,8 @@ Instruction & Effect \\
 \textbf{Numerics.} Floating-point operations follow the RISC-V rules: round to nearest even,
 canonical NaN and fused multiply-add (FMA). Integer GEMMs are exact by construction. The order of
 every floating-point accumulation is part of the specification, so the RTL, the functional
-model and every software backend produce identical bits, which is what makes token-exact
-comparison possible at every level of Section~\ref{sec:verif}.
+model and every software backend produce identical bits. This allows token-exact comparison
+at every level of Section~\ref{sec:verif}.
 
 \section{NPU tile}
 \label{sec:tile}
@@ -326,7 +325,7 @@ $f=4$, $m_{res}=8$ and four 64-lane vector engines.}
 \label{fig:tile}
 \end{figure*}
 
-Figure~\ref{fig:tile} shows one tile. All of it is parameterized Chisel, and the same source
+Figure~\ref{fig:tile} shows one tile. It is written in parameterized Chisel, and the same source
 builds the 28\,nm test chip, the FPGA prototype and every point of the design-space study.
 
 \textbf{Frontend.} An eight-deep queue receives RoCC commands. \texttt{npu.exec} starts the
@@ -385,7 +384,7 @@ independently. Interleaving m-tiles and n-subtiles updates each accumulator at m
 FMA latency, which reproduces the sequential accumulation order of the reference. An FP32
 mode at one element per cycle handles the recurrent state products of Gated DeltaNet. The
 engine keeps $m_{res}$ tiles of activation rows resident, so one pass over the weights serves
-a whole speculative batch: the selected design keeps 128 rows, enough for 32 agents verifying
+a whole speculative batch. The selected design keeps 128 rows, enough for 32 agents verifying
 4 tokens each.
 
 The epilogue applies $\alpha$, $\beta C$ and a bias, converts to BF16 or FP16 with exact
@@ -411,15 +410,15 @@ pipeline with a four-stage FMA, single-beat scalar registers and a memo for loop
 scalar chains. A library of 58 general programs (softmax, normalizations, rotary embeddings,
 quantizers, transcendentals) and 42 fused programs for the LLM engine lives in memory.
 
-Programs are short loops over 256-element chunks, so one engine gains nothing from more than
-64 lanes. A tile therefore holds several engines. A VEC descriptor flagged asynchronous goes to
+Programs are short loops over 256-element chunks, so one engine does not benefit from more
+than 64 lanes. A tile therefore holds several engines. A VEC descriptor flagged asynchronous goes to
 the first free engine and the sequencer moves on, and software divides row-local programs
 across engines. Four engines ran a split program 3.31 times faster in SoC RTL with identical
 results.
 
 \textbf{Tiles.} Each LPDDR5X port feeds one tile with its own MXU, scratchpad and engines.
-A step runs tensor-parallel across tiles: weight GEMMs split by output columns, recurrent
-state work by (sequence, head) pairs. On the RTL, two and four tiles run synchronized decode
+A step runs tensor-parallel across tiles. Weight GEMMs are split by output columns, and
+recurrent state work by (sequence, head) pairs. On the RTL, two and four tiles run synchronized decode
 steps bit-exactly, at about 240 and 436 cycles per barrier.
 
 \section{Software}
@@ -456,9 +455,8 @@ performance counters.
 
 \textbf{Native engine.} \texttt{npu-llm} runs Qwen3.5 and Gemma 4 from 4-bit GPTQ weights
 \cite{gptq} with 8-bit activations. It records each step shape once as a command buffer.
-A batch of any size decodes with MTP speculation in three NPU executions per round: one
-verify graph for every sequence's $k+1$ rows, one fix-up after acceptance, and one draft
-graph. The main techniques are:
+Each round of batched MTP decoding uses three NPU executions: one verify graph for every
+sequence's $k+1$ rows, one fix-up after acceptance, and one draft graph. The main techniques are:
 \begin{itemize}
 \item \emph{Grouped attention.} The query heads that share a KV head form the rows of one
 GEMM, so each K and V block is read once. The KV cache is INT4 with a per-head Hadamard
@@ -502,16 +500,15 @@ model, and every stage checked its results against the bit-exact model.}
 
 The project ran from 14 October to 5 November 2026: 526 commits in about three weeks, by a
 small team working with an AI coding agent (Claude Code). This
-section describes the method because, more than any single design choice, it determined what
-could be built in that time.
+section describes the development process.
 
-\textbf{One loop, many turns.} Figure~\ref{fig:loop} shows the loop. The analytic cost model
-existed from the first day and proposed what to build. The instruction set and its C++
-functional model came next and became the reference for everything after. Each engine was
+\textbf{Method.} Figure~\ref{fig:loop} shows the loop. The analytic cost model
+was written first and chose what to build. The instruction set and its C++ functional model
+came next and served as the reference for all later work. Each engine was
 written in Chisel and tested alone against the model, then integrated into a Chipyard SoC that
 booted Linux in simulation. Synthesis and place-and-route gave area, energy and timing, and the
-FPGA board ran real models. Board profiles then corrected the model, which sometimes moved the
-selected design and so restarted the loop. The FPGA prototype went through more than twenty
+FPGA board ran real models. Board profiles then corrected the model. Some corrections changed the
+selected design and started another iteration. The FPGA prototype went through more than twenty
 builds and the whole SoC through 17 place-and-route versions, each tied to a commit and a log.
 
 \begin{table}[t]
@@ -536,38 +533,37 @@ Synthesis, P\&R and FPGA flows & \num{3139} \\
 \end{tabular}
 \end{table}
 
-\textbf{Working with a coding agent.} The authors set the goals and the figure of merit, chose
+\textbf{Use of an AI coding agent.} The authors set the goals and the figure of merit, chose
 among design alternatives, and reviewed results. The agent wrote most of the code in
 Table~\ref{tab:loc}, ran the tools on the lab's shared server (Verilator, Design Compiler,
 Fusion Compiler, PrimeTime, Vivado), read their reports, proposed and made the fixes, and
-recorded each result with the command that produced it. Three rules kept this reliable. Every
-claim needed a log in the repository, so a number in this report can be traced to a run. Every
-level was checked bit for bit against the same functional model, so a wrong answer could not
-hide behind an approximate one. And each result was committed when it was produced, so the
-history shows how each number changed.
+recorded each result with the command that produced it. We followed three rules. Every claim
+needed a log in the repository, so each number in this report can be traced to a run. Every
+level was checked bit for bit against the same functional model. Each result was committed
+when it was produced, so the history shows how each number changed.
 
-What limited the pace was not writing code but waiting for tools. A place-and-route run of the
+Tool run times limited progress more than writing code did. A place-and-route run of the
 SoC took 13 to 18 hours, synthesis with the flow's default retiming over 20 hours, Linux took
 about 11 hours to boot in RTL simulation, and full SoC simulations ran at a few hundred cycles
-per second. The work therefore ran as many concurrent jobs, with fast reproductions (a
-bare-metal NPU test instead of Linux) used to check a fix in minutes before a long run
-confirmed it. The server was shared with other users, so jobs had capped thread counts and
-were scheduled to avoid redundant runs. Several mistakes recurred and became rules: a slow
-simulation is not a hung one until each of its logs is checked, a synchronized copy can delete
-results that exist only on the server, and foundry files and license details must never enter
-the repository.
+per second. We therefore ran many jobs concurrently and checked each fix with a short test,
+such as a bare-metal NPU program, before a long run confirmed it. The server was shared with
+other users, so jobs had capped thread counts and were scheduled to avoid redundant runs. Some
+mistakes recurred, and we added a rule for each. A slow simulation was treated as hung only
+after each of its logs was checked. Results stored only on the server were excluded from file
+synchronization, which could otherwise delete them. Foundry files and license details were
+kept out of the repository.
 
-\textbf{An example: closing timing.} Table~\ref{tab:closure} follows the Linux-capable SoC to
+\textbf{Timing closure.} Table~\ref{tab:closure} follows the Linux-capable SoC to
 timing closure at 1\,GHz in 28\,nm. Each version's worst paths were traced to an RTL structure
-and fixed there rather than in the flow. The first run failed by 0.67\,ns on paths from the
+and fixed in the RTL. The first run failed by 0.67\,ns on paths from the
 DMA's reorder buffer through the 1024-bit realigner into GEMM buffers. Registering the
 response made it worse (version 2) because the path moved into the reorder buffer's flop-array
 read multiplexer. Making the reorder buffer a synchronous-read SRAM, read one line ahead into
 a skid queue, fixed it (version 3). The next paths were in the vector unit (store drain,
 prefetch walker, load staging, segment maxima) and each became a pipeline stage with a
-measured cost of 0.35 to 0.63\% in cycles. The last step was in the flow: Fusion Compiler's
-concurrent clock and data optimization skewed gated clocks so that hold repair needed about
-4,500 changes and gave back setup margin. Turning it off left a 13-line hold fix and
+measured cost of 0.35 to 0.63\% in cycles. The last change was a flow setting. Fusion
+Compiler's concurrent clock and data optimization skewed gated clocks, so hold repair needed
+about 4,500 changes and reduced the setup margin. Turning it off left a 13-line hold fix and
 $-0.02$\,ns of setup slack (version 16).
 
 \begin{table}[t]
@@ -622,14 +618,14 @@ PyTorch on FPGA & 27 of 27 kernels and 24 of 24 operators bit-identical to emula
 \end{tabular}
 \end{table}
 
-Testing at each step found bugs the earlier ones could not. RTL simulation found a reused bus
+Each level of testing found bugs that earlier levels missed. RTL simulation found a reused bus
 transaction identifier. Gate-level simulation found that a memory read and written in the same
 cycle had been mapped onto single-port SRAM macros that served only the write, which the RTL
-memory model never showed. Such memories now use dual-port macros with a forwarding register,
+memory model did not show. Such memories now use dual-port macros with a forwarding register,
 each wrapper checked for equivalence with the memory it replaces. The FPGA found a fence that
 did not wait (a RoCC response does not stall the hart until its register is read), NPU
 translations that survived \texttt{munmap}, and vector programs cached across address spaces.
-Each of these passed every simulation before it.
+All three had passed every earlier simulation.
 
 \section{Physical design and prototype}
 \label{sec:pd}
@@ -637,8 +633,8 @@ Each of these passed every simulation before it.
 at 1\,GHz with switching activity from simulation. One MXU lane takes \SI{14342}{\micro\metre\squared}
 at 0.27\,pJ per MAC. A 64-lane VXU engine takes 1.32\,mm$^2$ of cells. The same RTL with
 7\,nm cells takes 0.14 times the area and 0.39 times the energy. Memories are black boxes in
-synthesis and are costed from SRAM-compiler data, which hid one critical path: in place-and-route
-the GEMM engine first failed by 0.33\,ns on a path from an SRAM read through byte selection into
+synthesis and are costed from SRAM-compiler data, so synthesis missed one critical path. In
+place-and-route, the GEMM engine first failed by 0.33\,ns on a path from an SRAM read through byte selection into
 the 32-term adder tree, which needed one more pipeline stage.
 
 \begin{table}[t]
@@ -668,7 +664,7 @@ placed and routed in Fusion Compiler and signed off in PrimeTime (Table~\ref{tab
 Gate-level simulation of the routed netlist passes. SRAM macros are built from the foundry's
 precompiled views, and every memory is mapped onto the smallest tiling of one macro type, or
 onto flops for arrays of at most 16 words. The same SoC with four VXU engines per tile doubles
-to 8.97\,mm$^2$: each added 8-lane engine costs 0.54\,mm$^2$ of standard cells, 0.32 of it for
+to 8.97\,mm$^2$. Each added 8-lane engine costs 0.54\,mm$^2$ of standard cells, 0.32 of it for
 its five memory clients, and 0.96\,mm$^2$ of SRAM macros. It closes at about 855\,MHz. The
 failing paths are the vector store drains and memory-client queues, where hold repairs on
 clock-gated flip-flops consume the setup margin. A pipeline register after the drain's shift
@@ -677,8 +673,8 @@ was in place-and-route at the time of writing.
 \textbf{FPGA.} The SoC RTL runs at 50\,MHz on an AMD VCU128 board (Virtex UltraScale+ VU37P),
 with 12\,GB of memory (8\,GB HBM and 4\,GB DDR4) that the CPU and NPU share
 (Fig.~\ref{fig:fpga} and Table~\ref{tab:fpga}). Linux runs from the board, with models stored in a persistent-memory
-region mapped with 2\,MB pages. The board's tile is reduced from the product's: a 4$\times$8
-MXU with 8 resident rows, 16-lane vector engines and one 64-byte memory port. Every build
+region mapped with 2\,MB pages. The board's tile is smaller than the product's, with a 4$\times$8
+MXU, 8 resident rows, 16-lane vector engines and one 64-byte memory port. Every build
 passed an on-board regression that compares tokens with host emulation before any profile was
 taken. A 32-agent speculative step of Qwen3.5-9B takes 2.36\,G cycles on one vector engine,
 and a second engine removes 5.6 to 5.9\% of it.
@@ -733,15 +729,16 @@ weight GEMMs.
 \label{fig:board}
 \end{figure}
 
-\textbf{What the board taught the model.} Profiling on the board and in emulation repeatedly
-found costs the model had missed, and each changed the selected design or its projection.
+\textbf{Corrections from the board.} Profiles from the board and from emulation found
+several costs that the model had missed. Each one changed the selected design or its
+projection.
 The recurrent layers' vector operations requested 18\,GB per verify step when written as
 per-pair chains. Rewriting them as two batched GEMMs cut that to under 4\,GB. Small
 $T\times T$ factors cost per row rather than per lane. A design point with 1,024 vector lanes
 could not be built, because one engine holds at most 64, which led to several engines per tile.
-The recurrent state product pads its rows to a power of two. Each correction moved the
-projected cost of the selected chip by up to a quarter. The figures in this report include all of
-them.
+The recurrent state product pads its rows to a power of two. Each correction changed the
+projected cost of the selected chip by up to 25\%. All figures in this report include these
+corrections.
 
 \section{Results}
 \label{sec:results}
@@ -765,7 +762,7 @@ more cheaply than the single-agent point.}
 
 We select the cheapest design that still gives every agent 30 tokens per second
 (Table~\ref{tab:chip}). Its die is set by the DRAM interface, and DRAM dominates its bill of
-materials, so extra compute barely changes the total cost.
+materials, so additional compute adds little to the total cost.
 
 \begin{table}[t]
 \centering
@@ -798,7 +795,7 @@ one-time engineering cost per unit.}
 
 \subsection{Where the time goes}
 Fig.~\ref{fig:step} divides a 32-agent verify step. The Gated DeltaNet layers take the largest
-share: every (sequence, head) pair owns a state that the step reads and updates, and its vector
+share, because every (sequence, head) pair owns a state that the step reads and updates, and its vector
 operations are bound by the bytes they request. The weight GEMMs read each weight once for all
 128 verify rows. Attention reads an INT4 KV cache at 8k tokens and round-trips its scores through
 memory.
@@ -846,7 +843,8 @@ with and without speculation.}
 The capital term of \eqref{eq:cost} dominates, so utilization and production volume move the
 32-agent cost most (Table~\ref{tab:sens}). Utilization shifts commercial devices by the same
 factor, while low volume raises only ours, since the engineering cost then spreads over fewer
-chips. Numerics matter less: an INT8 KV cache fits only 24 agents and costs 18\% more. If the
+chips. Number formats have a smaller effect. An INT8 KV cache leaves room for 24 agents and
+costs 18\% more. If the
 four-engine tile closes timing 13\% below its target clock, the model adds a fourth tile for
 bandwidth and the cost per token does not rise.
 
@@ -877,10 +875,10 @@ domains (mathematics, function calling, summarization and software engineering),
 drafting head truncated to 32k vocabulary rows. On 32 short chat prompts outside those
 domains, \texttt{npu-llm} accepted 2.78 tokens per step with three drafts, 8\% fewer, and 3.65
 with five drafts on one answer. At 2.78 the 32-agent cost would rise by about 8\%, to
-\$0.0060 per million tokens. Acceptance depends on the workload, and agent traffic should be
-measured before a product is sized.
+\$0.0060 per million tokens. Acceptance depends on the workload, so it should be measured on real agent traffic before a
+product is sized.
 
-\textbf{Quality.} Quantization costs little accuracy. With GPTQ 4-bit weights and LM head,
+\textbf{Quality.} Quantization reduces accuracy only slightly. With GPTQ 4-bit weights and LM head,
 8-bit activations and an INT4 KV cache, Qwen3.5-9B scores 94 of the first 100 GSM8K problems
 \cite{gsm8k}, as with an INT8 cache, and its WikiText perplexity \cite{wikitext} at 2k tokens is
 8.190 against 8.198 with INT8. Over 2.2k long-context decode positions it keeps 87.6\% top-1
@@ -888,43 +886,43 @@ agreement with FP32 (86.0\% with the INT4 cache).
 
 \section{Lessons for chip projects}
 \label{sec:lessons}
-\textbf{Price the whole system, not the die.} DRAM is over half of the bill of materials and the
-DRAM interface over half of the die. Extra compute is nearly free and extra bandwidth is not, so
-the useful question is how many tokens each byte read from memory produces.
+\textbf{System cost.} DRAM is more than half of the bill of materials, and the DRAM interface
+is more than half of the die. Additional compute adds little cost and additional bandwidth adds
+a lot, so designs should be compared by the tokens they produce per byte read from memory.
 
-\textbf{Build hardware early to check the model.} The board found four costs the model had
-missed, each moving the projected cost by up to a quarter. None of them was visible in a
-spreadsheet, and all of them were visible in a profile of a real step.
+\textbf{Early hardware.} The board found four costs that the model had missed. Each changed
+the projected cost by up to 25\%, and all four were visible in profiles of real decode steps.
 
-\textbf{Keep one bit-exact reference.} Every engine, the SoC, the board, PyTorch and the routed
-netlist are compared bit for bit with the same functional model. A mismatch then points to
-one layer, and a performance change can be accepted only if the tokens stay identical.
+\textbf{A single reference.} Every engine, the SoC, the board, PyTorch and the routed netlist
+are compared bit for bit with the same functional model. A mismatch therefore points to one
+layer, and a performance change is accepted only if the tokens are unchanged.
 
-\textbf{Synthesis hides what it black-boxes.} Paths through SRAM macros and the read-during-write
-behaviour of memories appeared only after place-and-route and gate-level simulation. Running
-the full physical flow early on a small configuration found them while the RTL was still easy
-to change.
+\textbf{Black-boxed memories.} Paths through SRAM macros and the read-during-write behavior of
+memories appeared in place-and-route and gate-level simulation. Synthesis did not show them. Running the
+full physical flow early, on a small configuration, found them while the RTL was still easy to
+change.
 
-\textbf{Fix timing in the RTL, and question tool defaults.} Each critical path of
-Table~\ref{tab:closure} was traced to a structure and fixed there. The two largest losses were
-flow settings: default retiming made synthesis take over 20 hours, and clock skewing turned a
-13-line hold fix into thousands of changes.
+\textbf{Timing and tool settings.} Each critical path in Table~\ref{tab:closure} was traced to
+an RTL structure and fixed there. The two largest losses came from flow settings. Default
+retiming made synthesis take more than 20 hours, and clock skewing increased a 13-line hold
+fix to thousands of changes.
 
-\textbf{Some bugs only appear on real hardware.} A fence that did not wait, stale translations
-after \texttt{munmap} and programs cached across address spaces passed every simulation. Running
-Linux and real applications on the FPGA found them in days.
+\textbf{Bugs found only in hardware.} A fence that did not wait, stale translations after
+\texttt{munmap}, and programs cached across address spaces all passed simulation. Running Linux
+and real applications on the FPGA found them within days.
 
-\textbf{Shared memory pays off in software.} Coherent virtual memory made full PyTorch coverage a
-fallback rather than a porting project and removed every copy from the inference engine.
+\textbf{Unified memory.} Coherent virtual memory let the PyTorch device cover every operator
+through a CPU fallback, without porting each one, and removed all copies from the inference
+engine.
 
-\textbf{Wide units need engines, not lanes.} Vector programs are short loops, so one engine stops
-gaining at 64 lanes. Several engines per tile, fed by software, gave throughput that could
-actually be built.
+\textbf{Vector engines.} Vector programs are short loops, so a single engine does not benefit
+from more than 64 lanes. Several engines per tile, with work divided by software, reach the
+required throughput at a size that can be built.
 
-\textbf{An agent changes what is expensive.} With an AI agent writing and running most of the
-flow, code became cheap and tool time, verification and judgment became the limits. The
-practices that made this work, a log for every claim, a bit-exact reference and a commit per
-result, are useful with or without an agent.
+\textbf{AI-assisted development.} With an AI agent writing and running most of the flow, tool
+run times, verification and review limited progress more than writing code. The practices that
+kept the work reliable, a log for every claim, a bit-exact reference and a commit for every
+result, apply to any team.
 
 \section{Limitations}
 The product numbers are projections from a model calibrated on the RTL and on a 50\,MHz FPGA
@@ -937,13 +935,13 @@ batches agents. Batched or speculative inference on those devices, for example w
 would narrow the 32-agent advantage, which we have not measured.
 
 \section{Conclusion}
-For local AI agents, memory sets the cost of a token. Sharing coherent memory between the CPU
-and the NPU removes copies and gives full PyTorch coverage, and spending cheap compute on
-speculation and batching turns that memory into more tokens per byte. Calibrated against an
-FPGA running the RTL, our open RISC-V SoC is projected to serve 32 agents at
-\$0.0055 per million tokens, 58 times below the cheapest commercial device for local inference.
-The design went from an empty repository to a signed-off 28\,nm layout and real models on an
-FPGA in three weeks, and the method that allowed it is as reusable as the design.
+For local AI agents, the cost of a token is set mainly by memory. Sharing coherent memory
+between the CPU and the NPU removes copies and gives full PyTorch coverage. Batching and
+speculative decoding produce more tokens for each byte read. With a model calibrated on an
+FPGA that runs the RTL, our open RISC-V SoC is projected to serve 32 agents at \$0.0055 per
+million tokens, 58 times less than the cheapest commercial device for local inference. The
+design went from an empty repository to a signed-off 28\,nm layout, and to real models on an
+FPGA, in three weeks.
 
 \section*{Acknowledgment}
 We thank the EIC Lab at Georgia Tech for access to the synthesis, HLS and place-and-route
