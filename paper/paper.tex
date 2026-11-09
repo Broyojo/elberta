@@ -676,12 +676,22 @@ was in place-and-route at the time of writing.
 
 \textbf{FPGA.} The SoC RTL runs at 50\,MHz on an AMD VCU128 board (Virtex UltraScale+ VU37P),
 with 12\,GB of memory (8\,GB HBM and 4\,GB DDR4) that the CPU and NPU share
-(Table~\ref{tab:fpga}). Linux runs from the board, with models stored in a persistent-memory
+(Fig.~\ref{fig:fpga} and Table~\ref{tab:fpga}). Linux runs from the board, with models stored in a persistent-memory
 region mapped with 2\,MB pages. The board's tile is reduced from the product's: a 4$\times$8
 MXU with 8 resident rows, 16-lane vector engines and one 64-byte memory port. Every build
 passed an on-board regression that compares tokens with host emulation before any profile was
 taken. A 32-agent speculative step of Qwen3.5-9B takes 2.36\,G cycles on one vector engine,
 and a second engine removes 5.6 to 5.9\% of it.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fpga_setup.jpg}
+\caption{The FPGA prototype. The AMD VCU128 board (top) sits in the host laptop's M.2 slot through
+an M.2-to-PCIe adapter and ribbon cable, as a PCIe Gen2 x4 device. A USB cable carries JTAG and
+the serial console. The laptop programs the FPGA, loads Linux and the models into the board's
+memory, and compares tokens with host emulation.}
+\label{fig:fpga}
+\end{figure}
 
 \begin{table}[t]
 \centering
