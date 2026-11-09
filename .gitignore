@@ -32,3 +32,4 @@ npu/rtl/unit/project/target/
 sw/baremetal/vectors_*.h
 model/runs_*.json
 fpga/out/
+paper/video/out/
