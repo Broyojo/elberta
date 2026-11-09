@@ -36,7 +36,7 @@ def main(rows_path):
         if pts:
             fronts[n] = [pack(p) for p in pareto(pts, "tps_stream", "usd_mtok")]
     gb = 4.46
-    comm = [dict(name=p.name, price=p.price_usd, power=p.power_w, tps=r4(scaled_tps(p, gb)),
+    comm = [dict(name=p.name, price=p.price_usd, power=p.power_w, tps=r4(scaled_tps(p, gb)), bw=p.bw_gbs, compute=p.compute,
                  usd=r4(usd_per_mtok(p.price_usd, scaled_tps(p, gb), p.power_w)),
                  j=r4(p.power_w / scaled_tps(p, gb))) for p in PLATFORMS]
     q9 = NUM["q9"]

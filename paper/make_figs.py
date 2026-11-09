@@ -58,10 +58,14 @@ def fig_pareto(rows_path):
         fr = pareto([r for r in rows if r["node"] == n], "tps_stream", "usd_mtok")
         ax.plot([p["tps_stream"] for p in fr], [p["usd_mtok"] for p in fr], "-o", color=c, lw=1.0, ms=1.6,
                 label=f"{NM[n]} frontier")
-    offs = {"Rockchip RK3588 SBC": (-3, -9), "NVIDIA Jetson Orin Nano Super": (5, -2), "Apple Mac mini M4 (16GB)": (-6, 4),
-            "Apple Mac mini M4 Pro (24GB)": (4, -2), "NVIDIA Jetson AGX Thor": (4, -2), "AMD Strix Halo (Framework 128GB)": (4, -2)}
+    offs = {"Rockchip RK3588 SBC": (-3, -9), "NVIDIA Jetson Orin Nano Super": (5, -2), "Apple Mac mini M4 (16GB)": (-13, -2),
+            "Apple Mac mini M4 Pro (24GB)": (-19, -2), "Apple Mac mini M5 Pro (24GB)": (4, -3),
+            "NVIDIA Jetson AGX Thor": (-29, -1), "NVIDIA DGX Spark (128GB)": (4, -3),
+            "NVIDIA RTX Spark laptop": (4, -2), "AMD Strix Halo (Framework 128GB)": (-29, -1)}
     short = {"Rockchip RK3588 SBC": "RK3588", "NVIDIA Jetson Orin Nano Super": "Orin Nano Super",
-             "Apple Mac mini M4 (16GB)": "M4", "Apple Mac mini M4 Pro (24GB)": "M4 Pro", "NVIDIA Jetson AGX Thor": "AGX Thor",
+             "Apple Mac mini M4 (16GB)": "M4", "Apple Mac mini M4 Pro (24GB)": "M4 Pro",
+             "Apple Mac mini M5 Pro (24GB)": "M5 Pro", "NVIDIA Jetson AGX Thor": "AGX Thor",
+             "NVIDIA DGX Spark (128GB)": "DGX Spark", "NVIDIA RTX Spark laptop": "RTX Spark",
              "AMD Strix Halo (Framework 128GB)": "Strix Halo"}
     for p in PLATFORMS:
         t = scaled_tps(p, 4.46)

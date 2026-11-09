@@ -215,36 +215,72 @@
    "name": "Apple Mac mini M4 (16GB)",
    "price": 799,
    "tps": 19.2204467113908,
+   "bw_gbs": 120,
+   "compute": "Neural Engine 38 TOPS",
    "usd_mtok": 0.9445481865317418
   },
   {
    "name": "Apple Mac mini M4 Pro (24GB)",
    "price": 1399,
    "tps": 40.43471569574745,
+   "bw_gbs": 273,
+   "compute": "Neural Engine 38 TOPS",
    "usd_mtok": 0.7876812150688811
+  },
+  {
+   "name": "Apple Mac mini M5 Pro (24GB)",
+   "price": 1699,
+   "tps": 53.90497897190473,
+   "bw_gbs": 307,
+   "compute": "not published",
+   "usd_mtok": 0.7084990128063958
   },
   {
    "name": "NVIDIA Jetson Orin Nano Super",
    "price": 399,
    "tps": 19.68283425873928,
+   "bw_gbs": 102,
+   "compute": "67 INT8 TOPS (sparse)",
    "usd_mtok": 0.4799062804991337
   },
   {
    "name": "NVIDIA Jetson AGX Thor",
    "price": 5499,
    "tps": 42.56026465371373,
+   "bw_gbs": 273,
+   "compute": "2,070 FP4 TFLOPS (sparse)",
    "usd_mtok": 2.8501620926234486
+  },
+  {
+   "name": "NVIDIA DGX Spark (128GB)",
+   "price": 4699,
+   "tps": 48.94945692618408,
+   "bw_gbs": 273,
+   "compute": "1 FP4 PFLOPS (sparse)",
+   "usd_mtok": 2.1739564198377845
+  },
+  {
+   "name": "NVIDIA RTX Spark laptop",
+   "price": 2600,
+   "tps": 58.12103938182699,
+   "bw_gbs": 300,
+   "compute": "1 FP4 PFLOPS",
+   "usd_mtok": 1.0152620206138314
   },
   {
    "name": "AMD Strix Halo (Framework 128GB)",
    "price": 2459,
    "tps": 43.445163302951386,
+   "bw_gbs": 256,
+   "compute": "126 TOPS (CPU, GPU and NPU)",
    "usd_mtok": 1.301247703866058
   },
   {
    "name": "Rockchip RK3588 SBC",
    "price": 150,
    "tps": 7.224805427320075,
+   "bw_gbs": 34,
+   "compute": "NPU 6 TOPS",
    "usd_mtok": 0.4948816516636834
   }
  ],

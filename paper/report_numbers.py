@@ -75,7 +75,7 @@ def main():
     out["per_model"] = per
     # commercial devices on Qwen3.5-9B (retail, batch 1, no speculation)
     gb9 = m9.params_active_decode() * WEIGHT_BPW["q4"] / 8 / 1e9
-    out["commercial_9b"] = [dict(name=p.name, price=p.price_usd, tps=scaled_tps(p, gb9),
+    out["commercial_9b"] = [dict(name=p.name, price=p.price_usd, tps=scaled_tps(p, gb9), bw_gbs=p.bw_gbs, compute=p.compute,
                                  usd_mtok=usd_per_mtok(p.price_usd, scaled_tps(p, gb9), p.power_w)) for p in PLATFORMS]
     out["sensitivity_9b"] = json.load(open(os.path.join(ROOT, "docs/results/study_qwen3.5-9b.json")))["sensitivity"]
     # clock: the same chip at 1.48 GHz (P&R v17 shortfall applied at N4)

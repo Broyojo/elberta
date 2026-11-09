@@ -5,7 +5,7 @@ A Linux-capable RISC-V SoC with a unified-memory AI accelerator (the NPU), desig
 agentic ones, running locally on consumer devices.
 
 **[Project page](https://broyojo.com/edge-llm-soc/) · [Technical report (PDF)](docs/static/edge-llm-soc.pdf)**
-· David Andrews, Cheng-Jhih Shih, Yingyan Lin, Georgia Institute of Technology
+· David Andrews, Cheng-Jhih Shih, Yingyan (Celine) Lin, Georgia Institute of Technology
 
 * **CPU:** RISC-V RV64GC (Rocket in the RTL prototype), Sv39, running Linux 6.12.
 * **NPU:** attached through **Xnpu**, a custom-0 instruction set extension. It executes 128-byte
@@ -106,7 +106,7 @@ These are updated as work completes; `docs/` has the details.
   | one agent (MTP, 5 drafts) | 139 tok/s | $0.056 per million tokens | 0.094 J/token |
   | 32 concurrent agents (MTP, 3 drafts) | 32 × 44 = 1406 tok/s | $0.0055 per million tokens | 0.0098 J/token |
   | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 35 s | $0.00027 | 450 J |
-  | cheapest commercial devices, same model and method | 7–43 tok/s | $0.48–0.95 per million tokens | – |
+  | cheapest commercial devices, same model and method | 7–54 tok/s | $0.48–0.94 per million tokens | – |
 
   Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 2.2× less per token
   than the cheapest commercial device (Jetson Orin Nano Super); with multi-token prediction about 6× less, and
