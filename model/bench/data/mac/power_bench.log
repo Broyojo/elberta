@@ -1,0 +1,10 @@
+idle 1794273577
+b1_start 1794273587
+Trial 1:  prompt_tps=181.693, generation_tps=21.164, peak_memory=5.332, total_time=28.724
+Averages: prompt_tps=181.693, generation_tps=21.164, peak_memory=5.332
+b1_end 1794273649
+b32_start 1794273654
+Trial 1:  prompt_tps=233.231, generation_tps=157.464, peak_memory=9.209, total_time=60.689
+Averages: prompt_tps=233.231, generation_tps=157.464, peak_memory=9.209
+b32_end 1794273779
+MAC_POWER_DONE

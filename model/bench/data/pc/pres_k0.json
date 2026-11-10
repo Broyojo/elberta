@@ -1,0 +1,79 @@
+{
+ "model": "models/awq",
+ "spec_tokens": 0,
+ "tokens_per_step": null,
+ "rows": [
+  {
+   "B": 1,
+   "tokens": 256,
+   "seconds": 1.955,
+   "prefill_s": 0.035,
+   "wall": [
+    1794273568.5518465,
+    1794273570.5072355
+   ],
+   "tps_total": 133.3,
+   "tps_per_agent": 133.3
+  },
+  {
+   "B": 2,
+   "tokens": 512,
+   "seconds": 2.128,
+   "prefill_s": 0.055,
+   "wall": [
+    1794273570.5621293,
+    1794273572.6898816
+   ],
+   "tps_total": 247.0,
+   "tps_per_agent": 123.5
+  },
+  {
+   "B": 4,
+   "tokens": 1024,
+   "seconds": 2.209,
+   "prefill_s": 0.054,
+   "wall": [
+    1794273572.7441556,
+    1794273574.9534013
+   ],
+   "tps_total": 475.2,
+   "tps_per_agent": 118.8
+  },
+  {
+   "B": 8,
+   "tokens": 2048,
+   "seconds": 2.256,
+   "prefill_s": 0.071,
+   "wall": [
+    1794273575.0249617,
+    1794273577.2808511
+   ],
+   "tps_total": 937.6,
+   "tps_per_agent": 117.2
+  },
+  {
+   "B": 16,
+   "tokens": 4096,
+   "seconds": 2.512,
+   "prefill_s": 0.083,
+   "wall": [
+    1794273577.363907,
+    1794273579.8755913
+   ],
+   "tps_total": 1686.5,
+   "tps_per_agent": 105.4
+  },
+  {
+   "B": 32,
+   "tokens": 8192,
+   "seconds": 3.123,
+   "prefill_s": 0.167,
+   "wall": [
+    1794273580.042184,
+    1794273583.1649418
+   ],
+   "tps_total": 2771.1,
+   "tps_per_agent": 86.6
+  }
+ ]
+}
