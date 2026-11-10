@@ -985,7 +985,12 @@ mov     v3, v1               ;   y = y * (1.5 - 0.5 x y^2)
 mul     v4, v3, v3
 fnma    v4, v2, v4, #1.5
 mul     v3, v3, v4
-; ... two more Newton steps
+mul     v4, v3, v3
+fnma    v4, v2, v4, #1.5
+mul     v3, v3, v4
+mul     v4, v3, v3
+fnma    v4, v2, v4, #1.5
+mul     v3, v3, v4
 isnan   v4, v3
 sel     v3, v4, v1, v3       ; keep the seed for inf and nan
 pass

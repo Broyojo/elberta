@@ -1056,8 +1056,14 @@ endpass
 mov    v0, s0
 fma    v0, v0, imm3, imm0  ; mean + eps
 tblrsq v1, v0              ; 9-bit seed for 1/sqrt
-mul    v2, v0, #0.5        ; Newton step (x3):
+mul    v2, v0, #0.5        ; three Newton steps:
 mov    v3, v1              ;  y = y (1.5 - 0.5 x y^2)
+mul    v4, v3, v3
+fnma   v4, v2, v4, #1.5
+mul    v3, v3, v4
+mul    v4, v3, v3
+fnma   v4, v2, v4, #1.5
+mul    v3, v3, v4
 mul    v4, v3, v3
 fnma   v4, v2, v4, #1.5
 mul    v3, v3, v4
