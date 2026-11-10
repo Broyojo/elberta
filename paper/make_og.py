@@ -30,7 +30,7 @@ fig.text(0.055, 0.79, "An open RISC-V SoC\nfor low-cost local\nAI agents", fonts
          linespacing=1.05, va="top")
 a = NUM["q9"]["agents32"]
 stats = [("$0.0055", "per million tokens,\n32 agents, Qwen3.5-9B"), ("32 × 44", "tokens/s; one\nagent alone 139"),
-         ("58×", "below the cheapest\nlocal AI device")]
+         ("11×", "cheaper per token\nthan a Mac mini")]
 for i, (v, k) in enumerate(stats):
     x = 0.055 + i * 0.175
     fig.text(x, 0.30, v, fontsize=28, color=TEAL if i == 0 else INK, fontweight="bold")

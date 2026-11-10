@@ -7,7 +7,7 @@ Scenes, each captured frame by frame under Playwright's fake clock so every spee
   1. the 28 nm test chip growing: real placement, then real routing (2x speed)
   2. the FPGA prototype: the setup photo, or with --terminal a screen recording of the board (Linux, npu-llm,
      tokens checked), which is cut in as is (speed it up beforehand and say so in its caption)
-  3. one agent: the chip against the Jetson Orin Nano Super (projected speed, real Qwen3.5-9B output)
+  3. one agent: the chip against an M4 Mac mini (projected speed vs measured, real Qwen3.5-9B output)
   4. 32 agents served at once
   5. end card with the headline numbers and the page address
 Cross-fades of 8 frames join the scenes. Needs playwright (Python) and ffmpeg."""
@@ -127,7 +127,7 @@ END = """
 <div style="position:fixed;inset:0;background:var(--paper);display:flex;flex-direction:column;justify-content:center;padding:0 56px;gap:22px">
   <div style="font:600 14px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--teal)">Open RISC-V SoC · projected, 4 nm</div>
   <div style="font:750 46px/1.08 var(--display);letter-spacing:-.025em;color:var(--ink)">32 agents at 44 tok/s each<br>for $0.0055 per million tokens</div>
-  <div style="font:400 21px/1.45 var(--body);color:var(--ink2)">58× cheaper per token than the cheapest edge device.<br>Boots Linux. Runs Qwen3.5-9B on an FPGA, token-exact.</div>
+  <div style="font:400 21px/1.45 var(--body);color:var(--ink2)">9× faster and 11× cheaper per token than a Mac mini.<br>Boots Linux. Runs Qwen3.5-9B on an FPGA, token-exact.</div>
   <div style="font:600 20px/1 var(--mono);color:var(--ink);margin-top:10px">broyojo.com/edge-llm-soc</div>
 </div>"""
 
@@ -155,12 +155,12 @@ def main():
                                    "AMD VCU128 board in a laptop's M.2 slot. Tokens match the reference exactly."])
             fr.scene(pg, 3.2, each=lambda t: pg.evaluate(f"document.getElementById('ph').style.transform='scale({1 + 0.05 * t / 3.2})'"))
             pg.close()
-        # 3 and 4. the streaming demo: one agent against the Orin Nano Super, then 32 agents
+        # 3 and 4. the streaming demo: one agent against the M4 Mac mini, then 32 agents
         pg = page_for(b, "demo")
         pg.clock.run_for(800)  # the page's own start-when-visible timer fires first
         pg.click("#tabOne")
-        pg.evaluate(CAPTIONS, ["One agent · Qwen3.5-9B", "139 tok/s against 20 on a Jetson",
-                               "Projected speed of our 4 nm design, replaying real model output. The Jetson Orin Nano Super runs at its measured rate."])
+        pg.evaluate(CAPTIONS, ["One agent · Qwen3.5-9B", "139 tok/s against 21 on a Mac mini",
+                               "Projected speed of our 4 nm design, replaying real model output. The M4 Mac mini runs at the rate we measured."])
         fr.scene(pg, 8.0)
         pg.click("#tabMany")
         pg.evaluate(CAPTIONS, ["32 agents at once", "Every weight read serves all 32",

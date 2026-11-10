@@ -106,11 +106,13 @@ These are updated as work completes; `docs/` has the details.
   | one agent (MTP, 5 drafts) | 139 tok/s | $0.056 per million tokens | 0.094 J/token |
   | 32 concurrent agents (MTP, 3 drafts) | 32 × 44 = 1406 tok/s | $0.0055 per million tokens | 0.0098 J/token |
   | one agentic task (6k-token cached prompt, 15 turns of 800 tokens in / 250 out) | 35 s | $0.00027 | 450 J |
-  | cheapest commercial devices, same model and method | 7–54 tok/s | $0.48–0.94 per million tokens | – |
+  | M4 Mac mini, measured (mlx-lm; 1 / 32 agents) | 21 / 32 × 4.9 tok/s | $0.66 / $0.091 per million tokens | 1.15 / 0.21 J/token |
+  | RTX 4090 PC, measured (vLLM; 1 / 32 agents) | 213 / 32 × 87 tok/s | $0.28 / $0.024 per million tokens | 0.93 / 0.12 J/token |
 
-  Even with our BOM marked up 1.5× and speculative decoding off, one agent costs about 2.2× less per token
-  than the cheapest commercial device (Jetson Orin Nano Super); with multi-token prediction about 6× less, and
-  32 agents sharing the chip about 58× less. The cheapest single-agent design above 60 tok/s is N12 with
+  The two measured devices (`model/bench`) use launch prices ($599; $1,599 GPU + $700 PC) and measured power plus
+  15 W. With our BOM marked up 1.5× and 32 agents on each device, the chip gives every agent 9× the M4's speed at 11×
+  lower cost per token, and costs 3× less per token than the RTX 4090 PC. For one agent the cheapest estimated
+  commercial device (Jetson Orin Nano Super) costs about 6× more per token. The cheapest single-agent design above 60 tok/s is N12 with
   one 16×16×32 tile per port on 256-bit LPDDR5X: 135 tok/s at $0.046 per million tokens (N6 on 384-bit: 186 tok/s at $0.048).
   These figures include a correction of October 28: host-emulation profiles of a 32-agent verify step showed the
   Gated-DeltaNet layers' VXU ops requesting 18 GB per step (the chunk's per-pair products as VXU chains that

@@ -8,7 +8,7 @@
 <meta name="description" content="An open RISC-V SoC whose NPU shares coherent virtual memory with a Linux CPU, designed so local AI agents cost less per token: 32 agents at 44 tokens/s each for $0.0055 per million tokens (projected, Qwen3.5-9B).">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Local AI SoC: an open RISC-V chip for low-cost local AI agents">
-<meta property="og:description" content="RTL that boots Linux, runs Qwen3.5-9B on an FPGA with exactly the reference tokens, and a PyTorch device. Projected: 32 agents at 44 tok/s each for $0.0055 per million tokens, 58x below the cheapest local AI device.">
+<meta property="og:description" content="RTL that boots Linux, runs Qwen3.5-9B on an FPGA with exactly the reference tokens, and a PyTorch device. Projected: 32 agents at 44 tok/s each for $0.0055 per million tokens: 9x the speed per agent and 11x cheaper per token than an M4 Mac mini measured with 32 agents on the same model.">
 <meta property="og:image" content="https://broyojo.com/edge-llm-soc/static/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -302,7 +302,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
         <div class="lane-foot"><span id="cntChip">0 tokens</span><span id="timeChip">0.00 s</span></div>
       </div>
       <div class="lane other">
-        <div class="lane-head"><div class="who"><span id="otherName">Jetson Orin Nano Super</span><small>Cheapest local AI device per token today</small></div><div class="rate"><span id="rateOther">0</span><small>tok/s</small></div></div>
+        <div class="lane-head"><div class="who"><span id="otherName">M4 Mac mini</span><small>Same model, measured with mlx-lm</small></div><div class="rate"><span id="rateOther">0</span><small>tok/s</small></div></div>
         <div class="prog"><span id="progOther"></span></div>
         <div class="out" id="outOther"></div>
         <div class="lane-foot"><span id="cntOther">0 tokens</span><span id="timeOther">0.00 s</span></div>
@@ -325,7 +325,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
   <div><div class="v">139 tok/s</div><div class="k">for one agent on Qwen3.5-9B</div></div>
   <div><div class="v">32 × 44 tok/s</div><div class="k">for 32 agents sharing the chip</div></div>
   <div><div class="v">$0.0055</div><div class="k">per million tokens, 0.0099&nbsp;J each</div></div>
-  <div><div class="v">58×</div><div class="k">cheaper per token than the cheapest local AI device</div></div>
+  <div><div class="v">11×</div><div class="k">cheaper per token than an M4 Mac mini, at 9× the speed per agent</div></div>
 </div>
 <p class="foot">Chip results are projections for the selected 4&nbsp;nm design from a model calibrated against our RTL running on an FPGA. The RTL, Linux, PyTorch and FPGA results further down are measured.</p>
 
@@ -770,7 +770,10 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
     $("resLabel").textContent = C.op === 32 ? "This chip, 32 agents at 44 tok/s each" : "This chip, one agent at 139 tok/s";
     $("resUsd").textContent = fmtUsd(ours);
     $("resSub").textContent = `per million tokens · device $${capex.toFixed(0)}, of which memory $${(c.dram_gb * dram).toFixed(0)} and design-cost share $${(c.nre_usd / vol).toFixed(0)}`;
-    const comm = D.commercial.map((p) => ({ name: shortName(p.name), usd: (p.price / (life * u) / p.tps + p.power / p.tps / 3.6e6 * c.usd_per_kwh) * 1e6 }));
+    // the measured devices with as many agents as ours (launch prices; measured power plus 15 W)
+    const MEAS_PRICE = { "RTX 4090 PC": 2299, "Mac mini M4 (16GB)": 599 }, MEAS_NAME = { "RTX 4090 PC": "RTX 4090 PC", "Mac mini M4 (16GB)": "M4 Mac mini" };
+    const comm = Object.entries(D.measured || {}).map(([dev, rows]) => { const d = rows.find((r) => r.B === C.op) || rows[0];
+      return { name: MEAS_NAME[dev] || dev, usd: (MEAS_PRICE[dev] / (life * u) / d.tps_total + d.watts / d.tps_total / 3.6e6 * c.usd_per_kwh) * 1e6 }; });
     comm.sort((a, b) => a.usd - b.usd);
     const rows = [{ name: "This chip, at cost", usd: ours, col: "--teal" }, { name: "This chip, 1.5× cost", usd: ours * 1.5, col: "--teal2" }].concat(comm.slice(0, 3).map((p) => ({ name: p.name, usd: p.usd, col: "--copper" })));
     const mx = Math.log10(Math.max(...rows.map((r) => r.usd)) * 1.3), mn = Math.log10(Math.min(...rows.map((r) => r.usd)) / 3);
@@ -782,7 +785,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
       box.appendChild(d);
     }
     const adv = document.createElement("div"); adv.className = "small muted"; adv.style.marginTop = "0.3rem";
-    adv.textContent = `Even at 1.5× its cost, ${Math.round(comm[0].usd / (ours * 1.5))}× cheaper per token than the ${comm[0].name}. Bars on a log scale.`;
+    adv.textContent = `At 1.5× its cost, ${Math.round(comm[comm.length - 1].usd / (ours * 1.5))}× cheaper per token than the ${comm[comm.length - 1].name} and ${(comm[0].usd / (ours * 1.5)).toFixed(1)}× cheaper than the ${comm[0].name}, each with ${C.op === 32 ? "32 agents" : "one agent"} (measured). Bars on a log scale.`;
     box.appendChild(adv);
   }
   for (const id of ["util", "dram", "vol"]) $(id).addEventListener("input", calc);

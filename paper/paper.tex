@@ -74,8 +74,9 @@ the same board, and a native engine serves batches of agents with speculative de
 Board measurements calibrate a cost and performance model that guides a search over 200,000
 design points. For Qwen3.5-9B, the selected 4\,nm design is projected to give one agent 139
 tokens per second, or 32 agents 44 tokens per second each at \$0.0055 per million tokens
-and 0.0099\,J per token, 58 times cheaper per token than the cheapest commercial
-device for local inference. The project took three weeks, and an AI coding agent wrote most
+and 0.0099\,J per token. Measured on the same model with 32 agents each, an M4 Mac mini is 9
+times slower per agent and 11 times more expensive per token, and an RTX 4090 PC 3 times more
+expensive. The project took three weeks, and an AI coding agent wrote most
 of the implementation. We also describe the development process and what we learned from it.
 \end{abstract}
 
@@ -754,7 +755,8 @@ and the fastest single agents come from wider buses and longer speculation.
 \includegraphics[width=\columnwidth]{fig_pareto.pdf}
 \caption{Projected cost per million tokens against decode speed per agent for Qwen3.5-9B.
 Light points are design and operating points within 25\,W, lines trace each node's Pareto
-frontier, and diamonds mark commercial local-inference devices at retail price and batch size one. Stars mark
+frontier, and diamonds mark other devices at retail price: an RTX 4090 PC and an M4 Mac mini measured from 1 to 32
+agents (dashed), and other devices estimated from published benchmarks at one agent. Stars mark
 the selected chip serving 32 agents and one agent. Batched designs give each agent the same speed
 more cheaply than the single-agent point.}
 \label{fig:pareto}
@@ -809,10 +811,43 @@ with 3 drafts each at 8k tokens of context.}
 \end{figure}
 
 \subsection{Per model, per task, and sensitivity}
-Table~\ref{tab:models} evaluates the selected chip on five models. Against the cheapest
-commercial device, the Jetson Orin Nano Super at about 20 tokens per second and \$0.48 per
-million tokens on Qwen3.5-9B, our design marked up 1.5 times is 2.2 times cheaper per token for
-one agent without speculation, 5.8 times with it, and 58 times when 32 agents share the chip.
+Table~\ref{tab:models} evaluates the selected chip on five models.
+
+\textbf{Measured devices.} We ran Qwen3.5-9B at 4 bits on two devices we own, with 1 to 32
+concurrent agents (Table~\ref{tab:measured}). The M4 Mac mini (16\,GB) ran mlx-lm 0.32, and
+the RTX 4090 ran vLLM 0.33 with INT4 weights in groups of 32, with and without MTP speculation.
+Power is measured (powermetrics on the Mac, GPU board and CPU package power on the PC) plus 15\,W for the rest of
+each system, and prices are launch prices: \$599, and \$1,599 for the GPU plus \$700 for a
+basic PC. Our device is priced at 1.5 times its bill of materials. With 32 agents each, the
+selected chip gives every agent 9 times the speed of the M4 at 11 times lower cost per token
+and 21 times less energy. The RTX 4090 is faster per agent than our chip but costs 3 times more
+per token and uses 12 times more energy. The measured M4 runs 21\,tok/s for one agent, close to
+the 19\,tok/s estimated from published benchmarks, which supports the estimates for the other
+devices. Against the cheapest of those, the Jetson Orin Nano Super at about 20\,tok/s, one
+agent on our chip is about 6 times cheaper per token and 7 times faster.
+
+\begin{table}[t]
+\centering
+\caption{Measured devices against the selected chip on Qwen3.5-9B}
+\label{tab:measured}
+\footnotesize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{One agent} & \multicolumn{3}{c}{32 agents} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+ & tok/s & \$/Mtok & J/tok & tok/s each & \$/Mtok & J/tok \\
+\midrule
+Our chip ($\times$1.5 cost) & 139 & 0.081 & 0.095 & 44 & 0.0080 & 0.0099 \\
+RTX 4090 PC & 213 & 0.275 & 0.93 & 87 & 0.024 & 0.12 \\
+M4 Mac mini & 21 & 0.657 & 1.15 & 4.9 & 0.091 & 0.21 \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\parbox{\columnwidth}{\scriptsize Our chip is projected, the others measured. RTX 4090: MTP with 3 drafts for
+one agent, none at 32 agents (each its faster setting). At our bill of materials (\$334) our costs are \$0.056 and
+\$0.0055; at twice it, \$0.11 and \$0.011.}
+\end{table}
 
 \begin{table}[t]
 \centering
@@ -930,16 +965,17 @@ whose single reduced tile has 8 resident rows instead of 128, so batch-level eff
 the shared prefix cannot be measured there. The three-tile chip has not been built. The routed
 chip is a 28\,nm test chip, the four-engine configuration does not yet close timing at 1\,GHz,
 and product clocks are extrapolated from it. Acceptance depends on the workload, as shown
-above. Commercial devices are compared at one agent without speculative decoding, while ours
-batches agents. Batched or speculative inference on those devices, for example with llama.cpp,
-would narrow the 32-agent advantage, which we have not measured.
+above. Only the RTX 4090 PC and the M4 Mac mini are measured, with short prompts, and their
+system power includes an assumed 15\,W. Other devices are estimated at one agent from
+published benchmarks of similar models.
 
 \section{Conclusion}
 For local AI agents, the cost of a token is set mainly by memory. Sharing coherent memory
 between the CPU and the NPU removes copies and gives full PyTorch coverage. Batching and
 speculative decoding produce more tokens for each byte read. With a model calibrated on an
 FPGA that runs the RTL, our open RISC-V SoC is projected to serve 32 agents at \$0.0055 per
-million tokens, 58 times less than the cheapest commercial device for local inference. The
+million tokens. Against an M4 Mac mini measured on the same model, that is 9 times the speed per
+agent at 11 times lower cost per token. The
 design went from an empty repository to a signed-off 28\,nm layout, and to real models on an
 FPGA, in three weeks.
 
