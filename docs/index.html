@@ -661,7 +661,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
   /* ---------------- design-space chart ---------------- */
   const NODE_COL = { N4: "--teal", N6: "--copper", N12: "--slate", N28: "--ink3" };
   const NODE_NM = { N4: "4 nm", N6: "6 nm", N12: "12 nm", N28: "28 nm" };
-  const P = { y: "usd", hidden: new Set(["N28"]) };
+  const P = { y: "usd", hidden: new Set() };
   function drawPareto() {
     const svg = $("pareto"); svg.innerHTML = "";
     const W = 900, H = 460, m = { l: 66, r: 18, t: 14, b: 48 };
