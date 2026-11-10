@@ -61,23 +61,23 @@ ylin715@gatech.edu}}
 \maketitle
 
 \begin{abstract}
-Most of the time and energy a local device spends on a language-model token goes to
-reading weights from DRAM. We present an open RISC-V system-on-chip (SoC) designed to
-minimize the cost and energy of each generated token for agentic workloads on models of 2
-to 12 billion parameters. Its neural processing unit (NPU) shares one coherent virtual
-address space with a Linux-capable CPU and is programmed through Xnpu, a small custom
-instruction-set extension whose work items are descriptors in ordinary memory. The
-register-transfer-level (RTL) design boots Linux, passes place-and-route and sign-off at
-28\,nm, and runs Qwen3.5 and Gemma models of up to 12B parameters on a field-programmable gate
-array (FPGA) with exactly the tokens of a bit-accurate reference. A PyTorch device runs on
-the same board, and a native engine serves batches of agents with speculative decoding.
-Board measurements calibrate a cost and performance model that guides a search over 200,000
-design points. For Qwen3.5-9B, the selected 4\,nm design is projected to give one agent 139
-tokens per second, or 32 agents 44 tokens per second each at \$0.0055 per million tokens
-and 0.0099\,J per token. Priced at 1.5 times its bill of materials and measured against
-devices running the same model with 32 agents each, it is 9 times faster per agent and 11 times
-cheaper per token than an M4 Mac mini, and 3 times cheaper than an RTX 4090 PC. The project took three weeks, and an AI coding agent wrote most
-of the implementation. We also describe the development process and what we learned from it.
+Most of the time and energy a local device spends on a language-model token goes to reading
+weights from DRAM. We present an open RISC-V system-on-chip (SoC) designed to minimize the cost
+and energy of each generated token for local AI agents on models of 2 to 12 billion parameters.
+For Qwen3.5-9B, the selected 4\,nm design is projected to give one agent 139 tokens per second,
+or 32 agents 44 tokens per second each at \$0.0055 per million tokens and 0.0099\,J per token.
+Priced at 1.5 times its bill of materials, it is 9 times faster per agent and 11 times cheaper
+per token than an M4 Mac mini measured with 32 agents on the same model, and 3 times cheaper
+than an RTX 4090 PC. Its neural processing unit (NPU) shares one coherent virtual address space
+with a Linux-capable CPU and is programmed through Xnpu, a small custom instruction-set
+extension whose work items are descriptors in ordinary memory. The register-transfer-level
+(RTL) design boots Linux, passes place-and-route and sign-off at 28\,nm, and runs Qwen3.5 and
+Gemma models of up to 12B parameters on a field-programmable gate array (FPGA) with exactly the
+tokens of a bit-accurate reference. A PyTorch device runs on the same board, and a native engine
+serves batches of agents with speculative decoding. Board measurements calibrate a cost and
+performance model that guides a search over 200,000 design points. The project took three
+weeks, an AI coding agent wrote most of the implementation, and we describe that process and
+what we learned from it.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -106,21 +106,17 @@ of each agent. We also report the cost of complete agent tasks.
 This report describes the design, the evidence for it and how it was built. Its contributions
 are as follows.
 \begin{enumerate}
-\item an open SoC whose NPU shares coherent virtual memory with a RISC-V CPU running Linux,
-with an instruction-set extension, a bit-accurate functional model and Chisel RTL
-(Sections~\ref{sec:arch} and~\ref{sec:tile}),
-\item a software stack from bare-metal tests to a PyTorch device and a native inference
-engine for hybrid recurrent-attention models with batched speculative decoding
-(Section~\ref{sec:sw}),
-\item measurements from RTL simulation, synthesis, place-and-route, gate-level simulation
-and an FPGA prototype that runs real models from Linux (Sections~\ref{sec:verif}
-and~\ref{sec:pd}),
-\item a cost and performance model calibrated on the RTL and the board, and a design-space
-study showing where the cost of a token goes (Sections~\ref{sec:model}
-and~\ref{sec:results}), and
-\item a description of the development process, which iterated between the model and the
-hardware over three weeks with an AI coding agent, and the lessons from it
-(Sections~\ref{sec:built} and~\ref{sec:lessons}).
+\item An open SoC whose NPU shares coherent virtual memory with a Linux RISC-V CPU, with the
+Xnpu extension, a bit-accurate functional model and Chisel RTL (Sections~\ref{sec:arch}
+and~\ref{sec:tile}).
+\item A software stack, from bare-metal tests to a PyTorch device and a native inference engine that
+serves hybrid recurrent-attention models with batched speculative decoding (Section~\ref{sec:sw}).
+\item Measurements from RTL simulation, synthesis, place-and-route, gate-level simulation and an
+FPGA prototype that runs real models from Linux (Sections~\ref{sec:verif} and~\ref{sec:pd}).
+\item A cost and performance model calibrated on the RTL and the board, and a design-space study
+showing where the cost of a token goes (Sections~\ref{sec:model} and~\ref{sec:results}).
+\item A description of the development process, which iterated between the model and the
+hardware over three weeks with an AI coding agent, and the lessons from it (Sections~\ref{sec:built} and~\ref{sec:lessons}).
 \end{enumerate}
 Chip-level figures are projections. Everything measured comes from the RTL, the 28\,nm
 layout or the FPGA board, and the text states which results are measured. The repository contains the RTL,
