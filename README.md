@@ -50,7 +50,7 @@ agentic ones, running locally on consumer devices.
 | `sw/spike`, `sw/qemu` | ISS extensions: Spike (full-system Linux) and QEMU linux-user (riscv64 PyTorch) |
 | `model/` | Workload, performance, energy and cost model; DSE; comparisons; plots |
 | `eval/` | Model quality under NPU numerics; speculative-decoding acceptance |
-| `docs/` | Architecture, verification, cost model, HLS study, research inputs, results |
+| `docs/` | Architecture, the [Xnpu instruction set reference](docs/isa.md), verification, cost model, HLS study, research inputs, results |
 
 ## Headline results so far
 

@@ -62,6 +62,8 @@ Four observations from the analytic model (`model/`, see the DSE report) drive t
 
 ## 3. Instruction set: Xnpu (`npu/include/npu_isa.h`)
 
+This section summarises the instruction set. [`isa.md`](isa.md) is the complete reference.
+
 Instructions are RISC-V custom-0, RoCC R-type:
 
 | funct7 | instr | operands | semantics |

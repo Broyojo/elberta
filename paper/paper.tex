@@ -988,6 +988,9 @@ tools and tests described above.
 \appendices
 \section{Descriptor format}
 \label{app:desc}
+The appendices summarise Xnpu. The complete reference, with every slot, flag, micro-operation and
+error code, is \texttt{docs/isa.md} in the repository.
+
 Every descriptor is 32 slots of 32 bits. Slot 0 holds the opcode, flags and four 4-bit number
 formats, and slot 1 the indirect mask: if bit $i$ is set, slot $i$ holds a parameter-register
 number whose value replaces it at execution time. Addresses take two slots. Table~\ref{tab:slots}
