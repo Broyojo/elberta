@@ -698,7 +698,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
       pts.push({ c, x, y, kind: "commercial" });
     }
     // measured on our own hardware (model/bench): one point per number of agents, 1 to 32
-    const MEAS = [["RTX 4090 PC", "--brick", "RTX 4090 PC", 2], ["Mac mini M4 (16GB)", "--steel", "M4 Mac mini", -1]];
+    const MEAS = [["RTX 4090 PC", "--brick", "RTX 4090 PC", 1], ["Mac mini M4 (16GB)", "--steel", "M4 Mac mini", -1]];
     for (const [dev, colv, lab, at] of MEAS) {
       const rows = (D.measured || {})[dev]; if (!rows) continue;
       const col = css(colv);
@@ -707,7 +707,8 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
       el("polyline", { points: xy.map((p) => p.join(",")).join(" "), fill: "none", stroke: col, "stroke-width": 1.5, "stroke-dasharray": "5 4", "stroke-linejoin": "round" }, svg);
       rows.forEach((d, i) => { const [x, y] = xy[i]; el("rect", { x: x - 4.5, y: y - 4.5, width: 9, height: 9, transform: `rotate(45 ${x} ${y})`, fill: col, stroke: css("--panel"), "stroke-width": 1.5 }, svg); pts.push({ m: d, dev, x, y, kind: "measured" }); });
       const a = xy[at < 0 ? xy.length - 1 : at];
-      el("text", { x: a[0] + 9, y: a[1] + (at < 0 ? 16 : -9), "font-size": 12, fill: col, "font-weight": 600 }, svg).textContent = lab;
+      // below the line (the curves rise to the right, so the space under them is free)
+      el("text", { x: a[0] + (at < 0 ? 9 : -14), y: a[1] + (at < 0 ? 16 : 24), "font-size": 12, fill: col, "font-weight": 600 }, svg).textContent = lab;
     }
     const star = (x, y) => { const s = []; for (let i = 0; i < 10; i++) { const a = Math.PI / 5 * i - Math.PI / 2, rr = i % 2 ? 3.6 : 8.5; s.push(`${x + rr * Math.cos(a)},${y + rr * Math.sin(a)}`); } return s.join(" "); };
     for (const [p, lab] of [[D.agents32, "this chip, 32 agents"], [D.one_agent, "this chip, one agent"]]) {
