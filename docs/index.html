@@ -698,7 +698,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
       pts.push({ c, x, y, kind: "commercial" });
     }
     // measured on our own hardware (model/bench): one point per number of agents, 1 to 32
-    const MEAS = [["RTX 4090 PC", "--brick", "RTX 4090 PC, measured", 2], ["Mac mini M4 (16GB)", "--steel", "M4 Mac mini, measured", -1]];
+    const MEAS = [["RTX 4090 PC", "--brick", "RTX 4090 PC", 2], ["Mac mini M4 (16GB)", "--steel", "M4 Mac mini", -1]];
     for (const [dev, colv, lab, at] of MEAS) {
       const rows = (D.measured || {})[dev]; if (!rows) continue;
       const col = css(colv);
@@ -718,7 +718,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
     // one label for the commercial cluster instead of overlapping device names
     const cc = D.commercial.map((c) => [X(c.tps), Y(P.y === "usd" ? c.usd : c.j)]);
     const cx = Math.max(...cc.map((p) => p[0])) + 14, cy = Math.min(...cc.map((p) => p[1])) + 4;
-    el("text", { x: cx, y: cy, "font-size": 12, fill: css("--copper"), "font-weight": 600 }, svg).textContent = "commercial devices, estimated";
+    el("text", { x: cx, y: cy, "font-size": 12, fill: css("--copper"), "font-weight": 600 }, svg).textContent = "commercial local AI devices";
     const box = $("paretoBox"), tip = $("paretoTip");
     const ov = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }, svg);
     const hl = el("circle", { r: 6, fill: "none", stroke: ink, "stroke-width": 1.5, visibility: "hidden", "pointer-events": "none" }, svg);
@@ -728,7 +728,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
       if (!best || bd > 900) { tip.hidden = true; hl.setAttribute("visibility", "hidden"); return; }
       hl.setAttribute("cx", best.x); hl.setAttribute("cy", best.y); hl.setAttribute("visibility", "visible");
       let html;
-      if (best.m) { const d = best.m; html = `<b>${d.device}, measured</b><br>${d.B} agent${d.B > 1 ? "s" : ""} × ${d.tps_per_agent.toFixed(1)} tok/s${d.spec ? ` · MTP, ${d.spec} drafts` : ""}<br>${d.engine} · ${d.watts} W · ${d.j_tok.toFixed(3)} J/token<br>${fmtUsd(d.usd_mtok)}/Mtok at launch MSRP`; }
+      if (best.m) { const d = best.m; html = `<b>${d.device}</b><br>${d.B} agent${d.B > 1 ? "s" : ""} × ${d.tps_per_agent.toFixed(1)} tok/s${d.spec ? ` · MTP, ${d.spec} drafts` : ""}<br>${d.engine} · ${d.watts} W · ${d.j_tok.toFixed(3)} J/token<br>${fmtUsd(d.usd_mtok)}/Mtok at launch MSRP`; }
       else if (best.c) { const c = best.c; html = `<b>${c.name}</b><br>$${c.price.toLocaleString()} retail · ${c.power} W<br>${c.bw} GB/s memory · AI compute ${c.compute}<br>${c.tps} tok/s · ${fmtUsd(c.usd)}/Mtok`; }
       else if (best.sel) { const s = best.sel; html = `<b>${best.lab}</b><br>4 nm · 3 tiles · 768 vector lanes · $334 BOM<br>307 GB/s memory · AI compute 167 INT8×INT4 TOPS (dense)<br>${s.B} × ${s.tps_stream.toFixed(1)} tok/s · ${s.k} drafts<br>${fmtUsd(s.usd_mtok)}/Mtok · ${s.j_tok.toFixed(4)} J/token`; }
       else { const r = best.r; html = `<b>${NODE_NM[r[3]]} ${best.kind === "design" ? "design" : "frontier design"}</b><br>matrix ${r[6]} · ${r[7]} lanes · ${r[8]} MB · ${r[9]}-bit<br>${r[4]} agents × ${r[0]} tok/s · ${r[5]} drafts<br>${fmtUsd(r[1])}/Mtok · ${r[11]} mm² · $${r[12]} BOM`; }
@@ -750,9 +750,6 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
       lab.querySelector("input").addEventListener("change", (e) => { e.target.checked ? P.hidden.delete(n) : P.hidden.add(n); drawPareto(); });
       lg.appendChild(lab);
     }
-    const key = (html) => { const k = document.createElement("span"); k.style.cssText = "display:inline-flex;gap:0.4rem;align-items:center"; k.innerHTML = html; lg.appendChild(k); };
-    key(`<span class="sw" style="background:${css("--brick")};height:4px"></span>measured`);
-    key(`<span class="sw" style="background:${css("--copper")};width:8px;height:8px;transform:rotate(45deg)"></span>estimated`);
   }
   $("yCost").addEventListener("click", () => { P.y = "usd"; sel([$("yCost"), $("yEnergy")], $("yCost")); drawPareto(); });
   $("yEnergy").addEventListener("click", () => { P.y = "j"; sel([$("yCost"), $("yEnergy")], $("yEnergy")); drawPareto(); });
