@@ -199,7 +199,12 @@ p code, li code, td code { background: var(--faint); padding: 0.1em 0.35em; bord
 .photo-box { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--rule); background: var(--faint); }
 .photo-box img { display: block; width: 100%; height: auto; }
 .pin { position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%; background: var(--teal);
-  color: #fff; font: 600 0.8rem/26px var(--body); text-align: center; box-shadow: 0 0 0 3px rgba(255,255,255,0.85), 0 2px 6px rgba(0,0,0,0.35); }
+  color: #fff; font: 600 0.8rem/26px var(--body); text-align: center; box-shadow: 0 0 0 3px rgba(255,255,255,0.85), 0 2px 6px rgba(0,0,0,0.35);
+  opacity: 0.55; transition: opacity 0.15s; cursor: default; }
+.pin.on { opacity: 1; }
+.pin:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+.photo figcaption > div { transition: opacity 0.15s; }
+.photo.focus figcaption > div:not(.on) { opacity: 0.35; }
 .photo figcaption { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin: 0; font-size: 0.9rem; color: var(--ink2); }
 .photo figcaption b { color: var(--ink); font-weight: 600; }
 .photo figcaption .n { display: inline-block; width: 18px; height: 18px; border-radius: 50%; background: var(--teal); color: #fff;
@@ -437,9 +442,9 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
   <figure class="photo">
     <div class="photo-box">
       <img src="static/img/fpga_setup.jpg" width="1400" height="1085" loading="lazy" alt="The FPGA prototype on a desk: an AMD VCU128 board with a fan-cooled heatsink, connected by a flat ribbon cable and an M.2-to-PCIe adapter to a laptop beside it">
-      <span class="pin" style="left:36.6%;top:38.3%">1</span>
-      <span class="pin" style="left:27.5%;top:61.7%">2</span>
-      <span class="pin" style="left:58.7%;top:88%">3</span>
+      <span class="pin" tabindex="0" style="left:36.6%;top:38.3%">1</span>
+      <span class="pin" tabindex="0" style="left:27.5%;top:61.7%">2</span>
+      <span class="pin" tabindex="0" style="left:58.7%;top:88%">3</span>
     </div>
     <figcaption>
       <div><span class="n">1</span><b>AMD VCU128 board.</b> The SoC RTL at 50&nbsp;MHz, with 12&nbsp;GB of memory shared by the CPU and the NPU. Linux, PyTorch and the inference engine run on it.</div>
@@ -796,6 +801,17 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
   for (const id of ["util", "dram", "vol"]) $(id).addEventListener("input", calc);
   $("op32").addEventListener("click", () => { C.op = 32; sel([$("op32"), $("op1")], $("op32")); calc(); });
   $("op1").addEventListener("click", () => { C.op = 1; sel([$("op32"), $("op1")], $("op1")); calc(); });
+
+  /* ---------------- photo pins: hovering a pin or its description lights the pin and fades the other descriptions ---------------- */
+  {
+    const fig = document.querySelector(".photo"), pins = [...fig.querySelectorAll(".pin")], caps = [...fig.querySelectorAll("figcaption > div")];
+    const show = (i) => { fig.classList.toggle("focus", i >= 0); pins.forEach((p, j) => p.classList.toggle("on", j === i)); caps.forEach((c, j) => c.classList.toggle("on", j === i)); };
+    [pins, caps].forEach((list) => list.forEach((el, i) => {
+      el.addEventListener("mouseenter", () => show(i)); el.addEventListener("mouseleave", () => show(-1));
+      el.addEventListener("focus", () => show(i)); el.addEventListener("blur", () => show(-1));
+    }));
+    pins.forEach((p, i) => p.addEventListener("click", () => show(p.classList.contains("on") && fig.classList.contains("focus") ? -1 : i)));  // tap on touch screens
+  }
 
   /* ---------------- diagrams (labels sit in gutters, never on boxes) ---------------- */
   const FONT = "IBM Plex Sans, Helvetica Neue, Arial, sans-serif";
