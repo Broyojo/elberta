@@ -213,11 +213,11 @@
  "commercial_9b": [
   {
    "name": "Apple Mac mini M4 (16GB)",
-   "price": 799,
+   "price": 599,
    "tps": 19.2204467113908,
    "bw_gbs": 120,
    "compute": "Neural Engine 38 TOPS",
-   "usd_mtok": 0.9445481865317418
+   "usd_mtok": 0.7245755538459321
   },
   {
    "name": "Apple Mac mini M4 Pro (24GB)",

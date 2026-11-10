@@ -59,15 +59,17 @@ def fig_pareto(rows_path):
         ax.plot([p["tps_stream"] for p in fr], [p["usd_mtok"] for p in fr], "-o", color=c, lw=1.0, ms=1.6,
                 label=f"{NM[n]} frontier")
     offs = {"Rockchip RK3588 SBC": (-3, -9), "NVIDIA Jetson Orin Nano Super": (5, -2), "Apple Mac mini M4 (16GB)": (-13, -2),
-            "Apple Mac mini M4 Pro (24GB)": (-19, -2), "Apple Mac mini M5 Pro (24GB)": (4, -3),
+            "Apple Mac mini M4 Pro (24GB)": (-18, 0), "Apple Mac mini M5 Pro (24GB)": (4, -3),
             "NVIDIA Jetson AGX Thor": (-29, -1), "NVIDIA DGX Spark (128GB)": (4, -3),
-            "NVIDIA RTX Spark laptop": (4, -2), "AMD Strix Halo (Framework 128GB)": (-29, -1)}
+            "NVIDIA RTX Spark laptop": (4, -2), "AMD Strix Halo (Framework 128GB)": (-29, 2)}
     short = {"Rockchip RK3588 SBC": "RK3588", "NVIDIA Jetson Orin Nano Super": "Orin Nano Super",
              "Apple Mac mini M4 (16GB)": "M4", "Apple Mac mini M4 Pro (24GB)": "M4 Pro",
              "Apple Mac mini M5 Pro (24GB)": "M5 Pro", "NVIDIA Jetson AGX Thor": "AGX Thor",
              "NVIDIA DGX Spark (128GB)": "DGX Spark", "NVIDIA RTX Spark laptop": "RTX Spark",
              "AMD Strix Halo (Framework 128GB)": "Strix Halo"}
     for p in PLATFORMS:
+        if p.name == "Apple Mac mini M4 (16GB)":
+            continue  # measured below; the estimate (within 10 % of it) is checked in the text
         t = scaled_tps(p, 4.46)
         y = usd_per_mtok(p.price_usd, t, p.power_w)
         ax.plot([t], [y], "D", color="#4A4640", ms=2.4)

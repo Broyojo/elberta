@@ -494,7 +494,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
   <h3 style="margin-top:2.6rem">Lessons for future chip projects</h3>
   <div class="lessons">
     <div><b>Price the whole system, not the die.</b><p>DRAM is over half of the bill of materials and the DRAM interface over half of the die. Extra compute is nearly free; extra bandwidth is not.</p></div>
-    <div><b>Build hardware early to check the model.</b><p>The board found four costs the model had missed, each moving the projected cost by up to a quarter. A spreadsheet would not have found them.</p></div>
+    <div><b>Build hardware early to check the model.</b><p>Profiles on the board and in emulation found three costs the model had missed, and one design that could not be built. Each moved the projected cost by up to a quarter.</p></div>
     <div><b>Keep one bit-accurate reference.</b><p>Every engine, the SoC, the board and PyTorch are compared bit for bit with the same functional model, so a mismatch always points to one layer.</p></div>
     <div><b>Shared memory pays off in software.</b><p>Virtual, coherent memory made full PyTorch coverage a fallback instead of a porting project, and removed every copy from the inference engine.</p></div>
     <div><b>Some bugs only appear on real hardware.</b><p>A fence that did not wait, translations that outlived <code>munmap</code>, and cached programs that crossed address spaces all passed simulation and failed on the FPGA.</p></div>
@@ -692,7 +692,9 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
       el("polyline", { points: fr.map((r) => `${X(r[0])},${Y(r[yk])}`).join(" "), fill: "none", stroke: col, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
       for (const r of fr) { el("circle", { cx: X(r[0]), cy: Y(r[yk]), r: 2.6, fill: col }, svg); pts.push({ r, x: X(r[0]), y: Y(r[yk]), kind: NODE_NM[n] + " frontier" }); }
     }
-    for (const c of D.commercial) {
+    // the M4 Mac mini is measured (dashed curve), so its estimate is not drawn as well
+    const COMM = D.commercial.filter((c) => !c.name.includes("M4 (16GB)"));
+    for (const c of COMM) {
       const v = P.y === "usd" ? c.usd : c.j; if (v < ylo || v > yhi) continue;
       const x = X(c.tps), y = Y(v);
       el("rect", { x: x - 4.5, y: y - 4.5, width: 9, height: 9, transform: `rotate(45 ${x} ${y})`, fill: css("--copper"), stroke: css("--panel"), "stroke-width": 1.5 }, svg);
@@ -719,7 +721,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
       pts.push({ sel: p, lab, x, y, kind: "selected" });
     }
     // one label for the commercial cluster instead of overlapping device names
-    const cc = D.commercial.map((c) => [X(c.tps), Y(P.y === "usd" ? c.usd : c.j)]);
+    const cc = COMM.map((c) => [X(c.tps), Y(P.y === "usd" ? c.usd : c.j)]);
     const cx = Math.max(...cc.map((p) => p[0])) + 14, cy = Math.min(...cc.map((p) => p[1])) + 4;
     el("text", { x: cx, y: cy, "font-size": 12, fill: css("--copper"), "font-weight": 600 }, svg).textContent = "commercial local AI devices";
     const box = $("paretoBox"), tip = $("paretoTip");
@@ -776,7 +778,9 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
     const comm = Object.entries(D.measured || {}).map(([dev, rows]) => { const d = rows.find((r) => r.B === C.op) || rows[0];
       return { name: MEAS_NAME[dev] || dev, usd: (MEAS_PRICE[dev] / (life * u) / d.tps_total + d.watts / d.tps_total / 3.6e6 * c.usd_per_kwh) * 1e6 }; });
     comm.sort((a, b) => a.usd - b.usd);
-    const rows = [{ name: "This chip, at cost", usd: ours, col: "--teal" }, { name: "This chip, 1.5× cost", usd: ours * 1.5, col: "--teal2" }].concat(comm.slice(0, 3).map((p) => ({ name: p.name, usd: p.usd, col: "--copper" })));
+    // as a product: 1.5x the device cost, plus the 15 W system allowance the measured devices get
+    const prod = (capex * 1.5 / (life * u) * spt + (jpt + 15 * spt) / 3.6e6 * c.usd_per_kwh) * 1e6;
+    const rows = [{ name: "This chip, at cost", usd: ours, col: "--teal" }, { name: "As a product", usd: prod, col: "--teal2" }].concat(comm.slice(0, 3).map((p) => ({ name: p.name, usd: p.usd, col: "--copper" })));
     const mx = Math.log10(Math.max(...rows.map((r) => r.usd)) * 1.3), mn = Math.log10(Math.min(...rows.map((r) => r.usd)) / 3);
     const box = $("vsRows"); box.innerHTML = "";
     for (const r of rows) {
@@ -786,7 +790,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
       box.appendChild(d);
     }
     const adv = document.createElement("div"); adv.className = "small muted"; adv.style.marginTop = "0.3rem";
-    adv.textContent = `At 1.5× its cost, ${Math.round(comm[comm.length - 1].usd / (ours * 1.5))}× cheaper per token than the ${comm[comm.length - 1].name} and ${(comm[0].usd / (ours * 1.5)).toFixed(1)}× cheaper than the ${comm[0].name}, each with ${C.op === 32 ? "32 agents" : "one agent"} (measured). Bars on a log scale.`;
+    adv.textContent = `As a product (1.5× its cost, plus the 15 W system allowance the measured devices get), ${Math.round(comm[comm.length - 1].usd / prod)}× cheaper per token than the ${comm[comm.length - 1].name} and ${(comm[0].usd / prod).toFixed(1)}× cheaper than the ${comm[0].name}, each with ${C.op === 32 ? "32 agents" : "one agent"}. Bars on a log scale.`;
     box.appendChild(adv);
   }
   for (const id of ["util", "dram", "vol"]) $(id).addEventListener("input", calc);

@@ -74,9 +74,9 @@ the same board, and a native engine serves batches of agents with speculative de
 Board measurements calibrate a cost and performance model that guides a search over 200,000
 design points. For Qwen3.5-9B, the selected 4\,nm design is projected to give one agent 139
 tokens per second, or 32 agents 44 tokens per second each at \$0.0055 per million tokens
-and 0.0099\,J per token. Measured on the same model with 32 agents each, an M4 Mac mini is 9
-times slower per agent and 11 times more expensive per token, and an RTX 4090 PC 3 times more
-expensive. The project took three weeks, and an AI coding agent wrote most
+and 0.0099\,J per token. Priced at 1.5 times its bill of materials and measured against
+devices running the same model with 32 agents each, it is 9 times faster per agent and 11 times
+cheaper per token than an M4 Mac mini, and 3 times cheaper than an RTX 4090 PC. The project took three weeks, and an AI coding agent wrote most
 of the implementation. We also describe the development process and what we learned from it.
 \end{abstract}
 
@@ -86,7 +86,7 @@ speculative decoding, AI-assisted hardware design
 \end{IEEEkeywords}
 
 \section{Introduction}
-LLM agents plan, call tools and read the results in a loop, often generating thousands of
+Large language model (LLM) agents plan, call tools and read the results in a loop, often generating thousands of
 tokens for one task. Privacy and latency move more of this work onto local devices
 \cite{llamacpp}. Open models such as Qwen3.5 \cite{qwen3} and Gemma \cite{gemma3} with 2 to
 12 billion parameters make this practical, but every generated token still requires reading
@@ -322,7 +322,7 @@ at every level of Section~\ref{sec:verif}.
 \caption{One NPU tile. The frontend fetches 128-byte descriptors from memory and hands compute
 descriptors to the GEMM engine, a vector engine, or the copy and gather engine (not shown).
 Every engine sees memory as virtual byte streams. The selected tile has $m_t=16$, $n_t=32$,
-$f=4$, $m_{res}=8$ and four 64-lane vector engines.}
+$f=4$, $m_{res}=8$ and four 64-lane vector engines. Shaded boxes are the compute datapaths.}
 \label{fig:tile}
 \end{figure*}
 
@@ -397,7 +397,7 @@ an 8-head rank-4 state update 2.55 times faster at a 150-cycle memory latency. T
 reads A transposed, for the rank-$K$ state update $S \mathrel{+}= X^\top Y$ with tokens as
 rows, and skips empty column groups of narrow products.
 
-\textbf{Vector unit.} A vector engine runs microprograms of up to 128 micro-operations over
+\textbf{Vector unit.} A vector engine (VXU) runs microprograms of up to 128 micro-operations over
 strided $[\text{rows}\times\text{cols}]$ views with three input and two output streams in
 seven number formats (Appendix~\ref{app:ucode}). Its 42 micro-operations include arithmetic,
 comparisons and selects, table seeds for reciprocal and inverse square root, an \texttt{EXP2}
@@ -491,7 +491,8 @@ program never reads the row index, and across batches when it never reads the ba
 \node[st] (p) at (3.0,-1.15) {Synthesis, P\&R,\\gate-level sim};
 \node[st, fill=warm1] (b) at (0,-1.15) {FPGA board:\\real models};
 \draw[wire, ->] (m) -- (f); \draw[wire, ->] (f) -- (e); \draw[wire, ->] (e) -- (s);
-\draw[wire, ->] (s) -- (p); \draw[wire, ->] (p) -- (b);
+\draw[wire, ->] (s) -- (p);
+\draw[wire, ->] (s.south) -- ++(0,-0.22) -| (b.south);
 \draw[wire, ->] (b) -- node[font=\figsans\fontsize{5.4}{6.0}\selectfont, text=subink, left, align=right] {profiles\\calibrate} (m);
 \end{tikzpicture}
 \caption{The loop that produced the design. Each turn changed the RTL, the software or the
@@ -499,7 +500,7 @@ model, and every stage checked its results against the bit-exact model.}
 \label{fig:loop}
 \end{figure}
 
-The project ran from 14 October to 5 November 2026: 526 commits in about three weeks, by a
+The project ran from 14 October to 5 November 2026: 532 commits in about three weeks, by a
 small team working with an AI coding agent (Claude Code). This
 section describes the development process.
 
@@ -545,8 +546,8 @@ when it was produced, so the history shows how each number changed.
 
 Tool run times limited progress more than writing code did. A place-and-route run of the
 SoC took 13 to 18 hours, synthesis with the flow's default retiming over 20 hours, Linux took
-about 11 hours to boot in RTL simulation, and full SoC simulations ran at a few hundred cycles
-per second. We therefore ran many jobs concurrently and checked each fix with a short test,
+about 11 hours to boot in RTL simulation of a small configuration, and simulations of the full
+product tile ran at a few hundred cycles per second. We therefore ran many jobs concurrently and checked each fix with a short test,
 such as a bare-metal NPU program, before a long run confirmed it. The server was shared with
 other users, so jobs had capped thread counts and were scheduled to avoid redundant runs. Some
 mistakes recurred, and we added a rule for each. A slow simulation was treated as hung only
@@ -746,8 +747,9 @@ corrections.
 \subsection{Design space and the selected chip}
 We sweep the process node (28 to 4\,nm), clock, MXU shape, scratchpad, vector lanes, memory
 bus width and speed, batch size and draft length, keeping each design within a 25\,W fanless
-budget. Fig.~\ref{fig:pareto} shows that all commercial devices lie more than an order of
-magnitude above the frontier for Qwen3.5-9B. The cheapest tokens come from batching agents,
+budget. Fig.~\ref{fig:pareto} shows the commercial devices estimated at one agent more than an order
+of magnitude above the frontier for Qwen3.5-9B. The measured RTX 4090 PC comes within 2 to 4
+times of it by batching 4 to 32 agents. The cheapest tokens come from batching agents,
 and the fastest single agents come from wider buses and longer speculation.
 
 \begin{figure}[t]
@@ -780,7 +782,7 @@ NPU & 3 tiles, each a 16$\times$32$\times$32 MXU, \\
 Compute & 167 INT8$\times$INT4 TOPS, 768 vector lanes \\
 Memory & 12\,GB LPDDR5X-9600, 256 bits, 307\,GB/s \\
 Die area & 50\,mm$^2$ (DRAM interface 26, VXU 6.9, MXU 4.8) \\
-Bill of materials & \$334 (DRAM 180, NRE 90, board 40, die 16) \\
+Bill of materials & \$334 (DRAM 180, NRE 90, board 40, die 16, package and test 8) \\
 Peak power & 22.9\,W \\
 \midrule
 1 agent, 5 drafts & 139 tok/s, \$0.056/Mtok, 0.095\,J \\
@@ -811,20 +813,24 @@ with 3 drafts each at 8k tokens of context.}
 \end{figure}
 
 \subsection{Per model, per task, and sensitivity}
-Table~\ref{tab:models} evaluates the selected chip on five models.
-
 \textbf{Measured devices.} We ran Qwen3.5-9B at 4 bits on two devices we own, with 1 to 32
 concurrent agents (Table~\ref{tab:measured}). The M4 Mac mini (16\,GB) ran mlx-lm 0.32, and
 the RTX 4090 ran vLLM 0.33 with INT4 weights in groups of 32, with and without MTP speculation.
 Power is measured (powermetrics on the Mac, GPU board and CPU package power on the PC) plus 15\,W for the rest of
 each system, and prices are launch prices: \$599, and \$1,599 for the GPU plus \$700 for a
-basic PC. Our device is priced at 1.5 times its bill of materials. With 32 agents each, the
+basic PC. Our device is priced at 1.5 times its bill of materials and gets the same 15\,W
+allowance, although its power already includes the DRAM. With 32 agents each, the
 selected chip gives every agent 9 times the speed of the M4 at 11 times lower cost per token
-and 21 times less energy. The RTX 4090 is faster per agent than our chip but costs 3 times more
-per token and uses 12 times more energy. The measured M4 runs 21\,tok/s for one agent, close to
-the 19\,tok/s estimated from published benchmarks, which supports the estimates for the other
-devices. Against the cheapest of those, the Jetson Orin Nano Super at about 20\,tok/s, one
-agent on our chip is about 6 times cheaper per token and 7 times faster.
+and 10 times less energy. The RTX 4090 is faster per agent than our chip, and at one agent
+(213\,tok/s) faster than any design we searched, but it costs 3 times more per token and uses
+6 times more energy. The devices ran short prompts, while our chip is projected at 8k tokens of
+context, which favours the devices. The measured M4 runs 21\,tok/s for one agent, close to
+the 19\,tok/s estimated from published benchmarks, a check on the method used for the other
+devices but not a measurement of them. Against the cheapest of those, the Jetson Orin Nano
+Super at about 20\,tok/s, one agent on our chip is about 6 times cheaper per token and 7 times
+faster.
+
+Table~\ref{tab:models} evaluates the selected chip on five models.
 
 \begin{table}[t]
 \centering
@@ -838,15 +844,16 @@ agent on our chip is about 6 times cheaper per token and 7 times faster.
 \cmidrule(lr){2-4}\cmidrule(lr){5-7}
  & tok/s & \$/Mtok & J/tok & tok/s each & \$/Mtok & J/tok \\
 \midrule
-Our chip ($\times$1.5 cost) & 139 & 0.081 & 0.095 & 44 & 0.0080 & 0.0099 \\
+Our chip & 139 & 0.087 & 0.20 & 44 & 0.0086 & 0.021 \\
 RTX 4090 PC & 213 & 0.275 & 0.93 & 87 & 0.024 & 0.12 \\
 M4 Mac mini & 21 & 0.657 & 1.15 & 4.9 & 0.091 & 0.21 \\
 \bottomrule
 \end{tabular}
 \par\smallskip
-\parbox{\columnwidth}{\scriptsize Our chip is projected, the others measured. RTX 4090: MTP with 3 drafts for
-one agent, none at 32 agents (each its faster setting). At our bill of materials (\$334) our costs are \$0.056 and
-\$0.0055; at twice it, \$0.11 and \$0.011.}
+\parbox{\columnwidth}{\scriptsize Our chip is projected, the others measured. Our row is priced at 1.5 times
+the bill of materials and includes the same 15\,W system allowance as the others. The chip alone at its bill of
+materials costs \$0.056 and \$0.0055 and uses 0.095 and 0.0099\,J. RTX 4090: MTP with 3 drafts for one agent,
+none at 32 agents (each its faster setting).}
 \end{table}
 
 \begin{table}[t]
@@ -870,9 +877,9 @@ Gemma-4-12B  & \num{3347} & 121 & 0.064 & 8$\times$87  & 0.0113 & 7.5 (2.1) \\
 \end{tabular}
 \par\smallskip
 \parbox{\columnwidth}{\scriptsize Prefill in tokens/s for a 4,096-token prompt. Many agents:
-agents $\times$ tok/s each at the cheapest batch giving at least 30\,tok/s each. Adv.: the
-cheapest commercial cost per token over ours (bill of materials $\times1.5$) for one agent,
-with and without speculation.}
+agents $\times$ tok/s each at the cheapest batch giving at least 30\,tok/s each. Adv.: cost per
+token of the cheapest commercial device, estimated at one agent from published benchmarks, over
+ours ($\times1.5$) for one agent, with and without speculation.}
 \end{table}
 
 The capital term of \eqref{eq:cost} dominates, so utilization and production volume move the
@@ -913,11 +920,12 @@ with five drafts on one answer. At 2.78 the 32-agent cost would rise by about 8\
 \$0.0060 per million tokens. Acceptance depends on the workload, so it should be measured on real agent traffic before a
 product is sized.
 
-\textbf{Quality.} Quantization reduces accuracy only slightly. With GPTQ 4-bit weights and LM head,
-8-bit activations and an INT4 KV cache, Qwen3.5-9B scores 94 of the first 100 GSM8K problems
-\cite{gsm8k}, as with an INT8 cache, and its WikiText perplexity \cite{wikitext} at 2k tokens is
-8.190 against 8.198 with INT8. Over 2.2k long-context decode positions it keeps 87.6\% top-1
-agreement with FP32 (86.0\% with the INT4 cache).
+\textbf{Quality.} With GPTQ 4-bit weights and LM head, 8-bit activations and an INT4 KV cache,
+Qwen3.5-9B scores 94 of the first 100 GSM8K problems \cite{gsm8k}, as with an INT8 cache, and
+its WikiText perplexity \cite{wikitext} at 2k tokens is 8.190 against 8.198 with INT8. Over 2.2k
+long-context decode positions its top-1 token agrees with FP32 at 86.0\% of positions (87.6\%
+with an INT8 cache). We did not run these benchmarks at full precision, so they show that the
+INT4 cache costs little, not the total cost of quantization.
 
 \section{Lessons for chip projects}
 \label{sec:lessons}
@@ -925,8 +933,9 @@ agreement with FP32 (86.0\% with the INT4 cache).
 is more than half of the die. Additional compute adds little cost and additional bandwidth adds
 a lot, so designs should be compared by the tokens they produce per byte read from memory.
 
-\textbf{Early hardware.} The board found four costs that the model had missed. Each changed
-the projected cost by up to 25\%, and all four were visible in profiles of real decode steps.
+\textbf{Early hardware.} Profiles of real decode steps on the board and in emulation found
+three costs that the model had missed, and building the engines showed that a 1,024-lane vector
+engine could not be built. Each changed the projected cost by up to 25\%.
 
 \textbf{A single reference.} Every engine, the SoC, the board, PyTorch and the routed netlist
 are compared bit for bit with the same functional model. A mismatch therefore points to one
@@ -962,7 +971,11 @@ result, apply to any team.
 \section{Limitations}
 The product numbers are projections from a model calibrated on the RTL and on a 50\,MHz FPGA
 whose single reduced tile has 8 resident rows instead of 128, so batch-level effects such as
-the shared prefix cannot be measured there. The three-tile chip has not been built. The routed
+the shared prefix cannot be measured there. Its memory latency of about 44 cycles is far below
+the roughly 190 cycles LPDDR5X takes at 1.7\,GHz, so the effect of latency is modelled, not
+measured. Steps on the board take 4 to 7\% longer than the model predicts, and the projections
+are not corrected for this. If the same gap holds for the product, its costs rise by about as
+much. The three-tile chip has not been built. The routed
 chip is a 28\,nm test chip, the four-engine configuration does not yet close timing at 1\,GHz,
 and product clocks are extrapolated from it. Acceptance depends on the workload, as shown
 above. Only the RTX 4090 PC and the M4 Mac mini are measured, with short prompts, and their
@@ -974,8 +987,8 @@ For local AI agents, the cost of a token is set mainly by memory. Sharing cohere
 between the CPU and the NPU removes copies and gives full PyTorch coverage. Batching and
 speculative decoding produce more tokens for each byte read. With a model calibrated on an
 FPGA that runs the RTL, our open RISC-V SoC is projected to serve 32 agents at \$0.0055 per
-million tokens. Against an M4 Mac mini measured on the same model, that is 9 times the speed per
-agent at 11 times lower cost per token. The
+million tokens. Priced at 1.5 times its bill of materials and against an M4 Mac mini measured
+on the same model, it gives each agent 9 times the speed at 11 times lower cost per token. The
 design went from an empty repository to a signed-off 28\,nm layout, and to real models on an
 FPGA, in three weeks.
 

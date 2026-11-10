@@ -26,7 +26,7 @@ class Platform:
 
 # measured references (see research doc for sources)
 PLATFORMS = [
-    Platform("Apple Mac mini M4 (16GB)", 799, 120, 24.1, 3.56, 25, "llama.cpp Q4_0 Llama-2-7B",
+    Platform("Apple Mac mini M4 (16GB)", 599, 120, 24.1, 3.56, 25, "llama.cpp Q4_0 Llama-2-7B",
              "Neural Engine 38 TOPS"),
     Platform("Apple Mac mini M4 Pro (24GB)", 1399, 273, 50.7, 3.56, 45, "llama.cpp Q4_0 Llama-2-7B",
              "Neural Engine 38 TOPS"),
