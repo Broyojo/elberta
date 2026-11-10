@@ -431,7 +431,7 @@ the hardware. On Linux it waits for long jobs by polling \texttt{npu.status} bef
 fence, which keeps the hart interruptible. Listing~\ref{lst:gemm} builds and runs one 4-bit
 linear layer.
 
-\begin{lstlisting}[language=C, caption={One W4A8 linear layer for 32 agents verifying 4 tokens each. Strides are in bytes. The NPU reads \texttt{x}, \texttt{w} and \texttt{y} in place by virtual address.}, label={lst:gemm}, captionpos=b, float=t, abovecaptionskip=2pt]
+\begin{lstlisting}[language=C, caption={One W4A8 (4-bit weight, 8-bit activation) linear layer for 32 agents verifying 4 tokens each. Strides are in bytes. The NPU reads \texttt{x}, \texttt{w} and \texttt{y} in place by virtual address.}, label={lst:gemm}, captionpos=b, float=t, abovecaptionskip=2pt]
 npu_desc_t d;
 npu_gemm_args_t g = {
   .M = 32 * 4, .N = 12288, .K = 4096,
