@@ -77,7 +77,7 @@ def fig_pareto(rows_path):
     for dev, c, lab, at, off in (("RTX 4090 PC", "#A23B2A", "RTX 4090 PC", 2, (6, 2)),
                                  ("Mac mini M4 (16GB)", "#3E6A9E", "M4 Mac mini", -1, (5, -4))):
         pts = NUM["measured_9b"][dev]
-        ax.plot([d["tps_per_agent"] for d in pts], [d["usd_mtok"] for d in pts], "-o", color=c, lw=0.9, ms=2.2, zorder=4)
+        ax.plot([d["tps_per_agent"] for d in pts], [d["usd_mtok"] for d in pts], "--D", color=c, lw=0.7, ms=2.4, zorder=4)
         p = pts[at]
         ax.annotate(lab, (p["tps_per_agent"], p["usd_mtok"]), textcoords="offset points", xytext=off, fontsize=5.4,
                     color=c)
@@ -85,7 +85,7 @@ def fig_pareto(rows_path):
         for d, txt, o in ends:
             ax.annotate(txt, (d["tps_per_agent"], d["usd_mtok"]), textcoords="offset points", xytext=o, fontsize=5.0,
                         color=c)
-    ax.plot([], [], "-o", color="#A23B2A", lw=0.9, ms=2.2, label="measured, 1-32 agents")
+    ax.plot([], [], "--D", color="#A23B2A", lw=0.7, ms=2.4, label="measured, 1-32 agents")
     a = NUM["q9"]["agents32"]
     ax.plot([a["tps_stream"]], [a["usd_mtok"]], "*", color=INK, ms=6, zorder=5)
     ax.annotate("selected chip, 32 agents", (a["tps_stream"], a["usd_mtok"]), textcoords="offset points", xytext=(5, -6),

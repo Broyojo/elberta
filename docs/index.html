@@ -703,8 +703,9 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
       const rows = (D.measured || {})[dev]; if (!rows) continue;
       const col = css(colv);
       const xy = rows.map((d) => [X(d.tps_per_agent), Y(P.y === "usd" ? d.usd_mtok : d.j_tok)]);
-      el("polyline", { points: xy.map((p) => p.join(",")).join(" "), fill: "none", stroke: col, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
-      rows.forEach((d, i) => { el("circle", { cx: xy[i][0], cy: xy[i][1], r: 3.6, fill: col, stroke: css("--panel"), "stroke-width": 1.2 }, svg); pts.push({ m: d, dev, x: xy[i][0], y: xy[i][1], kind: "measured" }); });
+      // other devices are diamonds (our designs are circles and stars); a dashed line joins one device's 1-32 agents
+      el("polyline", { points: xy.map((p) => p.join(",")).join(" "), fill: "none", stroke: col, "stroke-width": 1.5, "stroke-dasharray": "5 4", "stroke-linejoin": "round" }, svg);
+      rows.forEach((d, i) => { const [x, y] = xy[i]; el("rect", { x: x - 4.5, y: y - 4.5, width: 9, height: 9, transform: `rotate(45 ${x} ${y})`, fill: col, stroke: css("--panel"), "stroke-width": 1.5 }, svg); pts.push({ m: d, dev, x, y, kind: "measured" }); });
       const a = xy[at < 0 ? xy.length - 1 : at];
       el("text", { x: a[0] + 9, y: a[1] + (at < 0 ? 16 : -9), "font-size": 12, fill: col, "font-weight": 600 }, svg).textContent = lab;
     }
