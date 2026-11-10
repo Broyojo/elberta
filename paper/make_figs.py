@@ -90,7 +90,7 @@ def fig_pareto(rows_path):
     ax.plot([], [], "--D", color="#A23B2A", lw=0.7, ms=2.4, label="measured, 1-32 agents")
     a = NUM["q9"]["agents32"]
     ax.plot([a["tps_stream"]], [a["usd_mtok"]], "*", color=INK, ms=6, zorder=5)
-    ax.annotate("selected chip, 32 agents", (a["tps_stream"], a["usd_mtok"]), textcoords="offset points", xytext=(5, -6),
+    ax.annotate("Elberta, 32 agents", (a["tps_stream"], a["usd_mtok"]), textcoords="offset points", xytext=(5, -6),
                 fontsize=5.5)
     o = NUM["q9"]["one_agent"]
     ax.plot([o["tps_stream"]], [o["usd_mtok"]], "*", color=INK, ms=6, zorder=5)

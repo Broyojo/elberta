@@ -25,7 +25,7 @@ NUM = json.load(open(os.path.join(ROOT, "paper/report_numbers.json")))
 rows = [r for r in json.load(open(sys.argv[1])) if r["peak_w"] <= 25.0]
 fig = plt.figure(figsize=(12, 6.3), dpi=100)
 fig.patch.set_facecolor(BG)
-fig.text(0.055, 0.86, "LOCAL AI SOC  ·  TECHNICAL REPORT", fontsize=15, color=SUB, fontweight="bold")
+fig.text(0.055, 0.86, "ELBERTA  ·  TECHNICAL REPORT", fontsize=15, color=SUB, fontweight="bold")
 fig.text(0.055, 0.79, "An open RISC-V SoC\nfor low-cost local\nAI agents", fontsize=40, color=INK, fontweight="bold",
          linespacing=1.05, va="top")
 a = NUM["q9"]["agents32"]
@@ -48,7 +48,7 @@ for p in PLATFORMS:
     t = scaled_tps(p, 4.46)
     ax.plot([t], [usd_per_mtok(p.price_usd, t, p.power_w)], "D", color=COPPER, ms=6)
 ax.plot([a["tps_stream"]], [a["usd_mtok"]], "*", color=INK, ms=16, zorder=5)
-ax.annotate("this chip", (a["tps_stream"], a["usd_mtok"]), xytext=(10, -16), textcoords="offset points", fontsize=13,
+ax.annotate("Elberta", (a["tps_stream"], a["usd_mtok"]), xytext=(10, -16), textcoords="offset points", fontsize=13,
             color=INK)
 ax.text(58, 0.33, "commercial devices", fontsize=12, color=COPPER)
 ax.set_yscale("log")

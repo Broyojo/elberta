@@ -1,4 +1,6 @@
-# Local AI SoC
+# Elberta
+
+An open RISC-V SoC for low-cost local AI agents. Elberta is named after the peach Samuel Rumph grew in Marshallville, Georgia, in the 1870s, the variety that started Georgia's commercial peach industry.
 
 A Linux-capable RISC-V SoC with a unified-memory AI accelerator (the NPU), designed to minimise
 **cost and energy per generated token** for 1–12 B-parameter language models, especially

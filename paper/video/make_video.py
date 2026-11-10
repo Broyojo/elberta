@@ -125,7 +125,7 @@ PHOTO = f"""
 </div>"""
 END = """
 <div style="position:fixed;inset:0;background:var(--paper);display:flex;flex-direction:column;justify-content:center;padding:0 56px;gap:22px">
-  <div style="font:600 14px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--teal)">Open RISC-V SoC · projected, 4 nm</div>
+  <div style="font:600 14px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--teal)">Elberta · open RISC-V SoC · projected, 4 nm</div>
   <div style="font:750 46px/1.08 var(--display);letter-spacing:-.025em;color:var(--ink)">32 agents at 44 tok/s each<br>for $0.0055 per million tokens</div>
   <div style="font:400 21px/1.45 var(--body);color:var(--ink2)">9× faster and 11× cheaper per token than a Mac mini.<br>Boots Linux. Runs Qwen3.5-9B on an FPGA, token-exact.</div>
   <div style="font:600 20px/1 var(--mono);color:var(--ink);margin-top:10px">broyojo.com/edge-llm-soc</div>
@@ -143,7 +143,7 @@ def main():
         b = p.chromium.launch(executable_path=CHROME, headless=True)
         # 1. the chip grows (the figure's 13 s cycle: placement 0.5-4.5 s, routing 5-9 s), at 2x
         pg = page_for(b, "chip")
-        pg.evaluate(CAPTIONS, ["Our chip, placed and routed (28 nm)", "1.66 M cells, 4.2 M wires",
+        pg.evaluate(CAPTIONS, ["The Elberta test chip, placed and routed (28 nm)", "1.66 M cells, 4.2 M wires",
                                "Real layout of our Linux-capable test chip (2.8 × 2.8 mm), shown growing at 2× speed."])
         pg.clock.run_for(1300)  # open partway into placement: the first frame is the post's thumbnail
         fr.scene(pg, 4.2, step_ms=2 * 1000 // FPS)

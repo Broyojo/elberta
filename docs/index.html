@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Local AI SoC</title>
+<title>Elberta</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="An open RISC-V SoC whose NPU shares coherent virtual memory with a Linux CPU, designed so local AI agents cost less per token: 32 agents at 44 tokens/s each for $0.0055 per million tokens (projected, Qwen3.5-9B).">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Local AI SoC: an open RISC-V chip for low-cost local AI agents">
+<meta property="og:title" content="Elberta: an open RISC-V chip for low-cost local AI agents">
 <meta property="og:description" content="RTL that boots Linux, runs Qwen3.5-9B on an FPGA with exactly the reference tokens, and a PyTorch device. Projected: 32 agents at 44 tok/s each for $0.0055 per million tokens: 9x the speed per agent and 11x cheaper per token than an M4 Mac mini measured with 32 agents on the same model.">
 <meta property="og:image" content="https://broyojo.com/edge-llm-soc/static/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:url" content="https://broyojo.com/edge-llm-soc/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Local AI SoC: an open RISC-V chip for low-cost local AI agents">
+<meta name="twitter:title" content="Elberta: an open RISC-V chip for low-cost local AI agents">
 <meta name="twitter:description" content="32 agents at 44 tok/s each for $0.0055 per million tokens (projected). Boots Linux, runs Qwen3.5-9B on an FPGA token-exact, PyTorch on device.">
 <meta name="twitter:image" content="https://broyojo.com/edge-llm-soc/static/img/og.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -77,6 +77,7 @@ nav.links a:hover { color: var(--ink); }
 #chipStage { font-weight: 600; color: var(--ink); }
 @media (max-width: 1000px) { .hero { grid-template-columns: minmax(0, 1fr); } .chipfig { display: none; } }
 .title h1 { font-size: clamp(2.2rem, 5vw, 3.5rem); line-height: 1.05; font-weight: 750; letter-spacing: -0.025em; }
+.title h1 .h1sub { display: block; margin-top: 0.35em; font-size: 0.56em; line-height: 1.15; font-weight: 650; letter-spacing: -0.015em; color: var(--ink2); text-wrap: balance; }
 .title .sub { font-size: 1.15rem; color: var(--ink2); margin-top: 1rem; max-width: 60ch; }
 .authors { display: flex; flex-wrap: wrap; gap: 0.15rem 1.3rem; margin-top: 1.5rem; font-weight: 500; }
 .affil { color: var(--ink2); font-size: 0.92rem; margin-top: 0.1rem; }
@@ -258,9 +259,9 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
 </head>
 <body>
 <header class="top"><div class="bar">
-  <a class="mark" href="#top" aria-label="Local AI SoC">
+  <a class="mark" href="#top" aria-label="Elberta">
     <svg viewBox="0 0 22 22" aria-hidden="true"><rect x="4" y="4" width="14" height="14" rx="2.5" fill="none" stroke="#16171a" stroke-width="1.6"/><rect x="8" y="8" width="6" height="6" rx="1" fill="#1f6f68"/><path d="M8 1v3M14 1v3M8 18v3M14 18v3M1 8h3M1 14h3M18 8h3M18 14h3" stroke="#16171a" stroke-width="1.4"/></svg>
-    Local AI SoC
+    Elberta
   </a>
   <nav class="links" aria-label="Sections">
     <a href="#demo">Demo</a><a href="#idea">Idea</a><a href="#cost">Cost</a><a href="#memory">Unified memory</a><a href="#arch">Architecture</a><a href="#code">Programming</a><a href="#evidence">Results</a><a href="#built">How we built it</a><a href="#cite">Cite</a>
@@ -271,7 +272,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
 <div class="hero">
 <div class="title">
   <div class="kicker">Technical report · November 2026</div>
-  <h1>An open RISC-V SoC for low-cost local AI agents</h1>
+  <h1>Elberta<span class="h1sub">An open RISC-V SoC for low&#8209;cost local AI agents</span></h1>
   <p class="sub">A Linux-capable chip whose AI accelerator shares memory with the CPU, designed around one number: what each token an AI agent generates costs on a local device.</p>
   <div class="authors"><span>David Andrews</span><span>Cheng-Jhih Shih</span><span>Yingyan (Celine) Lin</span></div>
   <div class="affil">School of Computer Science, Georgia Institute of Technology</div>
@@ -281,12 +282,12 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
     <a class="btn" href="#cite">Cite</a>
   </div>
 </div>
-<figure class="chipfig" id="chipfig" aria-label="Our 28 nm test chip being placed and then routed, drawn from the real layout">
+<figure class="chipfig" id="chipfig" aria-label="The 28 nm Elberta test chip being placed and then routed, drawn from the real layout">
   <div class="stage">
     <canvas width="720" height="720"></canvas>
   </div>
   <div class="chiplegend" id="chiplegend"></div>
-  <figcaption><span id="chipStage">Placing 1.66 M cells</span><span class="muted"> · 28&nbsp;nm test chip, 2.8 × 2.8&nbsp;mm, placed and routed</span></figcaption>
+  <figcaption><span id="chipStage">Placing 1.66 M cells</span><span class="muted"> · 28&nbsp;nm Elberta test chip, 2.8 × 2.8&nbsp;mm, placed and routed</span></figcaption>
 </figure>
 </div>
 
@@ -302,7 +303,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
     <div class="prompt"><b>Prompt:</b> <span id="onePrompt"></span></div>
     <div class="race">
       <div class="lane chip">
-        <div class="lane-head"><div class="who">This chip<small>Qwen3.5-9B, 4-bit, speculative decoding</small></div><div class="rate"><span id="rateChip">0</span><small>tok/s</small></div></div>
+        <div class="lane-head"><div class="who">Elberta<small>Qwen3.5-9B, 4-bit, speculative decoding</small></div><div class="rate"><span id="rateChip">0</span><small>tok/s</small></div></div>
         <div class="prog"><span id="progChip"></span></div>
         <div class="out" id="outChip"></div>
         <div class="lane-foot"><span id="cntChip">0 tokens</span><span id="timeChip">0.00 s</span></div>
@@ -512,8 +513,8 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
   <div class="kicker">Citation</div>
   <h2>Cite this work</h2>
   <div class="bib">
-<pre id="bibtex"><code>@techreport{andrews2026localaisoc,
-  title       = {An Open {RISC-V} {SoC} for Low-Cost Local {AI} Agents},
+<pre id="bibtex"><code>@techreport{andrews2026elberta,
+  title       = {Elberta: An Open {RISC-V} {SoC} for Low-Cost Local {AI} Agents},
   author      = {Andrews, David and Shih, Cheng-Jhih and Lin, Yingyan (Celine)},
   institution = {Georgia Institute of Technology},
   year        = {2026},
@@ -525,6 +526,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
 
 <footer>
   <p>We thank the EIC Lab at Georgia Tech for the synthesis, place-and-route and FPGA tools. Much of the implementation was carried out with an AI coding agent (Claude Code) working from our specification; all results come from the tools and tests described in the report.</p>
+  <p>Elberta is named after the peach Samuel Rumph grew in Marshallville, Georgia, in the 1870s, the variety that started Georgia's commercial peach industry.</p>
   <p>Charts on this page are generated from <code>model/</code> and <code>docs/results/</code> by <code>paper/site_data.py</code>, and the demo text by <code>paper/demo_data.py</code>.</p>
 </footer>
 </div>
@@ -719,7 +721,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
       el("text", { x: a[0] + (at < 0 ? 9 : -14), y: a[1] + (at < 0 ? 16 : 24), "font-size": 12, fill: col, "font-weight": 600 }, svg).textContent = lab;
     }
     const star = (x, y) => { const s = []; for (let i = 0; i < 10; i++) { const a = Math.PI / 5 * i - Math.PI / 2, rr = i % 2 ? 3.6 : 8.5; s.push(`${x + rr * Math.cos(a)},${y + rr * Math.sin(a)}`); } return s.join(" "); };
-    for (const [p, lab] of [[D.agents32, "this chip, 32 agents"], [D.one_agent, "this chip, one agent"]]) {
+    for (const [p, lab] of [[D.agents32, "Elberta, 32 agents"], [D.one_agent, "Elberta, one agent"]]) {
       const v = P.y === "usd" ? p.usd_mtok : p.j_tok; const x = X(p.tps_stream), y = Y(v);
       el("polygon", { points: star(x, y), fill: ink, stroke: css("--panel"), "stroke-width": 1.5 }, svg);
       el("text", { x: x + 11, y: y + 16, "font-size": 12, fill: ink, "font-weight": 600 }, svg).textContent = lab;
@@ -775,7 +777,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
     $("utilOut").textContent = Math.round(u * 100) + "%";
     $("dramOut").textContent = "$" + dram.toFixed(1);
     $("volOut").textContent = vol >= 1e6 ? (vol / 1e6).toFixed(vol < 1e7 ? 1 : 0) + " million" : Math.round(vol / 1e3) + " thousand";
-    $("resLabel").textContent = C.op === 32 ? "This chip, 32 agents at 44 tok/s each" : "This chip, one agent at 139 tok/s";
+    $("resLabel").textContent = C.op === 32 ? "Elberta, 32 agents at 44 tok/s each" : "Elberta, one agent at 139 tok/s";
     $("resUsd").textContent = fmtUsd(ours);
     $("resSub").textContent = `per million tokens · device $${capex.toFixed(0)}, of which memory $${(c.dram_gb * dram).toFixed(0)} and design-cost share $${(c.nre_usd / vol).toFixed(0)}`;
     // the measured devices with as many agents as ours (launch prices; measured power plus 15 W)
@@ -785,7 +787,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
     comm.sort((a, b) => a.usd - b.usd);
     // as a product: 1.5x the device cost, plus the 15 W system allowance the measured devices get
     const prod = (capex * 1.5 / (life * u) * spt + (jpt + 15 * spt) / 3.6e6 * c.usd_per_kwh) * 1e6;
-    const rows = [{ name: "This chip, at cost", usd: ours, col: "--teal" }, { name: "As a product", usd: prod, col: "--teal2" }].concat(comm.slice(0, 3).map((p) => ({ name: p.name, usd: p.usd, col: "--copper" })));
+    const rows = [{ name: "Elberta, at cost", usd: ours, col: "--teal" }, { name: "As a product", usd: prod, col: "--teal2" }].concat(comm.slice(0, 3).map((p) => ({ name: p.name, usd: p.usd, col: "--copper" })));
     const mx = Math.log10(Math.max(...rows.map((r) => r.usd)) * 1.3), mn = Math.log10(Math.min(...rows.map((r) => r.usd)) / 3);
     const box = $("vsRows"); box.innerHTML = "";
     for (const r of rows) {
