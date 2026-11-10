@@ -26,6 +26,7 @@
 :root {
   --paper: #fbfbf8; --panel: #ffffff; --ink: #16171a; --ink2: #5a5e66; --ink3: #8a8e95; --rule: #e4e3dd; --faint: #f1f0eb;
   --teal: #1f6f68; --teal-soft: #dcebe8; --teal2: #5c9a93; --copper: #b2702a; --copper-soft: #f4e6d4; --slate: #6b7a99; --sand: #d6d1c5;
+  --brick: #a23b2a; --steel: #3e6a9e;
   --code-bg: #f6f5f0; --c-key: #7a3e9d; --c-str: #2f7a3b; --c-num: #b2702a; --c-com: #8a8e95; --c-fn: #1f5f9a;
   --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
@@ -696,6 +697,17 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
       el("rect", { x: x - 4.5, y: y - 4.5, width: 9, height: 9, transform: `rotate(45 ${x} ${y})`, fill: css("--copper"), stroke: css("--panel"), "stroke-width": 1.5 }, svg);
       pts.push({ c, x, y, kind: "commercial" });
     }
+    // measured on our own hardware (model/bench): one point per number of agents, 1 to 32
+    const MEAS = [["RTX 4090 PC", "--brick", "RTX 4090 PC, measured", 2], ["Mac mini M4 (16GB)", "--steel", "M4 Mac mini, measured", -1]];
+    for (const [dev, colv, lab, at] of MEAS) {
+      const rows = (D.measured || {})[dev]; if (!rows) continue;
+      const col = css(colv);
+      const xy = rows.map((d) => [X(d.tps_per_agent), Y(P.y === "usd" ? d.usd_mtok : d.j_tok)]);
+      el("polyline", { points: xy.map((p) => p.join(",")).join(" "), fill: "none", stroke: col, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+      rows.forEach((d, i) => { el("circle", { cx: xy[i][0], cy: xy[i][1], r: 3.6, fill: col, stroke: css("--panel"), "stroke-width": 1.2 }, svg); pts.push({ m: d, dev, x: xy[i][0], y: xy[i][1], kind: "measured" }); });
+      const a = xy[at < 0 ? xy.length - 1 : at];
+      el("text", { x: a[0] + 9, y: a[1] + (at < 0 ? 16 : -9), "font-size": 12, fill: col, "font-weight": 600 }, svg).textContent = lab;
+    }
     const star = (x, y) => { const s = []; for (let i = 0; i < 10; i++) { const a = Math.PI / 5 * i - Math.PI / 2, rr = i % 2 ? 3.6 : 8.5; s.push(`${x + rr * Math.cos(a)},${y + rr * Math.sin(a)}`); } return s.join(" "); };
     for (const [p, lab] of [[D.agents32, "this chip, 32 agents"], [D.one_agent, "this chip, one agent"]]) {
       const v = P.y === "usd" ? p.usd_mtok : p.j_tok; const x = X(p.tps_stream), y = Y(v);
@@ -706,7 +718,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
     // one label for the commercial cluster instead of overlapping device names
     const cc = D.commercial.map((c) => [X(c.tps), Y(P.y === "usd" ? c.usd : c.j)]);
     const cx = Math.max(...cc.map((p) => p[0])) + 14, cy = Math.min(...cc.map((p) => p[1])) + 4;
-    el("text", { x: cx, y: cy, "font-size": 12, fill: css("--copper"), "font-weight": 600 }, svg).textContent = "commercial local AI devices";
+    el("text", { x: cx, y: cy, "font-size": 12, fill: css("--copper"), "font-weight": 600 }, svg).textContent = "commercial devices, estimated";
     const box = $("paretoBox"), tip = $("paretoTip");
     const ov = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }, svg);
     const hl = el("circle", { r: 6, fill: "none", stroke: ink, "stroke-width": 1.5, visibility: "hidden", "pointer-events": "none" }, svg);
@@ -716,14 +728,17 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
       if (!best || bd > 900) { tip.hidden = true; hl.setAttribute("visibility", "hidden"); return; }
       hl.setAttribute("cx", best.x); hl.setAttribute("cy", best.y); hl.setAttribute("visibility", "visible");
       let html;
-      if (best.c) { const c = best.c; html = `<b>${c.name}</b><br>$${c.price.toLocaleString()} retail · ${c.power} W<br>${c.bw} GB/s memory · AI compute ${c.compute}<br>${c.tps} tok/s · ${fmtUsd(c.usd)}/Mtok`; }
+      if (best.m) { const d = best.m; html = `<b>${d.device}, measured</b><br>${d.B} agent${d.B > 1 ? "s" : ""} × ${d.tps_per_agent.toFixed(1)} tok/s${d.spec ? ` · MTP, ${d.spec} drafts` : ""}<br>${d.engine} · ${d.watts} W · ${d.j_tok.toFixed(3)} J/token<br>${fmtUsd(d.usd_mtok)}/Mtok at launch MSRP`; }
+      else if (best.c) { const c = best.c; html = `<b>${c.name}</b><br>$${c.price.toLocaleString()} retail · ${c.power} W<br>${c.bw} GB/s memory · AI compute ${c.compute}<br>${c.tps} tok/s · ${fmtUsd(c.usd)}/Mtok`; }
       else if (best.sel) { const s = best.sel; html = `<b>${best.lab}</b><br>4 nm · 3 tiles · 768 vector lanes · $334 BOM<br>307 GB/s memory · AI compute 167 INT8×INT4 TOPS (dense)<br>${s.B} × ${s.tps_stream.toFixed(1)} tok/s · ${s.k} drafts<br>${fmtUsd(s.usd_mtok)}/Mtok · ${s.j_tok.toFixed(4)} J/token`; }
       else { const r = best.r; html = `<b>${NODE_NM[r[3]]} ${best.kind === "design" ? "design" : "frontier design"}</b><br>matrix ${r[6]} · ${r[7]} lanes · ${r[8]} MB · ${r[9]}-bit<br>${r[4]} agents × ${r[0]} tok/s · ${r[5]} drafts<br>${fmtUsd(r[1])}/Mtok · ${r[11]} mm² · $${r[12]} BOM`; }
       tip.innerHTML = html; tip.hidden = false;
       const bb = box.getBoundingClientRect(), sb = svg.getBoundingClientRect(), sx = sb.width / W;
       const lx = best.x * sx + (sb.left - bb.left) + box.scrollLeft, ly = best.y * sx + (sb.top - bb.top);
-      tip.style.left = lx + "px"; tip.style.top = ly + "px";
-      tip.style.transform = lx > bb.width * 0.6 ? "translate(calc(-100% - 14px), -50%)" : "translate(14px, -50%)";
+      // keep the whole tooltip inside the chart box (it clips): centre it on the point, then clamp vertically
+      const th = tip.offsetHeight, top = Math.max(4, Math.min(ly - th / 2, box.clientHeight - th - 4));
+      tip.style.left = lx + "px"; tip.style.top = top + "px";
+      tip.style.transform = lx > bb.width * 0.6 ? "translateX(calc(-100% - 14px))" : "translateX(14px)";
     });
     ov.addEventListener("mouseleave", () => { tip.hidden = true; hl.setAttribute("visibility", "hidden"); });
   }
@@ -735,6 +750,9 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
       lab.querySelector("input").addEventListener("change", (e) => { e.target.checked ? P.hidden.delete(n) : P.hidden.add(n); drawPareto(); });
       lg.appendChild(lab);
     }
+    const key = (html) => { const k = document.createElement("span"); k.style.cssText = "display:inline-flex;gap:0.4rem;align-items:center"; k.innerHTML = html; lg.appendChild(k); };
+    key(`<span class="sw" style="background:${css("--brick")};height:4px"></span>measured`);
+    key(`<span class="sw" style="background:${css("--copper")};width:8px;height:8px;transform:rotate(45deg)"></span>estimated`);
   }
   $("yCost").addEventListener("click", () => { P.y = "usd"; sel([$("yCost"), $("yEnergy")], $("yCost")); drawPareto(); });
   $("yEnergy").addEventListener("click", () => { P.y = "j"; sel([$("yCost"), $("yEnergy")], $("yEnergy")); drawPareto(); });

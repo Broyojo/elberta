@@ -51,7 +51,7 @@ def clean(ax):
 
 def fig_pareto(rows_path):
     rows = [r for r in json.load(open(rows_path)) if r["peak_w"] <= 25.0]  # the 25 W budget of model/study.py
-    fig, ax = plt.subplots(figsize=(3.45, 1.75))
+    fig, ax = plt.subplots(figsize=(3.45, 2.1))
     ax.scatter([r["tps_stream"] for r in rows], [r["usd_mtok"] for r in rows], s=1.2, color=CLOUD, alpha=0.3,
                linewidths=0, rasterized=True, label="design points")
     for n, c in SER.items():
@@ -72,14 +72,27 @@ def fig_pareto(rows_path):
         y = usd_per_mtok(p.price_usd, t, p.power_w)
         ax.plot([t], [y], "D", color="#4A4640", ms=2.4)
         ax.annotate(short[p.name], (t, y), textcoords="offset points", xytext=offs[p.name], fontsize=5.4, color=SUB)
-    ax.plot([], [], "D", color="#4A4640", ms=2.4, ls="none", label="commercial devices")
+    ax.plot([], [], "D", color="#4A4640", ms=2.4, ls="none", label="commercial, estimated")
+    # measured on our hardware (model/bench): one point per number of agents, 1 to 32
+    for dev, c, lab, at, off in (("RTX 4090 PC", "#A23B2A", "RTX 4090 PC", 2, (6, 2)),
+                                 ("Mac mini M4 (16GB)", "#3E6A9E", "M4 Mac mini", -1, (5, -4))):
+        pts = NUM["measured_9b"][dev]
+        ax.plot([d["tps_per_agent"] for d in pts], [d["usd_mtok"] for d in pts], "-o", color=c, lw=0.9, ms=2.2, zorder=4)
+        p = pts[at]
+        ax.annotate(lab, (p["tps_per_agent"], p["usd_mtok"]), textcoords="offset points", xytext=off, fontsize=5.4,
+                    color=c)
+        ends = ((pts[0], "1", (-9, 3)), (pts[-1], "32", (-4, -8))) if at == 2 else ((pts[-1], "32", (-4, -8)),)
+        for d, txt, o in ends:
+            ax.annotate(txt, (d["tps_per_agent"], d["usd_mtok"]), textcoords="offset points", xytext=o, fontsize=5.0,
+                        color=c)
+    ax.plot([], [], "-o", color="#A23B2A", lw=0.9, ms=2.2, label="measured, 1-32 agents")
     a = NUM["q9"]["agents32"]
     ax.plot([a["tps_stream"]], [a["usd_mtok"]], "*", color=INK, ms=6, zorder=5)
     ax.annotate("selected chip, 32 agents", (a["tps_stream"], a["usd_mtok"]), textcoords="offset points", xytext=(5, -6),
                 fontsize=5.5)
     o = NUM["q9"]["one_agent"]
     ax.plot([o["tps_stream"]], [o["usd_mtok"]], "*", color=INK, ms=6, zorder=5)
-    ax.annotate("one agent", (o["tps_stream"], o["usd_mtok"]), textcoords="offset points", xytext=(5, -6), fontsize=5.5)
+    ax.annotate("one agent", (o["tps_stream"], o["usd_mtok"]), textcoords="offset points", xytext=(-8, -10), fontsize=5.5)
     ax.set_yscale("log")
     ax.set_xlim(0, 215)
     ax.set_ylim(2e-3, 5)
@@ -87,7 +100,8 @@ def fig_pareto(rows_path):
     ax.set_ylabel("\\$ per million tokens")
     clean(ax)
     ax.yaxis.set_minor_locator(NullLocator())
-    leg = ax.legend(frameon=False, fontsize=5.5, loc="upper right")
+    leg = ax.legend(frameon=False, fontsize=5.2, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3,
+                    handlelength=1.5, columnspacing=1.0, borderaxespad=0.1)
     leg.legend_handles[0].set_sizes([10])
     leg.legend_handles[0].set_alpha(1)
     fig.tight_layout(pad=0.2)

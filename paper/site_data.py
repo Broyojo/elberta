@@ -49,7 +49,7 @@ def main(rows_path):
         area=NUM["chip"]["area"], bom=NUM["chip"]["bom"],
         agents32=a32, one_agent=one, one_agent_k0=q9["one_agent_k0"], task=q9["task"],
         shared_prefix=q9["shared_prefix"], step=q9["step_breakdown_ms"], per_model=NUM["per_model"],
-        sensitivity=NUM["sensitivity_9b"],
+        sensitivity=NUM["sensitivity_9b"], measured=NUM["measured_9b"],
         # the cost calculator: $/Mtok = (capex / (lifetime x utilisation) x seconds per token + J per token x $/J) x 1e6
         calc=dict(lifetime_s=LIFETIME_S, usd_per_kwh=ELEC_USD_PER_KWH, nre_usd=90e6, volume=1e6, dram_gb=12.0,
                   dram_usd_gb=15.0, s_per_tok_32=1.0 / a32["tps_total"], j_per_tok_32=a32["j_tok"],

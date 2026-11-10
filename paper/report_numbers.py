@@ -77,6 +77,15 @@ def main():
     gb9 = m9.params_active_decode() * WEIGHT_BPW["q4"] / 8 / 1e9
     out["commercial_9b"] = [dict(name=p.name, price=p.price_usd, tps=scaled_tps(p, gb9), bw_gbs=p.bw_gbs, compute=p.compute,
                                  usd_mtok=usd_per_mtok(p.price_usd, scaled_tps(p, gb9), p.power_w)) for p in PLATFORMS]
+    # measured reference devices on Qwen3.5-9B (model/bench): the cheapest setting at each number of agents
+    meas = json.load(open(os.path.join(ROOT, "model/bench/data/summary.json")))
+    out["measured_9b"] = {}
+    for dev in ("RTX 4090 PC", "Mac mini M4 (16GB)"):
+        best = {}
+        for d in meas["devices"]:
+            if d["device"] == dev and (d["B"] not in best or d["usd_mtok"] < best[d["B"]]["usd_mtok"]):
+                best[d["B"]] = d
+        out["measured_9b"][dev] = [best[b] for b in sorted(best)]
     out["sensitivity_9b"] = json.load(open(os.path.join(ROOT, "docs/results/study_qwen3.5-9b.json")))["sensitivity"]
     # clock: the same chip at 1.48 GHz (P&R v17 shortfall applied at N4)
     out["clock_148"] = point(chip(f_ghz=1.48), m9, 32, 3)

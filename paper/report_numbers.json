@@ -284,6 +284,112 @@
    "usd_mtok": 0.4948816516636834
   }
  ],
+ "measured_9b": {
+  "RTX 4090 PC": [
+   {
+    "device": "RTX 4090 PC",
+    "engine": "vLLM 0.33",
+    "B": 1,
+    "spec": 3,
+    "tps_total": 212.6,
+    "tps_per_agent": 212.6,
+    "watts": 196.8,
+    "gpu_w": 172.7,
+    "cpu_w": 9.1,
+    "j_tok": 0.9258,
+    "usd_mtok": 0.2754
+   },
+   {
+    "device": "RTX 4090 PC",
+    "engine": "vLLM 0.33",
+    "B": 2,
+    "spec": 3,
+    "tps_total": 356.3,
+    "tps_per_agent": 178.2,
+    "watts": 299.5,
+    "gpu_w": 278.4,
+    "cpu_w": 6.1,
+    "j_tok": 0.8405,
+    "usd_mtok": 0.1789
+   },
+   {
+    "device": "RTX 4090 PC",
+    "engine": "vLLM 0.33",
+    "B": 4,
+    "spec": 3,
+    "tps_total": 673.5,
+    "tps_per_agent": 168.4,
+    "watts": 304.8,
+    "gpu_w": 283.1,
+    "cpu_w": 6.6,
+    "j_tok": 0.4525,
+    "usd_mtok": 0.095
+   },
+   {
+    "device": "RTX 4090 PC",
+    "engine": "vLLM 0.33",
+    "B": 8,
+    "spec": 3,
+    "tps_total": 1138.3,
+    "tps_per_agent": 142.3,
+    "watts": 327.0,
+    "gpu_w": 306.0,
+    "cpu_w": 6.0,
+    "j_tok": 0.2872,
+    "usd_mtok": 0.0572
+   },
+   {
+    "device": "RTX 4090 PC",
+    "engine": "vLLM 0.33",
+    "B": 16,
+    "spec": 3,
+    "tps_total": 1965.6,
+    "tps_per_agent": 122.9,
+    "watts": 350.6,
+    "gpu_w": 329.7,
+    "cpu_w": 5.9,
+    "j_tok": 0.1784,
+    "usd_mtok": 0.0337
+   },
+   {
+    "device": "RTX 4090 PC",
+    "engine": "vLLM 0.33",
+    "B": 32,
+    "spec": 0,
+    "tps_total": 2771.1,
+    "tps_per_agent": 86.6,
+    "watts": 343.3,
+    "gpu_w": 322.3,
+    "cpu_w": 6.0,
+    "j_tok": 0.1239,
+    "usd_mtok": 0.0238
+   }
+  ],
+  "Mac mini M4 (16GB)": [
+   {
+    "device": "Mac mini M4 (16GB)",
+    "engine": "mlx-lm 0.32",
+    "B": 1,
+    "spec": 0,
+    "tps_total": 21.16,
+    "tps_per_agent": 21.16,
+    "watts": 24.3,
+    "j_tok": 1.1491,
+    "usd_mtok": 0.6565
+   },
+   {
+    "device": "Mac mini M4 (16GB)",
+    "engine": "mlx-lm 0.32",
+    "B": 32,
+    "spec": 0,
+    "tps_total": 157.46,
+    "tps_per_agent": 4.920625,
+    "watts": 33.0,
+    "j_tok": 0.2097,
+    "usd_mtok": 0.091
+   }
+  ]
+ },
  "sensitivity_9b": [
   {
    "case": "base",
