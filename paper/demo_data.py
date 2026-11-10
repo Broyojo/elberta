@@ -6,7 +6,7 @@ Answers of the 32-agent runs in the extra files join the pool the page's 32 agen
 pieces.json holds Qwen3.5-9B answers with the tokens each sequence gains at every verify step: from a GPU
 (paper/demo/gpu_generate.py: greedy answers to end of turn, steps drawn from npu-llm's measured acceptance) or from
 npu-llm itself with NL_STEP_LOG (paper/demo/decode.py: exact steps, host emulation of the NPU, slow). The page replays those steps at the step time the
-calibrated model projects for the selected chip, and the cheapest commercial device at its projected rate."""
+calibrated model projects for the selected chip, and the M4 Mac mini at the rate we measured (model/bench)."""
 import json
 import os
 import sys

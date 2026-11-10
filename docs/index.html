@@ -246,6 +246,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
   nav.links { display: none; }
   .grid32 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .vsrow { grid-template-columns: 6.6rem minmax(0, 1fr) 4.8rem; }
+  .bib pre { padding-top: 3rem; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .out .cur { animation: none; } }
 </style>
@@ -343,7 +344,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
 <section id="cost">
   <div class="kicker">Design space</div>
   <h2>Cost per token against the speed each agent sees</h2>
-  <p class="lede">We searched 200,000 chip designs and operating points within a 25&nbsp;W fanless budget: process node, matrix and vector units, scratchpad, memory bus, number of agents and draft length. Every commercial device sits more than ten times above the best designs. Hover a point for its configuration.</p>
+  <p class="lede">We searched 200,000 chip designs and operating points within a 25&nbsp;W fanless budget: process node, matrix and vector units, scratchpad, memory bus, number of agents and draft length. With 32 agents, the RTX 4090 PC and M4 Mac mini we measured cost 3 and 11 times more per token than the selected chip. Hover a point for its configuration.</p>
   <div class="panel">
     <div class="chart-head">
       <div class="tabs" role="group" aria-label="Y axis">
@@ -469,7 +470,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
         <thead><tr><th>Model</th><th class="num">Prefill tok/s</th><th class="num">One agent tok/s</th><th class="num">$/Mtok</th><th class="num">Many agents</th><th class="num">$/Mtok</th><th class="num">Advantage</th></tr></thead>
         <tbody></tbody>
       </table>
-      <p class="small muted" style="margin-top:0.6rem">Prefill for a 4,096-token prompt. Many agents: agents × tok/s each at the cheapest batch giving at least 30&nbsp;tok/s each. Advantage: cheapest commercial cost per token over ours at 1.5× our bill of materials, for one agent with speculation (without it in parentheses).</p>
+      <p class="small muted" style="margin-top:0.6rem">Prefill for a 4,096-token prompt. Many agents: agents × tok/s each at the cheapest batch giving at least 30&nbsp;tok/s each. Advantage, one agent: cost per token of the cheapest commercial device for that model (estimated from published benchmarks) over ours at 1.5× our bill of materials, with speculation (without it in parentheses).</p>
     </div>
   </details>
   <details>
@@ -929,7 +930,7 @@ out = m.generate(ids.to("npu"), max_new_tokens=32)
 
 torch_npu.stats()            # per native op: calls, descriptors, DMA bytes, MACs
 torch_npu.fallback_stats()   # ops that ran on the CPU, in place` },
-    { tab: "Xnpu instructions", lang: "c", text: "The whole instruction set is seven RISC-V custom-0 instructions. npu.exec hands the NPU a list of descriptors in ordinary virtual memory; npu.fence waits for them. These are the actual wrappers in libnpu.", code:
+    { tab: "Xnpu instructions", lang: "c", text: "The whole instruction set is seven RISC-V custom-0 instructions. npu.exec hands the NPU a list of descriptors in ordinary virtual memory; npu.fence waits for them. These are the actual wrappers in libnpu. The full reference is docs/isa.md.", code:
 `// RISC-V custom-0, R-type:  .insn r opcode, funct3, funct7, rd, rs1, rs2
 static inline void npu_exec(const void *descs, uint64_t n) {
   asm volatile(".insn r CUSTOM_0, 3, 0, x0, %0, %1"    // queue n descriptors
@@ -1004,7 +1005,8 @@ npu-llm qwen3.5-9b-gptq-lm4.npullm --chat \\
     CODE.forEach((c, i) => {
       const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.textContent = c.tab; b.setAttribute("aria-selected", i ? "false" : "true");
       const p = document.createElement("div"); p.className = "codepane"; p.hidden = !!i;
-      const txt = esc(c.text).replace(/npu\.(exec|fence)|npu-llm|libnpu/g, (m) => "<code>" + m + "</code>");
+      const txt = esc(c.text).replace(/npu\.(exec|fence)|npu-llm|libnpu/g, (m) => "<code>" + m + "</code>")
+        .replace("docs/isa.md", '<a href="https://github.com/Broyojo/edge-llm-soc/blob/main/docs/isa.md" target="_blank" rel="noopener"><code>docs/isa.md</code></a>');
       p.innerHTML = `<p class="muted" style="font-size:0.95rem">${txt}</p><pre><code>${hl(c.code, c.lang)}</code></pre>`;
       b.addEventListener("click", () => { tabs.querySelectorAll("button").forEach((x) => x.setAttribute("aria-selected", x === b ? "true" : "false")); panes.querySelectorAll(".codepane").forEach((x) => x.hidden = x !== p); });
       tabs.appendChild(b); panes.appendChild(p);
