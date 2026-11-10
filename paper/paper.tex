@@ -824,11 +824,13 @@ selected chip gives every agent 9 times the speed of the M4 at 11 times lower co
 and 10 times less energy. The RTX 4090 is faster per agent than our chip, and at one agent
 (213\,tok/s) faster than any design we searched, but it costs 3 times more per token and uses
 6 times more energy. The devices ran short prompts, while our chip is projected at 8k tokens of
-context, which favours the devices. The measured M4 runs 21\,tok/s for one agent, close to
+context, which favours the devices. The M4 runs without speculation, because mlx-lm cannot roll
+back the state of Qwen3.5's recurrent layers after a rejected draft. The measured M4 runs 21\,tok/s for one agent, close to
 the 19\,tok/s estimated from published benchmarks, a check on the method used for the other
 devices but not a measurement of them. Against the cheapest of those, the Jetson Orin Nano
 Super at about 20\,tok/s, one agent on our chip is about 6 times cheaper per token and 7 times
-faster.
+faster. The estimated devices are taken without speculation. Those that run vLLM could gain up
+to about 1.6 times at one agent, as the RTX 4090 did.
 
 Table~\ref{tab:models} evaluates the selected chip on five models.
 
