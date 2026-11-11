@@ -87,6 +87,8 @@ nav.links a:hover { color: var(--ink); }
 .title h1 .h1sub { display: block; margin-top: 0.35em; font-size: 0.56em; line-height: 1.15; font-weight: 650; letter-spacing: -0.015em; color: var(--ink2); text-wrap: balance; }
 .title .sub { font-size: 1.15rem; color: var(--ink2); margin-top: 1rem; max-width: 60ch; }
 .authors { display: flex; flex-wrap: wrap; gap: 0.15rem 1.3rem; margin-top: 1.5rem; font-weight: 500; }
+.authors a { color: inherit; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 0.22em; text-decoration-thickness: 1.5px; }
+.authors a:hover { text-decoration-color: currentColor; }
 .affil { color: var(--ink2); font-size: 0.92rem; margin-top: 0.1rem; }
 .buttons { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 1.4rem; }
 .btn { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.55rem 1rem; border-radius: 8px; border: 1px solid var(--rule);
@@ -281,7 +283,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
   <div class="kicker">Technical report · November 2026</div>
   <h1>Elberta<span class="h1sub">An open RISC-V SoC for low&#8209;cost local AI agents</span></h1>
   <p class="sub">A Linux-capable chip whose AI accelerator shares memory with the CPU, designed around one number: what each token an AI agent generates costs on a local device.</p>
-  <div class="authors"><span>David Andrews</span><span>Cheng-Jhih Shih</span><span>Yingyan (Celine) Lin</span></div>
+  <div class="authors"><a href="https://broyojo.com" target="_blank" rel="noopener">David Andrews</a><a href="https://strongshih.github.io/" target="_blank" rel="noopener">Cheng-Jhih Shih</a><a href="https://eiclab.scs.gatech.edu/pages/team.html#PI" target="_blank" rel="noopener">Yingyan (Celine) Lin</a></div>
   <div class="affil">School of Computer Science, Georgia Institute of Technology</div>
   <div class="buttons">
     <a class="btn primary" id="readReport" href="https://github.com/Broyojo/elberta/blob/main/docs/static/elberta.pdf" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5l3 3v10H4z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M9 1.5v3h3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>Read the report</a>
