@@ -37,7 +37,7 @@
 
 \begin{document}
 
-\title{Elberta: An Open RISC-V SoC\\for Low-Cost Local AI Agents\\[2pt]
+\title{\raisebox{-0.12em}{\includegraphics[height=1.05em]{elberta_logo.pdf}}\,Elberta: An Open RISC-V SoC\\for Low-Cost Local AI Agents\\[2pt]
 \large Technical Report}
 
 \author{\IEEEauthorblockN{David Andrews}
@@ -76,8 +76,8 @@ Gemma models of up to 12B parameters on a field-programmable gate array (FPGA) w
 tokens of a bit-accurate reference. A PyTorch device runs on the same board, and a native engine
 serves batches of agents with speculative decoding. Board measurements calibrate a cost and
 performance model that guides a search over 200,000 design points. The project took three
-weeks, an AI coding agent wrote most of the implementation, and we describe that process and
-what we learned from it.
+weeks, Opus 5.5 did all of the implementation with minimal human input, and we describe that
+process and what we learned from it.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -117,7 +117,7 @@ FPGA prototype that runs real models from Linux (Sections~\ref{sec:verif} and~\r
 \item A cost and performance model calibrated on the RTL and the board, and a design-space study
 showing where the cost of a token goes (Sections~\ref{sec:model} and~\ref{sec:results}).
 \item A description of the development process, which iterated between the model and the
-hardware over three weeks with an AI coding agent, and the lessons from it (Sections~\ref{sec:built} and~\ref{sec:lessons}).
+hardware over three weeks with Opus 5.5, and the lessons from it (Sections~\ref{sec:built} and~\ref{sec:lessons}).
 \end{enumerate}
 Chip-level figures are projections. Everything measured comes from the RTL, the 28\,nm
 layout or the FPGA board, and the text states which results are measured. The repository contains the RTL,
@@ -179,8 +179,8 @@ switch \cite{bordercontrol}.
 \textbf{AI-assisted hardware design.} Language models have written Verilog in conversation
 \cite{chipchat} and are evaluated on generation benchmarks \cite{verilogeval}, and
 domain-adapted models assist chip design teams \cite{chipnemo}. In this project, a general-purpose
-coding agent ran the whole flow under human direction, from the instruction set to sign-off
-and the FPGA (Section~\ref{sec:built}).
+model, Opus 5.5, ran the whole flow with minimal human input, from the instruction set to
+sign-off and the FPGA (Section~\ref{sec:built}).
 
 \section{Architecture}
 \label{sec:arch}
@@ -497,9 +497,8 @@ model, and every stage checked its results against the bit-exact model.}
 \label{fig:loop}
 \end{figure}
 
-The project ran from 14 October to 5 November 2026: 532 commits in about three weeks, by a
-small team working with an AI coding agent (Claude Code). This
-section describes the development process.
+The project ran from 14 October to 5 November 2026: 532 commits in about three weeks, made by
+Opus 5.5 with minimal human input. This section describes the development process.
 
 \textbf{Method.} Figure~\ref{fig:loop} shows the loop. The analytic cost model
 was written first and chose what to build. The instruction set and its C++ functional model
@@ -532,9 +531,10 @@ Synthesis, P\&R and FPGA flows & \num{3139} \\
 \end{tabular}
 \end{table}
 
-\textbf{Use of an AI coding agent.} The authors set the goals and the figure of merit, chose
-among design alternatives, and reviewed results. The agent wrote most of the code in
-Table~\ref{tab:loc}, ran the tools on the lab's shared server (Verilator, Design Compiler,
+\textbf{Use of Opus 5.5.} The authors posed the goal in a one-paragraph brief: a Linux-capable
+RISC-V SoC with unified memory, an accelerator usable from PyTorch, and the lowest cost per
+token for agentic models of up to 12 billion parameters. They provided the EDA tools, the FPGA
+board and the compute. Opus 5.5 wrote all of the code in Table~\ref{tab:loc}, ran the tools on the lab's shared server (Verilator, Design Compiler,
 Fusion Compiler, PrimeTime, Vivado), read their reports, proposed and made the fixes, and
 recorded each result with the command that produced it. We followed three rules. Every claim
 needed a log in the repository, so each number in this report can be traced to a run. Every
@@ -993,9 +993,8 @@ FPGA, in three weeks.
 
 \section*{Acknowledgment}
 We thank the EIC Lab at Georgia Tech for access to the synthesis, HLS and place-and-route
-tools and the FPGA platform. Much of the implementation was carried out with an AI coding
-agent (Claude Code) working from our specification, and all results were produced by the
-tools and tests described above.
+tools and the FPGA platform. All of the implementation was carried out by Opus 5.5 working
+from our brief, and all results were produced by the tools and tests described above.
 
 \appendices
 \section{Descriptor format}

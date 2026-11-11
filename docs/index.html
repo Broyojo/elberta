@@ -25,7 +25,7 @@
 /* One light look, chosen on purpose: warm white paper, near-black ink, one teal accent; copper marks the comparison device.
    Layout: a single 1040px report column; the live demo opens the page, each section after it explains one part of the chip. */
 :root {
-  --paper: #fbfbf8; --panel: #ffffff; --ink: #16171a; --ink2: #5a5e66; --ink3: #8a8e95; --rule: #e4e3dd; --faint: #f1f0eb;
+  --paper: #ffffff; --panel: #ffffff; --ink: #16171a; --ink2: #5a5e66; --ink3: #8a8e95; --rule: #e4e3dd; --faint: #f1f0eb;
   --teal: #1f6f68; --teal-soft: #dcebe8; --teal2: #5c9a93; --copper: #b2702a; --copper-soft: #f4e6d4; --slate: #6b7a99; --sand: #d6d1c5;
   --brick: #a23b2a; --steel: #3e6a9e;
   --code-bg: #f6f5f0; --c-key: #7a3e9d; --c-str: #2f7a3b; --c-num: #b2702a; --c-com: #8a8e95; --c-fn: #1f5f9a;
@@ -66,7 +66,13 @@ nav.links a { color: var(--ink2); text-decoration: none; white-space: nowrap; }
 nav.links a:hover { color: var(--ink); }
 
 /* title */
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 3rem; align-items: center; padding-block: 3.6rem 0; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 2.5rem; align-items: center; padding-block: 3.2rem 0; }
+.herofilm { margin: 0; }
+.herofilm .stage { position: relative; aspect-ratio: 1; width: 100%; max-width: 100%; }
+.herofilm canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.herofilm figcaption { margin-top: 0.2rem; font-size: 0.78rem; text-align: center; color: var(--ink3); }
+.pnr { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 1.6rem; align-items: center; margin: 1.6rem 0 0; }
+@media (max-width: 760px) { .pnr { grid-template-columns: minmax(0, 1fr); } }
 .title { max-width: 860px; min-width: 0; }
 .chipfig { margin: 0; }
 .chipfig .stage { position: relative; aspect-ratio: 1; width: 100%; max-width: 100%; background: var(--paper); box-shadow: 0 0 0 1.5px var(--ink); }
@@ -76,7 +82,7 @@ nav.links a:hover { color: var(--ink); }
 .chiplegend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
 .chipfig figcaption { margin-top: 0.45rem; font-size: 0.78rem; }
 #chipStage { font-weight: 600; color: var(--ink); }
-@media (max-width: 1000px) { .hero { grid-template-columns: minmax(0, 1fr); } .chipfig { display: none; } }
+@media (max-width: 1000px) { .hero { grid-template-columns: minmax(0, 1fr); } .herofilm { max-width: 460px; width: 100%; margin: 0 auto; } }
 .title h1 { font-size: clamp(2.2rem, 5vw, 3.5rem); line-height: 1.05; font-weight: 750; letter-spacing: -0.025em; }
 .title h1 .h1sub { display: block; margin-top: 0.35em; font-size: 0.56em; line-height: 1.15; font-weight: 650; letter-spacing: -0.015em; color: var(--ink2); text-wrap: balance; }
 .title .sub { font-size: 1.15rem; color: var(--ink2); margin-top: 1rem; max-width: 60ch; }
@@ -283,12 +289,9 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
     <a class="btn" href="#cite">Cite</a>
   </div>
 </div>
-<figure class="chipfig" id="chipfig" aria-label="The 28 nm Elberta test chip being placed and then routed, drawn from the real layout">
-  <div class="stage">
-    <canvas width="720" height="720"></canvas>
-  </div>
-  <div class="chiplegend" id="chiplegend"></div>
-  <figcaption><span id="chipStage">Placing 1.66 M cells</span><span class="muted"> · 28&nbsp;nm Elberta test chip, 2.8 × 2.8&nbsp;mm, placed and routed</span></figcaption>
+<figure class="herofilm" aria-label="Animation: the Elberta lid lifts off, the view tilts to show the die's blocks with labels, then settles into a line drawing of the 4 nm floorplan, to scale">
+  <div class="stage"><canvas id="heroFilm"></canvas></div>
+  <figcaption>The 4&nbsp;nm design's floorplan, blocks to scale</figcaption>
 </figure>
 </div>
 
@@ -454,6 +457,16 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
       <div><span class="n">3</span><b>Host laptop.</b> Programs the FPGA, loads Linux and the models into the board's memory, and compares every token with host emulation.</div>
     </figcaption>
   </figure>
+  <figure class="pnr">
+    <div class="chipfig" id="chipfig" aria-label="The 28 nm Elberta test chip being placed and then routed, drawn from the real layout">
+      <div class="stage"><canvas width="720" height="720"></canvas></div>
+    </div>
+    <figcaption>
+      <p style="margin:0 0 .5rem"><span id="chipStage">Placing 1.66 M cells</span></p>
+      <p class="small muted" style="margin:0 0 .8rem">The 28&nbsp;nm Elberta test chip (2.8 × 2.8&nbsp;mm), placed, routed and signed off in Fusion Compiler, drawn from the real layout at 2× speed.</p>
+      <div class="chiplegend" id="chiplegend"></div>
+    </figcaption>
+  </figure>
   <div class="measured">
     <div><div class="lab">Engines in RTL</div><div class="stat">Bit-exact</div><p>219 vector and 28 matrix test cases match the reference under random memory delays and stalls, at 8 to 64 lanes and five matrix shapes.</p></div>
     <div><div class="lab">Linux</div><div class="stat">Boots on the RTL</div><p>Single core and SMP, in simulation and on the FPGA. User programs drive the NPU through virtual memory.</p></div>
@@ -526,7 +539,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
 </section>
 
 <footer>
-  <p>We thank the EIC Lab at Georgia Tech for the synthesis, place-and-route and FPGA tools. Much of the implementation was carried out with an AI coding agent (Claude Code) working from our specification; all results come from the tools and tests described in the report.</p>
+  <p>We thank the EIC Lab at Georgia Tech for the synthesis, place-and-route and FPGA tools. All of the implementation was carried out by Opus 5.5 with minimal human input, working from a one-paragraph brief. All results come from the tools and tests described in the report.</p>
   <p>Elberta is named after the peach Samuel Rumph grew in Marshallville, Georgia, in the 1870s, the variety that started Georgia's commercial peach industry.</p>
   <p>Charts on this page are generated from <code>model/</code> and <code>docs/results/</code> by <code>paper/site_data.py</code>, and the demo text by <code>paper/demo_data.py</code>.</p>
 </footer>
@@ -535,6 +548,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
 <script src="static/site-data.js"></script>
 <script src="static/demo-data.js"></script>
 <script src="static/layout-data.js"></script>
+<script src="static/elberta-film.js" defer></script>
 <script>
 (function () {
   "use strict";
