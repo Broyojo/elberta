@@ -10,14 +10,14 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Elberta: an open RISC-V chip for low-cost local AI agents">
 <meta property="og:description" content="RTL that boots Linux, runs Qwen3.5-9B on an FPGA with exactly the reference tokens, and a PyTorch device. Projected: 32 agents at 44 tok/s each for $0.0055 per million tokens: 9x the speed per agent and 11x cheaper per token than an M4 Mac mini measured with 32 agents on the same model.">
-<meta property="og:image" content="https://broyojo.com/edge-llm-soc/static/img/og.png">
+<meta property="og:image" content="https://broyojo.com/elberta/static/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:url" content="https://broyojo.com/edge-llm-soc/">
+<meta property="og:url" content="https://broyojo.com/elberta/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Elberta: an open RISC-V chip for low-cost local AI agents">
 <meta name="twitter:description" content="32 agents at 44 tok/s each for $0.0055 per million tokens (projected). Boots Linux, runs Qwen3.5-9B on an FPGA token-exact, PyTorch on device.">
-<meta name="twitter:image" content="https://broyojo.com/edge-llm-soc/static/img/og.png">
+<meta name="twitter:image" content="https://broyojo.com/elberta/static/img/og.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,500..800&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -284,8 +284,8 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
   <div class="authors"><span>David Andrews</span><span>Cheng-Jhih Shih</span><span>Yingyan (Celine) Lin</span></div>
   <div class="affil">School of Computer Science, Georgia Institute of Technology</div>
   <div class="buttons">
-    <a class="btn primary" id="readReport" href="https://github.com/Broyojo/edge-llm-soc/blob/main/docs/static/edge-llm-soc.pdf" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5l3 3v10H4z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M9 1.5v3h3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>Read the report</a>
-    <a class="btn" href="https://github.com/Broyojo/edge-llm-soc"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Code</a>
+    <a class="btn primary" id="readReport" href="https://github.com/Broyojo/elberta/blob/main/docs/static/elberta.pdf" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5l3 3v10H4z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M9 1.5v3h3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>Read the report</a>
+    <a class="btn" href="https://github.com/Broyojo/elberta"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Code</a>
     <a class="btn" href="#cite">Cite</a>
   </div>
 </div>
@@ -532,7 +532,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
   author      = {Andrews, David and Shih, Cheng-Jhih and Lin, Yingyan (Celine)},
   institution = {Georgia Institute of Technology},
   year        = {2026},
-  url         = {https://broyojo.com/edge-llm-soc/}
+  url         = {https://broyojo.com/elberta/}
 }</code></pre>
     <button class="btn" type="button" id="copyBib">Copy</button>
   </div>
@@ -540,7 +540,6 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
 
 <footer>
   <p>We thank the EIC Lab at Georgia Tech for the synthesis, place-and-route and FPGA tools. All of the implementation was carried out by Opus 5.5 with minimal human input, working from a one-paragraph brief. All results come from the tools and tests described in the report.</p>
-  <p>Elberta is named after the peach Samuel Rumph grew in Marshallville, Georgia, in the 1870s, the variety that started Georgia's commercial peach industry.</p>
   <p>Charts on this page are generated from <code>model/</code> and <code>docs/results/</code> by <code>paper/site_data.py</code>, and the demo text by <code>paper/demo_data.py</code>.</p>
 </footer>
 </div>
@@ -1048,7 +1047,7 @@ npu-llm qwen3.5-9b-gptq-lm4.npullm --chat \\
       const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.textContent = c.tab; b.setAttribute("aria-selected", i ? "false" : "true");
       const p = document.createElement("div"); p.className = "codepane"; p.hidden = !!i;
       const txt = esc(c.text).replace(/npu\.(exec|fence)|npu-llm|libnpu/g, (m) => "<code>" + m + "</code>")
-        .replace("docs/isa.md", '<a href="https://github.com/Broyojo/edge-llm-soc/blob/main/docs/isa.md" target="_blank" rel="noopener"><code>docs/isa.md</code></a>');
+        .replace("docs/isa.md", '<a href="https://github.com/Broyojo/elberta/blob/main/docs/isa.md" target="_blank" rel="noopener"><code>docs/isa.md</code></a>');
       p.innerHTML = `<p class="muted" style="font-size:0.95rem">${txt}</p><pre><code>${hl(c.code, c.lang)}</code></pre>`;
       b.addEventListener("click", () => { tabs.querySelectorAll("button").forEach((x) => x.setAttribute("aria-selected", x === b ? "true" : "false")); panes.querySelectorAll(".codepane").forEach((x) => x.hidden = x !== p); });
       tabs.appendChild(b); panes.appendChild(p);
