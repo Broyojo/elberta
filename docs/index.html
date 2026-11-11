@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Elberta</title>
+<link rel="icon" href="static/img/elberta.svg" type="image/svg+xml">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="An open RISC-V SoC whose NPU shares coherent virtual memory with a Linux CPU, designed so local AI agents cost less per token: 32 agents at 44 tokens/s each for $0.0055 per million tokens (projected, Qwen3.5-9B).">
 <meta property="og:type" content="website">
@@ -59,7 +60,7 @@ header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; b
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 .bar { max-width: 1040px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; height: 54px; gap: 1rem; }
 .mark { font: 700 0.92rem/1 var(--display); letter-spacing: 0.01em; display: flex; gap: 0.5rem; align-items: center; color: var(--ink); text-decoration: none; white-space: nowrap; }
-.mark svg { width: 20px; height: 20px; }
+.mark svg, .mark img { width: 24px; height: 24px; display: block; }
 nav.links { display: flex; gap: 1.2rem; font-size: 0.88rem; overflow-x: auto; scrollbar-width: none; }
 nav.links a { color: var(--ink2); text-decoration: none; white-space: nowrap; }
 nav.links a:hover { color: var(--ink); }
@@ -260,7 +261,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 4.4rem; padding-block: 1
 <body>
 <header class="top"><div class="bar">
   <a class="mark" href="#top" aria-label="Elberta">
-    <svg viewBox="0 0 22 22" aria-hidden="true"><rect x="4" y="4" width="14" height="14" rx="2.5" fill="none" stroke="#16171a" stroke-width="1.6"/><rect x="8" y="8" width="6" height="6" rx="1" fill="#1f6f68"/><path d="M8 1v3M14 1v3M8 18v3M14 18v3M1 8h3M1 14h3M18 8h3M18 14h3" stroke="#16171a" stroke-width="1.4"/></svg>
+    <img src="static/img/elberta.svg" width="24" height="24" alt="">
     Elberta
   </a>
   <nav class="links" aria-label="Sections">
