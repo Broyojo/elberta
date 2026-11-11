@@ -51,7 +51,7 @@ def clean(ax):
 
 def fig_pareto(rows_path):
     rows = [r for r in json.load(open(rows_path)) if r["peak_w"] <= 25.0]  # the 25 W budget of model/study.py
-    fig, ax = plt.subplots(figsize=(3.45, 2.1))
+    fig, ax = plt.subplots(figsize=(3.45, 2.3))
     ax.scatter([r["tps_stream"] for r in rows], [r["usd_mtok"] for r in rows], s=1.2, color=CLOUD, alpha=0.3,
                linewidths=0, rasterized=True, label="design points")
     for n, c in SER.items():
@@ -67,13 +67,15 @@ def fig_pareto(rows_path):
              "Apple Mac mini M5 Pro (24GB)": "M5 Pro", "NVIDIA Jetson AGX Thor": "AGX Thor",
              "NVIDIA DGX Spark (128GB)": "DGX Spark", "NVIDIA RTX Spark laptop": "RTX Spark",
              "AMD Strix Halo (Framework 128GB)": "Strix Halo"}
+    NAMED = {"NVIDIA Jetson Orin Nano Super": (5, -3), "NVIDIA DGX Spark (128GB)": (5, -2), "Apple Mac mini M5 Pro (24GB)": (5, -3)}
     for p in PLATFORMS:
         if p.name == "Apple Mac mini M4 (16GB)":
             continue  # measured below; the estimate (within 10 % of it) is checked in the text
         t = scaled_tps(p, 4.46)
         y = usd_per_mtok(p.price_usd, t, p.power_w)
         ax.plot([t], [y], "D", color="#4A4640", ms=2.4)
-        ax.annotate(short[p.name], (t, y), textcoords="offset points", xytext=offs[p.name], fontsize=5.4, color=SUB)
+        if p.name in NAMED:   # the rest stay unlabelled diamonds, under "commercial, estimated" in the legend
+            ax.annotate(short[p.name], (t, y), textcoords="offset points", xytext=NAMED[p.name], fontsize=5.4, color=SUB)
     ax.plot([], [], "D", color="#4A4640", ms=2.4, ls="none", label="commercial, estimated")
     # measured on our hardware (model/bench): one point per number of agents, 1 to 32
     for dev, c, lab, at, off in (("RTX 4090 PC", "#A23B2A", "RTX 4090 PC", 2, (6, 2)),
@@ -111,29 +113,25 @@ def fig_pareto(rows_path):
 
 
 def fig_step():
+    """Where the time of one 32-agent speculative step goes: one bar per part, longest first, labelled directly."""
     b = NUM["q9"]["step_breakdown_ms"]
-    order = ["Gated DeltaNet", "weight GEMMs", "attention", "MTP drafts and CPU", "other vector ops", "LM head", "KV rotations"]
-    cols = [ACCENT, "#5E918C", "#C2873A", "#7A8AA6", "#A9A396", "#D2B98E", "#CFC9BD"]
-    fig, ax = plt.subplots(figsize=(3.45, 1.2))
-    x = 0.0
-    for name, c in zip(order, cols):
-        w = b[name]
-        ax.barh([0], [w], left=x, color=c, height=0.5, edgecolor="white", linewidth=0.6)
-        if w > 4.5:
-            ax.text(x + w / 2, 0, f"{w:.1f}", ha="center", va="center", fontsize=5.5,
-                    color="white" if c in (ACCENT, "#5E918C", "#7A8AA6") else INK)
-        x += w
-    handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in cols]
-    ax.legend(handles, [f"{n} ({b[n]:.1f})" for n in order], frameon=False, fontsize=5.2, ncol=3,
-              loc="upper center", bbox_to_anchor=(0.5, -0.32), handlelength=0.9, columnspacing=0.9)
-    ax.set_xlim(0, x)
-    ax.set_yticks([])
-    ax.tick_params(labelsize=5.8, length=2)
-    ax.set_title(f"Milliseconds of one {x:.1f} ms step: 32 agents, 3 drafts, 8k context", fontsize=6.2, loc="left",
-                 pad=3, color=INK)
-    for s in ("top", "right", "left"):
-        ax.spines[s].set_visible(False)
+    parts = sorted(b.items(), key=lambda kv: kv[1])          # bottom to top: shortest first, so the longest is on top
+    total = sum(b.values())
+    fig, ax = plt.subplots(figsize=(3.45, 1.45))
+    y = range(len(parts))
+    ax.barh(list(y), [v for _, v in parts], height=0.62, color=[ACCENT if v >= 10 else "#9DB9B4" for _, v in parts], linewidth=0)
+    for i, (name, v) in enumerate(parts):
+        ax.text(v + 0.4, i, f"{v:.1f} ms", va="center", ha="left", fontsize=5.6, color=INK)
+    ax.set_yticks(list(y)); ax.set_yticklabels([n[0].upper() + n[1:] for n, _ in parts], fontsize=5.8, color=INK)
+    ax.set_xlim(0, max(b.values()) * 1.18)
+    ax.set_xlabel(f"Milliseconds of a {total:.1f} ms step", fontsize=6.2)
+    ax.tick_params(axis="x", labelsize=5.6, length=2)
+    ax.tick_params(axis="y", length=0, pad=3)
+    ax.grid(True, axis="x", color=GRID, lw=0.4); ax.set_axisbelow(True)
+    for sp in ("top", "right", "left"):
+        ax.spines[sp].set_visible(False)
     fig.tight_layout(pad=0.2)
+    fig.subplots_adjust(left=0.25)    # room for the longest part name
     save(fig, "fig_step")
 
 
