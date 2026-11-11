@@ -7,10 +7,17 @@
   const ctx = cv.getContext("2d");
   const L = 560;   // logical size of the film; drawing happens in these units
   // labels stay at least about 10 px on screen when the film is drawn small; the chip zooms out a touch to make room
-  let LF = 12.5, layoutIso = null, layoutFlat = null;
-  function resize() { const r = cv.getBoundingClientRect(), d = Math.min(3, window.devicePixelRatio || 1); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+  // EXT: on wide screens the canvas reaches up to the top of the page, so the lid can rise out of the frame and
+  // slide under the sticky nav bar instead of being cut at the frame's edge (film units; 0 in the stacked layout)
+  let LF = 12.5, layoutIso = null, layoutFlat = null, EXT = 0;
+  function resize() {
+    const stage = cv.parentElement, sr = stage.getBoundingClientRect(), wide = innerWidth > 1000;
+    const ext = wide ? Math.max(0, sr.top + scrollY) : 0;
+    cv.style.top = -ext + "px"; cv.style.height = `calc(100% + ${ext}px)`; cv.style.pointerEvents = "none";
+    EXT = ext * L / Math.max(1, sr.width);
+    const r = cv.getBoundingClientRect(), d = Math.min(3, window.devicePixelRatio || 1); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
     LF = Math.max(12.5, Math.min(16, 560 / Math.max(1, r.width) * 10.5)); layoutIso = null; }
-  resize(); addEventListener("resize", resize);
+  resize(); addEventListener("resize", resize); addEventListener("load", resize); if (document.fonts) document.fonts.ready.then(resize);
   const logo = new Image(); logo.src = "static/img/elberta.svg";
 
   // ---------------------------------------------------------------- the floorplan (mm), turned 180 degrees
@@ -136,8 +143,9 @@
     const KS = 1 - (LF - 12.5) * 0.04;
     const scale = lerp(lerp(lerp(lerp(54, 41 * KS, tilt1), 45 * KS, out), 38 * KS, flat), 54, drop);
     const oy = lerp(lerp(lerp(280, 320, tilt1), 300, out), 280, flat);
-    const lidZ = lerp(0.32, 4.4, span(t, 1.1, 3.1)) + 14 * out;
-    const lidA = 1 - span(t, 3.4, 4.3);
+    // wide: the lid stays solid and rises out of the frame, under the nav bar; stacked: it dissolves in the frame
+    const lidZ = lerp(0.32, 4.4, span(t, 1.1, 3.1)) + (EXT > 0 ? 16 : 5) * out;
+    const lidA = EXT > 0 ? 1 - span(t, 4.25, 4.3) : 1 - span(t, 3.1, 3.9);
     return { yaw, tilt, scale, oy, m: flat * (drop >= 1 ? 0 : 1), lidZ, lidA, drop, shadow: lerp(1 - flat, 1, drop), labels: span(t, 3.4, 4.1) * (1 - span(t, 11.7, 12.2)),
       sweep: clamp((t - 8.2) / 1.5), cap: span(t, 9.2, 9.9) * (1 - span(t, 11.7, 12.2)) };
   }
@@ -232,8 +240,8 @@
     const st = state(t); state.m = st.m;
     cam = { yaw: st.yaw, tilt: st.tilt, scale: st.scale, ox: 280, oy: st.oy }; K = C();
     const d = cv.width / L;
-    ctx.setTransform(d, 0, 0, d, 0, 0);
-    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, L, L);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(d, 0, 0, d, 0, EXT * d);
     const m = st.m;
 
     // soft shadow and package, which give way to the bare die in the line drawing
