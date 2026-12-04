@@ -1,0 +1,104 @@
+== llama.cpp llama-bench (batch 1, tg128 at depth 0 and 4096)
+ggml_metal_device_init: tensor API disabled for pre-M5 and pre-A19 devices
+ggml_metal_library_init: using embedded metal library
+ggml_metal_library_compile_all: compiled 'fa_aux' library in 2.977 sec
+ggml_metal_library_compile_all: compiled 'fa_f16' library in 3.008 sec
+ggml_metal_library_compile_all: compiled 'fa_f32' library in 3.281 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_0' library in 1.167 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_1' library in 1.197 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_0' library in 1.170 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_1' library in 1.155 sec
+ggml_metal_library_compile_all: compiled 'fa_q8_0' library in 2.283 sec
+ggml_metal_library_compile_all: compiled 'fa_tensor' library in 3.227 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f16' library in 3.312 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f32' library in 0.577 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_0' library in 4.240 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_1' library in 3.223 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_0' library in 2.973 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_1' library in 2.941 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q8_0' library in 3.375 sec
+ggml_metal_library_compile_all: compiled 'mul_mv' library in 2.394 sec
+ggml_metal_library_compile_all: compiled 'mul_mv_mma' library in 1.710 sec
+ggml_metal_library_compile_all: compiled 'mul_mm' library in 3.404 sec
+ggml_metal_library_compile_all: compiled 'quantize' library in 3.307 sec
+ggml_metal_library_compile_all: compiled 'softmax' library in 3.219 sec
+ggml_metal_library_compile_all: compiled 'norm' library in 3.219 sec
+ggml_metal_library_compile_all: compiled 'unary' library in 3.219 sec
+ggml_metal_library_compile_all: compiled 'binbcast' library in 3.219 sec
+ggml_metal_library_compile_all: compiled 'reduce' library in 3.219 sec
+ggml_metal_library_compile_all: compiled 'tri' library in 3.219 sec
+ggml_metal_library_compile_all: compiled 'ssm' library in 3.219 sec
+ggml_metal_library_compile_all: compiled 'wkv' library in 3.219 sec
+ggml_metal_library_compile_all: compiled 'gated_delta_net' library in 3.219 sec
+ggml_metal_library_compile_all: compiled 'solve_tri' library in 3.219 sec
+ggml_metal_library_compile_all: compiled 'rope' library in 3.219 sec
+ggml_metal_library_compile_all: compiled 'conv' library in 3.219 sec
+ggml_metal_library_compile_all: compiled 'upscale' library in 3.218 sec
+ggml_metal_library_compile_all: compiled 'argsort' library in 3.218 sec
+ggml_metal_library_compile_all: compiled 'pool' library in 1.485 sec
+ggml_metal_library_compile_all: compiled 'misc' library in 1.466 sec
+ggml_metal_library_compile_all: loaded 36 libraries from embedded data in 4.244 sec (max single = 4.240 sec)
+ggml_metal_rsets_init: creating a residency set collection (keep_alive = 180 s)
+ggml_metal_device_init: GPU name:   MTL0 (Apple M4)
+ggml_metal_device_init: GPU family: MTLGPUFamilyApple9  (1009)
+ggml_metal_device_init: GPU family: MTLGPUFamilyMetal4  (5002)
+ggml_metal_device_init: simdgroup reduction   = true
+ggml_metal_device_init: simdgroup matrix mul. = true
+ggml_metal_device_init: has unified memory    = true
+ggml_metal_device_init: has bfloat            = true
+ggml_metal_device_init: has tensor            = false
+ggml_metal_device_init: use residency sets    = true
+ggml_metal_device_init: use shared buffers    = true
+ggml_metal_device_init: recommendedMaxWorkingSetSize  = 12713.12 MB
+| model                          |       size |     params | backend    | threads |  fa |            test |                  t/s |
+| ------------------------------ | ---------: | ---------: | ---------- | ------: | --: | --------------: | -------------------: |
+| qwen35 9B Q4_K - Medium        |   5.28 GiB |     8.95 B | MTL,BLAS   |       4 |   1 |           pp512 |        217.13 ± 0.04 |
+| qwen35 9B Q4_K - Medium        |   5.28 GiB |     8.95 B | MTL,BLAS   |       4 |   1 |           tg128 |         18.11 ± 0.02 |
+| qwen35 9B Q4_K - Medium        |   5.28 GiB |     8.95 B | MTL,BLAS   |       4 |   1 |   pp512 @ d4096 |        206.70 ± 0.39 |
+| qwen35 9B Q4_K - Medium        |   5.28 GiB |     8.95 B | MTL,BLAS   |       4 |   1 |   tg128 @ d4096 |         17.46 ± 0.13 |
+
+build: cf6463a (1)
+== llama.cpp llama-batched-bench (aggregate decode t/s at 1-32 sequences)
+
+llama_batched_bench: n_kv_max = 24576, n_batch = 2048, n_ubatch = 512, flash_attn = 1, is_pp_shared = 0, is_tg_separate = 0, n_gpu_layers = 99, n_threads = 4, n_threads_batch = 4
+
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|-------|--------|------|--------|----------|----------|----------|----------|----------|----------|
+|   512 |    128 |    1 |    640 |    2.525 |   202.73 |    7.264 |    17.62 |    9.789 |    65.38 |
+|   512 |    128 |    2 |   1280 |    4.760 |   215.13 |    9.013 |    28.40 |   13.773 |    92.94 |
+|   512 |    128 |    4 |   2560 |    9.510 |   215.35 |   10.267 |    49.87 |   19.777 |   129.44 |
+|   512 |    128 |    8 |   5120 |   19.502 |   210.03 |   12.058 |    84.92 |   31.560 |   162.23 |
+|   512 |    128 |   16 |  10240 |   39.983 |   204.89 |   21.358 |    95.89 |   61.341 |   166.94 |
+|   512 |    128 |   32 |  20480 |   80.025 |   204.74 |   37.646 |   108.80 |  117.671 |   174.04 |
+
+== mlx-lm benchmark batch 1
+Timing with prompt_tokens=512, generation_tokens=128, batch_size=1.
+Trial 1:  prompt_tps=232.977, generation_tps=21.073, peak_memory=5.785, total_time=8.294
+Trial 2:  prompt_tps=232.899, generation_tps=21.114, peak_memory=5.786, total_time=8.282
+Averages: prompt_tps=232.938, generation_tps=21.093, peak_memory=5.785
+== mlx-lm benchmark batch 2
+Timing with prompt_tokens=512, generation_tokens=128, batch_size=2.
+Trial 1:  prompt_tps=236.222, generation_tps=40.872, peak_memory=6.160, total_time=10.610
+Trial 2:  prompt_tps=232.954, generation_tps=40.951, peak_memory=6.160, total_time=10.658
+Averages: prompt_tps=234.588, generation_tps=40.911, peak_memory=6.160
+== mlx-lm benchmark batch 4
+Timing with prompt_tokens=512, generation_tokens=128, batch_size=4.
+Trial 1:  prompt_tps=224.648, generation_tps=65.185, peak_memory=6.753, total_time=16.976
+Trial 2:  prompt_tps=222.571, generation_tps=64.614, peak_memory=6.753, total_time=17.130
+Averages: prompt_tps=223.610, generation_tps=64.899, peak_memory=6.753
+== mlx-lm benchmark batch 8
+Timing with prompt_tokens=512, generation_tokens=128, batch_size=8.
+Trial 1:  prompt_tps=222.450, generation_tps=66.306, peak_memory=7.913, total_time=33.863
+Trial 2:  prompt_tps=222.131, generation_tps=65.996, peak_memory=7.913, total_time=33.963
+Averages: prompt_tps=222.291, generation_tps=66.151, peak_memory=7.913
+== mlx-lm benchmark batch 16
+Timing with prompt_tokens=512, generation_tokens=128, batch_size=16.
+Trial 1:  prompt_tps=221.892, generation_tps=86.469, peak_memory=8.538, total_time=60.538
+Trial 2:  prompt_tps=222.255, generation_tps=86.466, peak_memory=8.538, total_time=60.475
+Averages: prompt_tps=222.073, generation_tps=86.468, peak_memory=8.538
+== mlx-lm benchmark batch 32
+Timing with prompt_tokens=512, generation_tokens=128, batch_size=32.
+Trial 1:  prompt_tps=222.119, generation_tps=144.466, peak_memory=9.795, total_time=101.985
+Trial 2:  prompt_tps=222.029, generation_tps=144.529, peak_memory=9.795, total_time=102.001
+Averages: prompt_tps=222.074, generation_tps=144.497, peak_memory=9.795
+BENCH_DONE
