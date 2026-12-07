@@ -1,6 +1,6 @@
-# Elberta
-
-An open RISC-V SoC for low-cost local AI agents.
+<p align="center"><img src="docs/static/img/elberta.svg" width="96" alt="Elberta logo: a peach with a routed stem"></p>
+<h1 align="center">Elberta</h1>
+<p align="center">An open RISC-V SoC for low-cost local AI agents.</p>
 
 A Linux-capable RISC-V SoC with a unified-memory AI accelerator (the NPU), designed to minimise
 **cost and energy per generated token** for 1–12 B-parameter language models, especially
@@ -159,8 +159,8 @@ These are updated as work completes; `docs/` has the details.
   The engine deploys the evaluation's GPTQ Q4 weights and, for the 9B, a GPTQ Q4 LM head. Over 2.2k
   long-context decode positions that gives 87.6 % top-1 against fp32 and perplexity +6.0 %. The earlier
   round-to-nearest weights with a Q8 head gave 84.9 % and +10.2 %.
-  Full tables and every model are in `docs/report/index.html` (published privately at
-  https://claude.ai/artifact/MYWDJeu6ztLqmgiD6Cv8PY).
+  Full tables and every model are in `docs/report/index.html`
+  ([online](https://broyojo.com/elberta/report/)).
 
 ## Reproducing
 
@@ -176,3 +176,8 @@ proprietary steps) and the TSMC 28HPC+ libraries. `scripts/` contains the helper
 
 Engine unit tests: `cd npu/rtl/unit && make ENGINE=gemm|vxu|copy test`.
 Functional model and ISA tests: `make -C npu/func && cd sw/pynpu && pytest tests`.
+
+## License
+
+Apache License 2.0; see [LICENSE](LICENSE). Building the chip needs the Synopsys tools and the TSMC libraries, which
+are not part of this repository and come under their own licenses.
