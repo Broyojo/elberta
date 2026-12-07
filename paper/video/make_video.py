@@ -128,7 +128,7 @@ END = """
   <div style="font:600 14px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--teal)">Elberta · open RISC-V SoC · projected, 4 nm</div>
   <div style="font:750 46px/1.08 var(--display);letter-spacing:-.025em;color:var(--ink)">32 agents at 44 tok/s each<br>for $0.0055 per million tokens</div>
   <div style="font:400 21px/1.45 var(--body);color:var(--ink2)">9× faster and 11× cheaper per token than a Mac mini.<br>Boots Linux. Runs Qwen3.5-9B on an FPGA, token-exact.</div>
-  <div style="font:600 20px/1 var(--mono);color:var(--ink);margin-top:10px">broyojo.com/edge-llm-soc</div>
+  <div style="font:600 20px/1 var(--mono);color:var(--ink);margin-top:10px">broyojo.com/elberta</div>
 </div>"""
 
 

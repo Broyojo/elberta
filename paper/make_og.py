@@ -35,7 +35,7 @@ for i, (v, k) in enumerate(stats):
     x = 0.055 + i * 0.175
     fig.text(x, 0.30, v, fontsize=28, color=TEAL if i == 0 else INK, fontweight="bold")
     fig.text(x, 0.20, k, fontsize=12, color=SUB, linespacing=1.25, va="center")
-fig.text(0.055, 0.075, "Boots Linux · runs Qwen3.5-9B on an FPGA token-exact · PyTorch on device  ·  broyojo.com/edge-llm-soc",
+fig.text(0.055, 0.075, "Boots Linux · runs Qwen3.5-9B on an FPGA token-exact · PyTorch on device  ·  broyojo.com/elberta",
          fontsize=13, color=SUB)
 ax = fig.add_axes([0.6, 0.2, 0.36, 0.62])
 ax.set_facecolor(BG)
