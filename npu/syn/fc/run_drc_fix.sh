@@ -1,4 +1,5 @@
 #!/bin/bash
+[ -f "$HOME/.eda_site.sh" ] && . "$HOME/.eda_site.sh"   # site paths and license servers (see npu/syn/eda_site.example.sh)
 # Copy a routed FC run and clean up its remaining route DRCs (drc_fix.tcl), then re-run PrimeTime.
 #   run_drc_fix.sh <top> <clk_ns> <clock port> <from tag> <new tag>     e.g. ChipTop 1.0 clock_uncore soc_linux_v3 soc_linux_v3_drc
 set -e

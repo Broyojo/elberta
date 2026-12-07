@@ -6,7 +6,7 @@ solution file add ./tb.cpp -type C++ -exclude true
 go analyze
 directive set -DESIGN_HIERARCHY mxu_lanes
 go compile
-solution options set /ComponentLibs/SearchPath /path/to/TN28HPCP/CAT -append
+solution options set /ComponentLibs/SearchPath $::env(TN28HPCP)/CAT -append
 solution library add TN28HPCP_RVT_TT_0p9v_BASE -- -rtlsyntool DesignCompiler -vendor TSMC -technology HPCP28nm_RVT_TT_0p9v
 go libraries
 directive set -CLOCKS {clk {-CLOCK_PERIOD 1.0 -CLOCK_EDGE rising -CLOCK_HIGH_TIME 0.5 -RESET_SYNC_NAME rst -RESET_KIND sync}}

@@ -1,4 +1,5 @@
 #!/bin/bash
+[ -f "$HOME/.eda_site.sh" ] && . "$HOME/.eda_site.sh"   # site paths and license servers (see npu/syn/eda_site.example.sh)
 # Re-run only the PrimeTime sign-off of a routed FC block (after editing pt.tcl).
 #   run_pt.sh <top> <clk_ns> <clock port> <tag>     (links every SRAM macro library in ~/work/sram_mc/lib)
 #   PT_FOCUS="*/wdQ*/D ..." PT_FOCUS_ONLY=1 run_pt.sh ...   only the worst paths into those pins (pt_focus.rpt)

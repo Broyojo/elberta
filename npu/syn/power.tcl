@@ -1,7 +1,7 @@
 # Activity-annotated power of a synthesized NPU block (DC report_power with SAIF).
 # env: PWR_TOP, PWR_NETLIST, PWR_SAIF, PWR_INST, PWR_CLK_NS, PWR_OUT
-set libdir /path/to/TN28HPCP/ORG/tsmc/Logic/tcbn28hpcplusbwp30p140_190a/TSMCHOME/digital/Front_End/timing_power_noise/CCS/tcbn28hpcplusbwp30p140_180a
-set cglibdir /path/to/TN28HPCP/ORG/tsmc/Logic/tcbn28hpcplusbwp30p140cg_150a/ccs
+set libdir $::env(TN28HPCP)/ORG/tsmc/Logic/tcbn28hpcplusbwp30p140_190a/TSMCHOME/digital/Front_End/timing_power_noise/CCS/tcbn28hpcplusbwp30p140_180a
+set cglibdir $::env(TN28HPCP)/ORG/tsmc/Logic/tcbn28hpcplusbwp30p140cg_150a/ccs
 set_app_var search_path [list . $libdir $cglibdir]
 set_app_var target_library [list tcbn28hpcplusbwp30p140tt0p9v25c_ccs.db]
 set_app_var link_library [concat * $target_library tcbn28hpcplusbwp30p140cgtt0p9v25c_ccs.db dw_foundation.sldb]

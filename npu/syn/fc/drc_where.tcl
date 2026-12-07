@@ -3,7 +3,7 @@
 set top $env(FC_TOP)
 set out $env(FC_OUT)
 set blk [expr {[info exists env(FC_BLOCK)] ? $env(FC_BLOCK) : "done"}]
-lappend search_path /path/to/TN28HPCP/SYN
+lappend search_path $::env(TN28HPCP)/SYN
 open_lib $out/$top.dlib
 open_block $out/$top.dlib:$blk
 set dm [open_drc_error_data -name zroute.err]

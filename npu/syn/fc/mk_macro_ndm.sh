@@ -1,4 +1,5 @@
 #!/bin/bash
+[ -f "$HOME/.eda_site.sh" ] && . "$HOME/.eda_site.sh"   # site paths and license servers (see npu/syn/eda_site.example.sh)
 # Build Fusion Compiler reference libraries (.ndm) and timing libraries (.db) for TSMC 28HPC+ high-speed
 # single-port SRAM macros from the PDK's LEF + NLDM .lib (TT 0.9 V 25 C).  Foundry data stays on eic:
 # outputs go to $MACRO_LIB (default ~/work/sram_mc/lib), never into the repo.
@@ -6,8 +7,8 @@
 set -e
 OUTD=${MACRO_LIB:-$HOME/work/sram_mc/lib}
 mkdir -p $OUTD; cd $OUTD
-S=/path/to/TN28HPCP/ORG/tsmc/SRAM
-TF=/path/to/TN28HPCP/ORG/tsmc/PDK_Complete_Package/APR_Tech/Synopsys/tn28clpr002s1_1_9_1a/PRTF_ICC_28nm_Syn_V19_1a/tsmcn28_9lm6X1Z1UUTRDL.tf
+S=${TN28HPCP:?set TN28HPCP to the TSMC 28HPC+ library root}/ORG/tsmc/SRAM
+TF=${TN28HPCP:?set TN28HPCP to the TSMC 28HPC+ library root}/ORG/tsmc/PDK_Complete_Package/APR_Tech/Synopsys/tn28clpr002s1_1_9_1a/PRTF_ICC_28nm_Syn_V19_1a/tsmcn28_9lm6X1Z1UUTRDL.tf
 export SNPSLMD_LICENSE_FILE="${SNPSLMD_LICENSE_FILE:?set SNPSLMD_LICENSE_FILE to your Synopsys license server}"
 export LM_LICENSE_FILE=$SNPSLMD_LICENSE_FILE
 export LD_PRELOAD="/lib64/libcrypto.so.1.1 /lib64/libk5crypto.so.3"

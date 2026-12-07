@@ -1,4 +1,5 @@
 #!/bin/bash
+[ -f "$HOME/.eda_site.sh" ] && . "$HOME/.eda_site.sh"   # site paths and license servers (see npu/syn/eda_site.example.sh)
 # Build the VCU128 bitstream on eic (Vivado 2022.1).
 #   fpga/vcu128/run.sh <tag> <CONFIG | NONE> [soc MHz] [bd|synth|impl] [ddr|hbm] [mem port bits: 64|512]     -> ~/edge-llm-soc/fpga/out/<tag>/top.bit
 # CONFIG: a Chipyard config whose Verilog exists (scripts/npu_build CONFIG verilog); NONE = shell-only build.
@@ -18,7 +19,7 @@ if [ "$CONFIG" != NONE ]; then
     cp $f $RTL/; basename $f; done | sort -u > $RTL/files.f
   cp $G/*.dts $OUT/
 fi
-source /path/to/Xilinx/Vivado/2022.1/settings64.sh
+source ${XILINX_ROOT:?set XILINX_ROOT to the Xilinx install root}/Vivado/2022.1/settings64.sh
 export XILINXD_LICENSE_FILE=$HOME/.Xilinx/Xilinx.lic
 cd $OUT
 vivado -mode batch -nojournal -log vivado.log -source $OUT/src/build.tcl -tclargs $OUT $RTL $MHZ $STOP $MEM $MW > /dev/null 2>&1 || true

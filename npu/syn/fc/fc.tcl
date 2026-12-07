@@ -9,7 +9,7 @@ set clkp [expr {[info exists env(FC_CLKPORT)] ? $env(FC_CLKPORT) : "clock"}]
 set util [expr {[info exists env(FC_UTIL)] ? $env(FC_UTIL) : 0.6}]
 set_host_options -max_cores 16
 
-set pd /path/to/TN28HPCP
+set pd $::env(TN28HPCP)
 lappend search_path $pd/SYN
 file mkdir $out
 create_lib -technology $pd/ORG/tsmc/PDK_Complete_Package/APR_Tech/Synopsys/tn28clpr002s1_1_9_1a/PRTF_ICC_28nm_Syn_V19_1a/tsmcn28_9lm6X1Z1UUTRDL.tf \

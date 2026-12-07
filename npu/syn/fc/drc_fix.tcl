@@ -5,7 +5,7 @@ set top $env(FC_TOP)
 set out $env(FC_OUT)
 set iters [expr {[info exists env(FC_DRC_ITERS)] ? $env(FC_DRC_ITERS) : 40}]
 set_host_options -max_cores 16
-lappend search_path /path/to/TN28HPCP/SYN
+lappend search_path $::env(TN28HPCP)/SYN
 open_lib $out/$top.dlib
 open_block $out/$top.dlib:done
 check_routes > $out/drc.before.rpt

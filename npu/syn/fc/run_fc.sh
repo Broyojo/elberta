@@ -1,4 +1,5 @@
 #!/bin/bash
+[ -f "$HOME/.eda_site.sh" ] && . "$HOME/.eda_site.sh"   # site paths and license servers (see npu/syn/eda_site.example.sh)
 # Place and route one block with Fusion Compiler, then sign off timing/power in PrimeTime.
 #   [FC_MACROS="<macro> ..."] [FC_UTIL=0.6] run_fc.sh <top> "<rtl files>" <clk_ns> <clock port> <tag>
 #   [FC_FROM=s1_compile|s2_clock [FC_SKIP_FINAL_OPTO=1]] resumes a run from an fc.tcl checkpoint (fc_resume.tcl)

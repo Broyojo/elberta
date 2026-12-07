@@ -23,8 +23,8 @@ if {$tech eq "n7"} {
   set_app_var synthetic_library [list dw_foundation.sldb]
   set_app_var link_library [concat * $target_library $synthetic_library]
 } else {
-  set libdir /path/to/TN28HPCP/ORG/tsmc/Logic/tcbn28hpcplusbwp30p140_190a/TSMCHOME/digital/Front_End/timing_power_noise/CCS/tcbn28hpcplusbwp30p140_180a
-  set cglibdir /path/to/TN28HPCP/ORG/tsmc/Logic/tcbn28hpcplusbwp30p140cg_150a/ccs
+  set libdir $::env(TN28HPCP)/ORG/tsmc/Logic/tcbn28hpcplusbwp30p140_190a/TSMCHOME/digital/Front_End/timing_power_noise/CCS/tcbn28hpcplusbwp30p140_180a
+  set cglibdir $::env(TN28HPCP)/ORG/tsmc/Logic/tcbn28hpcplusbwp30p140cg_150a/ccs
   set_app_var search_path [list . $libdir $cglibdir]
   set_app_var target_library [list tcbn28hpcplusbwp30p140tt0p9v25c_ccs.db]
   set_app_var synthetic_library [list dw_foundation.sldb]
