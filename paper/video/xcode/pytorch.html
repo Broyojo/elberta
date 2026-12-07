@@ -1,0 +1,41 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{--ink:#16171a;--ink2:#5a5e66;--ink3:#8a8e95;--rule:#e4e3dd;--faint:#f7f6f2;--teal:#1f6f68;--teal-soft:#dcebe8;--copper:#b2702a}
+*{box-sizing:border-box}
+body{margin:0;width:1200px;height:850px;background:#fff;color:var(--ink);font:400 20px/1.5 "IBM Plex Sans",Helvetica,sans-serif;display:flex;flex-direction:column;padding:44px 44px 34px}
+.kicker{font:600 15px/1 "IBM Plex Sans";letter-spacing:.09em;text-transform:uppercase;color:var(--teal);display:flex;align-items:center;gap:12px}
+.kicker img{width:26px;height:26px}
+pre{margin:0;font:400 21.5px/1.6 "IBM Plex Mono",Menlo,monospace;white-space:pre}
+.code{margin-top:22px;background:var(--faint);border:1px solid var(--rule);border-radius:14px;padding:26px 30px}
+.k{color:#7a3e9d}.s{color:#2a7a3a}.c{color:var(--ink3)}.f{color:var(--ink)}
+.hl{background:var(--teal-soft);border-radius:5px;padding:1px 4px;margin:-1px -4px;color:var(--teal);font-weight:500}
+.out{margin-top:18px;border:1px solid var(--rule);border-radius:14px;padding:20px 30px;display:grid;grid-template-columns:auto 1fr;gap:6px 22px;align-items:baseline}
+.lab{font:600 14px/1.4 "IBM Plex Sans";letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+.gen{font:400 22px/1.45 "IBM Plex Mono";color:var(--ink2)}
+.gen b{font-weight:500;color:var(--copper);background:#f4e6d4;border-radius:5px;padding:1px 5px}
+.ok{font:500 18px/1.4 "IBM Plex Sans";color:var(--teal)}
+.foot{margin-top:auto;display:flex;justify-content:space-between;font:400 15px/1.3 "IBM Plex Sans";color:var(--ink3)}
+</style></head><body>
+<div class="kicker"><img src="elberta.svg">Elberta · PyTorch on the FPGA board</div>
+<div class="code"><pre><span class="k">import</span> torch, torch_npu
+<span class="k">from</span> transformers <span class="k">import</span> AutoModelForCausalLM, AutoTokenizer
+
+name  = <span class="s">"Qwen/Qwen3.5-0.8B"</span>
+tok   = AutoTokenizer.from_pretrained(name)
+model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16)
+
+model = model.to(<span class="hl">"npu"</span>)
+torch_npu.quantize_model_(model)   <span class="c"># 4-bit weights, 8-bit activations</span>
+
+prompt = (<span class="s">"The RISC-V instruction set architecture"</span>
+          <span class="s">" was designed at UC Berkeley because"</span>)
+ids = tok(prompt, return_tensors=<span class="s">"pt"</span>).to(<span class="hl">"npu"</span>)
+out = model.generate(**ids, max_new_tokens=<span class="f">8</span>, do_sample=<span class="k">False</span>)</pre></div>
+<div class="out">
+  <div class="lab">Board</div><div style="font:400 18px/1.4 'IBM Plex Mono';color:var(--ink2)">AMD VCU128 · riscv64 Linux 6.12 · torch 2.12 · transformers 5.19</div>
+  <div class="lab">Output</div><div class="gen">…designed at UC Berkeley because <b>of its ability to run on a single</b></div>
+  <div class="lab">Check</div><div class="ok">8 of 8 tokens identical to the CPU reference</div>
+</div>
+<div class="foot"><span>Condensed from sw/qemu/tests/e2e_riscv.py, run on the board</span><span>broyojo.com/elberta</span></div>
+</body></html>
