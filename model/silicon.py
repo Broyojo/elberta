@@ -5,7 +5,7 @@ per-unit constants the cost model uses, and the die-area breakdown of the chosen
     silicon.py --calib    # also rewrite model/calib.json from the fit
 
 Inputs: docs/results/syn_results.json (npu/syn/collect.py on the server),
-npu/syn/activity.json (SAIF windows), npu/syn/sram/sram_tn28.json (macro data).
+npu/syn/activity.json (SAIF windows), TSMC 28HPC+ SRAM macro data (not in the repo).
 """
 import html
 import json

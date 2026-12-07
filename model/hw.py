@@ -499,7 +499,7 @@ class HWConfig:
             mac += op.macs / max(op.K, 1) * (op.K / 32) * u["fma_pj"] * e * POWER_PNR  # block-scale FMA per 32 MACs
         vec = (op.vec_elems * u["vxu_pj_elem"] + op.fmacs * u["fma_pj"]) * e * POWER_PNR
         # SRAM energy per bit is per node from macro data (N28: TSMC 28HPC+ 4Kx64; N6: TSMC N7 HD 1Kx128 m4,
-        # 0.05 pJ/bit read at 0.75 V, npu/syn/sram/sram_n7.json); interconnect scales with logic energy
+        # 0.05 pJ/bit read at 0.75 V, N7 SRAM compiler data, not in the repo); interconnect scales with logic energy
         sram = onchip_bits * (self.node_p["spm_pj"] * 2 + u["noc_pj_bit"] * e)
         if op.kind == "gemm":
             # operand buffers: one write of every byte (above, instead of write + read) plus the 64-byte words the

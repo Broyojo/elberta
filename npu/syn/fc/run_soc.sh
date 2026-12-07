@@ -1,4 +1,5 @@
 #!/bin/bash
+[ -f "$HOME/.eda_site.sh" ] && . "$HOME/.eda_site.sh"   # site paths and license servers (see npu/syn/eda_site.example.sh)
 # Place and route the whole SoC (Chipyard ChipTop: Rocket tile(s), L2, NPU, DMA, peripherals) with Fusion
 # Compiler on TSMC 28HPC+.  Memories become SRAM macros (mem_macros.py), the clock gate a TSMC ICG.
 #   run_soc.sh <Config> <clk_ns> <tag>     e.g. run_soc.sh NpuLinuxConfig 1.0 soc_linux

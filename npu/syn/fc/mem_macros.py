@@ -23,7 +23,7 @@ import os
 import re
 import sys
 
-# cell, words, bits, address bits, macro area (um^2, from the LEF SIZE), extra input pins tied low
+# cell, words, bits, address bits, macro area (um^2, filled in from $MACRO_AREAS), extra input pins tied low
 MACROS = [
     ("TEM5N28HPCPLVTA64X64M4SWSO", 64, 64, 6, None, ()),
     ("TEM5N28HPCPLVTA128X64M4SWSO", 128, 64, 7, None, ()),
@@ -33,7 +33,7 @@ MACROS = [
      ("BIST", "AWT", "CEBM", "WEBM", "AM[11:0]", "DM[63:0]", "BWEBM[63:0]")),
 ]
 # dual-port macros (no bit-write mask; RTSEL / WTSEL / PTSEL tied 2'b00 as the model requires): cell, words, bits,
-# address bits, area (um^2, datasheet)
+# address bits, area (um^2, filled in from $MACRO_AREAS)
 DP_MACROS = [
     ("SRAM_dpMemCluster_256x32", 256, 32, 8, None),
     ("SRAM_dpMemCluster_512x32", 512, 32, 9, None),
@@ -47,6 +47,21 @@ LIBNAME = {"TEM5N28HPCPLVTA64X64M4SWSO": "tem5n28hpcplvta64x64m4swso_110a",
            "TEM5N28HPCPLVTA1024X36M4SWSO": "tem5n28hpcplvta1024x36m4swso_110a",
            "TS1N28HPCPL2SVTB4096X64M4MWBASO": "TS1N28HPCPL2SVTB4096X64M4MWBASO"}
 LIBNAME.update({c[0]: c[0] for c in DP_MACROS})
+
+
+def _fill_areas():
+    """Macro areas are foundry data (from the LEF SIZE and the datasheets), so they stay out of the repo: they come
+    from a JSON file {cell: area_um2} named by $MACRO_AREAS (see npu/syn/eda_site.example.sh)."""
+    import json
+    path = os.environ.get("MACRO_AREAS")
+    if not path:
+        sys.exit("mem_macros.py: set MACRO_AREAS to a JSON file of macro areas in um^2 (see npu/syn/eda_site.example.sh)")
+    area = json.load(open(os.path.expanduser(path)))
+    MACROS[:] = [(c, d, w, ab, area[c], t) for c, d, w, ab, _, t in MACROS]
+    DP_MACROS[:] = [(c, d, w, ab, area[c]) for c, d, w, ab, _ in DP_MACROS]
+
+
+_fill_areas()
 FLOP_DEPTH = int(os.environ.get("MEM_FLOP_DEPTH", 16))  # e.g. 8: 16-deep wide buffers become macros
 FLOP_BITS = int(os.environ.get("MEM_FLOP_BITS", 2048))
 CLOCK_GATE = os.environ.get("MEM_CLOCK_GATE", "0") == "1"

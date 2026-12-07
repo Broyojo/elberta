@@ -1,4 +1,5 @@
 #!/bin/bash
+[ -f "$HOME/.eda_site.sh" ] && . "$HOME/.eda_site.sh"   # site paths and license servers (see npu/syn/eda_site.example.sh)
 # Equivalence testbenches of every SRAM wrapper mem_macros.py generates (MEM_FLOP_DEPTH=8, MEM_CLOCK_GATE=1, as the
 # SoC P&R) against the Chipyard behavioural memories (macro_tb_gen.py --ref), on the TSMC SRAM / cell models (eic).
 #   mtb_ref.sh [config]       -> ~/work/gls/mtb_ref/run_{0,random}.log

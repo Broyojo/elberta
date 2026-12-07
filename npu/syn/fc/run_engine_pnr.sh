@@ -1,4 +1,5 @@
 #!/bin/bash
+[ -f "$HOME/.eda_site.sh" ] && . "$HOME/.eda_site.sh"   # site paths and license servers (see npu/syn/eda_site.example.sh)
 # Place and route one NPU engine with its memories as SRAM macros: emit the RTL (NPU_EMIT_SYN, memories black
 # boxed), implement them with mem_macros.py, then Fusion Compiler + PrimeTime (run_fc.sh).
 #   [FC_UTIL=0.6] run_engine_pnr.sh <gemm|vxu|copy> "<mt nt fmaLat vlanes>" <clk_ns> <tag>

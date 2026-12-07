@@ -88,7 +88,7 @@ cycle.
 * Per-MAC, per-FMA-lane and per-VXU-lane area and energy come from Design Compiler synthesis of
   the Chisel engines on TSMC 28HPC+ (tcbn28hpcplusbwp30p140, TT 0.9 V, 1 GHz). See `npu/syn/out`
   and `model/calib.json`.
-* SRAM uses TSMC 28HPC+ macro data (`npu/syn/sram/sram_tn28.json`): the 4K×64 dense macro is
+* SRAM uses TSMC 28HPC+ macro data (extracted with `npu/syn/sram/extract_sram.py`; the per-macro data is foundry-confidential and not in the repo): the 4K×64 dense macro is
   0.241 µm²/bit (≈4.1 Mb/mm²) at 11.7 pJ per 64-bit read.
 * Node scaling (`model/hw.py`). N6 logic and SRAM are measured: the same RTL synthesised with TSMC N7
   cells (SVT, TT 0.75 V; energy at LVT 0.85 V for the 1.45 GHz clock) and N7 SRAM macro data. N12 sits between
